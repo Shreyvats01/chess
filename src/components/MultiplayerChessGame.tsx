@@ -1,4 +1,3 @@
-// src/components/MultiplayerChessGame.tsx
 import React, { useState, useCallback, useEffect } from 'react';
 import { ChessBoard } from './ChessBoard';
 import { GameStatus } from './GameStatus';
@@ -38,26 +37,12 @@ const createInitialGameState = (): GameState => ({
 
 export const MultiplayerChessGame: React.FC<MultiplayerChessGameProps> = ({ gameId, onBack }) => {
   const { user } = useAuth();
-  const { gameState: networkGameState, sendGameMove, isConnected } = useWebSocket();
+  const { gameState: networkGameState, sendGameMove, isConnected, playerColor } = useWebSocket();
   const [gameState, setGameState] = useState<GameState>(createInitialGameState);
   const [showCheckmateModal, setShowCheckmateModal] = useState(false);
-  const [playerColor, setPlayerColor] = useState<'white' | 'black'>('white');
-  const [opponent, setOpponent] = useState<string>('');
+  const [opponent, setOpponent] = useState<string>('Opponent');
 
-  // Initialize game and determine player colors
-  useEffect(() => {
-    const games = JSON.parse(localStorage.getItem('chess_active_games') || '[]');
-    const currentGame = games.find((game: any) => game.id === gameId);
-    
-    if (currentGame && user) {
-      const isFirstPlayer = currentGame.players[0].id === user.id;
-      setPlayerColor(isFirstPlayer ? 'white' : 'black');
-      const opponentPlayer = currentGame.players.find((p: any) => p.id !== user.id);
-      setOpponent(opponentPlayer?.name || 'Unknown');
-    }
-  }, [gameId, user]);
-
-  // Handle incoming game state updates
+  // Initialize game state when component mounts or when network state changes
   useEffect(() => {
     if (networkGameState) {
       setGameState(networkGameState);
@@ -76,8 +61,10 @@ export const MultiplayerChessGame: React.FC<MultiplayerChessGameProps> = ({ game
   }, [sendGameMove]);
 
   const handleSquareClick = useCallback((clickedPosition: Position) => {
-    // Only allow moves if it's the player's turn
-    if (gameState.gameOver || gameState.currentPlayer !== playerColor) return;
+    // Only allow moves if it's the player's turn and they're connected
+    if (!isConnected || gameState.gameOver || !playerColor || gameState.currentPlayer !== playerColor) {
+      return;
+    }
 
     setGameState(prevState => {
       // If no square is selected, select the clicked square if it has a piece of the current player
@@ -169,7 +156,7 @@ export const MultiplayerChessGame: React.FC<MultiplayerChessGameProps> = ({ game
         validMoves: [],
       };
     });
-  }, [gameState.gameOver, gameState.currentPlayer, playerColor, sendGameMove]);
+  }, [gameState.gameOver, gameState.currentPlayer, playerColor, sendGameMove, isConnected]);
 
   const isMyTurn = gameState.currentPlayer === playerColor;
 
@@ -228,6 +215,11 @@ export const MultiplayerChessGame: React.FC<MultiplayerChessGameProps> = ({ game
               <p className="text-sm text-amber-700 mt-1">
                 {isMyTurn ? "It's your turn!" : `Waiting for ${opponent}...`}
               </p>
+              {!isConnected && (
+                <p className="text-sm text-red-600 mt-1 font-medium">
+                  Connection lost! Trying to reconnect...
+                </p>
+              )}
             </div>
           </div>
 

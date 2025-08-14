@@ -1,6 +1,6 @@
-// src/contexts/WebSocketContext.tsx
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
+import  io, { Socket } from 'socket.io-client';
 
 interface OnlineUser {
   id: string;
@@ -24,6 +24,7 @@ interface WebSocketContextType {
   gameState: any;
   sendGameMove: (move: any) => void;
   isConnected: boolean;
+  playerColor: 'white' | 'black' | null;
 }
 
 const WebSocketContext = createContext<WebSocketContextType | undefined>(undefined);
@@ -40,144 +41,116 @@ interface WebSocketProviderProps {
   children: ReactNode;
 }
 
+const SERVER_URL = 'http://localhost:3001'; // Change this to your server URL
+
 export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
+  const [socket, setSocket] = useState<typeof Socket | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [gameInvitation, setGameInvitation] = useState<GameInvitation | null>(null);
   const [currentGame, setCurrentGame] = useState<string | null>(null);
   const [gameState, setGameState] = useState<any>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [playerColor, setPlayerColor] = useState<'white' | 'black' | null>(null);
 
-  // Simple simulation of WebSocket functionality using localStorage and polling
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
-
-    setIsConnected(true);
-
-    // Add current user to online users
-    const addUserToOnline = () => {
-      const onlineUsersData = JSON.parse(localStorage.getItem('chess_online_users') || '[]');
-      const userExists = onlineUsersData.find((u: OnlineUser) => u.id === user.id);
-      
-      if (!userExists) {
-        const updatedUsers = [...onlineUsersData, { id: user.id, name: user.name, email: user.email }];
-        localStorage.setItem('chess_online_users', JSON.stringify(updatedUsers));
+    if (!isAuthenticated || !user) {
+      if (socket) {
+        socket.disconnect();
+        setSocket(null);
       }
-    };
+      return;
+    }
 
-    addUserToOnline();
+    // Connect to server
+    const newSocket = io(SERVER_URL);
+    setSocket(newSocket);
 
-    // Poll for online users and invitations
-    const pollInterval = setInterval(() => {
-      // Get online users
-      const onlineUsersData = JSON.parse(localStorage.getItem('chess_online_users') || '[]');
-      const filteredUsers = onlineUsersData.filter((u: OnlineUser) => u.id !== user.id);
-      setOnlineUsers(filteredUsers);
-
-      // Check for game invitations
-      const invitations = JSON.parse(localStorage.getItem('chess_invitations') || '[]');
-      const myInvitation = invitations.find((inv: any) => inv.to.id === user.id && inv.status === 'pending');
+    // Connection events
+    newSocket.on('connect', () => {
+      console.log('Connected to server');
+      setIsConnected(true);
       
-      if (myInvitation && !gameInvitation) {
-        setGameInvitation(myInvitation);
-      }
+      // Authenticate with server
+      newSocket.emit('authenticate', {
+        id: user.id,
+        name: user.name,
+        email: user.email
+      });
+    });
 
-      // Check for active games
-      const games = JSON.parse(localStorage.getItem('chess_active_games') || '[]');
-      const myGame = games.find((game: any) => 
-        game.players.some((p: any) => p.id === user.id) && game.status === 'active'
-      );
-      
-      if (myGame && myGame.id !== currentGame) {
-        setCurrentGame(myGame.id);
-        setGameState(myGame.gameState);
-      } else if (myGame && myGame.id === currentGame) {
-        setGameState(myGame.gameState);
-      }
-    }, 1000);
-
-    // Cleanup on unmount or user change
-    return () => {
-      clearInterval(pollInterval);
-      
-      // Remove user from online users
-      const onlineUsersData = JSON.parse(localStorage.getItem('chess_online_users') || '[]');
-      const updatedUsers = onlineUsersData.filter((u: OnlineUser) => u.id !== user.id);
-      localStorage.setItem('chess_online_users', JSON.stringify(updatedUsers));
-      
+    newSocket.on('disconnect', () => {
+      console.log('Disconnected from server');
       setIsConnected(false);
+    });
+
+    // Online users update
+    newSocket.on('online_users_update', (users: OnlineUser[]) => {
+      setOnlineUsers(users.filter(u => u.id !== user.id)); // Exclude self
+    });
+
+    // Game invitation received
+    newSocket.on('game_invitation_received', (invitation: GameInvitation) => {
+      console.log('Game invitation received:', invitation);
+      setGameInvitation(invitation);
+    });
+
+    // Game started
+    newSocket.on('game_started', (data: { gameId: string; playerColor: 'white' | 'black' }) => {
+      console.log('Game started:', data);
+      setCurrentGame(data.gameId);
+      setPlayerColor(data.playerColor);
+      setGameInvitation(null);
+    });
+
+    // Game state update
+    newSocket.on('game_state_update', (newGameState: any) => {
+      console.log('Game state updated:', newGameState);
+      setGameState(newGameState);
+    });
+
+    // Game invitation rejected
+    newSocket.on('game_invitation_rejected', (data: { gameId: string }) => {
+      console.log('Game invitation rejected');
+      // You can show a notification here if needed
+    });
+
+    // Error handling
+    newSocket.on('error', (error: { message: string }) => {
+      console.error('Socket error:', error.message);
+    });
+
+    return () => {
+      newSocket.disconnect();
     };
-  }, [user, isAuthenticated, gameInvitation, currentGame]);
+  }, [user, isAuthenticated]);
 
   const sendGameInvitation = (toUserId: string) => {
-    if (!user) return;
-
-    const targetUser = onlineUsers.find(u => u.id === toUserId);
-    if (!targetUser) return;
-
-    const invitation: GameInvitation = {
-      from: { id: user.id, name: user.name, email: user.email },
-      to: targetUser,
-      gameId: `game_${Date.now()}_${user.id}_${toUserId}`
-    };
-
-    const invitations = JSON.parse(localStorage.getItem('chess_invitations') || '[]');
-    invitations.push({ ...invitation, status: 'pending', createdAt: Date.now() });
-    localStorage.setItem('chess_invitations', JSON.stringify(invitations));
+    if (socket && isConnected) {
+      socket.emit('send_game_invitation', { toUserId });
+    }
   };
 
   const acceptGameInvitation = (gameId: string) => {
-    if (!gameInvitation || !user) return;
-
-    // Update invitation status
-    const invitations = JSON.parse(localStorage.getItem('chess_invitations') || '[]');
-    const updatedInvitations = invitations.map((inv: any) => 
-      inv.gameId === gameId ? { ...inv, status: 'accepted' } : inv
-    );
-    localStorage.setItem('chess_invitations', JSON.stringify(updatedInvitations));
-
-    // Create active game
-    const games = JSON.parse(localStorage.getItem('chess_active_games') || '[]');
-    const newGame = {
-      id: gameId,
-      players: [gameInvitation.from, gameInvitation.to],
-      status: 'active',
-      gameState: null,
-      currentPlayer: gameInvitation.from.id, // Inviter starts
-      createdAt: Date.now()
-    };
-    games.push(newGame);
-    localStorage.setItem('chess_active_games', JSON.stringify(games));
-
-    setGameInvitation(null);
-    setCurrentGame(gameId);
+    if (socket && isConnected) {
+      socket.emit('accept_game_invitation', { gameId });
+    }
   };
 
   const rejectGameInvitation = (gameId: string) => {
-    const invitations = JSON.parse(localStorage.getItem('chess_invitations') || '[]');
-    const updatedInvitations = invitations.map((inv: any) => 
-      inv.gameId === gameId ? { ...inv, status: 'rejected' } : inv
-    );
-    localStorage.setItem('chess_invitations', JSON.stringify(updatedInvitations));
-    setGameInvitation(null);
+    if (socket && isConnected) {
+      socket.emit('reject_game_invitation', { gameId });
+      setGameInvitation(null);
+    }
   };
 
   const sendGameMove = (move: any) => {
-    if (!currentGame || !user) return;
-
-    const games = JSON.parse(localStorage.getItem('chess_active_games') || '[]');
-    const updatedGames = games.map((game: any) => {
-      if (game.id === currentGame) {
-        return {
-          ...game,
-          gameState: move,
-          lastMoveBy: user.id,
-          lastMoveAt: Date.now()
-        };
-      }
-      return game;
-    });
-    localStorage.setItem('chess_active_games', JSON.stringify(updatedGames));
+    if (socket && isConnected && currentGame) {
+      socket.emit('game_move', {
+        gameId: currentGame,
+        gameState: move
+      });
+    }
   };
 
   const value: WebSocketContextType = {
@@ -190,6 +163,7 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ children }
     gameState,
     sendGameMove,
     isConnected,
+    playerColor,
   };
 
   return <WebSocketContext.Provider value={value}>{children}</WebSocketContext.Provider>;

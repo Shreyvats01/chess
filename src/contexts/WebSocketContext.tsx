@@ -1,6 +1,31 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useAuth } from './AuthContext';
-import  io, { Socket } from 'socket.io-client';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
+import { useAuth } from "./AuthContext";
+import { io, type Socket } from "socket.io-client";
+
+/** === (Optional) Strong types for events === */
+type ServerToClientEvents = {
+  online_users_update: (users: OnlineUser[]) => void;
+  game_invitation_received: (inv: GameInvitation) => void;
+  game_started: (data: { gameId: string; playerColor: "white" | "black" }) => void;
+  game_state_update: (state: any) => void;
+  game_invitation_rejected: (data: { gameId: string }) => void;
+  connect: () => void;
+  disconnect: () => void;
+  error: (err: { message: string }) => void;
+};
+type ClientToServerEvents = {
+  authenticate: (payload: { id: string; name: string; email: string }) => void;
+  send_game_invitation: (payload: { toUserId: string }) => void;
+  accept_game_invitation: (payload: { gameId: string }) => void;
+  reject_game_invitation: (payload: { gameId: string }) => void;
+  game_move: (payload: { gameId: string; gameState: any }) => void;
+};
 
 interface OnlineUser {
   id: string;
@@ -24,16 +49,16 @@ interface WebSocketContextType {
   gameState: any;
   sendGameMove: (move: any) => void;
   isConnected: boolean;
-  playerColor: 'white' | 'black' | null;
+  playerColor: "white" | "black" | null;
 }
 
-const WebSocketContext = createContext<WebSocketContextType | undefined>(undefined);
+const WebSocketContext = createContext<WebSocketContextType | undefined>(
+  undefined
+);
 
 export const useWebSocket = () => {
   const context = useContext(WebSocketContext);
-  if (context === undefined) {
-    throw new Error('useWebSocket must be used within a WebSocketProvider');
-  }
+  if (!context) throw new Error("useWebSocket must be used within a WebSocketProvider");
   return context;
 };
 
@@ -41,116 +66,111 @@ interface WebSocketProviderProps {
   children: ReactNode;
 }
 
-const SERVER_URL = 'http://localhost:3001'; // Change this to your server URL
+const SERVER_URL = "http://localhost:3001"; // adjust as needed
 
 export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
-  const [socket, setSocket] = useState<typeof Socket | null>(null);
+
+  // ✅ Socket instance type (no `typeof Socket`)
+  const [socket, setSocket] = useState<
+    Socket<ServerToClientEvents, ClientToServerEvents> | null
+  >(null);
+
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [gameInvitation, setGameInvitation] = useState<GameInvitation | null>(null);
   const [currentGame, setCurrentGame] = useState<string | null>(null);
   const [gameState, setGameState] = useState<any>(null);
   const [isConnected, setIsConnected] = useState(false);
-  const [playerColor, setPlayerColor] = useState<'white' | 'black' | null>(null);
+  const [playerColor, setPlayerColor] = useState<"white" | "black" | null>(null);
 
   useEffect(() => {
+    // if user logs out or not ready → disconnect any existing socket
     if (!isAuthenticated || !user) {
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-      }
+      socket?.disconnect();
+      setSocket(null);
+      setOnlineUsers([]);
+      setGameInvitation(null);
+      setCurrentGame(null);
+      setGameState(null);
+      setIsConnected(false);
+      setPlayerColor(null);
       return;
     }
 
-    // Connect to server
-    const newSocket = io(SERVER_URL);
-    setSocket(newSocket);
+    // create a fresh socket (autoConnect true by default)
+    const s: Socket<ServerToClientEvents, ClientToServerEvents> = io(SERVER_URL, {
+      transports: ["websocket", "polling"],
+      withCredentials: true,
+    });
 
-    // Connection events
-    newSocket.on('connect', () => {
-      console.log('Connected to server');
+    setSocket(s);
+
+    // ---- listeners ----
+    s.on("connect", () => {
       setIsConnected(true);
-      
-      // Authenticate with server
-      newSocket.emit('authenticate', {
+      // authenticate after connection
+      s.emit("authenticate", {
         id: user.id,
         name: user.name,
-        email: user.email
+        email: user.email,
       });
     });
 
-    newSocket.on('disconnect', () => {
-      console.log('Disconnected from server');
+    s.on("disconnect", () => {
       setIsConnected(false);
     });
 
-    // Online users update
-    newSocket.on('online_users_update', (users: OnlineUser[]) => {
-      setOnlineUsers(users.filter(u => u.id !== user.id)); // Exclude self
+    s.on("online_users_update", (users) => {
+      setOnlineUsers(users.filter((u) => u.id !== user.id));
     });
 
-    // Game invitation received
-    newSocket.on('game_invitation_received', (invitation: GameInvitation) => {
-      console.log('Game invitation received:', invitation);
+    s.on("game_invitation_received", (invitation) => {
       setGameInvitation(invitation);
     });
 
-    // Game started
-    newSocket.on('game_started', (data: { gameId: string; playerColor: 'white' | 'black' }) => {
-      console.log('Game started:', data);
-      setCurrentGame(data.gameId);
-      setPlayerColor(data.playerColor);
+    s.on("game_started", ({ gameId, playerColor }) => {
+      setCurrentGame(gameId);
+      setPlayerColor(playerColor);
       setGameInvitation(null);
     });
 
-    // Game state update
-    newSocket.on('game_state_update', (newGameState: any) => {
-      console.log('Game state updated:', newGameState);
-      setGameState(newGameState);
+    s.on("game_state_update", (newState) => {
+      setGameState(newState);
     });
 
-    // Game invitation rejected
-    newSocket.on('game_invitation_rejected', (data: { gameId: string }) => {
-      console.log('Game invitation rejected');
-      // You can show a notification here if needed
+    s.on("game_invitation_rejected", () => {
+      // optionally show a toast/notification
     });
 
-    // Error handling
-    newSocket.on('error', (error: { message: string }) => {
-      console.error('Socket error:', error.message);
+    s.on("error", (err) => {
+      console.error("Socket error:", err?.message);
     });
 
+    // cleanup
     return () => {
-      newSocket.disconnect();
+      s.removeAllListeners();
+      s.disconnect();
     };
-  }, [user, isAuthenticated]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.id]); // keep deps minimal to avoid duplicate listeners
 
+  // ---- action wrappers ----
   const sendGameInvitation = (toUserId: string) => {
-    if (socket && isConnected) {
-      socket.emit('send_game_invitation', { toUserId });
-    }
+    socket?.emit("send_game_invitation", { toUserId });
   };
 
   const acceptGameInvitation = (gameId: string) => {
-    if (socket && isConnected) {
-      socket.emit('accept_game_invitation', { gameId });
-    }
+    socket?.emit("accept_game_invitation", { gameId });
   };
 
   const rejectGameInvitation = (gameId: string) => {
-    if (socket && isConnected) {
-      socket.emit('reject_game_invitation', { gameId });
-      setGameInvitation(null);
-    }
+    socket?.emit("reject_game_invitation", { gameId });
+    setGameInvitation(null);
   };
 
   const sendGameMove = (move: any) => {
-    if (socket && isConnected && currentGame) {
-      socket.emit('game_move', {
-        gameId: currentGame,
-        gameState: move
-      });
-    }
+    if (!currentGame) return;
+    socket?.emit("game_move", { gameId: currentGame, gameState: move });
   };
 
   const value: WebSocketContextType = {

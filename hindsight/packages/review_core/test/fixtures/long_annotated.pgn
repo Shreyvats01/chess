@@ -1,0 +1,93 @@
+[Event "Hindsight test game"]
+[Site "Local"]
+[Date "2026.12.13"]
+[Round "1"]
+[White "Tester A"]
+[Black "Tester B"]
+[Result "*"]
+[WhiteElo "1650"]
+[BlackElo "1720"]
+[TimeControl "600+5"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:09:52] } 1... c5 { [%clk 0:09:50] } 2. Nf3 { [%clk 0:09:34] }
+2... d6 { An interesting idea. [%clk 0:09:42] } 3. d4 { [%clk 0:09:25] } ( 3.
+d3 { Side line, should be ignored } 3... Nh6 { deeper } ) 3... cxd4
+{ [%clk 0:09:41] } 4. Nxd4 $6 { [%clk 0:09:10] } 4... Nf6 { [%clk 0:09:33] } 5.
+Nc3 { [%clk 0:08:59] } 5... a6 { [%clk 0:09:31] } 6. Be2 { [%clk 0:08:58] }
+6... e5 { [%clk 0:09:14] } 7. Nf5 { [%clk 0:08:48] } 7... Bxf5
+{ [%clk 0:09:06] } ( 7... a5 { Side line, should be ignored } 8. Nxg7+
+{ deeper } ) 8. exf5 { An interesting idea. [%clk 0:08:47] } 8... d5
+{ [%clk 0:08:57] } 9. Bg5 { [%clk 0:08:46] } 9... Bb4 { [%clk 0:09:00] } 10.
+Bxf6 { [%clk 0:08:38] } 10... Qxf6 $6 { [%clk 0:08:51] } 11. O-O
+{ [%clk 0:08:30] } 11... Bxc3 { [%clk 0:08:43] } 12. bxc3 { [%clk 0:08:10] } (
+12. b4 { Side line, should be ignored } 12... Rg8 { deeper } ) 12... Qd8
+{ [%clk 0:08:40] } 13. Qd3 { [%clk 0:08:01] } 13... Nd7
+{ An interesting idea. [%clk 0:08:30] } 14. Qxd5 { [%clk 0:08:02] } 14... Qc7
+{ [%clk 0:08:32] } 15. Rab1 { [%clk 0:07:49] } 15... Rb8 { [%clk 0:08:13] } 16.
+Rfd1 { [%clk 0:07:43] } 16... Nf6 { [%clk 0:08:07] } ( 16... Qc4
+{ Side line, should be ignored } 17. Qxf7+ { deeper } ) 17. Qd6 $6
+{ [%clk 0:07:28] } 17... Qxd6 { [%clk 0:08:08] } 18. Rxd6 { [%clk 0:07:09] }
+18... O-O { [%clk 0:08:08] } 19. c4 { An interesting idea. [%clk 0:07:10] }
+19... Ne4 { [%clk 0:07:53] } 20. Rd3 { [%clk 0:07:00] } 20... Rfe8
+{ [%clk 0:07:51] } 21. f3 { [%clk 0:07:00] } ( 21. a4
+{ Side line, should be ignored } 21... Kh8 { deeper } ) 21... Nc5
+{ [%clk 0:07:45] } 22. Rdd1 { [%clk 0:07:03] } 22... Na4 { [%clk 0:07:26] } 23.
+Rd3 { [%clk 0:06:43] } 23... g6 $6 { [%clk 0:07:25] } 24. Rb4
+{ [%clk 0:06:32] } 24... Nc5 { An interesting idea. [%clk 0:07:27] } 25. fxg6
+{ [%clk 0:06:25] } 25... hxg6 { [%clk 0:07:16] } ( 25... Rbc8
+{ Side line, should be ignored } 26. Rxb7 { deeper } ) 26. Rd6
+{ [%clk 0:06:26] } 26... Kg7 { [%clk 0:07:04] } 27. g3 { [%clk 0:06:21] } 27...
+Rbd8 { [%clk 0:07:04] } 28. Rd5 { [%clk 0:06:05] } 28... Rc8 { [%clk 0:06:58] }
+29. Kf2 { [%clk 0:06:01] } 29... Re6 { [%clk 0:06:47] } 30. g4 $6
+{ An interesting idea. [%clk 0:06:00] } ( 30. Ke1
+{ Side line, should be ignored } 30... Rh8 { deeper } ) 30... a5
+{ [%clk 0:06:46] } 31. Rb5 { [%clk 0:05:43] } 31... b6 { [%clk 0:06:39] } 32.
+g5 { [%clk 0:05:45] } 32... Rf8 { [%clk 0:06:36] } 33. Kg3 { [%clk 0:05:42] }
+33... f6 { [%clk 0:06:26] } 34. gxf6+ { [%clk 0:05:41] } 34... Rfxf6
+{ [%clk 0:06:27] } ( 34... Kg8 { Side line, should be ignored } 35. Rd8
+{ deeper } ) 35. Rdxc5 { [%clk 0:05:29] } 35... bxc5
+{ An interesting idea. [%clk 0:06:28] } 36. Bd3 { [%clk 0:05:11] } 36... a4 $6
+{ [%clk 0:06:30] } 37. Rxc5 { [%clk 0:05:08] } 37... Rb6 { [%clk 0:06:26] } 38.
+Ra5 { [%clk 0:04:49] } 38... Rfc6 { [%clk 0:06:26] } 39. a3 { [%clk 0:04:44] }
+( 39. h4 { Side line, should be ignored } 39... Kh8 { deeper } ) 39... Rb1
+{ [%clk 0:06:07] } 40. Rxa4 { [%clk 0:04:26] } 40... Kf6 { [%clk 0:06:02] } 41.
+Ra5 { An interesting idea. [%clk 0:04:28] } 41... Rg1+ { [%clk 0:06:03] } 42.
+Kf2 { [%clk 0:04:24] } 42... Rg5 { [%clk 0:06:05] } 43. Ke3 $6
+{ [%clk 0:04:18] } 43... Rh5 { [%clk 0:05:46] } ( 43... Rc8
+{ Side line, should be ignored } 44. Ra8 { deeper } ) 44. a4 { [%clk 0:04:00] }
+44... Ke7 { [%clk 0:05:33] } 45. Ra7+ { [%clk 0:03:43] } 45... Kd6
+{ [%clk 0:05:18] } 46. Kd2 { [%clk 0:03:33] } 46... Rc7
+{ An interesting idea. [%clk 0:05:12] } 47. Ra8 { [%clk 0:03:22] } 47... Rh3
+{ [%clk 0:05:01] } 48. Rg8 { [%clk 0:03:05] } ( 48. c3
+{ Side line, should be ignored } 48... Rc8 { deeper } ) 48... Rxf3
+{ [%clk 0:04:42] } 49. Rxg6+ { [%clk 0:02:57] } 49... Ke7 $6 { [%clk 0:04:33] }
+50. a5 { [%clk 0:02:49] } 50... Rh3 { [%clk 0:04:34] } 51. Rg7+
+{ [%clk 0:02:30] } 51... Kd6 { [%clk 0:04:19] } 52. Rg6+
+{ An interesting idea. [%clk 0:02:21] } 52... Kc5 { [%clk 0:04:13] } ( 52...
+Ke7 { Side line, should be ignored } 53. Rg8 { deeper } ) 53. Re6
+{ [%clk 0:02:20] } 53... Kb4 { [%clk 0:03:56] } 54. Rb6+ { [%clk 0:02:13] }
+54... Kxa5 { [%clk 0:03:51] } 55. Rb5+ { [%clk 0:02:11] } 55... Ka6
+{ [%clk 0:03:36] } 56. Rd5 $6 { [%clk 0:01:54] } 56... Rxh2+ { [%clk 0:03:25] }
+57. Kc3 { [%clk 0:01:54] } ( 57. Kc1 { Side line, should be ignored } 57... Rc8
+{ deeper } ) 57... Re7 { An interesting idea. [%clk 0:03:07] } 58. Be4
+{ [%clk 0:01:55] } 58... Ka7 { [%clk 0:02:52] } 59. c5 { [%clk 0:01:47] } 59...
+Rh8 { [%clk 0:02:35] } 60. Kd2 { [%clk 0:01:38] } 60... Ka6 { [%clk 0:02:22] }
+61. c6 { [%clk 0:01:27] } 61... Kb6 { [%clk 0:02:06] } ( 61... Rh6
+{ Side line, should be ignored } 62. Rd8 { deeper } ) 62. Ke2
+{ [%clk 0:01:29] } 62... Rh4 $6 { [%clk 0:01:56] } 63. Kd3
+{ An interesting idea. [%clk 0:01:14] } 63... Rh5 { [%clk 0:01:56] } 64. c4
+{ [%clk 0:01:16] } 64... Rh4 { [%clk 0:01:53] } 65. Rb5+ { [%clk 0:01:18] }
+65... Ka6 { [%clk 0:01:46] } 66. Bf5 { [%clk 0:01:06] } ( 66. Bh7
+{ Side line, should be ignored } 66... Re8 { deeper } ) 66... Rd4+
+{ [%clk 0:01:33] } 67. Kc3 { [%clk 0:00:58] } 67... Rc7 { [%clk 0:01:36] } 68.
+Rc5 { [%clk 0:00:45] } 68... Rd6 { An interesting idea. [%clk 0:01:33] } 69.
+Rd5 $6 { [%clk 0:00:32] } 69... Rdxc6 { [%clk 0:01:22] } 70. Rxe5
+{ [%clk 0:00:26] } 70... Rxc4+ { [%clk 0:01:04] } ( 70... Rg7
+{ Side line, should be ignored } 71. Bc8+ { deeper } ) 71. Kd3
+{ [%clk 0:00:08] } 71... Rf4 { [%clk 0:00:56] } 72. Bg6 { [%clk 0:00:01] }
+72... Rc6 { [%clk 0:00:47] } 73. Bh7 { [%clk 0:00:01] } 73... Rh4
+{ [%clk 0:00:42] } 74. Be4 { An interesting idea. [%clk 0:00:01] } 74... Rc7
+{ [%clk 0:00:25] } 75. Bf5 { [%clk 0:00:01] } ( 75. Rh5
+{ Side line, should be ignored } 75... Rc8 { deeper } ) 75... Rc3+ $6
+{ [%clk 0:00:07] } *

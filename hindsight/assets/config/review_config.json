@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "_comment": "Every threshold and weight used by the review. The calibration script (tool/calibration/calibrate.py) rewrites the gameRating and phaseGrades sections. Bump version when changing values so cached reviews are marked stale.",
+  "winProbability": {
+    "k": 0.00368208,
+    "cpClamp": 1000,
+    "unknownRating": 1500,
+    "ratingAware": {
+      "base": 0.6,
+      "slope": 0.0002,
+      "min": 0.7,
+      "max": 1.2
+    }
+  },
+  "classification": {
+    "bestMaxLoss": 0.001,
+    "thresholds": {
+      "excellent": 0.02,
+      "good": 0.05,
+      "inaccuracy": 0.1,
+      "mistake": 0.2
+    },
+    "strictness": {
+      "lenient": 1.25,
+      "standard": 1.0,
+      "strict": 0.8
+    },
+    "book": {
+      "minGames": 50,
+      "maxLoss": 0.05,
+      "thematicLines": [
+        "1. e4 e5 2. Ke2",
+        "1. e4 e5 2. Ke2 Ke7",
+        "1. e4 d5 2. Ke2",
+        "1. f3 e5 2. Kf2",
+        "1. e4 e5 2. Qh5",
+        "1. e4 e5 2. Qh5 Nc6 3. Bc4",
+        "1. g4",
+        "1. g4 d5 2. Bg2",
+        "1. e4 g5",
+        "1. b4",
+        "1. e4 e5 2. f4"
+      ]
+    },
+    "brilliant": {
+      "maxLoss": 0.02,
+      "minSacrifice": 3,
+      "lowRatingMinSacrifice": 2,
+      "lowRatingBelow": 1200,
+      "maxSecondBestEp": 0.9,
+      "minEpAfter": 0.45
+    },
+    "great": {
+      "maxLoss": 0.02,
+      "onlyMoveGap": 0.15,
+      "lowRatingOnlyMoveGap": 0.1,
+      "lowRatingBelow": 1200,
+      "losingBelow": 0.35,
+      "winningAbove": 0.65,
+      "checkEscapeMaxLegal": 2,
+      "winningCaptureMinGain": 2
+    },
+    "miss": {
+      "winningEp": 0.7,
+      "minLoss": 0.05,
+      "blunderLoss": 0.2,
+      "blunderEpAfter": 0.4
+    }
+  },
+  "accuracy": {
+    "a": 103.1668,
+    "b": 0.04354,
+    "c": -3.1669,
+    "bonus": 0.0,
+    "windowDivisor": 10,
+    "minWindow": 2,
+    "maxWindow": 8,
+    "minWeight": 0.5,
+    "maxWeight": 12.0,
+    "bookAccuracy": 100.0
+  },
+  "gameRating": {
+    "gridMin": 100,
+    "gridMax": 3200,
+    "gridStep": 25,
+    "sensitivity": {
+      "intercept": 0.296,
+      "slope": -8e-05,
+      "min": 0.05,
+      "max": 0.3
+    },
+    "consistency": 0.5,
+    "tempering": 0.5,
+    "lapseRate": 0.02,
+    "opponentWeight": 0.6,
+    "priorSigma": 300,
+    "noRatingMean": 1500,
+    "noRatingSigma": 600,
+    "largeGap": 400,
+    "largeGapSigma": 450,
+    "skipAbsEvalPawns": 3.0,
+    "mateCapPawns": 10.0,
+    "candidates": 5,
+    "minScoringMoves": 5,
+    "roundTo": 50,
+    "interval": 0.8,
+    "byTimeControl": {}
+  },
+  "phases": {
+    "middlegameMajorsMinorsMax": 10,
+    "backrankSparseBelow": 4,
+    "mixednessAbove": 150,
+    "endgameMajorsMinorsMax": 6
+  },
+  "phaseGrades": {
+    "minScoringMoves": 3,
+    "performancePriorSigma": 400,
+    "bands": [
+      {
+        "icon": "brilliant",
+        "minDelta": 250,
+        "requiresBrilliant": true
+      },
+      {
+        "icon": "great",
+        "minDelta": 200
+      },
+      {
+        "icon": "best",
+        "minDelta": 100
+      },
+      {
+        "icon": "excellent",
+        "minDelta": 0
+      },
+      {
+        "icon": "good",
+        "minDelta": -150
+      },
+      {
+        "icon": "inaccuracy",
+        "minDelta": -300
+      },
+      {
+        "icon": "mistake",
+        "minDelta": -450
+      },
+      {
+        "icon": "blunder",
+        "minDelta": null
+      }
+    ],
+    "blunderCap": "mistake",
+    "collapseFrom": 0.35
+  },
+  "keyMoments": {
+    "count": 5,
+    "minSwing": 0.05
+  }
+}

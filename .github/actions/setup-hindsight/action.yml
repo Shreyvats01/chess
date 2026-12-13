@@ -59,4 +59,8 @@ runs:
     - name: Get Dart packages
       shell: bash
       working-directory: hindsight
-      run: flutter pub get --enforce-lockfile
+      # review_core has its own dev dependencies (package:test), which
+      # flutter analyze needs to resolve when it checks that package.
+      run: |
+        flutter pub get --enforce-lockfile
+        (cd packages/review_core && dart pub get)

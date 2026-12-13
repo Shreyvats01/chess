@@ -50,9 +50,7 @@ jobs:
 
       - name: Test review_core
         working-directory: hindsight/packages/review_core
-        run: |
-          dart pub get
-          dart test
+        run: dart test
 
   build:
     name: Build test APK

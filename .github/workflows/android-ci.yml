@@ -1,0 +1,112 @@
+# Checks every change to the app and builds a test APK that can be
+# downloaded from the run's summary page. Published releases come from
+# android-release.yml.
+name: Android CI
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - hindsight/**
+      - .github/actions/setup-hindsight/**
+      - .github/workflows/android-ci.yml
+  pull_request:
+    paths:
+      - hindsight/**
+      - .github/actions/setup-hindsight/**
+      - .github/workflows/android-ci.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze and test
+    # A pull request from a branch of this repository is already checked by
+    # that branch's push run, so only pull requests from forks run again.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: hindsight
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-hindsight
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test the app
+        run: flutter test
+
+      - name: Test review_core
+        working-directory: hindsight/packages/review_core
+        run: |
+          dart pub get
+          dart test
+
+  build:
+    name: Build test APK
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hindsight
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-hindsight
+        with:
+          android: 'true'
+
+      # 64-bit ARM only: it runs on nearly every phone and keeps CI fast.
+      # Releases build every ABI.
+      - name: Build
+        run: >-
+          flutter build apk --release
+          --target-platform android-arm64
+          --build-number ${{ github.run_number }}
+
+      - name: Name the APK
+        id: apk
+        run: |
+          version=$(sed -nE 's/^version: *([^+ ]+).*/\1/p' pubspec.yaml)
+          name="hindsight-${version}-ci.${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: hindsight/${{ steps.apk.outputs.name }}
+          if-no-files-found: error
+          retention-days: 14
+          # APKs are already compressed.
+          compression-level: 0
+
+      - name: Summary
+        env:
+          APK: ${{ steps.apk.outputs.name }}
+        run: |
+          size=$(du -m "$APK" | cut -f1)
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### Test APK
+
+          **$APK** (${size} MB) is under *Artifacts* below, for 14 days.
+
+          It is signed with a throwaway debug key, so it is for testing only:
+          uninstall it before installing a release, and the other way round.
+          EOF

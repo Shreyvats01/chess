@@ -79,6 +79,59 @@ The Divider acceptance test compares the port with Lichess's own split on 50 gam
 python3 packages/review_core/tool/fetch_lichess_divisions.py --user <lichess-user> --max 60
 ```
 
+## Releases and CI
+
+Two GitHub Actions workflows build the app:
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| [Android CI](../.github/workflows/android-ci.yml) | Every push or pull request that changes `hindsight/` | `flutter analyze`, the app and `review_core` tests, then a release-mode arm64 APK. The APK is under *Artifacts* on the run's page for 14 days. It is signed with a throwaway debug key, for testing only |
+| [Android release](../.github/workflows/android-release.yml) | Pushing a tag like `v1.0.0` | The same checks, then signed APKs (universal and one per ABI), an app bundle for Google Play and `SHA256SUMS.txt`, published on the repository's Releases page with install notes |
+
+Both share their setup (Java 21, Flutter, Gradle cache, the Stockfish network) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter; change it there when moving to a new Flutter release.
+
+### Publishing a release
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The version name comes from the tag; `pubspec.yaml`'s version is only for local builds. A suffix (`v1.1.0-beta.1`) makes a pre-release. The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. To rebuild an existing tag, run *Android release* from the Actions tab and enter the tag.
+
+### Signing key (once, before the first public release)
+
+Android installs an update only if it is signed with the same key as the installed app. Create an upload key and keep a backup of it outside the repository: if it is lost, everyone has to uninstall the app (and lose their saved reviews) to get later versions.
+
+```sh
+keytool -genkeypair -v -keystore upload-keystore.jks -storetype PKCS12 \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias upload
+```
+
+Add it as repository secrets (Settings → Secrets and variables → Actions), or with the GitHub CLI:
+
+```sh
+base64 -w0 upload-keystore.jks | gh secret set ANDROID_KEYSTORE_BASE64   # macOS: base64 -i upload-keystore.jks
+gh secret set ANDROID_KEYSTORE_PASSWORD
+gh secret set ANDROID_KEY_ALIAS --body upload
+gh secret set ANDROID_KEY_PASSWORD        # optional: PKCS12 keys share the store password
+```
+
+Without these secrets a release is still published, signed with a temporary key; the workflow and the release notes both warn about it.
+
+To sign local release builds with the same key, create `android/key.properties` (ignored by git):
+
+```properties
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+### Who can download
+
+Releases and artifacts of a private repository are visible only to people with access to it. For anyone to download the app, the repository has to be public, which also meets Stockfish's GPLv3 condition that the source be offered with the binaries. On a private repository, Actions minutes count against the account's monthly allowance.
+
 ## How Stockfish is bundled
 
 `packages/stockfish_bridge` vendors the Stockfish 19 source (`src/stockfish`, with one small patch listed in `PATCHES.md`) and compiles it into the app:

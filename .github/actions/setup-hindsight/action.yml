@@ -1,0 +1,62 @@
+name: Set up the Hindsight build
+description: >
+  Installs Flutter and fetches Dart packages. For Android builds it also
+  installs Java, caches Gradle and fetches the Stockfish network that the
+  app bundles.
+
+inputs:
+  flutter-version:
+    description: Flutter SDK version. Keep it in step with the version the app is developed on.
+    default: 3.50.3
+  android:
+    description: Also prepare the Android toolchain and the engine network ('true' or 'false').
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      if: inputs.android == 'true'
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+        cache: gradle
+        cache-dependency-path: |
+          hindsight/android/*.gradle.kts
+          hindsight/android/app/*.gradle.kts
+          hindsight/android/gradle/wrapper/gradle-wrapper.properties
+
+    - name: Fit Gradle's heap to the runner
+      if: inputs.android == 'true'
+      shell: bash
+      # The project asks for an 8 GB heap, more than a hosted runner can spare.
+      # Properties in the Gradle user home take precedence over the project's.
+      run: |
+        mkdir -p ~/.gradle
+        echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' >> ~/.gradle/gradle.properties
+
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+
+    - name: Restore the Stockfish network
+      if: inputs.android == 'true'
+      uses: actions/cache@v5
+      with:
+        path: hindsight/assets/nnue/*.nnue
+        # fetch_nnue.sh pins the network's name and SHA-256.
+        key: nnue-${{ hashFiles('hindsight/tool/fetch_nnue.sh') }}
+
+    - name: Fetch the Stockfish network
+      if: inputs.android == 'true'
+      shell: bash
+      run: hindsight/tool/fetch_nnue.sh
+
+    - name: Get Dart packages
+      shell: bash
+      working-directory: hindsight
+      run: flutter pub get --enforce-lockfile

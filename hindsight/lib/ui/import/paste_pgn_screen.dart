@@ -109,13 +109,7 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
                       const Icon(Icons.error_outline_rounded, color: Color(0xFFFF8080)),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          [
-                            e.message,
-                            if (e.moveText != null) 'Move: ${e.moveText}',
-                            if (e.line != null) 'Line ${e.line}',
-                          ].join('\n'),
-                        ),
+                        child: _ErrorText(error: e, source: _controller.text),
                       ),
                     ]),
                   ),
@@ -127,6 +121,39 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Illegal move 5.Bxe8", then the PGN line it is on, so it can be found
+/// in a long paste.
+class _ErrorText extends StatelessWidget {
+  const _ErrorText({required this.error, required this.source});
+
+  final PgnImportException error;
+  final String source;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = error.line;
+    final lines = source.split('\n');
+    final text = line != null && line >= 1 && line <= lines.length ? lines[line - 1].trim() : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(error.message, style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (line != null) ...[
+          const SizedBox(height: 4),
+          Text('Line $line', style: const TextStyle(color: Palette.textMuted, fontSize: 12)),
+          if (text != null && text.isNotEmpty)
+            Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            ),
+        ],
+      ],
     );
   }
 }

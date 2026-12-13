@@ -7,23 +7,29 @@ import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
 import '../../audio/sounds.dart';
+import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
-import '../../theme/palette.dart';
+import '../format.dart';
+import '../settings/settings_screen.dart';
 import '../widgets/board/chess_board.dart';
-import '../widgets/class_badge.dart';
+import '../widgets/board/pieces.dart';
 import '../widgets/eval_widgets.dart';
 import 'explore_engine.dart';
 
 enum _Mode { game, explore, best, retry }
 
-/// Move-by-move review with the board, eval bar, coach panel, Best /
-/// Retry / Next, the move list, a scrubbable graph strip and Explore.
+/// Move-by-move review: the board first, a two-line coach strip above it,
+/// player strips with clocks and material, the move strip and Best /
+/// Retry / Next. Dragging a piece explores with the engine.
 class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key, this.initialPly = 0});
+  const ReviewScreen({super.key, this.initialPly = 0, this.keyMovesOnly = false});
   final int initialPly;
+
+  /// Next jumps between key moves only.
+  final bool keyMovesOnly;
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -45,7 +51,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final _moveList = ScrollController();
   final _focus = FocusNode();
 
-  static const _itemWidth = 92.0;
+  // Move chips grow with the system text size, so long moves stay legible.
+  double get _itemWidth => MediaQuery.textScalerOf(context).scale(80).clamp(80.0, 150.0);
+  double get _listHeight => MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 68.0);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollMoveList(animate: false));
+  }
 
   @override
   void dispose() {
@@ -64,19 +78,35 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void _go(int ply, {bool sound = true}) {
     final game = _session.game;
     final target = ply.clamp(0, game.plies.length);
+    if (target == _ply && _mode == _Mode.game) return;
     _leaveLine();
     if (sound && _settings.sound && target == _ply + 1 && target > 0) {
       game.plies[target - 1].san.contains('x') ? Sounds.instance.capture() : Sounds.instance.move();
+    }
+    final review = _session.review;
+    if (target > 0 && review != null) {
+      final cls = review.moves[target - 1].moveClass;
+      if (cls == MoveClass.brilliant) {
+        Haptics.brilliant();
+      } else if (cls == MoveClass.blunder || cls == MoveClass.mistake || cls == MoveClass.miss) {
+        Haptics.error();
+      } else {
+        Haptics.step();
+      }
     }
     setState(() => _ply = target);
     _scrollMoveList();
   }
 
-  void _scrollMoveList() {
+  void _scrollMoveList({bool animate = true}) {
     if (!_moveList.hasClients) return;
     final offset = ((_ply - 1) * _itemWidth - _moveList.position.viewportDimension / 2 + _itemWidth / 2)
         .clamp(0.0, _moveList.position.maxScrollExtent);
-    _moveList.animateTo(offset, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    if (animate && !HMotion.reduced(context)) {
+      _moveList.animateTo(offset, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    } else {
+      _moveList.jumpTo(offset);
+    }
   }
 
   void _leaveLine() {
@@ -121,10 +151,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
     if (_mode != _Mode.explore) {
       _bestTimer?.cancel();
-      _base = _mode == _Mode.best ? _base : _ply;
-      if (_mode == _Mode.best) {
-        // Continue exploring from what is on the board.
-      } else {
+      // From Best, keep exploring from what is on the board.
+      if (_mode != _Mode.best) {
+        _base = _ply;
         _line = [];
       }
       _mode = _Mode.explore;
@@ -154,6 +183,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   // ---- Best ---------------------------------------------------------------
+
+  bool _canBest(ReviewSession s) => _ply > 0 && (s.analysis.at(_ply - 1)?.lines.isNotEmpty ?? false);
 
   void _showBest() {
     final s = _session;
@@ -239,12 +270,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final loss = (ep(m.evalBefore) - ep(userEval)).clamp(0.0, 1.0);
     final correct = loss <= config.classification.excellent;
     if (_settings.sound) correct ? Sounds.instance.correct() : Sounds.instance.wrong();
+    correct ? Haptics.brilliant() : Haptics.error();
     setState(() {
       _retryCorrect = correct;
       _live = LiveAnalysis(eval: userEval);
       _retryMessage = correct
           ? '${sanOfUci(before, uci)} keeps ${formatEvalShort(userEval!)}.'
-          : 'Not quite: ${sanOfUci(before, uci)} gives ${formatEvalShort(userEval!)}. Try again.';
+          : '${sanOfUci(before, uci)} gives ${formatEvalShort(userEval!)}. Try again.';
     });
     if (!correct) {
       await Future<void>.delayed(const Duration(milliseconds: 900));
@@ -257,7 +289,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
   }
 
-  // ---- build --------------------------------------------------------------
+  // ---- build helpers ------------------------------------------------------
 
   Duration? _clockAt(Side side) {
     Duration? last;
@@ -267,6 +299,59 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
     return last;
   }
+
+  /// Arrow target for display: castling points at the king's square.
+  Square _displayTo(Position p, NormalMove m) {
+    final piece = p.board.pieceAt(m.from);
+    final target = p.board.pieceAt(m.to);
+    if (piece?.role == Role.king && target != null && target.color == piece!.color) {
+      return Square.fromCoords(File(m.to.file.value > m.from.file.value ? 6 : 2), m.from.rank);
+    }
+    return m.to;
+  }
+
+  List<int> _keys(GameReview review) => review.keyMoments.where((k) => k >= 1).toList();
+
+  void _next(GameReview review, ImportedGame game) {
+    if (widget.keyMovesOnly) {
+      final next = _keys(review).where((k) => k > _ply).firstOrNull;
+      if (next == null) {
+        Navigator.maybePop(context);
+      } else {
+        _go(next, sound: next == _ply + 1);
+      }
+      return;
+    }
+    if (_ply >= game.plies.length) {
+      Navigator.maybePop(context);
+    } else {
+      _go(_ply + 1);
+    }
+  }
+
+  void _openCoachSheet(GameReview review, ImportedGame game, AppSettings settings, ReviewConfig config) {
+    final m = _ply > 0 ? review.moves[_ply - 1] : null;
+    if (_mode == _Mode.game && m == null) return;
+    showHSheet<void>(context, builder: (sheet) => _CoachSheet(
+      mode: _mode,
+      move: m,
+      live: _live,
+      livePosition: _mode == _Mode.game ? game.positions[_ply] : _linePosition(),
+      evalText: (e) => evalLabel(e, settings.evalFormat, config),
+      canBest: _canBest(_session),
+      canRetry: m != null && m.moveClass.canRetry,
+      onBest: () {
+        Navigator.pop(sheet);
+        _showBest();
+      },
+      onRetry: () {
+        Navigator.pop(sheet);
+        _startRetry();
+      },
+    ));
+  }
+
+  // ---- build --------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +366,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final inLine = _mode != _Mode.game;
     final position = inLine ? _linePosition() : game.positions[_ply];
     final move = _ply > 0 ? review.moves[_ply - 1] : null;
-    final lastMove = inLine ? (_line.isEmpty ? (_base > 0 ? game.plies[_base - 1].move : null) : _line.last) : (_ply > 0 ? game.plies[_ply - 1].move : null);
+    final lastMove = inLine
+        ? (_line.isEmpty ? (_base > 0 ? game.plies[_base - 1].move : null) : _line.last)
+        : (_ply > 0 ? game.plies[_ply - 1].move : null);
+    String evalText(Eval e) => evalLabel(e, settings.evalFormat, config);
 
     final showArrow = !inLine &&
         settings.autoBestArrow &&
@@ -296,105 +384,101 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
     if (_mode == _Mode.explore && _live != null && _live!.lines.isNotEmpty) {
       final bm = parseUciMove(position, _live!.lines.first.uci);
-      if (bm != null) arrows.add(BoardArrow(bm.from, _displayTo(position, bm), color: const Color(0x994A90D9)));
+      if (bm != null) arrows.add(BoardArrow(bm.from, _displayTo(position, bm), color: HColors.exploreArrow));
     }
 
     final evalNow = inLine
         ? (_live?.eval ?? (_line.isEmpty ? review.evals[_base] : null) ?? review.evals[_ply])
         : review.evals[_ply];
 
-    final board = ChessBoard(
-      position: position,
-      orientation: orientation,
-      theme: settings.boardTheme,
-      pieceSet: settings.pieceSet,
-      coordinates: settings.coordinates,
-      lastMove: lastMove,
-      arrows: arrows,
-      badge: !inLine && settings.badgesOnBoard && move != null
-          ? BoardBadge(_landingSquare(game.positions[_ply - 1], game.plies[_ply - 1].move), move.moveClass, key: _ply)
-          : null,
-      onMove: (_mode == _Mode.retry && _line.isNotEmpty) || _mode == _Mode.best ? null : _onBoardMove,
-      semanticLabel: _ply == 0
-          ? 'Starting position'
-          : 'Position after ${game.plies[_ply - 1].numberedSan}, ${position.turn == Side.white ? 'White' : 'Black'} to move',
+    final board = ClipRRect(
+      borderRadius: BorderRadius.circular(HRadius.board),
+      child: ChessBoard(
+        position: position,
+        orientation: orientation,
+        theme: settings.boardTheme,
+        pieceSet: settings.pieceSet,
+        coordinates: settings.coordinates,
+        lastMove: lastMove,
+        arrows: arrows,
+        animate: !HMotion.reduced(context),
+        badge: !inLine && settings.badgesOnBoard && move != null
+            ? BoardBadge(_displayTo(game.positions[_ply - 1], game.plies[_ply - 1].move), move.moveClass, key: _ply)
+            : null,
+        onMove: (_mode == _Mode.retry && _line.isNotEmpty) || _mode == _Mode.best ? null : _onBoardMove,
+        onLongPress: () => setState(() => _orientation = orientation.opposite),
+        semanticLabel: _ply == 0
+            ? 'Starting position'
+            : 'Position after ${game.plies[_ply - 1].numberedSan}, ${sideName(position.turn)} to move',
+      ),
     );
     final boardWithBar = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EvalBar(eval: evalNow, config: config, orientation: orientation, format: settings.evalFormat),
+      EvalBar(eval: evalNow, config: config, orientation: orientation),
       const SizedBox(width: 6),
       Expanded(child: board),
     ]);
 
-    final top = _PlayerBar(
-      player: orientation == Side.white ? game.black : game.white,
-      side: orientation.opposite,
-      clock: _clockAt(orientation.opposite),
-      toMove: position.turn == orientation.opposite,
-    );
-    final bottom = _PlayerBar(
-      player: orientation == Side.white ? game.white : game.black,
-      side: orientation,
-      clock: _clockAt(orientation),
-      toMove: position.turn == orientation,
+    PlayerStrip strip(Side side) => PlayerStrip(
+      player: game.player(side),
+      side: side,
+      clock: _clockAt(side),
+      toMove: position.turn == side,
+      board: position.board,
+      pieceSet: settings.pieceSet,
     );
 
-    final panel = _CoachPanel(
+    Widget coachFor({int lines = 2}) => _CoachStrip(
+      key: ValueKey(('coach', _mode, _ply)),
+      detailLines: lines,
       mode: _mode,
       move: move,
-      ply: _ply,
-      review: review,
-      game: game,
-      settings: settings,
-      config: config,
+      openingTitle: review.opening.opening == null ? null : review.opening.title,
       live: _live,
-      livePosition: position,
       line: _line,
       linePosition: inLine ? game.positions[_base] : null,
+      livePosition: position,
       retryMessage: _retryMessage,
       retryCorrect: _retryCorrect,
+      evalText: evalText,
+      onTap: () => _openCoachSheet(review, game, settings, config),
     );
 
-    final buttons = _ActionButtons(
+    final keys = _keys(review);
+    final prevKey = keys.where((k) => k < _ply).lastOrNull;
+    final nextKey = keys.where((k) => k > _ply).firstOrNull;
+    final atEnd = widget.keyMovesOnly ? nextKey == null : _ply >= game.plies.length;
+
+    final actions = _ActionRow(
       mode: _mode,
-      canBest: move != null && (s.analysis.at(_ply - 1)?.lines.isNotEmpty ?? false),
+      canBack: inLine || _ply > 0,
+      canBest: _canBest(s),
       canRetry: move != null && move.moveClass.canRetry,
-      canNext: _ply < game.plies.length,
+      nextLabel: atEnd ? 'Done' : 'Next',
+      onBack: inLine ? _lineBack : () => _go(widget.keyMovesOnly ? (prevKey ?? 0) : _ply - 1, sound: false),
       onBest: _showBest,
       onRetry: _startRetry,
-      onNext: () => _go(_ply + 1),
+      onNext: () => _next(review, game),
       onBackToGame: _backToGame,
     );
 
-    final moveList = _MoveList(
+    final moveList = _MoveStrip(
       review: review,
       game: game,
+      keyPlies: keys.toSet(),
       selected: inLine ? -1 : _ply,
       controller: _moveList,
       itemWidth: _itemWidth,
       onTap: (p) => _go(p, sound: false),
     );
 
-    final strip = EvalGraph(
-      evals: review.evals,
-      classes: [for (final m in review.moves) m.moveClass],
-      selectedPly: _ply,
-      height: 34,
-      showDots: true,
-      onSelect: (p) => _go(p, sound: false),
-    );
-
-    final keys = review.keyMoments;
-    final prevKey = keys.where((k) => k < _ply).lastOrNull;
-    final nextKey = keys.where((k) => k > _ply).firstOrNull;
-    final controls = _Controls(
-      onFirst: () => _go(0, sound: false),
-      onBack: inLine ? _lineBack : () => _go(_ply - 1, sound: false),
-      onForward: () => _go(_ply + 1),
-      onLast: () => _go(game.plies.length, sound: false),
-      onPrevKey: prevKey == null ? null : () => _go(prevKey, sound: false),
-      onNextKey: nextKey == null ? null : () => _go(nextKey, sound: false),
-      onFlip: () => setState(() => _orientation = orientation.opposite),
-    );
+    final keyIndex = keys.indexOf(_ply);
+    final title = _mode == _Mode.explore
+        ? 'Exploring'
+        : widget.keyMovesOnly && keyIndex >= 0
+        ? 'Key move ${keyIndex + 1} of ${keys.length}'
+        : _ply == 0
+        ? 'Start'
+        : 'Move ${game.plies[_ply - 1].moveNumber}';
 
     return Focus(
       focusNode: _focus,
@@ -413,64 +497,114 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_ply == 0 ? 'Review' : 'Move ${game.plies[_ply - 1].moveNumber}'),
-          bottom: s.analysing
-              ? PreferredSize(
-                  preferredSize: const Size.fromHeight(3),
-                  child: LinearProgressIndicator(value: s.progress?.fraction, minHeight: 3, backgroundColor: Palette.surface),
-                )
-              : null,
+          leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+          title: Text(title, style: HType.headline),
+          actions: [
+            _KeyStepper(
+              onPrev: prevKey == null ? null : () => _go(prevKey, sound: false),
+              onNext: nextKey == null ? null : () => _go(nextKey, sound: false),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: const Icon(HIcons.more, color: HColors.text),
+              onSelected: (v) {
+                if (v == 'flip') setState(() => _orientation = orientation.opposite);
+                if (v == 'first') _go(0, sound: false);
+                if (v == 'last') _go(game.plies.length, sound: false);
+                if (v == 'settings') Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'flip', child: Text('Flip board')),
+                PopupMenuItem(value: 'first', child: Text('Go to start')),
+                PopupMenuItem(value: 'last', child: Text('Go to end')),
+                PopupMenuItem(value: 'settings', child: Text('Settings')),
+              ],
+            ),
+            const SizedBox(width: 4),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(2),
+            child: s.analysing
+                ? Semantics(label: s.progress?.label ?? 'Refining analysis', child: LinearProgressIndicator(value: s.progress?.fraction, minHeight: 2))
+                : const SizedBox(height: 2),
+          ),
         ),
         body: SafeArea(
+          top: false,
           child: LayoutBuilder(builder: (context, c) {
-            final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 700;
+            final margin = HSpace.margin(context);
+            final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 640;
             if (landscape) {
-              final boardSize = (c.maxHeight - 96).clamp(240.0, c.maxWidth * 0.58);
+              final boardSize = (c.maxHeight - 2 * PlayerStrip.heightFor(context) - HSpace.x2 - HSpace.x3).clamp(200.0, c.maxWidth * 0.56);
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.fromLTRB(margin, HSpace.x2, HSpace.x4, HSpace.x3),
                   child: SizedBox(
-                    width: boardSize + 28,
-                    child: Column(children: [top, SizedBox(height: boardSize, child: boardWithBar), bottom]),
+                    width: boardSize + 14,
+                    child: Column(children: [
+                      strip(orientation.opposite),
+                      SizedBox(height: boardSize, child: boardWithBar),
+                      strip(orientation),
+                    ]),
                   ),
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                    padding: EdgeInsets.fromLTRB(0, HSpace.x2, margin, HSpace.x3),
                     child: Column(children: [
-                      Expanded(child: SingleChildScrollView(child: panel)),
-                      buttons,
-                      const SizedBox(height: 8),
-                      SizedBox(height: 46, child: moveList),
-                      const SizedBox(height: 6),
-                      strip,
-                      controls,
+                      Expanded(child: SingleChildScrollView(child: _coachSwitcher(coachFor(lines: 8)))),
+                      const SizedBox(height: HSpace.x2),
+                      SizedBox(height: _listHeight, child: moveList),
+                      const SizedBox(height: HSpace.x3),
+                      EvalGraph(
+                        evals: review.evals,
+                        classes: [for (final m in review.moves) m.moveClass],
+                        selectedPly: _ply,
+                        height: 44,
+                        radius: 8,
+                        onSelect: (p) => _go(p, sound: false),
+                      ),
+                      const SizedBox(height: HSpace.x3),
+                      actions,
                     ]),
                   ),
                 ),
               ]);
             }
             return Column(children: [
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: top),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: c.maxWidth - 12 > c.maxHeight * 0.56 ? c.maxHeight * 0.56 : c.maxWidth),
-                  child: AspectRatio(aspectRatio: 1.04, child: boardWithBar),
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x2),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v < -200) _next(review, game);
+                    if (v > 200) inLine ? _lineBack() : _go(_ply - 1, sound: false);
+                  },
+                  child: _coachSwitcher(coachFor()),
                 ),
               ),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: bottom),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: panel,
-                ),
+                child: LayoutBuilder(builder: (context, bc) {
+                  final stripHeight = PlayerStrip.heightFor(context);
+                  // The board takes what is left after the strips and the move list.
+                  final side = (bc.maxWidth - 2 * HSpace.x3 - 14)
+                      .clamp(120.0, (bc.maxHeight - 2 * stripHeight - HSpace.x2 - _listHeight).clamp(120.0, double.infinity));
+                  return Column(children: [
+                    SizedBox(
+                      width: side + 14,
+                      child: Column(children: [
+                        Padding(padding: const EdgeInsets.only(left: 14), child: strip(orientation.opposite)),
+                        SizedBox(height: side, child: boardWithBar),
+                        Padding(padding: const EdgeInsets.only(left: 14), child: strip(orientation)),
+                      ]),
+                    ),
+                    const SizedBox(height: HSpace.x2),
+                    SizedBox(height: _listHeight, child: moveList),
+                  ]);
+                }),
               ),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: buttons),
-              const SizedBox(height: 6),
-              SizedBox(height: 44, child: moveList),
-              strip,
-              controls,
+              Padding(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x3), child: actions),
             ]);
           }),
         ),
@@ -478,240 +612,370 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     );
   }
 
-  /// Arrow target for display: castling points at the king's square.
-  Square _displayTo(Position p, NormalMove m) {
-    final piece = p.board.pieceAt(m.from);
-    final target = p.board.pieceAt(m.to);
-    if (piece?.role == Role.king && target != null && target.color == piece!.color) {
-      return Square.fromCoords(File(m.to.file.value > m.from.file.value ? 6 : 2), m.from.rank);
-    }
-    return m.to;
-  }
-
-  Square _landingSquare(Position before, NormalMove m) => _displayTo(before, m);
-}
-
-class _PlayerBar extends StatelessWidget {
-  const _PlayerBar({required this.player, required this.side, required this.clock, required this.toMove});
-  final PlayerInfo player;
-  final Side side;
-  final Duration? clock;
-  final bool toMove;
-
-  String _fmt(Duration d) {
-    final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
-    final tenth = d.inHours == 0 && d.inMinutes == 0 && d.inSeconds < 20 ? '.${(d.inMilliseconds % 1000) ~/ 100}' : '';
-    return h > 0
-        ? '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}'
-        : '$m:${s.toString().padLeft(2, '0')}$tenth';
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(children: [
-      Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: side == Side.white ? Colors.white : const Color(0xFF151515),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Palette.outline),
-        ),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Text.rich(
-          TextSpan(children: [
-            TextSpan(text: [?player.title, player.name].join(' '), style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (player.rating != null) TextSpan(text: '  (${player.rating})', style: const TextStyle(color: Palette.textMuted)),
-          ]),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-      if (clock != null)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: toMove ? (side == Side.white ? Colors.white : const Color(0xFF151515)) : Palette.surfaceHigh,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            _fmt(clock!),
-            style: TextStyle(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              fontWeight: FontWeight.w700,
-              color: toMove && side == Side.white ? Colors.black : Palette.text,
-            ),
-          ),
-        ),
-    ]),
+  Widget _coachSwitcher(Widget coach) => AnimatedSwitcher(
+    duration: HMotion.of(context, HMotion.coach),
+    switchInCurve: Curves.easeOutCubic,
+    transitionBuilder: (child, a) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: child),
+    ),
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+    child: coach,
   );
 }
 
-class _CoachPanel extends StatelessWidget {
-  const _CoachPanel({
+// ---------------------------------------------------------------------------
+// Coach
+
+class _CoachStrip extends StatelessWidget {
+  const _CoachStrip({
+    super.key,
     required this.mode,
     required this.move,
-    required this.ply,
-    required this.review,
-    required this.game,
-    required this.settings,
-    required this.config,
+    required this.openingTitle,
     required this.live,
-    required this.livePosition,
     required this.line,
     required this.linePosition,
+    required this.livePosition,
     required this.retryMessage,
     required this.retryCorrect,
+    required this.evalText,
+    required this.onTap,
+    this.detailLines = 2,
   });
 
   final _Mode mode;
   final MoveReview? move;
-  final int ply;
-  final GameReview review;
-  final ImportedGame game;
-  final AppSettings settings;
-  final ReviewConfig config;
+  final String? openingTitle;
+
+  /// Lines of explanation shown before the text is cut (more in landscape).
+  final int detailLines;
   final LiveAnalysis? live;
-  final Position livePosition;
   final List<NormalMove> line;
   final Position? linePosition;
+  final Position livePosition;
   final String? retryMessage;
   final bool? retryCorrect;
-
-  String _eval(Eval e) => evalLabel(e, settings.evalFormat, config);
-
-  String _lineSan(Position start, List<String> ucis, {int max = 8}) {
-    final buf = <String>[];
-    var p = start;
-    var number = p.fullmoves;
-    for (final uci in ucis.take(max)) {
-      final m = parseUciMove(p, uci);
-      if (m == null) break;
-      final (next, san) = p.makeSan(m);
-      if (p.turn == Side.white) {
-        buf.add('$number.$san');
-      } else {
-        buf.add(buf.isEmpty ? '$number...$san' : san);
-        number++;
-      }
-      p = next;
-    }
-    return buf.join(' ');
-  }
+  final String Function(Eval) evalText;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final m = move;
-    Widget body;
+    Widget leading;
+    String headline;
+    String? detail;
+    String? trailing;
     switch (mode) {
       case _Mode.explore:
         final l = live;
-        body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.explore_rounded, color: Palette.accent, size: 20),
-            const SizedBox(width: 8),
-            const Text('Exploring', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            const Spacer(),
-            if (l?.eval != null)
-              Text('${_eval(l!.eval!)}  ·  depth ${l.depth}', style: const TextStyle(color: Palette.textMuted)),
-          ]),
-          const SizedBox(height: 6),
-          Text(_lineSan(linePosition!, [for (final mv in line) mv.uci]), style: const TextStyle(color: Palette.textMuted)),
-          const SizedBox(height: 6),
-          if (l?.error != null) Text(l!.error!, style: const TextStyle(color: Color(0xFFFF8A80))),
-          if (l == null) const Text('Thinking…', style: TextStyle(color: Palette.textMuted)),
-          if (l != null)
-            for (final engineLine in l.lines)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(
-                    width: 56,
-                    child: Text(_eval(engineLine.eval), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                  Expanded(child: Text(_lineSan(livePosition, engineLine.pv), maxLines: 2, overflow: TextOverflow.ellipsis)),
-                ]),
-              ),
-        ]);
+        leading = const _IconDisc(HIcons.compass);
+        headline = l?.eval == null ? 'Exploring' : 'Exploring · ${evalText(l!.eval!)}';
+        detail = l?.error ??
+            (l == null || l.lines.isEmpty
+                ? 'Thinking…'
+                : 'Engine: ${numberedLine(livePosition, sanLine(livePosition, l.lines.first.pv, max: 5))}');
+        trailing = l == null || l.depth == 0 ? null : 'depth ${l.depth}';
       case _Mode.best:
-        body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            ClassBadge(MoveClass.best, size: 26),
-            SizedBox(width: 10),
-            Text('Best line', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          ]),
-          const SizedBox(height: 8),
-          Text(m == null ? '' : 'Best was ${m.bestLine}'),
-        ]);
+        leading = const ClassBadge(MoveClass.best, size: 32);
+        headline = m?.bestSan == null ? 'Best line' : 'Best was ${m!.bestSan}';
+        detail = m?.bestLine;
       case _Mode.retry:
-        body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(
-              retryCorrect == true ? Icons.check_circle_rounded : Icons.replay_rounded,
-              color: retryCorrect == true ? Palette.of(MoveClass.best) : Palette.accent,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                retryCorrect == true ? 'Correct!' : 'Find a better move for ${m!.side == Side.white ? 'White' : 'Black'}',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-            ),
-          ]),
-          if (retryMessage != null) ...[
-            const SizedBox(height: 8),
-            Semantics(liveRegion: true, child: Text(retryMessage!)),
-          ],
-        ]);
+        leading = retryCorrect == true ? const ClassBadge(MoveClass.best, size: 32) : const _IconDisc(HIcons.retry);
+        headline = retryCorrect == true ? 'Correct' : 'Find a better move for ${sideName(m!.side)}';
+        detail = retryMessage ?? 'Play a move on the board.';
       case _Mode.game:
         if (m == null) {
-          final name = review.opening.opening?.name;
-          body = Text(
-            'Starting position${name == null ? '' : ' · ${review.opening.title}'}. Press Next to step through the game.',
-            style: const TextStyle(height: 1.35),
-          );
+          leading = const HindsightMark(size: 32);
+          headline = 'Starting position';
+          detail = openingTitle ?? 'Tap Next to step through the game.';
         } else {
-          final rest = m.comment.startsWith(m.headline) ? m.comment.substring(m.headline.length).replaceFirst(RegExp(r'^[.!]\s*'), '') : m.comment;
-          final playedBest = m.bestUci == null || m.bestUci == m.uci;
-          body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              ClassBadge(m.moveClass, size: 28),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  m.headline,
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, color: Palette.of(m.moveClass)),
-                ),
-              ),
-              Text('${_eval(m.evalBefore)} → ${_eval(m.evalAfter)}',
-                  style: const TextStyle(color: Palette.textMuted, fontFeatures: [FontFeature.tabularFigures()])),
-            ]),
-            if (rest.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(rest, style: const TextStyle(height: 1.35)),
-            ],
-            if (!playedBest && m.bestLine.isNotEmpty && m.moveClass != MoveClass.book) ...[
-              const SizedBox(height: 8),
-              Text('Best was ${m.bestLine}', style: const TextStyle(color: Palette.textMuted)),
-            ],
-          ]);
+          leading = ClassBadge(m.moveClass, size: 32);
+          headline = m.headline;
+          final rest = m.comment.startsWith(m.headline)
+              ? m.comment.substring(m.headline.length).replaceFirst(RegExp(r'^[.!]\s*'), '')
+              : m.comment;
+          detail = rest.isEmpty ? null : rest;
+          trailing = '${evalText(m.evalBefore)} → ${evalText(m.evalAfter)}';
         }
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: CoachBubble(child: AnimatedSize(duration: const Duration(milliseconds: 150), child: body)),
+    final tappable = !(mode == _Mode.game && m == null);
+    return Semantics(
+      liveRegion: true,
+      button: tappable,
+      hint: tappable ? 'Opens the full explanation' : null,
+      child: Material(
+        color: HColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.card), side: const BorderSide(color: HColors.hairline)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: tappable ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x3, HSpace.x3, HSpace.x3),
+            child: Row(children: [
+              leading,
+              const SizedBox(width: HSpace.x3),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(children: [
+                    Expanded(child: Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.headline)),
+                    if (trailing != null) ...[
+                      const SizedBox(width: HSpace.x2),
+                      Text(trailing, style: HType.caption.copyWith(color: HColors.textTertiary)),
+                    ],
+                  ]),
+                  if (detail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(detail, maxLines: detailLines, overflow: TextOverflow.ellipsis, style: HType.callout.copyWith(color: HColors.textSecondary, fontWeight: FontWeight.w400)),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _ActionButtons extends StatelessWidget {
-  const _ActionButtons({
+class _IconDisc extends StatelessWidget {
+  const _IconDisc(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 32,
+    height: 32,
+    decoration: const BoxDecoration(color: HColors.overlay, shape: BoxShape.circle),
+    child: Icon(icon, size: 18, color: HColors.text),
+  );
+}
+
+/// The expanded explanation: why, the best move and its line, live engine
+/// lines while exploring.
+class _CoachSheet extends StatelessWidget {
+  const _CoachSheet({
     required this.mode,
+    required this.move,
+    required this.live,
+    required this.livePosition,
+    required this.evalText,
     required this.canBest,
     required this.canRetry,
-    required this.canNext,
+    required this.onBest,
+    required this.onRetry,
+  });
+
+  final _Mode mode;
+  final MoveReview? move;
+  final LiveAnalysis? live;
+  final Position livePosition;
+  final String Function(Eval) evalText;
+  final bool canBest, canRetry;
+  final VoidCallback onBest, onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = move;
+    if (mode == _Mode.explore) {
+      final l = live;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Engine lines', style: HType.title2),
+        const SizedBox(height: HSpace.x3),
+        if (l == null || l.lines.isEmpty) Text('Thinking…', style: HType.body.copyWith(color: HColors.textSecondary)),
+        if (l != null)
+          for (final e in l.lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: HSpace.x2),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 64, child: Text(evalText(e.eval), style: HType.headline)),
+                Expanded(child: Text(numberedLine(livePosition, sanLine(livePosition, e.pv, max: 10)), style: HType.body)),
+              ]),
+            ),
+      ]);
+    }
+    if (m == null) return const SizedBox.shrink();
+    final playedBest = m.bestUci == null || m.bestUci == m.uci;
+    final rest = m.comment.startsWith(m.headline)
+        ? m.comment.substring(m.headline.length).replaceFirst(RegExp(r'^[.!]\s*'), '')
+        : m.comment;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        ClassBadge(m.moveClass, size: 36),
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(m.headline, style: HType.title2),
+            Text('${numberedMove(m)} · ${evalText(m.evalBefore)} → ${evalText(m.evalAfter)}', style: HType.caption),
+          ]),
+        ),
+      ]),
+      if (rest.isNotEmpty) ...[
+        const SizedBox(height: HSpace.x4),
+        Text(rest, style: HType.body),
+      ],
+      if (!playedBest && m.bestLine.isNotEmpty && m.moveClass != MoveClass.book) ...[
+        const SizedBox(height: HSpace.x5),
+        const HOverline('Best line'),
+        const SizedBox(height: HSpace.x2),
+        Text(m.bestLine, style: HType.body.copyWith(color: HColors.textSecondary)),
+      ],
+      const SizedBox(height: HSpace.x6),
+      Row(children: [
+        if (canBest && !playedBest) Expanded(child: HButton('Show best', icon: HIcons.play, kind: HButtonKind.ghost, onPressed: onBest)),
+        if (canBest && !playedBest && canRetry) const SizedBox(width: HSpace.x3),
+        if (canRetry) Expanded(child: HButton('Retry', icon: HIcons.retry, onPressed: onRetry)),
+      ]),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Players
+
+/// Name, rating, captured material and the clock at this move.
+class PlayerStrip extends StatelessWidget {
+  const PlayerStrip({
+    super.key,
+    required this.player,
+    required this.side,
+    required this.clock,
+    required this.toMove,
+    required this.board,
+    required this.pieceSet,
+  });
+
+  final PlayerInfo player;
+  final Side side;
+  final Duration? clock;
+  final bool toMove;
+  final Board board;
+  final int pieceSet;
+
+  /// Grows with the system text size.
+  static double heightFor(BuildContext context) => MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 60.0);
+
+  static const _start = {Role.pawn: 8, Role.knight: 2, Role.bishop: 2, Role.rook: 2, Role.queen: 1};
+  static const _value = {Role.pawn: 1, Role.knight: 3, Role.bishop: 3, Role.rook: 5, Role.queen: 9};
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = {for (final s in Side.values) s: <Role, int>{}};
+    for (final (_, p) in board.pieces) {
+      counts[p.color]![p.role] = (counts[p.color]![p.role] ?? 0) + 1;
+    }
+    int material(Side s) => [for (final e in _value.entries) e.value * (counts[s]![e.key] ?? 0)].fold(0, (a, b) => a + b);
+    final diff = material(side) - material(side.opposite);
+    // Opponent pieces this side has taken.
+    final taken = [
+      for (final role in const [Role.queen, Role.rook, Role.bishop, Role.knight, Role.pawn])
+        for (var i = 0; i < (_start[role]! - (counts[side.opposite]![role] ?? 0)).clamp(0, 8); i++) role,
+    ];
+    return SizedBox(
+      height: heightFor(context),
+      child: Row(children: [
+        SideSwatch(side, size: 14),
+        const SizedBox(width: HSpace.x2),
+        Flexible(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: playerName(player), style: HType.callout.copyWith(fontWeight: FontWeight.w600)),
+              if (player.rating != null) TextSpan(text: '  ${player.rating}', style: HType.caption.copyWith(color: HColors.textTertiary)),
+            ]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: HSpace.x2),
+        if (taken.isNotEmpty)
+          ExcludeSemantics(
+            child: SizedBox(
+              height: 16,
+              width: 10.0 * taken.length + 6,
+              child: Stack(children: [
+                for (var i = 0; i < taken.length; i++)
+                  Positioned(
+                    left: i * 10.0,
+                    child: PieceView(Piece(color: side.opposite, role: taken[i]), set: pieceSet, size: 16),
+                  ),
+              ]),
+            ),
+          ),
+        if (diff > 0) Text(' +$diff', style: HType.caption.copyWith(color: HColors.textSecondary)),
+        const Spacer(),
+        if (clock != null)
+          Semantics(
+            label: '${sideName(side)} clock ${formatClock(clock!)}',
+            excludeSemantics: true,
+            child: AnimatedContainer(
+              duration: HMotion.of(context, const Duration(milliseconds: 160)),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: toMove ? HColors.text : HColors.surface,
+                borderRadius: BorderRadius.circular(HRadius.chip),
+                border: Border.all(color: toMove ? HColors.text : HColors.hairline),
+              ),
+              child: Text(
+                formatClock(clock!),
+                style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: toMove ? HColors.onPrimary : HColors.textSecondary),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+
+class _KeyStepper extends StatelessWidget {
+  const _KeyStepper({required this.onPrev, required this.onNext});
+  final VoidCallback? onPrev, onNext;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 36,
+    decoration: BoxDecoration(
+      color: HColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: HColors.hairline),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      _stepButton(HIcons.back, 'Previous key move', onPrev),
+      const Icon(HIcons.starFill, size: 14, color: HColors.textSecondary),
+      _stepButton(HIcons.forward, 'Next key move', onNext),
+    ]),
+  );
+
+  Widget _stepButton(IconData icon, String tooltip, VoidCallback? onTap) => Tooltip(
+    message: tooltip,
+    child: Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: tooltip,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 20,
+        child: SizedBox(
+          width: 40,
+          height: 36,
+          child: Icon(icon, size: 16, color: onTap == null ? HColors.textTertiary.withValues(alpha: 0.5) : HColors.text),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.mode,
+    required this.canBack,
+    required this.canBest,
+    required this.canRetry,
+    required this.nextLabel,
+    required this.onBack,
     required this.onBest,
     required this.onRetry,
     required this.onNext,
@@ -719,53 +983,53 @@ class _ActionButtons extends StatelessWidget {
   });
 
   final _Mode mode;
-  final bool canBest, canRetry, canNext;
-  final VoidCallback onBest, onRetry, onNext, onBackToGame;
+  final bool canBack, canBest, canRetry;
+  final String nextLabel;
+  final VoidCallback onBack, onBest, onRetry, onNext, onBackToGame;
 
   @override
   Widget build(BuildContext context) {
+    final back = SizedBox(
+      width: 52,
+      child: HButton('', icon: HIcons.back, kind: HButtonKind.ghost, semanticLabel: 'Previous move', onPressed: canBack ? onBack : null),
+    );
     if (mode != _Mode.game) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: ActionChip(
-          avatar: const Icon(Icons.undo_rounded, size: 18),
-          label: const Text('Back to game'),
-          onPressed: onBackToGame,
-        ),
-      );
+      return LayoutBuilder(builder: (context, c) {
+        final icons = c.maxWidth >= MediaQuery.textScalerOf(context).scale(440);
+        return Row(children: [
+          back,
+          const SizedBox(width: HSpace.x2),
+          if (mode == _Mode.retry && canBest) ...[
+            Expanded(child: HButton('Show answer', icon: icons ? HIcons.eye : null, kind: HButtonKind.ghost, onPressed: onBest)),
+            const SizedBox(width: HSpace.x2),
+          ],
+          Expanded(child: HButton('Back to game', icon: icons ? HIcons.undo : null, onPressed: onBackToGame)),
+        ]);
+      });
     }
-    return Row(children: [
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: canBest ? onBest : null,
-          icon: const Icon(Icons.star_rounded),
-          label: const Text('Best'),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: canRetry ? onRetry : null,
-          icon: const Icon(Icons.replay_rounded),
-          label: const Text('Retry'),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-          onPressed: canNext ? onNext : null,
-          child: const Text('Next'),
-        ),
-      ),
-    ]);
+    return LayoutBuilder(builder: (context, c) {
+      // Icons only when the ghost buttons have room for them.
+      final icons = c.maxWidth >= MediaQuery.textScalerOf(context).scale(420);
+      // With large text the three buttons share the row equally.
+      final large = MediaQuery.textScalerOf(context).scale(10) > 12;
+      return Row(children: [
+        back,
+        const SizedBox(width: HSpace.x2),
+        Expanded(flex: 4, child: HButton('Best', icon: icons ? HIcons.star : null, kind: HButtonKind.ghost, onPressed: canBest ? onBest : null)),
+        const SizedBox(width: HSpace.x2),
+        Expanded(flex: 4, child: HButton('Retry', icon: icons ? HIcons.retry : null, kind: HButtonKind.ghost, onPressed: canRetry ? onRetry : null)),
+        const SizedBox(width: HSpace.x2),
+        Expanded(flex: large ? 4 : 5, child: HButton(nextLabel, expand: true, onPressed: onNext)),
+      ]);
+    });
   }
 }
 
-class _MoveList extends StatelessWidget {
-  const _MoveList({
+class _MoveStrip extends StatelessWidget {
+  const _MoveStrip({
     required this.review,
     required this.game,
+    required this.keyPlies,
     required this.selected,
     required this.controller,
     required this.itemWidth,
@@ -774,16 +1038,26 @@ class _MoveList extends StatelessWidget {
 
   final GameReview review;
   final ImportedGame game;
+  final Set<int> keyPlies;
   final int selected;
   final ScrollController controller;
   final double itemWidth;
   final void Function(int ply) onTap;
 
+  static const _marked = {
+    MoveClass.brilliant,
+    MoveClass.great,
+    MoveClass.inaccuracy,
+    MoveClass.mistake,
+    MoveClass.miss,
+    MoveClass.blunder,
+  };
+
   @override
   Widget build(BuildContext context) => ListView.builder(
     controller: controller,
     scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 8),
+    padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context) - 4),
     itemCount: game.plies.length,
     itemExtent: itemWidth,
     itemBuilder: (context, i) {
@@ -791,65 +1065,44 @@ class _MoveList extends StatelessWidget {
       final m = review.moves[i];
       final gp = game.plies[i];
       final active = ply == selected;
+      final key = keyPlies.contains(ply);
       return Semantics(
         button: true,
         selected: active,
-        label: spokenMove(gp, m.moveClass),
+        label: '${spokenMove(gp, m.moveClass)}${key ? ', key move' : ''}',
         excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => onTap(ply),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            decoration: BoxDecoration(
-              color: active ? Palette.surfaceHigh : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              border: active ? Border.all(color: Palette.accent) : null,
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              ClassBadge(m.moveClass, size: 16),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  gp.side == Side.white ? '${gp.moveNumber}.${gp.san}' : gp.san,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: TextStyle(fontWeight: active ? FontWeight.w800 : FontWeight.w500),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Material(
+            color: active ? HColors.overlay : Colors.transparent,
+            borderRadius: BorderRadius.circular(HRadius.chip),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(HRadius.chip),
+              onTap: () => onTap(ply),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (_marked.contains(m.moveClass)) ...[ClassDot(m.moveClass, size: 7), const SizedBox(width: 5)],
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      if (gp.side == Side.white) TextSpan(text: '${gp.moveNumber}.', style: HType.caption.copyWith(color: HColors.textTertiary)),
+                      TextSpan(
+                        text: gp.san,
+                        style: HType.callout.copyWith(
+                          color: active ? HColors.text : HColors.textSecondary,
+                          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                    ]),
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                  ),
                 ),
-              ),
-            ]),
+                if (key) ...[const SizedBox(width: 3), const Icon(HIcons.starFill, size: 9, color: HColors.textTertiary)],
+              ]),
+            ),
           ),
         ),
       );
     },
-  );
-}
-
-class _Controls extends StatelessWidget {
-  const _Controls({
-    required this.onFirst,
-    required this.onBack,
-    required this.onForward,
-    required this.onLast,
-    required this.onPrevKey,
-    required this.onNextKey,
-    required this.onFlip,
-  });
-
-  final VoidCallback onFirst, onBack, onForward, onLast, onFlip;
-  final VoidCallback? onPrevKey, onNextKey;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-    children: [
-      IconButton(tooltip: 'First move', onPressed: onFirst, icon: const Icon(Icons.first_page_rounded)),
-      IconButton(tooltip: 'Previous key moment', onPressed: onPrevKey, icon: const Icon(Icons.keyboard_double_arrow_left_rounded)),
-      IconButton(tooltip: 'Back', onPressed: onBack, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
-      IconButton(tooltip: 'Forward', onPressed: onForward, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
-      IconButton(tooltip: 'Next key moment', onPressed: onNextKey, icon: const Icon(Icons.keyboard_double_arrow_right_rounded)),
-      IconButton(tooltip: 'Last move', onPressed: onLast, icon: const Icon(Icons.last_page_rounded)),
-      IconButton(tooltip: 'Flip board', onPressed: onFlip, icon: const Icon(Icons.screen_rotation_alt_rounded)),
-    ],
   );
 }

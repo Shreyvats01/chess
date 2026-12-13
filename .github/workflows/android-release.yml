@@ -1,0 +1,236 @@
+# Publishes a GitHub release with signed APKs, an app bundle and checksums
+# whenever a version tag is pushed:
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Tags with a suffix (v1.1.0-beta.1) become pre-releases. See "Releases" in
+# hindsight/README.md for the signing secrets this needs.
+name: Android release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish, for example v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: hindsight
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-hindsight
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test the app
+        run: flutter test
+
+      - name: Test review_core
+        working-directory: hindsight/packages/review_core
+        run: dart test
+
+  build:
+    name: Build signed APKs and bundle
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: hindsight
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      signed: ${{ steps.signing.outputs.signed }}
+      certificate: ${{ steps.verify.outputs.certificate }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Read the version from the tag
+        id: version
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$TAG is not a version tag like v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-hindsight
+        with:
+          android: 'true'
+
+      - name: Set up the upload key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning title=Release signed with a temporary key::The ANDROID_KEYSTORE_BASE64 secret is not set. Phones cannot update this release in place; see Releases in hindsight/README.md."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for name in KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::The ANDROID_$name secret is not set"; exit 1; fi
+          done
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$keystore"
+          # Backslashes are escapes in a .properties file.
+          escape() { printf '%s' "${1//\\/\\\\}"; }
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$(escape "$KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(escape "$KEY_ALIAS")"
+            echo "keyPassword=$(escape "${KEY_PASSWORD:-$KEYSTORE_PASSWORD}")"
+          } > android/key.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Every file gets the same version code, so a phone can move between
+          # the universal and the per-ABI APKs without a downgrade error.
+          args=(--release --build-name "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
+                -P force-version-code-ignoring-abi=true)
+          dist="$GITHUB_WORKSPACE/dist"
+          apks=build/app/outputs/flutter-apk
+          mkdir -p "$dist"
+
+          flutter build apk "${args[@]}" --split-per-abi
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mv "$apks/app-$abi-release.apk" "$dist/hindsight-$VERSION-$abi.apk"
+          done
+
+          flutter build apk "${args[@]}"
+          mv "$apks/app-release.apk" "$dist/hindsight-$VERSION.apk"
+
+          flutter build appbundle "${args[@]}"
+          mv build/app/outputs/bundle/release/app-release.aab "$dist/hindsight-$VERSION.aab"
+
+      - name: Verify signatures and write checksums
+        id: verify
+        working-directory: dist
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -1)
+          for apk in *.apk; do "$apksigner" verify "$apk"; done
+          certificate=$("$apksigner" verify --print-certs "hindsight-$VERSION.apk" |
+            sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p')
+          echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Remove the upload key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish the GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name release-files --dir dist
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SIGNED: ${{ needs.build.outputs.signed }}
+          CERTIFICATE: ${{ needs.build.outputs.certificate }}
+        run: |
+          {
+            if [ "$SIGNED" != true ]; then
+              echo '> [!WARNING]'
+              echo '> This build is signed with a temporary key. To install a later release,'
+              echo '> uninstall this one first (saved reviews are lost).'
+              echo
+            fi
+            cat <<EOF
+          ## Download
+
+          | File | For |
+          | --- | --- |
+          | **hindsight-$VERSION.apk** | Any Android phone. Pick this if unsure. |
+          | hindsight-$VERSION-arm64-v8a.apk | Smaller download for most phones from the last ten years |
+          | hindsight-$VERSION-armeabi-v7a.apk | Older 32-bit phones |
+          | hindsight-$VERSION-x86_64.apk | Emulators and Chromebooks |
+          | hindsight-$VERSION.aab | Uploading to Google Play; it cannot be installed directly |
+          | SHA256SUMS.txt | Checksums of the files above |
+
+          Open the APK on the phone and allow installs from your browser or file manager
+          when Android asks. Hindsight needs Android 7.0 or newer.
+
+          Signing certificate SHA-256: \`${CERTIFICATE:-unknown}\`
+
+          Hindsight includes Stockfish, which is licensed under the GPLv3. The complete
+          source for this build is the source code archive attached to this release.
+
+          EOF
+          } > notes.md
+          cat notes.md
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A re-run replaces the files and leaves the notes alone.
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=(--title "Hindsight $VERSION" --notes-file notes.md --generate-notes --verify-tag)
+            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+            gh release create "$TAG" dist/* "${flags[@]}"
+          fi
+          echo "Published https://github.com/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

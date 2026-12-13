@@ -1,17 +1,19 @@
+import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/online_games.dart';
+import '../../design/design.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
-import '../../theme/palette.dart';
 import 'import_flow.dart';
 
-/// Fetch by username: the 20 most recent games from Chess.com or Lichess.
+/// Recent games for a username on one site. Tapping a game reviews it.
 class FetchGamesScreen extends ConsumerStatefulWidget {
-  const FetchGamesScreen({super.key});
+  const FetchGamesScreen({super.key, required this.site});
+  final GameSite site;
 
   @override
   ConsumerState<FetchGamesScreen> createState() => _FetchGamesScreenState();
@@ -19,12 +21,19 @@ class FetchGamesScreen extends ConsumerStatefulWidget {
 
 class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
   late final SharedPreferences _prefs = ref.read(sharedPreferencesProvider);
-  late GameSite _site = GameSite.values.byName(_prefs.getString('fetch.site') ?? GameSite.chessCom.name);
-  late final _username = TextEditingController(text: _prefs.getString('fetch.user.${_site.name}') ?? '');
+  late final _username = TextEditingController(text: _prefs.getString('fetch.user.${widget.site.name}') ?? '');
   List<OnlineGame>? _games;
   String? _error;
   bool _loading = false;
   String _fetchedFor = '';
+
+  String get _siteName => widget.site == GameSite.chessCom ? 'Chess.com' : 'Lichess';
+
+  @override
+  void initState() {
+    super.initState();
+    _username.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -34,17 +43,17 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
 
   Future<void> _fetch() async {
     final user = _username.text.trim();
-    if (user.isEmpty) return;
+    if (user.isEmpty || _loading) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
       _games = null;
     });
-    await _prefs.setString('fetch.site', _site.name);
-    await _prefs.setString('fetch.user.${_site.name}', user);
+    await _prefs.setString('fetch.site', widget.site.name);
+    await _prefs.setString('fetch.user.${widget.site.name}', user);
     try {
-      final games = await ref.read(onlineGamesClientProvider).recentGames(_site, user);
+      final games = await ref.read(onlineGamesClientProvider).recentGames(widget.site, user);
       if (!mounted) return;
       setState(() {
         _games = games;
@@ -52,7 +61,7 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e is OnlineGamesException ? e.message : 'Could not load games: $e');
+      setState(() => _error = e is OnlineGamesException ? e.message : 'Could not load games. Check your connection and try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -63,99 +72,178 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
       final game = importPgn(g.pgn);
       await startReview(context, ref, game, username: _fetchedFor);
     } on PgnImportException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
-  String _date(DateTime? d) =>
-      d == null ? '' : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  @override
+  Widget build(BuildContext context) {
+    final margin = HSpace.margin(context);
+    final games = _games;
+    return Scaffold(
+      appBar: AppBar(
+        leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+        title: Text(_siteName),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: CustomScrollView(slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+                sliver: SliverList.list(children: [
+                  Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _username,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        autofocus: _username.text.isEmpty,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _fetch(),
+                        style: HType.body,
+                        decoration: const InputDecoration(
+                          hintText: 'Username',
+                          prefixIcon: Icon(HIcons.user, size: 20, color: HColors.textTertiary),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HSpace.x2),
+                    HButton('Find', loading: _loading, onPressed: _username.text.trim().isEmpty ? null : _fetch),
+                  ]),
+                ]),
+              ),
+              if (_loading) SliverList.builder(itemCount: 6, itemBuilder: (_, _) => const _SkeletonRow()),
+              if (_error != null)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: margin),
+                  sliver: SliverToBoxAdapter(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Icon(HIcons.warning, size: 18, color: HColors.danger),
+                        const SizedBox(width: HSpace.x2),
+                        Expanded(child: Text(_error!, style: HType.callout)),
+                      ]),
+                    ),
+                  ),
+                ),
+              if (games != null && games.isEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: margin, vertical: HSpace.x8),
+                  sliver: SliverToBoxAdapter(
+                    child: Text('No standard games found for $_fetchedFor.', textAlign: TextAlign.center, style: HType.body.copyWith(color: HColors.textSecondary)),
+                  ),
+                ),
+              if (games != null && games.isNotEmpty) ...[
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(margin + 4, HSpace.x2, margin, HSpace.x2),
+                  sliver: SliverToBoxAdapter(child: HOverline('Recent games · $_fetchedFor')),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: margin - HSpace.x2),
+                  sliver: SliverList.builder(
+                    itemCount: games.length,
+                    itemBuilder: (context, i) => _GameRow(game: games[i], username: _fetchedFor, onTap: () => _open(games[i])),
+                  ),
+                ),
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: HSpace.x8)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GameRow extends StatelessWidget {
+  const _GameRow({required this.game, required this.username, required this.onTap});
+  final OnlineGame game;
+  final String username;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final games = _games;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Fetch by username')),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Column(children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<GameSite>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: GameSite.chessCom, label: Text('Chess.com')),
-                      ButtonSegment(value: GameSite.lichess, label: Text('Lichess')),
-                    ],
-                    selected: {_site},
-                    onSelectionChanged: (s) => setState(() {
-                      _site = s.first;
-                      _username.text = _prefs.getString('fetch.user.${_site.name}') ?? _username.text;
-                      _games = null;
-                    }),
-                  ),
+    final me = game.black.toLowerCase() == username.toLowerCase() ? Side.black : Side.white;
+    final them = me == Side.white ? game.black : game.white;
+    final theirRating = me == Side.white ? game.blackRating : game.whiteRating;
+    final outcome = outcomeFor(game.result, me);
+    final icon = switch (game.timeControl.toLowerCase()) {
+      'bullet' || 'ultrabullet' => HIcons.lightning,
+      'blitz' => HIcons.timer,
+      'rapid' || 'classical' => HIcons.clock,
+      _ => HIcons.hourglass,
+    };
+    final date = game.endedAt == null ? null : relativeDate(game.endedAt!.toLocal());
+    return Semantics(
+      button: true,
+      label: '${outcome.label} as ${me == Side.white ? 'White' : 'Black'} against $them'
+          '${theirRating == null ? '' : ', rated $theirRating'}. ${game.timeControl}${date == null ? '' : ', $date'}.',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(HRadius.button),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: HSpace.x2, vertical: HSpace.x3),
+          child: Row(children: [
+            Container(width: 3, height: 36, decoration: BoxDecoration(color: outcome.color, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: HSpace.x3),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: 'vs $them', style: HType.body.copyWith(fontWeight: FontWeight.w500)),
+                    if (theirRating != null) TextSpan(text: '  $theirRating', style: HType.caption.copyWith(color: HColors.textTertiary)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 3),
                 Row(children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _username,
-                      autocorrect: false,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _fetch(),
-                      decoration: InputDecoration(
-                        labelText: 'Username',
-                        filled: true,
-                        fillColor: Palette.surface,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    height: 56,
-                    child: FilledButton(
-                      onPressed: _loading ? null : _fetch,
-                      child: _loading
-                          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : const Text('Fetch'),
+                  Icon(icon, size: 14, color: HColors.textTertiary),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      [game.timeControl, outcome.label, ?date].where((x) => x.isNotEmpty).join('  ·  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HType.caption,
                     ),
                   ),
                 ]),
               ]),
             ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(_error!, style: const TextStyle(color: Color(0xFFFF8A80))),
-              ),
-            if (games != null && games.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Text('No standard games found.')),
-            if (games != null)
-              Expanded(
-                child: ListView.separated(
-                  itemCount: games.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, i) {
-                    final g = games[i];
-                    String player(String name, int? r) => r == null ? name : '$name ($r)';
-                    return ListTile(
-                      title: Text('${player(g.white, g.whiteRating)} vs ${player(g.black, g.blackRating)}'),
-                      subtitle: Text(
-                        [g.timeControl, _date(g.endedAt)].where((s) => s.isNotEmpty).join(' · '),
-                        style: const TextStyle(color: Palette.textMuted),
-                      ),
-                      trailing: Text(g.result, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      onTap: () => _open(g),
-                    );
-                  },
-                ),
-              ),
-          ],
+            const SizedBox(width: HSpace.x3),
+            SideSwatch(me),
+            const SizedBox(width: HSpace.x2),
+            const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+          ]),
         ),
       ),
+    );
+  }
+}
+
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: HColors.surface, borderRadius: BorderRadius.circular(4)),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context), vertical: HSpace.x3),
+      child: Row(children: [
+        bar(3, 36),
+        const SizedBox(width: HSpace.x3),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [bar(140, 14), const SizedBox(height: 8), bar(90, 10)]),
+      ]),
     );
   }
 }

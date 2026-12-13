@@ -2,19 +2,21 @@ import 'package:dartchess/dartchess.dart' hide File;
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
-import '../../theme/palette.dart';
+import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
 
-/// Advanced Settings: Engine, Classification, Display and Data.
+/// Settings: grouped rows; each choice opens a sheet.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -25,7 +27,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final String _engineKeyAtOpen = ref.read(settingsProvider).engineKey;
   late final String _classKeyAtOpen = ref.read(settingsProvider).classificationKey;
-
   void _set(AppSettings Function(AppSettings s) change) => ref.read(settingsProvider.notifier).update(change);
 
   @override
@@ -45,15 +46,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.invalidate(recentReviewsProvider);
   }
 
+  void _engine(AppSettings Function(AppSettings s) change) {
+    final before = ref.read(settingsProvider).engineKey;
+    _set(change);
+    if (ref.read(settingsProvider).engineKey != before) _engineChanged();
+  }
+
   void _engineChanged() {
     final messenger = ScaffoldMessenger.of(context);
     final hasSession = ref.read(reviewSessionProvider) != null;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
-      content: const Text('Cached reviews are now stale. They will offer to re-run with the new settings.'),
-      action: hasSession
-          ? SnackBarAction(label: 'Re-run now', onPressed: () => ref.read(reviewSessionProvider.notifier).rerun())
-          : null,
+      content: const Text('Saved reviews will offer to re-run with the new strength.'),
+      action: hasSession ? SnackBarAction(label: 'Re-run now', onPressed: () => ref.read(reviewSessionProvider.notifier).rerun()) : null,
     ));
   }
 
@@ -72,344 +77,362 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _set((s) => s.copyWith(bookSource: BookSource.polyglot, polyglotPath: () => target.path));
   }
 
-  Future<void> _manualRating() async {
-    final controller = TextEditingController(text: ref.read(settingsProvider).manualRating?.toString() ?? '');
-    final value = await showDialog<int?>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rate my moves as'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Rating (100–3200)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, -1), child: const Text('Use PGN rating')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, int.tryParse(controller.text.trim())),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (value == null) return;
-    _set((s) => s.copyWith(manualRating: () => value < 0 ? null : value.clamp(100, 3200)));
-  }
-
   Future<void> _clearCache() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear analysis cache?'),
-        content: const Text('Every saved review is deleted. Games will be analysed again when opened.'),
+        title: const Text('Clear saved reviews?'),
+        content: const Text('Every saved review is deleted. Games are analysed again when you open them.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear', style: TextStyle(color: HColors.danger)),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     await ref.read(reviewStoreProvider).clear();
     ref.invalidate(recentReviewsProvider);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Analysis cache cleared.')));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved reviews cleared.')));
   }
+
+  // ---- sheets -------------------------------------------------------------
+
+  /// A sheet that rebuilds as settings change.
+  void _sheet(String title, Widget Function(AppSettings s) body, {String? subtitle}) {
+    showHSheet<void>(context, title: title, subtitle: subtitle, builder: (_) => Consumer(
+      builder: (context, ref, _) => body(ref.watch(settingsProvider)),
+    ));
+  }
+
+  void _choose<T>(String title, List<(T, String, String?)> options, T Function(AppSettings) current, void Function(T) onPick, {String? subtitle}) {
+    _sheet(title, subtitle: subtitle, (s) => HGroup(children: [
+      for (final (value, label, hint) in options)
+        HChoiceRow(title: label, subtitle: hint, selected: current(s) == value, onTap: () {
+          HapticFeedback.selectionClick();
+          onPick(value);
+        }),
+    ]));
+  }
+
+  void _slider({
+    required String title,
+    String? subtitle,
+    required double Function(AppSettings) value,
+    required double min,
+    required double max,
+    int? divisions,
+    required String Function(AppSettings) display,
+    required void Function(double) onChanged,
+  }) {
+    _sheet(title, subtitle: subtitle, (s) => Column(children: [
+      Text(display(s), style: HType.title1),
+      const SizedBox(height: HSpace.x3),
+      Slider(
+        value: value(s).clamp(min, max),
+        min: min,
+        max: max,
+        divisions: divisions,
+        onChanged: onChanged,
+        semanticFormatterCallback: (_) => '$title ${display(s)}',
+      ),
+    ]));
+  }
+
+  void _strengthSheet() => _sheet('Analysis strength', subtitle: 'Deeper is more accurate and slower.', (s) => Column(children: [
+    HGroup(children: [
+      for (final e in EngineStrength.values)
+        HChoiceRow(
+          title: e.label,
+          subtitle: switch (e) {
+            EngineStrength.fast => 'Depth 12 · a few seconds',
+            EngineStrength.standard => 'Depth 18 · recommended',
+            EngineStrength.deep => 'Depth 22 · slower',
+            EngineStrength.custom => 'Choose depth or time',
+          },
+          selected: s.strength == e,
+          onTap: () => _engine((x) => x.copyWith(strength: e)),
+        ),
+    ]),
+    if (s.strength == EngineStrength.custom) ...[
+      const SizedBox(height: HSpace.x4),
+      HGroup(children: [
+        HSwitchRow(
+          title: 'Limit by time per move',
+          value: s.customUseTime,
+          onChanged: (v) => _engine((x) => x.copyWith(customUseTime: v)),
+        ),
+      ]),
+      const SizedBox(height: HSpace.x4),
+      Text(s.customUseTime ? '${s.customSeconds.toStringAsFixed(1)} s per move' : 'Depth ${s.customDepth}', style: HType.headline),
+      if (s.customUseTime)
+        Slider(
+          value: s.customSeconds,
+          min: 0.1,
+          max: 10,
+          divisions: 99,
+          onChanged: (v) => _engine((x) => x.copyWith(customSeconds: (v * 10).round() / 10)),
+        )
+      else
+        Slider(
+          value: s.customDepth.toDouble(),
+          min: 8,
+          max: 30,
+          divisions: 22,
+          onChanged: (v) => _engine((x) => x.copyWith(customDepth: v.round())),
+        ),
+    ],
+  ]));
+
+  void _ratingSheet() {
+    final controller = TextEditingController(text: ref.read(settingsProvider).manualRating?.toString() ?? '');
+    showHSheet<void>(context, title: 'Rate my moves as', subtitle: 'Classify your moves for this rating instead of the one in the PGN.', builder: (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: HType.title2,
+          decoration: const InputDecoration(hintText: '100–3200'),
+        ),
+        const SizedBox(height: HSpace.x4),
+        Row(children: [
+          Expanded(
+            child: HButton('Use PGN rating', kind: HButtonKind.ghost, onPressed: () {
+              _set((s) => s.copyWith(manualRating: () => null));
+              Navigator.pop(sheet);
+            }),
+          ),
+          const SizedBox(width: HSpace.x3),
+          Expanded(
+            child: HButton('Save', onPressed: () {
+              final v = int.tryParse(controller.text.trim());
+              if (v != null) _set((s) => s.copyWith(manualRating: () => v.clamp(100, 3200)));
+              Navigator.pop(sheet);
+            }),
+          ),
+        ]),
+      ],
+    )).whenComplete(controller.dispose);
+  }
+
+  void _boardSheet() => _sheet('Board', (s) => Wrap(spacing: HSpace.x3, runSpacing: HSpace.x3, children: [
+    for (final t in BoardTheme.values)
+      Semantics(
+        button: true,
+        selected: s.boardTheme == t,
+        label: '${t.label} board',
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _set((x) => x.copyWith(boardTheme: t));
+          },
+          child: Column(children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: s.boardTheme == t ? HColors.text : Colors.transparent, width: 2),
+              ),
+              child: MiniBoard(board: _preview, theme: t, pieceSet: s.pieceSet, size: 128),
+            ),
+            const SizedBox(height: HSpace.x1),
+            Text(t.label, style: HType.caption.copyWith(color: s.boardTheme == t ? HColors.text : HColors.textSecondary)),
+          ]),
+        ),
+      ),
+  ]));
+
+  void _piecesSheet() => _sheet('Pieces', (s) => HGroup(children: [
+    for (var i = 0; i < pieceSetNames.length; i++)
+      HChoiceRow(
+        leading: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(color: s.boardTheme.dark, borderRadius: BorderRadius.circular(6)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            PieceView(const Piece(color: Side.white, role: Role.knight), set: i, size: 30),
+            PieceView(const Piece(color: Side.black, role: Role.queen), set: i, size: 30),
+          ]),
+        ),
+        title: pieceSetNames[i],
+        selected: s.pieceSet == i,
+        onTap: () => _set((x) => x.copyWith(pieceSet: i)),
+      ),
+  ]));
+
+  static final Board _preview = Board.parseFen('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R');
+
+  void _bookSheet() => _sheet('Opening book', (s) => HGroup(children: [
+    HChoiceRow(
+      title: 'Built-in openings',
+      subtitle: 'Names and theory from an open database',
+      selected: s.bookSource == BookSource.builtIn,
+      onTap: () => _set((x) => x.copyWith(bookSource: BookSource.builtIn)),
+    ),
+    HChoiceRow(
+      title: 'Polyglot book',
+      subtitle: s.polyglotPath == null ? 'Choose a .bin file' : p.basename(s.polyglotPath!),
+      selected: s.bookSource == BookSource.polyglot,
+      onTap: () => s.polyglotPath == null ? _pickPolyglot() : _set((x) => x.copyWith(bookSource: BookSource.polyglot)),
+    ),
+    if (s.polyglotPath != null) HRow(title: 'Choose another file', leading: const Icon(HIcons.file, size: 20), onTap: _pickPolyglot),
+  ]));
+
+  // ---- build --------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
-    Widget header(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 6),
-      child: Text(t.toUpperCase(),
-          style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 13)),
-    );
-    void engine(AppSettings Function(AppSettings s) change) {
-      final before = ref.read(settingsProvider).engineKey;
-      _set(change);
-      if (ref.read(settingsProvider).engineKey != before) _engineChanged();
-    }
-
+    final margin = HSpace.margin(context);
+    String cap(String x) => x[0].toUpperCase() + x.substring(1);
     return Scaffold(
-      appBar: AppBar(title: const Text('Advanced settings')),
-      body: ListView(
-        children: [
-          header('Engine'),
-          ListTile(
-            title: const Text('Analysis strength'),
-            subtitle: Text(s.strengthLabel, style: const TextStyle(color: Palette.textMuted)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SegmentedButton<EngineStrength>(
-              showSelectedIcon: false,
-              segments: [for (final e in EngineStrength.values) ButtonSegment(value: e, label: Text(e.label))],
-              selected: {s.strength},
-              onSelectionChanged: (v) => engine((x) => x.copyWith(strength: v.first)),
-            ),
-          ),
-          if (s.strength == EngineStrength.custom) ...[
-            SwitchListTile(
-              title: const Text('Limit by time per move'),
-              value: s.customUseTime,
-              onChanged: (v) => engine((x) => x.copyWith(customUseTime: v)),
-            ),
-            if (s.customUseTime)
-              _SliderTile(
-                label: 'Time per move',
-                value: s.customSeconds,
-                min: 0.1,
-                max: 10,
-                divisions: 99,
-                display: '${s.customSeconds.toStringAsFixed(1)} s',
-                onChanged: (v) => engine((x) => x.copyWith(customSeconds: (v * 10).round() / 10)),
-              )
-            else
-              _SliderTile(
-                label: 'Depth',
-                value: s.customDepth.toDouble(),
-                min: 8,
-                max: 30,
-                divisions: 22,
-                display: '${s.customDepth}',
-                onChanged: (v) => engine((x) => x.copyWith(customDepth: v.round())),
-              ),
-          ],
-          _SliderTile(
-            label: 'Threads',
-            value: s.threads.toDouble(),
-            min: 1,
-            max: AppSettings.maxThreads.toDouble(),
-            divisions: AppSettings.maxThreads > 1 ? AppSettings.maxThreads - 1 : null,
-            display: '${s.threads}',
-            onChanged: AppSettings.maxThreads > 1 ? (v) => _set((x) => x.copyWith(threads: v.round())) : null,
-          ),
-          _SliderTile(
-            label: 'Hash memory',
-            value: s.hashMb.toDouble(),
-            min: 16,
-            max: AppSettings.maxHashMb.toDouble(),
-            divisions: (AppSettings.maxHashMb - 16) ~/ 16,
-            display: '${s.hashMb} MB',
-            onChanged: (v) => _set((x) => x.copyWith(hashMb: (v / 16).round() * 16)),
-          ),
-          _SliderTile(
-            label: 'Lines in Explore mode',
-            value: s.exploreLines.toDouble(),
-            min: 1,
-            max: 5,
-            divisions: 4,
-            display: '${s.exploreLines}',
-            onChanged: (v) => _set((x) => x.copyWith(exploreLines: v.round())),
-          ),
-          header('Classification'),
-          SwitchListTile(
-            title: const Text('Rating-aware classification'),
-            subtitle: const Text('Judge moves against the player\'s rating', style: TextStyle(color: Palette.textMuted)),
-            value: s.ratingAware,
-            onChanged: (v) => _set((x) => x.copyWith(ratingAware: v)),
-          ),
-          ListTile(
-            title: const Text('Rate my moves as'),
-            subtitle: Text(s.manualRating == null ? 'Rating from PGN' : '${s.manualRating}',
-                style: const TextStyle(color: Palette.textMuted)),
-            trailing: const Icon(Icons.edit_rounded),
-            onTap: _manualRating,
-          ),
-          ListTile(title: const Text('Strictness')),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'lenient', label: Text('Lenient')),
-                ButtonSegment(value: 'standard', label: Text('Standard')),
-                ButtonSegment(value: 'strict', label: Text('Strict')),
-              ],
-              selected: {s.strictness},
-              onSelectionChanged: (v) => _set((x) => x.copyWith(strictness: v.first)),
-            ),
-          ),
-          SwitchListTile(
-            title: const Text('Show Brilliant and Great'),
-            value: s.showBrilliantAndGreat,
-            onChanged: (v) => _set((x) => x.copyWith(showBrilliantAndGreat: v)),
-          ),
-          RadioGroup<BookSource>(
-            groupValue: s.bookSource,
-            onChanged: (v) {
-              if (v == BookSource.polyglot && s.polyglotPath == null) {
-                _pickPolyglot();
-              } else if (v != null) {
-                _set((x) => x.copyWith(bookSource: v));
-              }
-            },
-            child: Column(children: [
-              const ListTile(title: Text('Book source')),
-              const RadioListTile(value: BookSource.builtIn, title: Text('Built-in openings')),
-              RadioListTile(
-                value: BookSource.polyglot,
-                title: const Text('Imported Polyglot book'),
-                subtitle: Text(s.polyglotPath == null ? 'Choose a .bin file' : p.basename(s.polyglotPath!),
-                    style: const TextStyle(color: Palette.textMuted)),
-                secondary: IconButton(tooltip: 'Choose file', icon: const Icon(Icons.file_open_rounded), onPressed: _pickPolyglot),
-              ),
-            ]),
-          ),
-          header('Display'),
-          ListTile(title: const Text('Eval format')),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SegmentedButton<EvalFormat>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: EvalFormat.pawns, label: Text('Pawns (+1.35)')),
-                ButtonSegment(value: EvalFormat.winPercent, label: Text('Win % (62%)')),
-              ],
-              selected: {s.evalFormat},
-              onSelectionChanged: (v) => _set((x) => x.copyWith(evalFormat: v.first)),
-            ),
-          ),
-          SwitchListTile(
-            title: const Text('Auto-show best-move arrow'),
-            value: s.autoBestArrow,
-            onChanged: (v) => _set((x) => x.copyWith(autoBestArrow: v)),
-          ),
-          SwitchListTile(
-            title: const Text('Badges on board'),
-            value: s.badgesOnBoard,
-            onChanged: (v) => _set((x) => x.copyWith(badgesOnBoard: v)),
-          ),
-          ListTile(
-            title: const Text('Board theme'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final t in BoardTheme.values)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Semantics(
-                    button: true,
-                    selected: s.boardTheme == t,
-                    label: '${t.label} board',
-                    child: InkWell(
-                      onTap: () => _set((x) => x.copyWith(boardTheme: t)),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: s.boardTheme == t ? Palette.accent : Palette.outline, width: s.boardTheme == t ? 3 : 1),
-                          borderRadius: BorderRadius.circular(8),
-                          gradient: LinearGradient(colors: [t.light, t.light, t.dark, t.dark], stops: const [0, .5, .5, 1]),
+      appBar: AppBar(
+        leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+        title: const Text('Settings'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+            children: [
+              HGroup(label: 'Analysis', children: [
+                HRow(title: 'Strength', value: s.strength == EngineStrength.custom ? s.strengthLabel : s.strength.label, onTap: _strengthSheet),
+                HRow(
+                  title: 'Threads',
+                  value: '${s.threads}',
+                  onTap: AppSettings.maxThreads <= 1
+                      ? null
+                      : () => _slider(
+                          title: 'Threads',
+                          subtitle: 'More threads finish sooner and use more battery.',
+                          value: (x) => x.threads.toDouble(),
+                          min: 1,
+                          max: AppSettings.maxThreads.toDouble(),
+                          divisions: AppSettings.maxThreads - 1,
+                          display: (x) => '${x.threads}',
+                          onChanged: (v) => _set((x) => x.copyWith(threads: v.round())),
                         ),
-                      ),
-                    ),
+                ),
+                HRow(
+                  title: 'Memory',
+                  value: '${s.hashMb} MB',
+                  onTap: () => _slider(
+                    title: 'Memory',
+                    subtitle: 'Engine hash table size.',
+                    value: (x) => x.hashMb.toDouble(),
+                    min: 16,
+                    max: AppSettings.maxHashMb.toDouble(),
+                    divisions: (AppSettings.maxHashMb - 16) ~/ 16,
+                    display: (x) => '${x.hashMb} MB',
+                    onChanged: (v) => _set((x) => x.copyWith(hashMb: (v / 16).round() * 16)),
                   ),
                 ),
-            ]),
-          ),
-          ListTile(
-            title: const Text('Piece set'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < pieceSetNames.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Semantics(
-                    button: true,
-                    selected: s.pieceSet == i,
-                    label: '${pieceSetNames[i]} pieces',
-                    child: InkWell(
-                      onTap: () => _set((x) => x.copyWith(pieceSet: i)),
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          color: s.boardTheme.dark,
-                          border: Border.all(color: s.pieceSet == i ? Palette.accent : Palette.outline, width: s.pieceSet == i ? 3 : 1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(children: [
-                          PieceView(const Piece(color: Side.white, role: Role.knight), set: i, size: 30),
-                          PieceView(const Piece(color: Side.black, role: Role.queen), set: i, size: 30),
-                        ]),
-                      ),
-                    ),
+                HRow(
+                  title: 'Lines while exploring',
+                  value: '${s.exploreLines}',
+                  onTap: () => _choose<int>(
+                    'Lines while exploring',
+                    [for (var i = 1; i <= 5; i++) (i, '$i', null)],
+                    (x) => x.exploreLines,
+                    (v) => _set((x) => x.copyWith(exploreLines: v)),
                   ),
                 ),
-            ]),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              HGroup(label: 'Review', children: [
+                HSwitchRow(
+                  title: 'Rating-aware',
+                  subtitle: 'Judge moves against the player\'s rating',
+                  value: s.ratingAware,
+                  onChanged: (v) => _set((x) => x.copyWith(ratingAware: v)),
+                ),
+                HRow(title: 'Rate my moves as', value: s.manualRating == null ? 'PGN rating' : '${s.manualRating}', onTap: _ratingSheet),
+                HRow(
+                  title: 'Strictness',
+                  value: cap(s.strictness),
+                  onTap: () => _choose<String>(
+                    'Strictness',
+                    const [
+                      ('lenient', 'Lenient', 'Fewer mistakes flagged'),
+                      ('standard', 'Standard', null),
+                      ('strict', 'Strict', 'Small slips count'),
+                    ],
+                    (x) => x.strictness,
+                    (v) => _set((x) => x.copyWith(strictness: v)),
+                  ),
+                ),
+                HSwitchRow(
+                  title: 'Brilliant and Great',
+                  value: s.showBrilliantAndGreat,
+                  onChanged: (v) => _set((x) => x.copyWith(showBrilliantAndGreat: v)),
+                ),
+                HRow(
+                  title: 'Opening book',
+                  value: s.bookSource == BookSource.builtIn ? 'Built-in' : (s.polyglotPath == null ? 'Polyglot' : p.basename(s.polyglotPath!)),
+                  onTap: _bookSheet,
+                ),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              HGroup(label: 'Board', children: [
+                HRow(
+                  title: 'Theme',
+                  value: s.boardTheme.label,
+                  trailing: SizedBox(width: 24, height: 24, child: MiniBoard(board: Board.empty, theme: s.boardTheme, radius: 4)),
+                  onTap: _boardSheet,
+                ),
+                HRow(title: 'Pieces', value: pieceSetNames[s.pieceSet], onTap: _piecesSheet),
+                HSwitchRow(title: 'Coordinates', value: s.coordinates, onChanged: (v) => _set((x) => x.copyWith(coordinates: v))),
+                HSwitchRow(title: 'Badges on board', value: s.badgesOnBoard, onChanged: (v) => _set((x) => x.copyWith(badgesOnBoard: v))),
+                HSwitchRow(title: 'Best-move arrow', value: s.autoBestArrow, onChanged: (v) => _set((x) => x.copyWith(autoBestArrow: v))),
+                HRow(
+                  title: 'Evaluation',
+                  value: s.evalFormat == EvalFormat.pawns ? 'Pawns' : 'Win %',
+                  onTap: () => _choose<EvalFormat>(
+                    'Evaluation',
+                    const [
+                      (EvalFormat.pawns, 'Pawns', '+1.35'),
+                      (EvalFormat.winPercent, 'Win chance', '62%'),
+                    ],
+                    (x) => x.evalFormat,
+                    (v) => _set((x) => x.copyWith(evalFormat: v)),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              HGroup(label: 'Sound', children: [
+                HSwitchRow(title: 'Move sounds', value: s.sound, onChanged: (v) => _set((x) => x.copyWith(sound: v))),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              HGroup(label: 'Data', children: [
+                HRow(title: 'Clear saved reviews', destructive: true, chevron: false, onTap: _clearCache),
+                HRow(
+                  title: 'Reset settings',
+                  chevron: false,
+                  onTap: () {
+                    final before = ref.read(settingsProvider).engineKey;
+                    ref.read(settingsProvider.notifier).reset();
+                    if (ref.read(settingsProvider).engineKey != before) _engineChanged();
+                  },
+                ),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              Text(
+                'Hindsight analyses games on this device with Stockfish (GPLv3). '
+                'Opening names: lichess-org/chess-openings (CC0). Type: Geist (OFL). Icons: Phosphor (MIT).',
+                textAlign: TextAlign.center,
+                style: HType.caption.copyWith(color: HColors.textTertiary),
+              ),
+            ],
           ),
-          SwitchListTile(
-            title: const Text('Coordinates'),
-            value: s.coordinates,
-            onChanged: (v) => _set((x) => x.copyWith(coordinates: v)),
-          ),
-          SwitchListTile(
-            title: const Text('Sound'),
-            value: s.sound,
-            onChanged: (v) => _set((x) => x.copyWith(sound: v)),
-          ),
-          header('Data'),
-          ListTile(
-            leading: const Icon(Icons.delete_sweep_rounded),
-            title: const Text('Clear analysis cache'),
-            onTap: _clearCache,
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: OutlinedButton(
-              onPressed: () {
-                final before = ref.read(settingsProvider).engineKey;
-                ref.read(settingsProvider.notifier).reset();
-                if (ref.read(settingsProvider).engineKey != before) _engineChanged();
-              },
-              child: const Text('Reset to defaults'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Hindsight analyses games on this device with Stockfish 19 (GPLv3). Opening names: lichess-org/chess-openings (CC0).',
-              style: TextStyle(color: Palette.textMuted, fontSize: 12.5),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _SliderTile extends StatelessWidget {
-  const _SliderTile({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.display,
-    required this.onChanged,
-    this.divisions,
-  });
-
-  final String label;
-  final double value, min, max;
-  final int? divisions;
-  final String display;
-  final ValueChanged<double>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-    child: Row(children: [
-      SizedBox(width: 132, child: Text(label)),
-      Expanded(
-        child: Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: divisions,
-          label: display,
-          onChanged: onChanged,
-          semanticFormatterCallback: (_) => '$label $display',
-        ),
-      ),
-      SizedBox(width: 64, child: Text(display, textAlign: TextAlign.end)),
-    ]),
-  );
 }

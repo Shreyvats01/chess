@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "Every threshold and weight used by the review. The calibration script (tool/calibration/calibrate.py) rewrites the gameRating and phaseGrades sections. Bump version when changing values so cached reviews are marked stale.",
+  "_comment": "Every threshold and weight used by the review. The calibration script (tool/calibrate.py, see README) rewrites the gameRating and phaseGrades sections; gameRating.byTimeControl and gameRating.ratingScales hold its per-time-control and per-site fits. Bump version when changing values so cached reviews are marked stale.",
   "winProbability": {
     "k": 0.00368208,
     "cpClamp": 1000,

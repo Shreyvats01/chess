@@ -5,12 +5,11 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
-import '../../../theme/palette.dart';
-import '../class_badge.dart';
+import '../../../design/design.dart';
 import 'pieces.dart';
 
 class BoardArrow {
-  const BoardArrow(this.from, this.to, {this.color = Palette.arrow});
+  const BoardArrow(this.from, this.to, {this.color = HColors.arrow});
   final Square from, to;
   final Color color;
 }
@@ -34,7 +33,7 @@ class ChessBoard extends StatefulWidget {
     super.key,
     required this.position,
     this.orientation = Side.white,
-    this.theme = BoardTheme.green,
+    this.theme = BoardTheme.stone,
     this.pieceSet = 0,
     this.coordinates = true,
     this.lastMove,
@@ -43,6 +42,7 @@ class ChessBoard extends StatefulWidget {
     this.onMove,
     this.animate = true,
     this.semanticLabel,
+    this.onLongPress,
   });
 
   final Position position;
@@ -59,12 +59,15 @@ class ChessBoard extends StatefulWidget {
   final bool animate;
   final String? semanticLabel;
 
+  /// Long-press anywhere on the board (used to flip it).
+  final VoidCallback? onLongPress;
+
   @override
   State<ChessBoard> createState() => _ChessBoardState();
 }
 
 class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateMixin {
-  late final AnimationController _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 160));
+  late final AnimationController _slide = AnimationController(vsync: this, duration: HMotion.pieceSlide);
   Square? _selected;
   Square? _dragFrom;
   Offset? _dragPoint;
@@ -148,6 +151,7 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
     context: context,
     builder: (context) => SimpleDialog(
       title: const Text('Promote to'),
+      backgroundColor: HColors.raised,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -248,18 +252,20 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
             final o = _squareOrigin(badge.square, s);
             final bs = math.max(18.0, s * 0.42);
             children.add(Positioned(
-              left: o.dx + s - bs * 0.72,
-              top: o.dy - bs * 0.28,
+              // Overhang the square's corner, but stay inside the board's
+              // rounded clip on the top rank and the right-hand file.
+              left: math.min(o.dx + s - bs * 0.72, s * 8 - bs - 1),
+              top: math.max(o.dy - bs * 0.28, 1),
               width: bs,
               height: bs,
               child: IgnorePointer(
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey(badge.key),
                   tween: Tween(begin: 0.2, end: 1),
-                  duration: const Duration(milliseconds: 150),
+                  duration: HMotion.of(context, HMotion.badgePop),
                   curve: Curves.easeOutBack,
                   builder: (context, v, child) => Transform.scale(scale: v, child: child),
-                  child: ClassBadge(badge.moveClass, size: bs, outline: true),
+                  child: ClassBadge(badge.moveClass, size: bs, ring: true),
                 ),
               ),
             ));
@@ -282,6 +288,7 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
             // was recognised (which can be on the next square).
             dragStartBehavior: DragStartBehavior.down,
             onTapUp: interactive ? (d) => _onTap(d.localPosition, s) : null,
+            onLongPress: widget.onLongPress,
             onPanStart: interactive
                 ? (d) {
                     final sq = _squareAt(d.localPosition, s);
@@ -366,7 +373,7 @@ class _SquaresPainter extends CustomPainter {
         canvas.drawRect(_rect(sq, s), (f + r).isOdd ? light : dark);
       }
     }
-    final hl = Paint()..color = const Color(0x66F6E05E);
+    final hl = Paint()..color = theme.highlight;
     for (final sq in highlights) {
       canvas.drawRect(_rect(sq, s), hl);
     }
@@ -376,10 +383,10 @@ class _SquaresPainter extends CustomPainter {
         r.center,
         s * 0.5,
         Paint()
-          ..shader = RadialGradient(colors: const [Color(0xCCFF2020), Color(0x00FF2020)]).createShader(r),
+          ..shader = const RadialGradient(colors: [Color(0xB3E5605A), Color(0x00E5605A)]).createShader(r),
       );
     }
-    final dot = Paint()..color = const Color(0x40000000);
+    final dot = Paint()..color = const Color(0x33000000);
     for (final sq in dots) {
       final r = _rect(sq, s);
       if (occupied.has(sq)) {
@@ -387,7 +394,7 @@ class _SquaresPainter extends CustomPainter {
           r.center,
           s * 0.44,
           Paint()
-            ..color = const Color(0x40000000)
+            ..color = const Color(0x33000000)
             ..style = PaintingStyle.stroke
             ..strokeWidth = s * 0.08,
         );
@@ -401,16 +408,21 @@ class _SquaresPainter extends CustomPainter {
         final file = flipped ? 7 - i : i;
         final rank = flipped ? i : 7 - i;
         // Files along the bottom edge, ranks along the left edge.
+        // Each label takes the colour of the opposite square shade.
+        final bottomRank = flipped ? 7 : 0;
+        final leftFile = flipped ? 7 : 0;
+        final fileSquareLight = (file + bottomRank).isOdd;
+        final rankSquareLight = (leftFile + rank).isOdd;
         _text(canvas, String.fromCharCode(97 + file), Offset((i + 1) * s - fs * 0.8, 8 * s - fs * 1.25), fs,
-            (i + 7).isOdd ? theme.dark : theme.light);
-        _text(canvas, '${rank + 1}', Offset(fs * 0.25, i * s + fs * 0.15), fs, i.isOdd ? theme.light : theme.dark);
+            fileSquareLight ? theme.dark : theme.light);
+        _text(canvas, '${rank + 1}', Offset(fs * 0.25, i * s + fs * 0.15), fs, rankSquareLight ? theme.dark : theme.light);
       }
     }
   }
 
   void _text(Canvas canvas, String t, Offset at, double size, Color color) {
     final tp = TextPainter(
-      text: TextSpan(text: t, style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: t, style: TextStyle(fontFamily: HType.family, color: color, fontSize: size, fontWeight: FontWeight.w600)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, at);

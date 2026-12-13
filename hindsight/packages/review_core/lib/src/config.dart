@@ -232,6 +232,17 @@ class GameRatingConfig {
   double consistencyAt(double rating) =>
       math.max(0.05, consistency + consistencySlope * rating);
 
+  /// Parameters for a game on rating [scale] ("chesscom", "lichess") and
+  /// time control [category]. A scale listed under `ratingScales` replaces
+  /// the defaults with its own values and its own `byTimeControl` table,
+  /// since the sites' ratings differ; other games use the defaults.
+  GameRatingConfig forGame({String? scale, String? category}) {
+    final scales = _json['ratingScales'];
+    final o = scale == null || scales is! Map ? null : scales[scale];
+    final base = o is Map ? _merged({...o.cast<String, Object?>(), 'byTimeControl': o['byTimeControl'] ?? const {}}) : this;
+    return base.forTimeControl(category);
+  }
+
   /// Parameters fitted for one time control ("bullet", "blitz", "rapid",
   /// "classical", "daily"), falling back to these values.
   GameRatingConfig forTimeControl(String? category) {
@@ -239,18 +250,23 @@ class GameRatingConfig {
     if (category == null || overrides is! Map) return this;
     final o = overrides[category];
     if (o is! Map) return this;
-    final merged = <String, Object?>{..._json};
-    o.forEach((key, value) {
-      if (value is Map && merged[key] is Map) {
-        merged[key as String] = {
+    final merged = _merged(o.cast<String, Object?>());
+    merged._json.remove('byTimeControl');
+    return merged;
+  }
+
+  GameRatingConfig _merged(Map<String, Object?> overrides) {
+    final merged = <String, Object?>{..._json}..remove('ratingScales');
+    overrides.forEach((key, value) {
+      if (value is Map && merged[key] is Map && key != 'byTimeControl') {
+        merged[key] = {
           ...(merged[key]! as Map).cast<String, Object?>(),
           ...value.cast<String, Object?>(),
         };
       } else {
-        merged[key as String] = value;
+        merged[key] = value;
       }
     });
-    merged.remove('byTimeControl');
     return GameRatingConfig._(merged);
   }
 }

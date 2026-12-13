@@ -226,6 +226,7 @@ class GameReview {
     required this.keyMoments,
     required this.overview,
     required this.ratingsUsed,
+    this.ratingMoves = const {},
   });
 
   final int configVersion;
@@ -250,6 +251,11 @@ class GameReview {
 
   /// Ratings the review used for each side (manual or from the PGN).
   final Map<Side, int?> ratingsUsed;
+
+  /// The Game Rating decisions by ply (scoring moves only). Only freshly
+  /// computed reviews carry them (they are not saved); the calibration
+  /// exporter reads them.
+  final Map<int, RatingMove> ratingMoves;
 
   SideSummary side(Side s) => s == Side.white ? white : black;
 

@@ -390,7 +390,7 @@ class _Detectors {
     final m = sideName(mover);
     if (before > 0.65 && after < 0.35) return '$m throws away a winning position';
     if (before > 0.65 && after <= 0.65) return '$m lets most of the advantage slip';
-    if (before >= 0.35 && after < 0.35) return '$m goes from equal to losing';
+    if (before >= 0.35 && after < 0.35) return '$m goes from a playable position to a losing one';
     if (before >= 0.35 && after < 0.45) return '$m gives the opponent the edge';
     if (before < 0.35) return '$m falls further behind';
     return 'The position gets worse for $m';

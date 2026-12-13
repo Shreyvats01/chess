@@ -1,0 +1,6 @@
+# tool/calibrate.py (offline Game Rating calibration)
+chess>=1.10
+numpy>=1.24
+scipy>=1.10
+# only for reading .pgn.zst Lichess database dumps
+zstandard>=0.21

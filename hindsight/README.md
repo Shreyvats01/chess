@@ -85,7 +85,7 @@ Two GitHub Actions workflows build the app:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [Android CI](../.github/workflows/android-ci.yml) | Every push or pull request that changes `hindsight/` | `flutter analyze`, the app and `review_core` tests, then a release-mode arm64 APK. The APK is under *Artifacts* on the run's page for 14 days. It is signed with a throwaway debug key, for testing only |
+| [Android CI](../.github/workflows/android-ci.yml) | Pull requests and pushes to `main` that change `hindsight/`, or *Run workflow* in the Actions tab | `flutter analyze`, the app and `review_core` tests, then a release-mode arm64 APK. The APK is under *Artifacts* on the run's page for 14 days. It is signed with a throwaway debug key, for testing only |
 | [Android release](../.github/workflows/android-release.yml) | Pushing a tag like `v1.0.0` | The same checks, then signed APKs (universal and one per ABI), an app bundle for Google Play and `SHA256SUMS.txt`, published on the repository's Releases page with install notes |
 
 Both share their setup (Java 21, Flutter, Gradle cache, the Stockfish network) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter; change it there when moving to a new Flutter release.

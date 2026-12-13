@@ -1,11 +1,11 @@
-# Checks every change to the app and builds a test APK that can be
-# downloaded from the run's summary page. Published releases come from
-# android-release.yml.
+# Checks pull requests and pushes to main that change the app, and builds a
+# test APK that can be downloaded from the run's summary page. Published
+# releases come from android-release.yml.
 name: Android CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - hindsight/**
       - .github/actions/setup-hindsight/**
@@ -22,14 +22,13 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces its running check; every commit on
+  # main gets its own complete run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: Analyze and test
-    # A pull request from a branch of this repository is already checked by
-    # that branch's push run, so only pull requests from forks run again.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:

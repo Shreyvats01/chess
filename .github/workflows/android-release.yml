@@ -173,12 +173,13 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Download the release files
-        uses: actions/download-artifact@v8
-        with:
-          name: release-files
-          path: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name release-files --dir dist
 
       - name: Write the release notes
         env:

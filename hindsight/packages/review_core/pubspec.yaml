@@ -1,0 +1,14 @@
+name: review_core
+description: Chess game review logic for Hindsight - move classification, accuracy, Game Rating, phases, openings and coach comments. Pure Dart, no Flutter.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  dartchess: ^0.15.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

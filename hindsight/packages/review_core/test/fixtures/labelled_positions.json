@@ -1,0 +1,2247 @@
+[
+ {
+  "id": "brilliant-1",
+  "label": "brilliant",
+  "description": "LCT II: Rxh7+!! gives the rook for a pawn to strip the king.",
+  "fen": "2r2r2/3qbpkp/p3n1p1/2ppP3/6Q1/1P1B3R/PBP3PP/5R1K w - - 0 1",
+  "moves": [
+   "h3h7"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 1315
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "h3h7",
+      "eval": {
+       "cp": 1315
+      },
+      "pv": [
+       "h3h7",
+       "g7h7",
+       "f1f7",
+       "f8f7",
+       "g4g6",
+       "h7h8",
+       "g6f7",
+       "e6g5"
+      ]
+     },
+     {
+      "uci": "b2c1",
+      "eval": {
+       "cp": 414
+      },
+      "pv": [
+       "b2c1",
+       "c8c7",
+       "c1h6",
+       "g7g8",
+       "h6f8",
+       "e7f8",
+       "d3f5",
+       "f8g7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 1719
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g7h7",
+      "eval": {
+       "cp": 1719
+      },
+      "pv": [
+       "g7h7",
+       "f1f7",
+       "f8f7",
+       "g4g6",
+       "h7h8",
+       "g6f7",
+       "e7f8",
+       "f7d7"
+      ]
+     },
+     {
+      "uci": "g7g8",
+      "eval": {
+       "mate": 7
+      },
+      "pv": [
+       "g7g8",
+       "d3g6",
+       "e6f4",
+       "e5e6",
+       "d5d4",
+       "g6f5",
+       "e7g5",
+       "g4g5"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brilliant-2",
+  "label": "brilliant",
+  "description": "Bratko-Kopec: Qxg7+!! gives the queen for a pawn to break open the king.",
+  "fen": "2r3k1/1p2q1pp/2b1pr2/p1pp4/6Q1/1P1PP1R1/P1PN2PP/5RK1 w - - 0 1",
+  "moves": [
+   "g4g7"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 164
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g4g7",
+      "eval": {
+       "cp": 164
+      },
+      "pv": [
+       "g4g7",
+       "e7g7",
+       "f1f6",
+       "g7g3",
+       "h2g3",
+       "c8e8",
+       "g3g4",
+       "a5a4"
+      ]
+     },
+     {
+      "uci": "f1f6",
+      "eval": {
+       "cp": 16
+      },
+      "pv": [
+       "f1f6",
+       "e7f6",
+       "g3f3",
+       "f6e5",
+       "h2h3",
+       "c6e8",
+       "g4f4",
+       "e5f4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 183
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e7g7",
+      "eval": {
+       "cp": 183
+      },
+      "pv": [
+       "e7g7",
+       "f1f6",
+       "g7g3",
+       "h2g3",
+       "c8e8",
+       "g3g4",
+       "a5a4",
+       "g1h2"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brilliant-3",
+  "label": "brilliant",
+  "description": "Bratko-Kopec: Ne4!! puts the knight where dxe4 wins it.",
+  "fen": "r1bqkb1r/4npp1/p1p4p/1p1pP1B1/8/1B6/PPPN1PPP/R2Q1RK1 w kq - 0 1",
+  "moves": [
+   "d2e4"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 272
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d2e4",
+      "eval": {
+       "cp": 272
+      },
+      "pv": [
+       "d2e4",
+       "c8e6",
+       "e4d6",
+       "e8d7",
+       "g5e3",
+       "e7f5",
+       "d6f5",
+       "e6f5"
+      ]
+     },
+     {
+      "uci": "g5f4",
+      "eval": {
+       "cp": 37
+      },
+      "pv": [
+       "g5f4",
+       "c8e6",
+       "c2c3",
+       "g7g5",
+       "f4e3",
+       "e7f5",
+       "d1e2",
+       "d8c7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 283
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "c8e6",
+      "eval": {
+       "cp": 283
+      },
+      "pv": [
+       "c8e6",
+       "e4d6",
+       "e8d7",
+       "g5e3",
+       "e7f5",
+       "d6f5",
+       "e6f5",
+       "c2c4"
+      ]
+     },
+     {
+      "uci": "e8d7",
+      "eval": {
+       "cp": 426
+      },
+      "pv": [
+       "e8d7",
+       "e4d6",
+       "h6g5",
+       "d6f7",
+       "d8e8",
+       "f7h8",
+       "d7c7",
+       "a2a4"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brilliant-4",
+  "label": "brilliant",
+  "description": "Bratko-Kopec: ...Rxe4!! gives the rook for a pawn.",
+  "fen": "3rr3/2pq2pk/p2p1pnp/8/2QBPP2/1P6/P5PP/4RRK1 b - - 0 1",
+  "moves": [
+   "e8e4"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": -150
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e8e4",
+      "eval": {
+       "cp": -150
+      },
+      "pv": [
+       "e8e4",
+       "c4d3",
+       "d6d5",
+       "g2g3",
+       "d8e8",
+       "e1e4",
+       "d5e4",
+       "d3c4"
+      ]
+     },
+     {
+      "uci": "e8e7",
+      "eval": {
+       "cp": 0
+      },
+      "pv": [
+       "e8e7",
+       "c4a6",
+       "d8e8",
+       "f4f5",
+       "g6e5",
+       "d4c3",
+       "e5f7",
+       "a6b7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": -167
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "c4d3",
+      "eval": {
+       "cp": -167
+      },
+      "pv": [
+       "c4d3",
+       "d6d5",
+       "g2g3",
+       "d8e8",
+       "e1e4",
+       "d5e4",
+       "d3c4",
+       "f6f5"
+      ]
+     },
+     {
+      "uci": "e1e4",
+      "eval": {
+       "cp": -199
+      },
+      "pv": [
+       "e1e4",
+       "d6d5",
+       "e4e7",
+       "d5c4",
+       "e7d7",
+       "d8d7",
+       "d4e3",
+       "c4b3"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "brilliant-5",
+  "label": "brilliant",
+  "description": "Ed. Lasker - Thomas, London 1912: Qxh7+!! starts the king hunt.",
+  "fen": "rn3rk1/pbppq1pp/1p2pb2/4N2Q/3PN3/3B4/PPP2PPP/R3K2R w KQ - 0 1",
+  "moves": [
+   "h5h7"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "mate": 7
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "h5h7",
+      "eval": {
+       "mate": 7
+      },
+      "pv": [
+       "h5h7",
+       "g8h7",
+       "e4f6",
+       "h7h6",
+       "e5g4",
+       "h6g5",
+       "h2h4",
+       "g5f4"
+      ]
+     },
+     {
+      "uci": "e4f6",
+      "eval": {
+       "cp": 61
+      },
+      "pv": [
+       "e4f6",
+       "g7f6",
+       "e5f3",
+       "b8c6",
+       "a2a3",
+       "g8h8",
+       "e1c1",
+       "e7f7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "mate": 6
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g8h7",
+      "eval": {
+       "mate": 6
+      },
+      "pv": [
+       "g8h7",
+       "e4f6",
+       "h7h6",
+       "e5g4",
+       "h6g5",
+       "h2h4",
+       "g5f4",
+       "g2g3"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "great-1",
+  "label": "great",
+  "description": "Only ...Bf5 parries the mate threat on h7.",
+  "fen": "r3r1k1/ppqb1ppp/8/4p1NQ/8/2P5/PP3PPP/R3R1K1 b - - 0 1",
+  "moves": [
+   "d7f5"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 11
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d7f5",
+      "eval": {
+       "cp": 11
+      },
+      "pv": [
+       "d7f5",
+       "h5f3",
+       "f5g6",
+       "h2h4",
+       "h7h5",
+       "a1d1",
+       "f7f6",
+       "f3d5"
+      ]
+     },
+     {
+      "uci": "h7h6",
+      "eval": {
+       "cp": 590
+      },
+      "pv": [
+       "h7h6",
+       "h5f7",
+       "g8h8",
+       "a1d1",
+       "c7d8",
+       "d1d7",
+       "d8g5",
+       "h2h4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 9
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "h5f3",
+      "eval": {
+       "cp": 9
+      },
+      "pv": [
+       "h5f3",
+       "f5g6",
+       "h2h4",
+       "h7h5",
+       "a1d1",
+       "f7f6",
+       "f3d5",
+       "g8h8"
+      ]
+     },
+     {
+      "uci": "a1d1",
+      "eval": {
+       "cp": 0
+      },
+      "pv": [
+       "a1d1",
+       "f5g6",
+       "h5e2",
+       "h7h6",
+       "g5e4",
+       "a8d8",
+       "h2h4",
+       "f7f5"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "great-2",
+  "label": "great",
+  "description": "Bratko-Kopec 2: e6! (a pawn sacrifice, so not Brilliant) is the only good move.",
+  "fen": "rnbqkb1r/p3pppp/1p6/2ppP3/3N4/2P5/PPP1QPPP/R1B1KB1R w KQkq - 0 1",
+  "moves": [
+   "e5e6"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 237
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e5e6",
+      "eval": {
+       "cp": 237
+      },
+      "pv": [
+       "e5e6",
+       "a7a6",
+       "e6f7",
+       "e8f7",
+       "d4f3",
+       "b8c6",
+       "c1f4",
+       "h7h6"
+      ]
+     },
+     {
+      "uci": "d4f3",
+      "eval": {
+       "cp": 20
+      },
+      "pv": [
+       "d4f3",
+       "b8c6",
+       "c1f4",
+       "d8c7",
+       "h2h4",
+       "h7h6",
+       "e1c1",
+       "e7e6"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 239
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "a7a6",
+      "eval": {
+       "cp": 239
+      },
+      "pv": [
+       "a7a6",
+       "e6f7",
+       "e8f7",
+       "d4f3",
+       "b8c6",
+       "c1f4",
+       "h7h6",
+       "f3e5"
+      ]
+     },
+     {
+      "uci": "c5d4",
+      "eval": {
+       "cp": 482
+      },
+      "pv": [
+       "c5d4",
+       "e2b5",
+       "c8d7",
+       "e6f7",
+       "e8f7",
+       "b5d5",
+       "e7e6",
+       "d5a8"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "great-3",
+  "label": "great",
+  "description": "Pawn ending: only f6! breaks through.",
+  "fen": "8/1p3pp1/7p/5P1P/2k3P1/8/2K2P2/8 w - - 0 1",
+  "moves": [
+   "f5f6"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 578
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f5f6",
+      "eval": {
+       "cp": 578
+      },
+      "pv": [
+       "f5f6",
+       "g7f6",
+       "f2f4",
+       "b7b5",
+       "g4g5",
+       "f6g5",
+       "f4g5",
+       "h6g5"
+      ]
+     },
+     {
+      "uci": "c2d2",
+      "eval": {
+       "cp": -655
+      },
+      "pv": [
+       "c2d2",
+       "f7f6",
+       "f2f3",
+       "c4d4",
+       "d2e2",
+       "b7b5",
+       "e2d2",
+       "b5b4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 641
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g7f6",
+      "eval": {
+       "cp": 641
+      },
+      "pv": [
+       "g7f6",
+       "f2f4",
+       "f6f5",
+       "g4g5",
+       "h6g5",
+       "h5h6",
+       "g5g4",
+       "h6h7"
+      ]
+     },
+     {
+      "uci": "g7g5",
+      "eval": {
+       "cp": 970
+      },
+      "pv": [
+       "g7g5",
+       "h5g6",
+       "f7g6",
+       "f6f7",
+       "h6h5",
+       "f7f8q",
+       "h5h4",
+       "f8f7"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "great-4",
+  "label": "great",
+  "description": "Only ...Nh6 saves the attacked knight without losing material.",
+  "fen": "r1bqk2r/ppp2ppp/2n5/4P3/2Bp2n1/5N1P/PP1N1PP1/R2Q1RK1 b kq - 0 1",
+  "moves": [
+   "g4h6"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 88
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g4h6",
+      "eval": {
+       "cp": 88
+      },
+      "pv": [
+       "g4h6",
+       "c4b5",
+       "e8g8",
+       "b5c6",
+       "b7c6",
+       "d2b3",
+       "h6f5",
+       "f3d4"
+      ]
+     },
+     {
+      "uci": "h7h5",
+      "eval": {
+       "cp": 425
+      },
+      "pv": [
+       "h7h5",
+       "f1e1",
+       "g4h6",
+       "e5e6",
+       "e8g8",
+       "e6f7",
+       "g8h8",
+       "d2e4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 92
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "c4b5",
+      "eval": {
+       "cp": 92
+      },
+      "pv": [
+       "c4b5",
+       "h6f5",
+       "b5c6",
+       "b7c6",
+       "d2b3",
+       "a8b8",
+       "d1c2",
+       "e8g8"
+      ]
+     },
+     {
+      "uci": "d2b3",
+      "eval": {
+       "cp": 83
+      },
+      "pv": [
+       "d2b3",
+       "e8g8",
+       "c4b5",
+       "c6b4",
+       "a2a3",
+       "b4d5",
+       "d1c2",
+       "c8f5"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "great-5",
+  "label": "great",
+  "description": "Rook ending: only f5! keeps the winning chances.",
+  "fen": "8/pp2r1k1/2p1p3/3pP2p/1P1P1P1P/P5KR/8/8 w - - 0 1",
+  "moves": [
+   "f4f5"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 564
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f4f5",
+      "eval": {
+       "cp": 564
+      },
+      "pv": [
+       "f4f5",
+       "g7f8",
+       "f5f6",
+       "e7c7",
+       "g3f4",
+       "c7c8",
+       "h3c3",
+       "a7a6"
+      ]
+     },
+     {
+      "uci": "g3f3",
+      "eval": {
+       "cp": 187
+      },
+      "pv": [
+       "g3f3",
+       "g7g8",
+       "h3g3",
+       "e7g7",
+       "g3g5",
+       "g7g5",
+       "h4g5",
+       "g8f7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "cp": 621
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e7f7",
+      "eval": {
+       "cp": 621
+      },
+      "pv": [
+       "e7f7",
+       "f5f6",
+       "g7h6",
+       "g3f4",
+       "a7a5",
+       "h3g3",
+       "a5b4",
+       "a3b4"
+      ]
+     },
+     {
+      "uci": "g7h6",
+      "eval": {
+       "cp": 629
+      },
+      "pv": [
+       "g7h6",
+       "g3f4",
+       "e7g7",
+       "f5e6",
+       "g7g4",
+       "f4f5",
+       "h6g7",
+       "h3f3"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "miss-1",
+  "label": "miss",
+  "description": "5.Qd4?? hangs the queen to ...Nxd4; 5...Nf6 develops instead.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "b8c6",
+   "d2d4",
+   "e7e5",
+   "d4e5",
+   "c6e5",
+   "f2f4",
+   "e5c6",
+   "d1d4",
+   "g8f6"
+  ],
+  "evals": [
+   {
+    "index": 8,
+    "eval": {
+     "cp": 82
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "b1c3",
+      "eval": {
+       "cp": 82
+      },
+      "pv": [
+       "b1c3",
+       "f8b4",
+       "g1e2",
+       "g8f6",
+       "a2a3",
+       "b4a5",
+       "b2b4",
+       "a5b6"
+      ]
+     },
+     {
+      "uci": "g1f3",
+      "eval": {
+       "cp": 63
+      },
+      "pv": [
+       "g1f3",
+       "f8b4",
+       "b1c3",
+       "d8e7",
+       "f1d3",
+       "d7d5",
+       "e1g1",
+       "d5e4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 9,
+    "eval": {
+     "cp": -980
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "c6d4",
+      "eval": {
+       "cp": -980
+      },
+      "pv": [
+       "c6d4",
+       "f1d3",
+       "d7d5",
+       "b1c3",
+       "c7c5",
+       "c1e3",
+       "c8g4",
+       "e4d5"
+      ]
+     },
+     {
+      "uci": "f8b4",
+      "eval": {
+       "cp": -771
+      },
+      "pv": [
+       "f8b4",
+       "d4d2",
+       "b4d2",
+       "c1d2",
+       "d7d5",
+       "b1c3",
+       "c8g4",
+       "f1b5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 10,
+    "eval": {
+     "cp": -143
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d4e3",
+      "eval": {
+       "cp": -143
+      },
+      "pv": [
+       "d4e3",
+       "f8b4",
+       "c2c3",
+       "b4a5",
+       "e4e5",
+       "e8g8",
+       "f1e2",
+       "f8e8"
+      ]
+     },
+     {
+      "uci": "d4d3",
+      "eval": {
+       "cp": -272
+      },
+      "pv": [
+       "d4d3",
+       "d7d5",
+       "e4e5",
+       "f6g4",
+       "h2h3",
+       "c6b4",
+       "d3g3",
+       "b4c2"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "miss-2",
+  "label": "miss",
+  "description": "7.Bh6?? hangs the bishop to ...gxh6; 7...d5 ignores it.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e6",
+   "d2d4",
+   "a7a6",
+   "g1f3",
+   "b7b5",
+   "f1d3",
+   "c7c5",
+   "c2c3",
+   "c8b7",
+   "e1g1",
+   "g8f6",
+   "c1h6",
+   "d7d5"
+  ],
+  "evals": [
+   {
+    "index": 12,
+    "eval": {
+     "cp": 89
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f1e1",
+      "eval": {
+       "cp": 89
+      },
+      "pv": [
+       "f1e1",
+       "d7d6",
+       "a2a4",
+       "c5c4",
+       "d3c2",
+       "b8d7",
+       "d4d5",
+       "e6d5"
+      ]
+     },
+     {
+      "uci": "e4e5",
+      "eval": {
+       "cp": 84
+      },
+      "pv": [
+       "e4e5",
+       "f6d5",
+       "d4c5",
+       "b8c6",
+       "b1d2",
+       "f8c5",
+       "f1e1",
+       "d8c7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 13,
+    "eval": {
+     "cp": -564
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g7h6",
+      "eval": {
+       "cp": -564
+      },
+      "pv": [
+       "g7h6",
+       "e4e5",
+       "f6d5",
+       "b1d2",
+       "c5d4",
+       "d2e4",
+       "d4c3",
+       "b2c3"
+      ]
+     },
+     {
+      "uci": "c5c4",
+      "eval": {
+       "cp": -463
+      },
+      "pv": [
+       "c5c4",
+       "d3c2",
+       "g7h6",
+       "b1d2",
+       "b8c6",
+       "b2b3",
+       "c4b3",
+       "a2b3"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 14,
+    "eval": {
+     "cp": -67
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e4e5",
+      "eval": {
+       "cp": -67
+      },
+      "pv": [
+       "e4e5",
+       "g7h6",
+       "e5f6",
+       "d8f6",
+       "b1d2",
+       "b8c6",
+       "d4c5",
+       "f8c5"
+      ]
+     },
+     {
+      "uci": "e4d5",
+      "eval": {
+       "cp": -183
+      },
+      "pv": [
+       "e4d5",
+       "c5c4",
+       "d5e6",
+       "f7e6",
+       "d3c4",
+       "b5c4",
+       "h6g5",
+       "b7f3"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "miss-3",
+  "label": "miss",
+  "description": "5.Ba6?? hangs the bishop to ...bxa6 (or ...Nxa6); 5...Ng4 misses it.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "f2f4",
+   "e5f4",
+   "g1f3",
+   "f8e7",
+   "f1c4",
+   "g8f6",
+   "c4a6",
+   "f6g4"
+  ],
+  "evals": [
+   {
+    "index": 8,
+    "eval": {
+     "cp": -21
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e4e5",
+      "eval": {
+       "cp": -21
+      },
+      "pv": [
+       "e4e5",
+       "f6h5",
+       "b1c3",
+       "d7d6",
+       "e1g1",
+       "e8g8",
+       "d2d4",
+       "c8g4"
+      ]
+     },
+     {
+      "uci": "d2d3",
+      "eval": {
+       "cp": -31
+      },
+      "pv": [
+       "d2d3",
+       "d7d5",
+       "e4d5",
+       "f6d5",
+       "b1c3",
+       "c7c6",
+       "e1g1",
+       "e8g8"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 9,
+    "eval": {
+     "cp": -766
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "b8a6",
+      "eval": {
+       "cp": -766
+      },
+      "pv": [
+       "b8a6",
+       "b1c3",
+       "e8g8",
+       "d2d4",
+       "d7d5",
+       "e4d5",
+       "a6b4",
+       "e1g1"
+      ]
+     },
+     {
+      "uci": "b7a6",
+      "eval": {
+       "cp": -699
+      },
+      "pv": [
+       "b7a6",
+       "b1c3",
+       "e8g8",
+       "d2d4",
+       "f6h5",
+       "e1g1",
+       "d7d6",
+       "f3h4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 10,
+    "eval": {
+     "cp": -228
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "a6e2",
+      "eval": {
+       "cp": -228
+      },
+      "pv": [
+       "a6e2",
+       "d7d5",
+       "b1c3",
+       "d5e4",
+       "c3e4",
+       "b8c6",
+       "c2c3",
+       "f7f5"
+      ]
+     },
+     {
+      "uci": "a6c4",
+      "eval": {
+       "cp": -246
+      },
+      "pv": [
+       "a6c4",
+       "e7h4",
+       "e1f1",
+       "d7d5",
+       "e4d5",
+       "e8g8",
+       "b1c3",
+       "b8d7"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "miss-4",
+  "label": "miss",
+  "description": "3...Qg5?? hangs the queen to the knight; 4.O-O ignores it.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1b5",
+   "d8g5",
+   "e1g1"
+  ],
+  "evals": [
+   {
+    "index": 5,
+    "eval": {
+     "cp": 33
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "a7a6",
+      "eval": {
+       "cp": 33
+      },
+      "pv": [
+       "a7a6",
+       "b5a4",
+       "g8f6",
+       "e1g1",
+       "f6e4",
+       "d2d4",
+       "b7b5",
+       "a4b3"
+      ]
+     },
+     {
+      "uci": "g8f6",
+      "eval": {
+       "cp": 36
+      },
+      "pv": [
+       "g8f6",
+       "e1g1",
+       "f6e4",
+       "f1e1",
+       "e4d6",
+       "f3e5",
+       "c6e5",
+       "e1e5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 6,
+    "eval": {
+     "cp": 989
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f3g5",
+      "eval": {
+       "cp": 989
+      },
+      "pv": [
+       "f3g5",
+       "f8e7",
+       "g5f3",
+       "f7f5",
+       "d2d4",
+       "f5e4",
+       "f3e5",
+       "c6b4"
+      ]
+     },
+     {
+      "uci": "b5c6",
+      "eval": {
+       "cp": 680
+      },
+      "pv": [
+       "b5c6",
+       "g5g2",
+       "h1g1",
+       "g2h3",
+       "c6d5",
+       "f7f6",
+       "g1g3",
+       "h3h5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 7,
+    "eval": {
+     "cp": 175
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g5f6",
+      "eval": {
+       "cp": 175
+      },
+      "pv": [
+       "g5f6",
+       "c2c3",
+       "a7a6",
+       "b5a4",
+       "d7d6",
+       "d2d4",
+       "c8d7",
+       "c1e3"
+      ]
+     },
+     {
+      "uci": "g5d8",
+      "eval": {
+       "cp": 188
+      },
+      "pv": [
+       "g5d8",
+       "b5c6",
+       "d7c6",
+       "f3e5",
+       "c8e6",
+       "d2d3",
+       "f7f6",
+       "e5c4"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "miss-5",
+  "label": "miss",
+  "description": "7...Qd6?? hangs the queen to exd6; 8.Rb1 misses it.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e6",
+   "d2d4",
+   "d7d5",
+   "b1c3",
+   "f8b4",
+   "e4e5",
+   "c7c5",
+   "a2a3",
+   "b4c3",
+   "b2c3",
+   "g8e7",
+   "f1d3",
+   "d8d6",
+   "a1b1"
+  ],
+  "evals": [
+   {
+    "index": 13,
+    "eval": {
+     "cp": 25
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "b8c6",
+      "eval": {
+       "cp": 25
+      },
+      "pv": [
+       "b8c6",
+       "g1h3",
+       "c5d4",
+       "c3d4",
+       "c6d4",
+       "e1g1",
+       "d4c6",
+       "d1h5"
+      ]
+     },
+     {
+      "uci": "c8d7",
+      "eval": {
+       "cp": 29
+      },
+      "pv": [
+       "c8d7",
+       "a3a4",
+       "d8a5",
+       "c1d2",
+       "b8c6",
+       "h2h4",
+       "e8c8",
+       "h4h5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 14,
+    "eval": {
+     "cp": 1021
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e5d6",
+      "eval": {
+       "cp": 1021
+      },
+      "pv": [
+       "e5d6",
+       "c5c4",
+       "d6e7",
+       "c4d3",
+       "c2d3",
+       "b8c6",
+       "a1a2",
+       "e6e5"
+      ]
+     },
+     {
+      "uci": "d3b5",
+      "eval": {
+       "cp": 806
+      },
+      "pv": [
+       "d3b5",
+       "d6c6",
+       "b5c6",
+       "b7c6",
+       "c1g5",
+       "e7g6",
+       "h2h4",
+       "h7h5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 15,
+    "eval": {
+     "cp": 46
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d6c7",
+      "eval": {
+       "cp": 46
+      },
+      "pv": [
+       "d6c7",
+       "g1h3",
+       "c5c4",
+       "d3e2",
+       "c8d7",
+       "a3a4",
+       "d7a4",
+       "h3f4"
+      ]
+     },
+     {
+      "uci": "d6d8",
+      "eval": {
+       "cp": 69
+      },
+      "pv": [
+       "d6d8",
+       "d4c5",
+       "b8d7",
+       "d1g4",
+       "e7g6",
+       "g1f3",
+       "d7c5",
+       "e1g1"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blunder-1",
+  "label": "blunder",
+  "description": "2.g4?? allows Fool's mate.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "f2f3",
+   "e7e5",
+   "g2g4"
+  ],
+  "evals": [
+   {
+    "index": 1,
+    "eval": {
+     "cp": -64
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e7e5",
+      "eval": {
+       "cp": -64
+      },
+      "pv": [
+       "e7e5",
+       "b1c3",
+       "b8c6",
+       "e2e4",
+       "f8c5",
+       "f1c4",
+       "d7d6",
+       "d2d3"
+      ]
+     },
+     {
+      "uci": "d7d5",
+      "eval": {
+       "cp": -43
+      },
+      "pv": [
+       "d7d5",
+       "d2d4",
+       "g8f6",
+       "b1c3",
+       "c7c5",
+       "e2e4",
+       "b8c6",
+       "e4d5"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 2,
+    "eval": {
+     "cp": -66
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "b1c3",
+      "eval": {
+       "cp": -66
+      },
+      "pv": [
+       "b1c3",
+       "b8c6",
+       "e2e4",
+       "f8c5",
+       "f1c4",
+       "d7d6",
+       "d2d3",
+       "a7a6"
+      ]
+     },
+     {
+      "uci": "e2e4",
+      "eval": {
+       "cp": -71
+      },
+      "pv": [
+       "e2e4",
+       "f8c5",
+       "b1c3",
+       "g8f6",
+       "c3a4",
+       "c5e7",
+       "d2d4",
+       "e5d4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 3,
+    "eval": {
+     "mate": -1
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d8h4",
+      "eval": {
+       "mate": -1
+      },
+      "pv": [
+       "d8h4"
+      ]
+     },
+     {
+      "uci": "h7h5",
+      "eval": {
+       "cp": -347
+      },
+      "pv": [
+       "h7h5",
+       "f1g2",
+       "h5g4",
+       "d2d4",
+       "b8c6",
+       "d4e5",
+       "d8h4",
+       "e1f1"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blunder-2",
+  "label": "blunder",
+  "description": "3...Nf6?? allows Qxf7#.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "f1c4",
+   "b8c6",
+   "d1h5",
+   "g8f6"
+  ],
+  "evals": [
+   {
+    "index": 4,
+    "eval": {
+     "cp": 24
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d2d3",
+      "eval": {
+       "cp": 24
+      },
+      "pv": [
+       "d2d3",
+       "g8f6",
+       "g1f3",
+       "f8c5",
+       "e1g1",
+       "a7a6",
+       "c2c3",
+       "d7d6"
+      ]
+     },
+     {
+      "uci": "g1f3",
+      "eval": {
+       "cp": 22
+      },
+      "pv": [
+       "g1f3",
+       "f8c5",
+       "c2c3",
+       "g8f6",
+       "d2d3",
+       "a7a6",
+       "e1g1",
+       "c5a7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 5,
+    "eval": {
+     "cp": -31
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g7g6",
+      "eval": {
+       "cp": -31
+      },
+      "pv": [
+       "g7g6",
+       "h5f3",
+       "g8f6",
+       "g1e2",
+       "f8g7",
+       "d2d3",
+       "e8g8",
+       "b1c3"
+      ]
+     },
+     {
+      "uci": "d8e7",
+      "eval": {
+       "cp": -10
+      },
+      "pv": [
+       "d8e7",
+       "d2d3",
+       "g7g6",
+       "h5d1",
+       "c6a5",
+       "c4b3",
+       "a5b3",
+       "a2b3"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 6,
+    "eval": {
+     "mate": 1
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "h5f7",
+      "eval": {
+       "mate": 1
+      },
+      "pv": [
+       "h5f7"
+      ]
+     },
+     {
+      "uci": "h5d1",
+      "eval": {
+       "cp": -254
+      },
+      "pv": [
+       "h5d1",
+       "f6e4",
+       "d2d3",
+       "e4f6",
+       "c4b3",
+       "d7d5",
+       "g1e2",
+       "f8c5"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blunder-3",
+  "label": "blunder",
+  "description": "Legal's trap: 5...Bxd1?? allows Bxf7+ and Nd5#.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "d7d6",
+   "f1c4",
+   "c8g4",
+   "b1c3",
+   "g7g6",
+   "f3e5",
+   "g4d1"
+  ],
+  "evals": [
+   {
+    "index": 8,
+    "eval": {
+     "cp": 265
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f3e5",
+      "eval": {
+       "cp": 265
+      },
+      "pv": [
+       "f3e5",
+       "d6e5",
+       "d1g4",
+       "b8c6",
+       "g4f3",
+       "d8f6",
+       "f3f6",
+       "g8f6"
+      ]
+     },
+     {
+      "uci": "d2d4",
+      "eval": {
+       "cp": 125
+      },
+      "pv": [
+       "d2d4",
+       "b8d7",
+       "d4e5",
+       "g4f3",
+       "d1f3",
+       "d7e5",
+       "f3e2",
+       "e5c4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 9,
+    "eval": {
+     "cp": 265
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d6e5",
+      "eval": {
+       "cp": 265
+      },
+      "pv": [
+       "d6e5",
+       "d1g4",
+       "b8c6",
+       "g4f3",
+       "d8f6",
+       "f3f6",
+       "g8f6",
+       "c4b5"
+      ]
+     },
+     {
+      "uci": "g4e6",
+      "eval": {
+       "cp": 282
+      },
+      "pv": [
+       "g4e6",
+       "c4e6",
+       "d6e5",
+       "e6b3",
+       "b8c6",
+       "d2d3",
+       "c6d4",
+       "b3c4"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 10,
+    "eval": {
+     "mate": 2
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "c4f7",
+      "eval": {
+       "mate": 2
+      },
+      "pv": [
+       "c4f7",
+       "e8e7",
+       "c3d5"
+      ]
+     },
+     {
+      "uci": "e5f7",
+      "eval": {
+       "cp": -542
+      },
+      "pv": [
+       "e5f7",
+       "d8f6",
+       "e1d1",
+       "b8c6",
+       "c3b5",
+       "g8h6",
+       "f7h8",
+       "e8c8"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blunder-4",
+  "label": "blunder",
+  "description": "3...Qg5?? hangs the queen to Nxg5.",
+  "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1b5",
+   "d8g5"
+  ],
+  "evals": [
+   {
+    "index": 4,
+    "eval": {
+     "cp": 23
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f1c4",
+      "eval": {
+       "cp": 23
+      },
+      "pv": [
+       "f1c4",
+       "g8f6",
+       "d2d3",
+       "f8c5",
+       "e1g1",
+       "d7d6",
+       "c2c3",
+       "e8g8"
+      ]
+     },
+     {
+      "uci": "f1b5",
+      "eval": {
+       "cp": 22
+      },
+      "pv": [
+       "f1b5",
+       "g8f6",
+       "e1g1",
+       "f6e4",
+       "f1e1",
+       "e4d6",
+       "f3e5",
+       "f8e7"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 5,
+    "eval": {
+     "cp": 24
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "g8f6",
+      "eval": {
+       "cp": 24
+      },
+      "pv": [
+       "g8f6",
+       "e1g1",
+       "f6e4",
+       "f1e1",
+       "e4d6",
+       "f3e5",
+       "f8e7",
+       "b5f1"
+      ]
+     },
+     {
+      "uci": "a7a6",
+      "eval": {
+       "cp": 25
+      },
+      "pv": [
+       "a7a6",
+       "b5a4",
+       "g8f6",
+       "e1g1",
+       "f6e4",
+       "d2d4",
+       "b7b5",
+       "a4b3"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 6,
+    "eval": {
+     "cp": 999
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "f3g5",
+      "eval": {
+       "cp": 999
+      },
+      "pv": [
+       "f3g5",
+       "h7h6",
+       "g5f3",
+       "g8f6",
+       "d1e2",
+       "c6b4",
+       "d2d4",
+       "c7c6"
+      ]
+     },
+     {
+      "uci": "b5c6",
+      "eval": {
+       "cp": 697
+      },
+      "pv": [
+       "b5c6",
+       "g5g6",
+       "c6b5",
+       "g6e4",
+       "b5e2",
+       "e4f5",
+       "e1g1",
+       "c7c6"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "blunder-5",
+  "label": "blunder",
+  "description": "1.Re3?? allows the back-rank mate ...Rd1#.",
+  "fen": "3r2k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+  "moves": [
+   "e1e3"
+  ],
+  "evals": [
+   {
+    "index": 0,
+    "eval": {
+     "cp": 6
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "e1b1",
+      "eval": {
+       "cp": 6
+      },
+      "pv": [
+       "e1b1",
+       "h7h6",
+       "h2h4",
+       "d8d4",
+       "b1b8",
+       "g8h7",
+       "h4h5",
+       "d4d5"
+      ]
+     },
+     {
+      "uci": "h2h4",
+      "eval": {
+       "cp": 4
+      },
+      "pv": [
+       "h2h4",
+       "f7f5",
+       "e1e5",
+       "d8d4",
+       "e5f5",
+       "d4h4",
+       "f2f3",
+       "g7g6"
+      ]
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "eval": {
+     "mate": -2
+    },
+    "depth": 22,
+    "lines": [
+     {
+      "uci": "d8d1",
+      "eval": {
+       "mate": -2
+      },
+      "pv": [
+       "d8d1",
+       "e3e1",
+       "d1e1"
+      ]
+     },
+     {
+      "uci": "h7h5",
+      "eval": {
+       "cp": 0
+      },
+      "pv": [
+       "h7h5",
+       "f2f3",
+       "g8h7",
+       "e3e4",
+       "d8a8",
+       "g1f2",
+       "h7h6",
+       "e4c4"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

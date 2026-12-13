@@ -339,7 +339,7 @@ String _phaseLine(GamePhase phase, List<MoveReview> own) {
     if (brilliant.isNotEmpty) {
       return 'Brilliant $name, highlighted by ${_numbered(brilliant.first)}.';
     }
-    final pct = acc == null ? '' : ', ${acc.round()}% accuracy';
+    final pct = acc == null ? '' : ', ${_pct(acc)}% accuracy';
     return 'Clean $name: no mistakes$pct.';
   }
   final worst = errors.reduce((a, b) => a.epLoss >= b.epLoss ? a : b);
@@ -420,23 +420,31 @@ String buildOverview({
         : split.has(GamePhase.middlegame)
         ? 'took control in the middlegame'
         : 'won quickly';
-    sentences.add('${sideName(winner)} $phase${acc == null ? '' : ' with ${acc.round()}% accuracy'}.');
+    sentences.add('${sideName(winner)} $phase${acc == null ? '' : ' with ${_pct(acc)}% accuracy'}.');
   } else if (result == '1/2-1/2') {
     final wa = white.accuracy, ba = black.accuracy;
     sentences.add(
-      'The game ended in a draw${wa != null && ba != null ? ' (accuracy ${wa.round()}% vs ${ba.round()}%)' : ''}.',
+      'The game ended in a draw${wa != null && ba != null ? ' (accuracy ${_pct(wa)}% vs ${_pct(ba)}%)' : ''}.',
     );
   } else {
     final wa = white.accuracy, ba = black.accuracy;
     if (wa != null && ba != null) {
       if (wa.round() == ba.round()) {
-        sentences.add('Both sides played with ${wa.round()}% accuracy.');
+        sentences.add('Both sides played with ${_pct(wa)}% accuracy.');
       } else {
         final whiteBetter = wa > ba;
         final (hi, lo) = whiteBetter ? (wa, ba) : (ba, wa);
-        sentences.add('${whiteBetter ? 'White' : 'Black'} played more accurately (${hi.round()}% vs ${lo.round()}%).');
+        sentences.add('${whiteBetter ? 'White' : 'Black'} played more accurately (${_pct(hi)}% vs ${_pct(lo)}%).');
       }
     }
   }
   return sentences.take(3).join(' ');
+}
+
+/// Whole-number percentage, except that nothing short of perfect shows as
+/// 100 ("99.6", not "100").
+String _pct(double v) {
+  final r = v.round();
+  if (r == 100 && v < 100) return v.toStringAsFixed(1) == '100.0' ? '99.9' : v.toStringAsFixed(1);
+  return '$r';
 }

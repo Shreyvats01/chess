@@ -1,178 +1,343 @@
+import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
+import '../../data/online_games.dart';
 import '../../data/review_store.dart';
+import '../../design/design.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
-import '../../theme/palette.dart';
 import '../import/fetch_games_screen.dart';
 import '../import/import_flow.dart';
 import '../import/paste_pgn_screen.dart';
 import '../settings/settings_screen.dart';
-import '../summary/summary_screen.dart' show displayDate;
+import '../widgets/board/mini_board.dart';
 import '../widgets/eval_widgets.dart';
 
+/// Home: your latest review up top, earlier ones below, and one way to
+/// start a new review.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentReviewsProvider);
-    final engineKey = ref.watch(settingsProvider.select((s) => s.engineKey));
+    final margin = HSpace.margin(context);
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
-        title: const Row(children: [
-          HindsightMark(size: 30),
-          SizedBox(width: 10),
-          Text('Hindsight', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
+        centerTitle: false,
+        titleSpacing: margin,
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          const HindsightMark(size: 28),
+          const SizedBox(width: 10),
+          Text('Hindsight', style: HType.headline.copyWith(fontSize: 18, letterSpacing: -0.3)),
         ]),
         actions: [
-          IconButton(
-            tooltip: 'Advanced settings',
-            icon: const Icon(Icons.settings_rounded),
+          HIconButton(
+            HIcons.settings,
+            tooltip: 'Settings',
             onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
           ),
+          SizedBox(width: margin - 12),
         ],
       ),
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              sliver: SliverList.list(children: [
-                const Text('Review a finished game', style: TextStyle(color: Palette.textMuted, fontSize: 15)),
-                const SizedBox(height: 12),
-                _ImportCard(
-                  icon: Icons.content_paste_rounded,
-                  title: 'Paste PGN',
-                  subtitle: 'Paste a game in PGN notation',
-                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PastePgnScreen())),
-                ),
-                const SizedBox(height: 10),
-                _ImportCard(
-                  icon: Icons.folder_open_rounded,
-                  title: 'Open a .pgn file',
-                  subtitle: 'From your files, or share one to Hindsight',
-                  onTap: () => openPgnFile(context, ref),
-                ),
-                const SizedBox(height: 10),
-                _ImportCard(
-                  icon: Icons.person_search_rounded,
-                  title: 'Fetch by username',
-                  subtitle: 'Recent games from Chess.com or Lichess',
-                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const FetchGamesScreen())),
-                ),
-                const SizedBox(height: 28),
-                const Text('Recent reviews', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-              ]),
-            ),
-            recent.when(
-              loading: () => const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
-              error: (e, _) => SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text('$e'))),
-              data: (rows) => rows.isEmpty
-                  ? const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        child: Text('Reviews you open appear here and reopen instantly, even offline.',
-                            style: TextStyle(color: Palette.textMuted)),
-                      ),
-                    )
-                  : SliverList.builder(
-                      itemCount: rows.length,
-                      itemBuilder: (context, i) => _RecentTile(row: rows[i], stale: rows[i].engineKey != engineKey),
-                    ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ],
+      body: Stack(children: [
+        Positioned.fill(
+          child: recent.when(
+            loading: () => const SizedBox.shrink(),
+            error: (e, _) => Center(child: Text('$e', style: HType.callout)),
+            data: (rows) => rows.isEmpty ? const _EmptyState() : _ReviewList(rows: rows),
+          ),
         ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00121110), HColors.bg],
+                stops: [0, 0.4],
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x8, margin, HSpace.x3),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: HButton('New review', icon: HIcons.plus, expand: true, onPressed: () => showNewReviewSheet(context, ref)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The four ways in: paste, file, Chess.com, Lichess.
+Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
+  void go(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+  Widget icon(IconData i) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(color: HColors.overlay, borderRadius: BorderRadius.circular(HRadius.button)),
+    child: Icon(i, size: 20, color: HColors.text),
+  );
+  return showHSheet<void>(context, title: 'New review', subtitle: 'Bring in a finished game.', builder: (sheet) => HGroup(children: [
+    HRow(
+      leading: icon(HIcons.paste),
+      title: 'Paste PGN',
+      subtitle: 'From your clipboard',
+      onTap: () {
+        Navigator.pop(sheet);
+        go(const PastePgnScreen());
+      },
+    ),
+    HRow(
+      leading: icon(HIcons.file),
+      title: 'Open a file',
+      subtitle: '.pgn from your files',
+      onTap: () {
+        Navigator.pop(sheet);
+        openPgnFile(context, ref);
+      },
+    ),
+    HRow(
+      leading: icon(HIcons.globe),
+      title: 'From Chess.com',
+      subtitle: 'Your recent games by username',
+      onTap: () {
+        Navigator.pop(sheet);
+        go(const FetchGamesScreen(site: GameSite.chessCom));
+      },
+    ),
+    HRow(
+      leading: icon(HIcons.globe),
+      title: 'From Lichess',
+      subtitle: 'Your recent games by username',
+      onTap: () {
+        Navigator.pop(sheet);
+        go(const FetchGamesScreen(site: GameSite.lichess));
+      },
+    ),
+  ]));
+}
+
+class _EmptyState extends ConsumerWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(settingsProvider.select((s) => s.boardTheme));
+    final pieces = ref.watch(settingsProvider.select((s) => s.pieceSet));
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(HSpace.x8, 0, HSpace.x8, 120),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Opacity(opacity: 0.9, child: MiniBoard(board: Board.standard, theme: theme, pieceSet: pieces, size: 168, radius: 10)),
+          const SizedBox(height: HSpace.x8),
+          Text('Review your games', textAlign: TextAlign.center, style: HType.title1),
+          const SizedBox(height: HSpace.x2),
+          Text(
+            'See where the game turned and learn from every move. Everything runs on this device.',
+            textAlign: TextAlign.center,
+            style: HType.body.copyWith(color: HColors.textSecondary),
+          ),
+        ]),
       ),
     );
   }
 }
 
-class _ImportCard extends StatelessWidget {
-  const _ImportCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
-  final IconData icon;
-  final String title, subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(color: Palette.accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: Icon(icon, color: Palette.accent, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 3),
-              Text(subtitle, style: const TextStyle(color: Palette.textMuted)),
-            ]),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: Palette.textMuted),
-        ]),
-      ),
-    ),
-  );
-}
-
-class _RecentTile extends ConsumerWidget {
-  const _RecentTile({required this.row, required this.stale});
-  final StoredReview row;
-  final bool stale;
+class _ReviewList extends ConsumerWidget {
+  const _ReviewList({required this.rows});
+  final List<StoredReview> rows;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    String player(String n, int? r) => r == null ? n : '$n ($r)';
-    String acc(double? a) => a == null ? '—' : a.toStringAsFixed(1);
-    final date = displayDate(row.date) ?? '${row.updatedAt.year}-${row.updatedAt.month.toString().padLeft(2, '0')}-${row.updatedAt.day.toString().padLeft(2, '0')}';
+    final margin = HSpace.margin(context);
+    final latest = rows.first;
+    final rest = rows.skip(1).toList();
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: CustomScrollView(slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, 0),
+            sliver: SliverList.list(children: [
+              const Padding(padding: EdgeInsets.only(left: 4), child: HOverline('Latest')),
+              const SizedBox(height: HSpace.x2),
+              _LatestCard(row: latest),
+              if (rest.isNotEmpty) ...[
+                const SizedBox(height: HSpace.x8),
+                const Padding(padding: EdgeInsets.only(left: 4), child: HOverline('Earlier')),
+                const SizedBox(height: HSpace.x1),
+              ],
+            ]),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: margin - HSpace.x2),
+            sliver: SliverList.builder(itemCount: rest.length, itemBuilder: (context, i) => _RecentRow(row: rest[i])),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 120)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Final positions for list thumbnails, parsed once per review.
+final Map<String, Board> _boardCache = {};
+
+Board _finalBoard(StoredReview row) => _boardCache.putIfAbsent(row.id, () {
+  try {
+    return importPgn(row.pgn).positions.last.board;
+  } catch (_) {
+    return Board.standard;
+  }
+});
+
+Future<void> _open(BuildContext context, WidgetRef ref, StoredReview row) async {
+  try {
+    final game = importPgn(row.pgn);
+    await startReview(context, ref, game, side: row.reviewSide);
+  } on PgnImportException catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+  }
+}
+
+String _when(StoredReview row) => relativeDate(row.updatedAt);
+
+class _LatestCard extends ConsumerWidget {
+  const _LatestCard({required this.row});
+  final StoredReview row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final me = row.reviewSide;
+    final myName = me == Side.white ? row.white : row.black;
+    final them = me == Side.white ? row.black : row.white;
+    final theirRating = me == Side.white ? row.blackRating : row.whiteRating;
+    final acc = me == Side.white ? row.whiteAccuracy : row.blackAccuracy;
+    final outcome = outcomeFor(row.result, me);
+    return Semantics(
+      button: true,
+      label: '$myName versus $them, ${outcome.label}. Accuracy ${acc?.toStringAsFixed(1) ?? 'not available'}. Open review.',
+      excludeSemantics: true,
+      child: HSurface(
+        onTap: () => _open(context, ref, row),
+        padding: const EdgeInsets.all(HSpace.x3),
+        child: Row(children: [
+          MiniBoard(board: _finalBoard(row), orientation: me, theme: settings.boardTheme, pieceSet: settings.pieceSet, size: 112),
+          const SizedBox(width: HSpace.x4),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('vs $them', maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.headline),
+              const SizedBox(height: 2),
+              Row(children: [
+                ResultMark(outcome),
+                Flexible(
+                  child: Text(
+                    [if (theirRating != null) '  ·  $theirRating', '  ·  ${_when(row)}'].join(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HType.caption,
+                  ),
+                ),
+              ]),
+              const SizedBox(height: HSpace.x3),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text(acc == null ? '—' : acc.toStringAsFixed(1), style: HType.title1),
+                const SizedBox(width: 6),
+                Text('accuracy', style: HType.caption),
+              ]),
+              const SizedBox(height: HSpace.x1),
+              Row(children: [
+                Text(row.complete ? 'Open report' : 'Continue analysis', style: HType.callout.copyWith(color: HColors.textSecondary)),
+                const SizedBox(width: 4),
+                const Icon(HIcons.chevron, size: 14, color: HColors.textSecondary),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _RecentRow extends ConsumerWidget {
+  const _RecentRow({required this.row});
+  final StoredReview row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final me = row.reviewSide;
+    final myName = me == Side.white ? row.white : row.black;
+    final them = me == Side.white ? row.black : row.white;
+    final acc = me == Side.white ? row.whiteAccuracy : row.blackAccuracy;
+    final outcome = outcomeFor(row.result, me);
+    final stale = row.engineKey != settings.engineKey;
     return Dismissible(
       key: ValueKey(row.id),
       direction: DismissDirection.endToStart,
       background: Container(
-        color: const Color(0xFFB3261E),
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        child: const Icon(Icons.delete_rounded),
+        padding: const EdgeInsets.only(right: HSpace.x6),
+        decoration: BoxDecoration(color: const Color(0x33D93838), borderRadius: BorderRadius.circular(HRadius.button)),
+        child: const Icon(HIcons.trash, color: HColors.danger),
       ),
       onDismissed: (_) async {
         await ref.read(reviewStoreProvider).delete(row.id);
+        _boardCache.remove(row.id);
         ref.invalidate(recentReviewsProvider);
       },
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        title: Text('${player(row.white, row.whiteRating)} vs ${player(row.black, row.blackRating)}',
-            maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          [
-            date,
-            'Accuracy ${acc(row.whiteAccuracy)} · ${acc(row.blackAccuracy)}',
-            if (!row.complete) 'unfinished',
-            if (stale && row.complete) 'older engine settings',
-          ].join('  ·  '),
-          style: const TextStyle(color: Palette.textMuted),
+      child: Semantics(
+        button: true,
+        label: '$myName versus $them, ${outcome.label}, ${_when(row)}. Accuracy ${acc?.toStringAsFixed(1) ?? 'not available'}.',
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(HRadius.button),
+          onTap: () => _open(context, ref, row),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HSpace.x2, vertical: HSpace.x2),
+            child: Row(children: [
+              MiniBoard(board: _finalBoard(row), orientation: me, theme: settings.boardTheme, pieceSet: settings.pieceSet, size: 44, radius: 4),
+              const SizedBox(width: HSpace.x3),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('vs $them', maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.body.copyWith(fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 2),
+                  Row(children: [
+                    ResultMark(outcome),
+                    Flexible(
+                      child: Text(
+                        [
+                          '  ·  ${_when(row)}',
+                          if (!row.complete) '  ·  unfinished' else if (stale) '  ·  older engine',
+                        ].join(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HType.caption,
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: HSpace.x3),
+              Text(acc == null ? '—' : acc.toStringAsFixed(1), style: HType.headline),
+            ]),
+          ),
         ),
-        trailing: Text(row.result, style: const TextStyle(fontWeight: FontWeight.w800)),
-        onTap: () async {
-          try {
-            final game = importPgn(row.pgn);
-            await startReview(context, ref, game, side: row.reviewSide);
-          } on PgnImportException catch (e) {
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-          }
-        },
       ),
     );
   }

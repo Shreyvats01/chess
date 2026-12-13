@@ -13,11 +13,15 @@ It does nothing else: no playing, puzzles, accounts or ads. Everything runs offl
 
 The name, logo, icons, palette and piece sets are original.
 
+The interface follows the flow of a game review (headline accuracy, a short coach line, the evaluation graph, key moves, then a move-by-move walk-through) with its own design. It is described in [docs/ui-redesign-plan.md](docs/ui-redesign-plan.md).
+
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `lib/` | The app: Home, Analyzing, Review Summary, Review, Advanced Settings |
+| `lib/design/` | Design system: colour, type and spacing tokens, theme, buttons, rows, sheets, move badges, icons |
+| `assets/fonts/` | Geist and Geist Mono (OFL) and Phosphor icon fonts (MIT) |
 | `packages/review_core/` | Pure Dart scoring package: classification, accuracy, Game Rating, Divider port, openings, coach text. No Flutter, fully unit-tested |
 | `packages/stockfish_bridge/` | Flutter FFI plugin that compiles Stockfish 19 into the app |
 | `assets/config/review_config.json` | Every threshold and weight used by the review (see [Tuning](#tuning-the-review)) |
@@ -107,6 +111,8 @@ Other licences:
 
 - Opening names: CC0.
 - `divider.dart`: a port of Lichess's MIT-licensed `Divider.scala`; the notice is kept in the file.
+- Geist and Geist Mono: SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+- Phosphor icons: MIT (`assets/fonts/Phosphor-LICENSE.txt`). The font files are bundled and used through `lib/design/icons.dart` rather than the `phosphor_flutter` package, which fails to compile on Flutter 3.50 (it subclasses `IconData`, which that release forbids).
 
 ## The review pipeline
 
@@ -192,5 +198,5 @@ Run `selftest` after changing either implementation.
 | --- | --- |
 | `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone |
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
-| `tool/make_icons.py` | Draws the launcher icons (Android legacy and adaptive, iOS) |
+| `tool/make_icons.py` | Draws the launcher icons (Android legacy and adaptive, iOS): the ivory mark on graphite, the same glyph the app paints in `HindsightMark` |
 | `tool/make_sounds.py` | Synthesises the four sound effects |

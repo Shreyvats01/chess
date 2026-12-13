@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/settings/settings.dart';
-import 'package:hindsight/theme/palette.dart';
+import 'package:hindsight/design/board_theme.dart';
 
 void main() {
   test('settings survive a JSON round trip', () {
@@ -23,7 +23,7 @@ void main() {
       evalFormat: EvalFormat.winPercent,
       autoBestArrow: false,
       badgesOnBoard: false,
-      boardTheme: BoardTheme.blue,
+      boardTheme: BoardTheme.slate,
       pieceSet: 1,
       coordinates: false,
       sound: false,
@@ -50,7 +50,7 @@ void main() {
     expect(base.copyWith(strictness: 'lenient').classificationKey, isNot(base.classificationKey));
     expect(base.copyWith(strictness: 'lenient').engineKey, base.engineKey);
     // Display-only settings change neither.
-    final display = base.copyWith(boardTheme: BoardTheme.brown, sound: false, evalFormat: EvalFormat.winPercent);
+    final display = base.copyWith(boardTheme: BoardTheme.walnut, sound: false, evalFormat: EvalFormat.winPercent);
     expect(display.engineKey, base.engineKey);
     expect(display.classificationKey, base.classificationKey);
   });

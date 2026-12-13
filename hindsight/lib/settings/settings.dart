@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
-import '../theme/palette.dart';
+import '../design/board_theme.dart';
 
 enum EngineStrength {
   fast('Fast', 12),
@@ -40,7 +40,7 @@ class AppSettings {
     this.evalFormat = EvalFormat.pawns,
     this.autoBestArrow = true,
     this.badgesOnBoard = true,
-    this.boardTheme = BoardTheme.green,
+    this.boardTheme = BoardTheme.stone,
     this.pieceSet = 0,
     this.coordinates = true,
     this.sound = true,

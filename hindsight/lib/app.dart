@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'platform/incoming_files.dart';
 import 'session/review_session.dart';
-import 'theme/app_theme.dart';
+import 'design/theme.dart';
 import 'ui/home/home_screen.dart';
 import 'ui/import/import_flow.dart';
 

@@ -1,0 +1,133 @@
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'tokens.dart';
+
+/// A number that counts up once when first shown (instant with reduced
+/// motion).
+class CountUp extends StatelessWidget {
+  const CountUp({super.key, required this.value, required this.format, required this.style, this.semanticsLabel});
+
+  final double value;
+  final String Function(double v) format;
+  final TextStyle style;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: semanticsLabel ?? format(value),
+    excludeSemantics: true,
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: HMotion.of(context, HMotion.countUp),
+      curve: Curves.easeOutExpo,
+      builder: (context, v, _) => Text(format(v), style: style),
+    ),
+  );
+}
+
+/// A small square showing which side a player had.
+class SideSwatch extends StatelessWidget {
+  const SideSwatch(this.side, {super.key, this.size = 12});
+  final Side side;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: side == Side.white ? HColors.whiteSide : HColors.blackSide,
+      borderRadius: BorderRadius.circular(size * 0.28),
+      border: Border.all(color: side == Side.white ? Colors.transparent : HColors.hairlineStrong),
+    ),
+  );
+}
+
+enum GameOutcome { win, loss, draw, unknown }
+
+/// The outcome for [side] from a PGN result ("1-0", "0-1", "1/2-1/2").
+GameOutcome outcomeFor(String result, Side side) => switch (result) {
+  '1-0' => side == Side.white ? GameOutcome.win : GameOutcome.loss,
+  '0-1' => side == Side.black ? GameOutcome.win : GameOutcome.loss,
+  '1/2-1/2' => GameOutcome.draw,
+  _ => GameOutcome.unknown,
+};
+
+extension GameOutcomeText on GameOutcome {
+  String get label => switch (this) {
+    GameOutcome.win => 'Won',
+    GameOutcome.loss => 'Lost',
+    GameOutcome.draw => 'Draw',
+    GameOutcome.unknown => 'Unfinished',
+  };
+
+  Color get color => switch (this) {
+    GameOutcome.win => HColors.win,
+    GameOutcome.loss => HColors.loss,
+    GameOutcome.draw => HColors.draw,
+    GameOutcome.unknown => HColors.textTertiary,
+  };
+}
+
+/// "● Won": a result dot and word.
+class ResultMark extends StatelessWidget {
+  const ResultMark(this.outcome, {super.key, this.style});
+  final GameOutcome outcome;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Container(width: 7, height: 7, decoration: BoxDecoration(color: outcome.color, shape: BoxShape.circle)),
+    const SizedBox(width: 6),
+    Text(outcome.label, style: style ?? HType.caption),
+  ]);
+}
+
+/// Light haptics tied to meaning.
+abstract final class Haptics {
+  static void step() => HapticFeedback.selectionClick();
+  static void error() => HapticFeedback.lightImpact();
+  static void brilliant() => HapticFeedback.mediumImpact();
+}
+
+/// A quiet surface block (no shadow).
+class HSurface extends StatelessWidget {
+  const HSurface({super.key, required this.child, this.padding = const EdgeInsets.all(HSpace.x4), this.onTap, this.color});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color ?? HColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(HRadius.card),
+      side: const BorderSide(color: HColors.hairline),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      highlightColor: const Color(0x0AFFFFFF),
+      splashColor: const Color(0x0FFFFFFF),
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+/// Relative date for lists: "Today", "Yesterday", "3d", "Mar 4", "2024".
+String relativeDate(DateTime d, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final day = DateTime(d.year, d.month, d.day);
+  final days = today.difference(day).inDays;
+  if (days <= 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  if (days < 7) return '${days}d ago';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (d.year == n.year) return '${months[d.month - 1]} ${d.day}';
+  return '${months[d.month - 1]} ${d.day}, ${d.year}';
+}

@@ -1,7 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/ui/import/import_flow.dart';
-import 'package:hindsight/ui/summary/summary_screen.dart' show displayDate;
+import 'package:hindsight/ui/format.dart' show displayDate;
 import 'package:review_core/review_core.dart';
 
 void main() {

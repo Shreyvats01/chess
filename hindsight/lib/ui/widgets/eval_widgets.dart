@@ -4,8 +4,8 @@ import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
+import '../../design/design.dart';
 import '../../settings/settings.dart';
-import '../../theme/palette.dart';
 
 /// White's share of the bar: the neutral win-probability curve.
 double whiteShare(Eval e, ReviewConfig config) =>
@@ -18,22 +18,19 @@ String evalLabel(Eval e, EvalFormat format, ReviewConfig config, {bool short = t
   return short ? formatEvalShort(e) : formatEval(e);
 }
 
-/// The vertical evaluation bar beside the board. Fills white from the
-/// bottom (or top when flipped) and animates over 200 ms.
+/// The slim evaluation bar beside the board: ivory for White, graphite for
+/// Black, easing to each new value.
 class EvalBar extends StatelessWidget {
-  const EvalBar({super.key, required this.eval, required this.config, required this.orientation, required this.format, this.width = 22});
+  const EvalBar({super.key, required this.eval, required this.config, required this.orientation, this.width = 8});
 
   final Eval eval;
   final ReviewConfig config;
   final Side orientation;
-  final EvalFormat format;
   final double width;
 
   @override
   Widget build(BuildContext context) {
-    final share = whiteShare(eval, config).clamp(0.02, 0.98);
-    final whiteAhead = (eval.mate != null ? (eval.mate! > 0 || eval.matedSide == Side.black) : (eval.cp ?? 0) >= 0);
-    final label = evalLabel(eval, format, config);
+    final share = whiteShare(eval, config).clamp(0.03, 0.97);
     return Semantics(
       label: 'Evaluation ${describeEval(eval)}',
       excludeSemantics: true,
@@ -41,37 +38,20 @@ class EvalBar extends StatelessWidget {
         width: width,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: share),
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          builder: (context, v, _) {
-            final whiteAtBottom = orientation == Side.white;
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: Stack(children: [
-                Container(color: const Color(0xFF403F3D)),
-                Align(
-                  alignment: whiteAtBottom ? Alignment.bottomCenter : Alignment.topCenter,
-                  child: FractionallySizedBox(heightFactor: v, child: Container(color: const Color(0xFFF2F2F0))),
-                ),
-                Align(
-                  alignment: (whiteAhead == whiteAtBottom) ? Alignment.bottomCenter : Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: FittedBox(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: whiteAhead ? const Color(0xFF333333) : const Color(0xFFEDEDED),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ]),
-            );
-          },
+          duration: HMotion.of(context, HMotion.evalBar),
+          curve: Curves.easeOutCubic,
+          builder: (context, v, _) => ClipRRect(
+            borderRadius: BorderRadius.circular(width / 2),
+            child: Stack(children: [
+              const Positioned.fill(child: ColoredBox(color: HColors.blackSide)),
+              Align(
+                alignment: orientation == Side.white ? Alignment.bottomCenter : Alignment.topCenter,
+                child: FractionallySizedBox(heightFactor: v, widthFactor: 1, child: const ColoredBox(color: HColors.whiteSide)),
+              ),
+              // A hairline at the midpoint so small edges are readable.
+              const Align(child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: Color(0x40000000)))),
+            ]),
+          ),
         ),
       ),
     );
@@ -91,6 +71,7 @@ class EvalGraph extends StatelessWidget {
     this.height = 120,
     this.showDots = true,
     this.phaseMarks = const [],
+    this.radius = 10,
   });
 
   /// Evaluations of P0 … Pn (White's view).
@@ -103,6 +84,7 @@ class EvalGraph extends StatelessWidget {
   final double height;
   final bool showDots;
   final List<int> phaseMarks;
+  final double radius;
 
   int _plyAt(double x, double width) {
     final n = evals.length - 1;
@@ -111,25 +93,24 @@ class EvalGraph extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Evaluation graph. Tap to open a move.',
-      child: SizedBox(
-        height: height,
-        child: LayoutBuilder(builder: (context, c) {
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
-            onHorizontalDragUpdate: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
-            child: CustomPaint(
-              size: Size(c.maxWidth, height),
-              painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
-            ),
-          );
-        }),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    label: onSelect == null ? 'Evaluation graph' : 'Evaluation graph. Tap to open a move.',
+    child: SizedBox(
+      height: height,
+      child: LayoutBuilder(builder: (context, c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
+        onHorizontalDragUpdate: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: CustomPaint(
+            size: Size(c.maxWidth, height),
+            painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
+          ),
+        ),
+      )),
+    ),
+  );
 }
 
 class _GraphPainter extends CustomPainter {
@@ -144,13 +125,15 @@ class _GraphPainter extends CustomPainter {
 
   double _y(Eval e, double h) {
     final pawns = e.pawnsFor(Side.white, mateCap: 8).clamp(-8.0, 8.0);
-    return h / 2 - pawns / 8 * (h / 2);
+    // A gentle curve: small edges stay visible, big ones don't flatten.
+    final t = pawns.sign * (1 - math.exp(-pawns.abs() / 3)) / (1 - math.exp(-8 / 3));
+    return h / 2 - t * (h / 2 - 3);
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    canvas.drawRect(Offset.zero & size, Paint()..color = Palette.graphBlack);
+    canvas.drawRect(Offset.zero & size, Paint()..color = HColors.graphBlack);
     final n = evals.length - 1;
     if (n < 1) return;
     double x(int i) => i / n * w;
@@ -161,23 +144,39 @@ class _GraphPainter extends CustomPainter {
     area
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(area, Paint()..color = Palette.graphWhite);
-    canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2), Paint()..color = const Color(0x55888888)..strokeWidth = 1);
+    canvas.drawPath(area, Paint()..color = HColors.graphWhite);
+    canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2), Paint()
+      ..color = const Color(0x33807A70)
+      ..strokeWidth = 1);
     for (final m in phaseMarks) {
       final px = x(m);
-      canvas.drawLine(Offset(px, 0), Offset(px, h), Paint()..color = const Color(0x557C6CF2)..strokeWidth = 1);
+      _dashed(canvas, Offset(px, 0), Offset(px, h), const Color(0x59807A70));
     }
     if (selected != null) {
       final px = x(selected!.clamp(0, n));
-      canvas.drawLine(Offset(px, 0), Offset(px, h), Paint()..color = Palette.accent..strokeWidth = 2);
+      canvas.drawLine(Offset(px, 0), Offset(px, h), Paint()
+        ..color = const Color(0xFFB8B1A6)
+        ..strokeWidth = 1.5);
     }
     if (!showDots) return;
     for (var ply = 1; ply <= n && ply <= classes.length; ply++) {
       final c = classes[ply - 1];
       if (!_dotClasses.contains(c)) continue;
-      final p = Offset(x(ply), _y(evals[ply], h));
-      canvas.drawCircle(p, 4.5, Paint()..color = const Color(0xFF1E1F22));
-      canvas.drawCircle(p, 3.5, Paint()..color = Palette.of(c));
+      final p = Offset(x(ply), _y(evals[ply], h).clamp(5.0, h - 5));
+      canvas.drawCircle(p, 5, Paint()..color = HColors.bg);
+      canvas.drawCircle(p, 3.6, Paint()..color = HColors.ofClass(c));
+    }
+  }
+
+  void _dashed(Canvas canvas, Offset a, Offset b, Color color) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const dash = 3.0, gap = 3.0;
+    var y = a.dy;
+    while (y < b.dy) {
+      canvas.drawLine(Offset(a.dx, y), Offset(a.dx, math.min(y + dash, b.dy)), paint);
+      y += dash + gap;
     }
   }
 
@@ -186,92 +185,74 @@ class _GraphPainter extends CustomPainter {
       old.evals != evals || old.classes != classes || old.selected != selected || old.showDots != showDots;
 }
 
-/// The coach's speech bubble with the app's mark as the avatar.
-class CoachBubble extends StatelessWidget {
-  const CoachBubble({super.key, required this.child, this.avatar = true});
-  final Widget child;
-  final bool avatar;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (avatar) ...[const HindsightMark(size: 40), const SizedBox(width: 10)],
-      Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Palette.surfaceHigh,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(avatar ? 4 : 14),
-              topRight: const Radius.circular(14),
-              bottomLeft: const Radius.circular(14),
-              bottomRight: const Radius.circular(14),
-            ),
-          ),
-          child: child,
-        ),
-      ),
-    ],
-  );
-}
-
-/// Hindsight's mark: a violet tile with a rewind arc circling a pawn.
+/// Hindsight's mark: an ivory ring that runs backwards around a pawn, on
+/// graphite.
 class HindsightMark extends StatelessWidget {
-  const HindsightMark({super.key, this.size = 36});
+  const HindsightMark({super.key, this.size = 36, this.tile = true});
   final double size;
+
+  /// Draw the graphite tile behind the mark.
+  final bool tile;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Hindsight',
     excludeSemantics: true,
-    child: CustomPaint(size: Size.square(size), painter: _MarkPainter()),
+    child: CustomPaint(size: Size.square(size), painter: _MarkPainter(tile)),
   );
 }
 
 class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.tile);
+  final bool tile;
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final rect = Offset.zero & size;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(s * 0.26)),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF8D7EF7), Color(0xFF5140C8)],
-        ).createShader(rect),
-    );
-    final c = Offset(s / 2, s / 2);
-    final arc = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.075
-      ..strokeCap = StrokeCap.round;
-    final r = s * 0.31;
-    // An almost-full circle running anticlockwise: looking back.
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi * 0.35, -math.pi * 1.55, false, arc);
-    final tipAngle = -math.pi * 0.35 - math.pi * 1.55;
-    final tip = c + Offset(math.cos(tipAngle), math.sin(tipAngle)) * r;
-    final head = Path()
-      ..moveTo(tip.dx - s * 0.02, tip.dy - s * 0.11)
-      ..lineTo(tip.dx + s * 0.11, tip.dy + s * 0.01)
-      ..lineTo(tip.dx - s * 0.06, tip.dy + s * 0.07)
-      ..close();
-    canvas.drawPath(head, Paint()..color = Colors.white);
-    // Pawn.
-    final fill = Paint()..color = Colors.white;
-    canvas.drawCircle(c + Offset(0, -s * 0.09), s * 0.07, fill);
-    final body = Path()
-      ..moveTo(c.dx - s * 0.05, c.dy - s * 0.02)
-      ..lineTo(c.dx + s * 0.05, c.dy - s * 0.02)
-      ..lineTo(c.dx + s * 0.1, c.dy + s * 0.13)
-      ..lineTo(c.dx - s * 0.1, c.dy + s * 0.13)
-      ..close();
-    canvas.drawPath(body, fill);
+    if (tile) {
+      final rect = Offset.zero & size;
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(s * 0.28)), Paint()..color = HColors.raised);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(s * 0.28)),
+        Paint()
+          ..color = HColors.hairline
+          ..style = PaintingStyle.stroke,
+      );
+    }
+    paintHindsightGlyph(canvas, Offset(s / 2, s / 2), s * (tile ? 1 : 1.25), HColors.text);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => false;
+  bool shouldRepaint(_MarkPainter old) => old.tile != tile;
+}
+
+/// The glyph alone (shared with the icon generator's geometry).
+void paintHindsightGlyph(Canvas canvas, Offset c, double s, Color color) {
+  final r = s * 0.29;
+  final ring = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = s * 0.06
+    ..strokeCap = StrokeCap.round;
+  // The ring starts at one o'clock and runs anticlockwise, leaving a gap.
+  const start = -math.pi * 0.36;
+  const sweep = -math.pi * 1.62;
+  canvas.drawArc(Rect.fromCircle(center: c, radius: r), start, sweep, false, ring);
+  final end = c + Offset(math.cos(start + sweep), math.sin(start + sweep)) * r;
+  canvas.drawCircle(end, s * 0.055, Paint()..color = color);
+  // Pawn.
+  final fill = Paint()..color = color;
+  canvas.drawCircle(c + Offset(0, -s * 0.085), s * 0.062, fill);
+  final body = Path()
+    ..moveTo(c.dx - s * 0.04, c.dy - s * 0.03)
+    ..lineTo(c.dx + s * 0.04, c.dy - s * 0.03)
+    ..quadraticBezierTo(c.dx + s * 0.045, c.dy + s * 0.06, c.dx + s * 0.095, c.dy + s * 0.115)
+    ..lineTo(c.dx - s * 0.095, c.dy + s * 0.115)
+    ..quadraticBezierTo(c.dx - s * 0.045, c.dy + s * 0.06, c.dx - s * 0.04, c.dy - s * 0.03)
+    ..close();
+  canvas.drawPath(body, fill);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, s * 0.13), width: s * 0.22, height: s * 0.035), Radius.circular(s * 0.02)),
+    fill,
+  );
 }

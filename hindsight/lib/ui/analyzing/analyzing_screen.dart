@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/design.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings_controller.dart';
-import '../../theme/palette.dart';
 import '../debug/debug_screen.dart';
 import '../summary/summary_screen.dart';
-import '../widgets/board/chess_board.dart';
+import '../widgets/board/mini_board.dart';
 
-/// Board replaying the game, progress, depth and Cancel. Moves on to the
-/// Review Summary as soon as the quick pass finishes.
+/// A calm wait: the game replays on a small board while the quick pass
+/// runs, then the report opens by itself.
 class AnalyzingScreen extends ConsumerStatefulWidget {
   const AnalyzingScreen({super.key});
 
@@ -27,8 +27,9 @@ class _AnalyzingScreenState extends ConsumerState<AnalyzingScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
+            transitionDuration: HMotion.of(context, HMotion.page),
             pageBuilder: (_, _, _) => const SummaryScreen(),
-            transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+            transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child),
           ));
         }
       });
@@ -50,87 +51,101 @@ class _AnalyzingScreenState extends ConsumerState<AnalyzingScreen> {
     final index = (progress?.index ?? 0).clamp(0, game == null ? 0 : game.plies.length);
     final position = game?.positions[index];
     final last = game != null && index > 0 ? game.plies[index - 1].move : null;
+    final margin = HSpace.margin(context);
+    final failed = s?.stage == SessionStage.error;
+    final moves = game == null ? 0 : game.plies.length;
+    final status = s == null || s.stage == SessionStage.loading
+        ? 'Getting ready'
+        : moves == 0
+        ? 'Reviewing'
+        : 'Move ${index.clamp(1, moves)} of $moves';
+
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && !_left) ref.read(reviewSessionProvider.notifier).cancel();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Analyzing'),
+          leading: HIconButton(HIcons.close, tooltip: 'Cancel', onPressed: () => Navigator.maybePop(context)),
           actions: [
-            IconButton(
+            HIconButton(
+              HIcons.cpu,
               tooltip: 'Engine details',
-              icon: const Icon(Icons.memory_rounded),
+              color: HColors.textSecondary,
               onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DebugScreen())),
             ),
+            SizedBox(width: margin - 12),
           ],
         ),
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  if (game != null)
-                    Text('${game.white.name} vs ${game.black.name}',
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 16),
-                  if (position != null)
-                    ChessBoard(
-                      position: position,
-                      orientation: s!.reviewSide,
-                      theme: settings.boardTheme,
-                      pieceSet: settings.pieceSet,
-                      coordinates: settings.coordinates,
-                      lastMove: last,
-                      animate: false,
-                    )
-                  else
-                    const AspectRatio(aspectRatio: 1, child: ColoredBox(color: Palette.surface)),
-                  const SizedBox(height: 24),
-                  if (s?.stage == SessionStage.error) ...[
-                    Text(s!.error ?? 'Analysis failed.', style: const TextStyle(color: Color(0xFFFF8A80))),
-                    const SizedBox(height: 16),
-                    OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
-                  ] else ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        s == null || s.stage == SessionStage.loading
-                            ? 'Preparing…'
-                            : progress?.label.replaceFirst('Analyzing', 'Analyzing') ?? 'Analyzing…',
+          top: false,
+          child: LayoutBuilder(builder: (context, c) {
+            final boardSize = (c.maxWidth - 2 * margin).clamp(160.0, (c.maxHeight * 0.48).clamp(160.0, 340.0));
+            return Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: margin, vertical: HSpace.x4),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (game != null) ...[
+                      Text('${game.white.name}  vs  ${game.black.name}',
+                          textAlign: TextAlign.center, maxLines: 2, style: HType.callout.copyWith(color: HColors.textSecondary)),
+                      const SizedBox(height: HSpace.x5),
+                    ],
+                    SizedBox(
+                      width: boardSize,
+                      height: boardSize,
+                      child: position == null
+                          ? DecoratedBox(
+                              decoration: BoxDecoration(color: HColors.surface, borderRadius: BorderRadius.circular(HRadius.board)),
+                            )
+                          : MiniBoard(
+                              board: position.board,
+                              orientation: s!.reviewSide,
+                              theme: settings.boardTheme,
+                              pieceSet: settings.pieceSet,
+                              lastMove: last,
+                            ),
+                    ),
+                    const SizedBox(height: HSpace.x8),
+                    if (failed) ...[
+                      const Icon(HIcons.warning, color: HColors.danger),
+                      const SizedBox(height: HSpace.x3),
+                      Text(s!.error ?? 'Analysis failed.', textAlign: TextAlign.center, style: HType.body),
+                      const SizedBox(height: HSpace.x6),
+                      HButton('Back', kind: HButtonKind.ghost, onPressed: () => Navigator.pop(context)),
+                    ] else ...[
+                      Text('Reviewing your game', textAlign: TextAlign.center, style: HType.title2),
+                      const SizedBox(height: HSpace.x1),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(status, textAlign: TextAlign.center, style: HType.callout.copyWith(color: HColors.textSecondary)),
+                      ),
+                      const SizedBox(height: HSpace.x5),
+                      SizedBox(
+                        width: boardSize * 0.7,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: progress?.fraction ?? 0),
+                            duration: HMotion.of(context, const Duration(milliseconds: 300)),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, v, _) => LinearProgressIndicator(value: progress == null ? null : v, minHeight: 3),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: HSpace.x3),
+                      Text(
+                        'Quick pass first, then ${settings.strengthLabel.toLowerCase()} in the background.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                        style: HType.caption.copyWith(color: HColors.textTertiary),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: progress?.fraction,
-                        minHeight: 8,
-                        backgroundColor: Palette.surfaceHigh,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      progress?.depth == null ? '' : 'Depth ${progress!.depth}  ·  quick pass, then ${settings.strengthLabel}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Palette.textMuted),
-                    ),
-                    const SizedBox(height: 24),
-                    OutlinedButton(
-                      onPressed: () {
-                        ref.read(reviewSessionProvider.notifier).cancel();
-                      },
-                      child: const Text('Cancel'),
-                    ),
-                  ],
-                ],
+                    ],
+                  ]),
+                ),
               ),
-            ),
-          ),
+            );
+          }),
         ),
       ),
     );

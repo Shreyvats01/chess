@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,18 @@ class _HindsightAppState extends ConsumerState<HindsightApp> {
     theme: buildTheme(),
     darkTheme: buildTheme(),
     themeMode: ThemeMode.dark,
+    builder: _devTextScale == null
+        ? null
+        : (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
+            child: child!,
+          ),
     home: const HomeScreen(),
   );
 }
+
+/// Desktop development builds: HINDSIGHT_TEXT_SCALE=1.6 stands in for a
+/// large system text size, to check layouts. Phones use the system setting.
+final double? _devTextScale = (Platform.isLinux || Platform.isMacOS || Platform.isWindows)
+    ? double.tryParse(Platform.environment['HINDSIGHT_TEXT_SCALE'] ?? '')
+    : null;

@@ -45,7 +45,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final _moveList = ScrollController();
   final _focus = FocusNode();
 
-  static const _itemWidth = 92.0;
+  // Move chips grow with the system text size, so long moves stay legible.
+  double get _itemWidth => MediaQuery.textScalerOf(context).scale(92).clamp(92.0, 170.0);
+  double get _listHeight => MediaQuery.textScalerOf(context).scale(44).clamp(44.0, 76.0);
 
   @override
   void dispose() {
@@ -441,7 +443,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       Expanded(child: SingleChildScrollView(child: panel)),
                       buttons,
                       const SizedBox(height: 8),
-                      SizedBox(height: 46, child: moveList),
+                      SizedBox(height: _listHeight + 2, child: moveList),
                       const SizedBox(height: 6),
                       strip,
                       controls,
@@ -468,7 +470,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               ),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: buttons),
               const SizedBox(height: 6),
-              SizedBox(height: 44, child: moveList),
+              SizedBox(height: _listHeight, child: moveList),
               strip,
               controls,
             ]);

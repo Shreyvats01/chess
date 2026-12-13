@@ -237,7 +237,7 @@ class GameReviewer {
     final weights = accuracyWeights(neutralWin, config.accuracy);
 
     // Game Rating.
-    final grConfig = config.gameRating.forTimeControl(game.timeControlCategory);
+    final grConfig = config.gameRating.forGame(scale: game.ratingScale, category: game.timeControlCategory);
     final estimator = GameRatingEstimator(grConfig);
     final seen = <String, int>{};
     final scoring = List<RatingMove?>.filled(n + 1, null);
@@ -402,6 +402,10 @@ class GameReviewer {
       overview: overview,
       ratingsUsed: {
         for (final s in Side.values) s: ratings[s],
+      },
+      ratingMoves: {
+        for (var k = 1; k <= n; k++)
+          if (scoring[k] != null) k: scoring[k]!,
       },
     );
   }

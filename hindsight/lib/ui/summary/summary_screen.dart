@@ -175,7 +175,9 @@ class _Header extends StatelessWidget {
           Flexible(
             child: Text(
               [?p.title, p.name].join(' '),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
+              textAlign: side == Side.white ? TextAlign.start : TextAlign.end,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
@@ -281,6 +283,7 @@ class _ClassificationTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelWidth = MediaQuery.textScalerOf(context).scale(92).clamp(92.0, 190.0);
     Widget count(Side side, MoveClass cls) {
       final n = review.side(side).counts[cls] ?? 0;
       return SizedBox(
@@ -316,7 +319,11 @@ class _ClassificationTable extends StatelessWidget {
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 ClassBadge(cls, size: 22),
                 const SizedBox(width: 10),
-                SizedBox(width: 92, child: Text(cls.label, style: const TextStyle(fontSize: 15))),
+                // Grows with the system text size so labels never break mid-word.
+                SizedBox(
+                  width: labelWidth,
+                  child: Text(cls.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+                ),
               ]),
             ),
             count(Side.black, cls),

@@ -94,8 +94,20 @@ class ImportedGame {
   String? get timeControl => _clean(headers['TimeControl']);
   String? get eco => _clean(headers['ECO']);
 
+  /// Which site's rating scale the game's ratings are on: "lichess",
+  /// "chesscom", or null (over the board, or unknown). Game Rating
+  /// parameters can be fitted per scale (see `ratingScales` in the config).
+  String? get ratingScale {
+    final s = site?.toLowerCase() ?? '';
+    if (s.contains('lichess.org')) return 'lichess';
+    if (s.contains('chess.com')) return 'chesscom';
+    return null;
+  }
+
   /// "bullet", "blitz", "rapid", "classical" or "daily", from the
   /// TimeControl header (estimated duration = base + 40 × increment).
+  /// Chess.com games use Chess.com's boundaries (rapid from 10 minutes, no
+  /// classical); everything else uses Lichess's.
   String? get timeControlCategory {
     final tc = timeControl;
     if (tc == null) return null;
@@ -106,6 +118,7 @@ class ImportedGame {
     final inc = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
     final total = base + 40 * inc;
     if (total < 180) return 'bullet';
+    if (ratingScale == 'chesscom') return total < 600 ? 'blitz' : 'rapid';
     if (total < 480) return 'blitz';
     if (total < 1500) return 'rapid';
     return 'classical';

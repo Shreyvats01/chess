@@ -49,7 +49,7 @@ The name, logo, icons, palette and piece sets are original. The review screens a
 You need:
 
 - Flutter 3.50 or later (Dart 3.14).
-- Rust (stable, via rustup). cargokit adds the Android and iOS targets it needs on the first build.
+- Rust 1.97 or later (stable, via rustup). cargokit adds the Android and iOS targets it needs on the first build.
 - For Android: the Android SDK with an NDK and CMake. The engine is C++.
 - For iOS: Xcode and CocoaPods.
 - Python 3 for the tools.
@@ -109,14 +109,15 @@ python3 packages/review_core/tool/fetch_lichess_divisions.py --user <lichess-use
 
 ## Releases and CI
 
-Two GitHub Actions workflows build the app:
+Two GitHub Actions workflows build the app, and a third watches for new Rust lints:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [Android CI](../.github/workflows/android-ci.yml) | Pull requests and pushes to `main` that change `hindsight/`, or *Run workflow* in the Actions tab | `flutter analyze`, the app, `review_core`, Rust and bridge tests, a planner simulation, then a release-mode arm64 APK with the puzzle pack. The APK is under *Artifacts* on the run's page for 14 days. It is signed with a throwaway debug key, for testing only |
 | [Android release](../.github/workflows/android-release.yml) | Pushing a tag like `v1.0.0` | The same checks, then signed APKs (universal and one per ABI), an app bundle for Google Play and `SHA256SUMS.txt`, published on the repository's Releases page with install notes |
+| [Rust canary](../.github/workflows/rust-canary.yml) | Mondays, or *Run workflow* | Clippy and the Rust tests on the newest stable Rust. A failed run means a new release added a lint: fix it, then raise `rust-version` |
 
-Both share their setup (Java 21, Flutter, Rust, Gradle and Cargo caches, the Stockfish network, and the puzzle pack, rebuilt monthly and cached) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter; change it there when moving to a new Flutter release.
+Both share their setup (Java 21, Flutter, Rust, Gradle and Cargo caches, the Stockfish network, and the puzzle pack, rebuilt monthly and cached) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter and `rust-version` pins the Rust used for linting and tests; change them there when moving to a new release. The app's own Rust build goes through Cargokit, which uses `stable`.
 
 ### Publishing a release
 

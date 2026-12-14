@@ -166,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> dco_decode_list_moment(dynamic raw);
 
   @protected
+  List<MoveFact> dco_decode_list_move_fact(dynamic raw);
+
+  @protected
   List<OpeningPly> dco_decode_list_opening_ply(dynamic raw);
 
   @protected
@@ -199,6 +202,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SkillView> dco_decode_list_skill_view(dynamic raw);
 
   @protected
+  List<SlipPattern> dco_decode_list_slip_pattern(dynamic raw);
+
+  @protected
   List<TbMove> dco_decode_list_tb_move(dynamic raw);
 
   @protected
@@ -206,6 +212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Moment dco_decode_moment(dynamic raw);
+
+  @protected
+  MoveFact dco_decode_move_fact(dynamic raw);
 
   @protected
   OpeningPly dco_decode_opening_ply(dynamic raw);
@@ -278,6 +287,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SkillView dco_decode_skill_view(dynamic raw);
+
+  @protected
+  SlipPattern dco_decode_slip_pattern(dynamic raw);
+
+  @protected
+  SlipReport dco_decode_slip_report(dynamic raw);
 
   @protected
   Streak dco_decode_streak(dynamic raw);
@@ -459,6 +474,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
 
   @protected
+  List<MoveFact> sse_decode_list_move_fact(SseDeserializer deserializer);
+
+  @protected
   List<OpeningPly> sse_decode_list_opening_ply(SseDeserializer deserializer);
 
   @protected
@@ -498,6 +516,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SkillView> sse_decode_list_skill_view(SseDeserializer deserializer);
 
   @protected
+  List<SlipPattern> sse_decode_list_slip_pattern(SseDeserializer deserializer);
+
+  @protected
   List<TbMove> sse_decode_list_tb_move(SseDeserializer deserializer);
 
   @protected
@@ -505,6 +526,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Moment sse_decode_moment(SseDeserializer deserializer);
+
+  @protected
+  MoveFact sse_decode_move_fact(SseDeserializer deserializer);
 
   @protected
   OpeningPly sse_decode_opening_ply(SseDeserializer deserializer);
@@ -587,6 +611,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SkillView sse_decode_skill_view(SseDeserializer deserializer);
+
+  @protected
+  SlipPattern sse_decode_slip_pattern(SseDeserializer deserializer);
+
+  @protected
+  SlipReport sse_decode_slip_report(SseDeserializer deserializer);
 
   @protected
   Streak sse_decode_streak(SseDeserializer deserializer);
@@ -799,6 +829,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_move_fact(List<MoveFact> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_opening_ply(
     List<OpeningPly> self,
     SseSerializer serializer,
@@ -859,6 +892,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_slip_pattern(
+    List<SlipPattern> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tb_move(List<TbMove> self, SseSerializer serializer);
 
   @protected
@@ -869,6 +908,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_moment(Moment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_move_fact(MoveFact self, SseSerializer serializer);
 
   @protected
   void sse_encode_opening_ply(OpeningPly self, SseSerializer serializer);
@@ -968,6 +1010,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_skill_view(SkillView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_slip_pattern(SlipPattern self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_slip_report(SlipReport self, SseSerializer serializer);
 
   @protected
   void sse_encode_streak(Streak self, SseSerializer serializer);

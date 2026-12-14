@@ -48,6 +48,7 @@ GameDigest digestGame({
     accuracyEndgame: phase(GamePhase.endgame),
     baseMs: baseClockMs(game.timeControl),
     openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
+    moves: moveFactsOf(game: game, review: review, side: side),
     moments: [
       for (final m in moments)
         if (m.kind != MomentKind.found || !helped.contains(m.ply))
@@ -137,6 +138,27 @@ List<OpeningPly> openingPliesOf({
   }
   return out;
 }
+
+/// Every judged move of [side]'s: not book moves, not forced ones.
+List<MoveFact> moveFactsOf({required ImportedGame game, required GameReview review, required Side side}) => [
+  for (final m in review.moves)
+    if (m.side == side &&
+        m.ply >= 1 &&
+        m.ply <= game.plies.length &&
+        m.moveClass != MoveClass.book &&
+        m.moveClass != MoveClass.forced)
+      MoveFact(
+        ply: m.ply,
+        fen: game.plies[m.ply - 1].before.fen,
+        played: m.uci,
+        best: m.bestUci,
+        epBefore: m.epBefore,
+        epLoss: m.epLoss,
+        class_: m.moveClass.name,
+        phase: m.phase.name,
+        clockMs: m.clockMs,
+      ),
+];
 
 /// 1, ½ or 0 for [side], or null for an unfinished game.
 double? _result(String result, Side side) => switch (result) {

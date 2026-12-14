@@ -84,6 +84,7 @@ void main() {
         result: 0,
         plies: 40,
         openingPlies: const [],
+        moves: const [],
         moments: [
           Moment(
             ply: 21,
@@ -163,14 +164,17 @@ void main() {
       side: 'white',
       plies: 30,
       moments: const [],
+      moves: const [
+        MoveFact(ply: 3, fen: e5, played: 'd1h5', best: 'g1f3', epBefore: 0.52, epLoss: 0.09, class_: 'mistake', phase: 'opening'),
+      ],
       openingPlies: const [
         OpeningPly(ply: 1, fen: start, uci: 'e2e4', san: 'e4', mine: true, book: true, epLoss: 0, best: 'e2e4', accepted: []),
         OpeningPly(ply: 2, fen: e4, uci: 'e7e5', san: 'e5', mine: false, book: true, accepted: []),
         OpeningPly(ply: 3, fen: e5, uci: 'd1h5', san: 'Qh5', mine: true, book: false, epLoss: 0.09, best: 'g1f3', accepted: ['b1c3']),
       ],
     );
-    expect(await recordOpening(game: game('o1'), clock: _at(now)), 1);
-    expect(await recordOpening(game: game('o1'), clock: _at(now)), 0, reason: 'each game counts once');
+    expect(await backfillGame(game: game('o1'), clock: _at(now)), 1);
+    expect(await backfillGame(game: game('o1'), clock: _at(now)), 0, reason: 'each game counts once');
 
     final tree = await openingTree(side: 'white');
     expect(tree.map((m) => (m.san, m.mine, m.games)), unorderedEquals([('e4', true, 1), ('e5', false, 1), ('Qh5', true, 1)]));
@@ -195,7 +199,13 @@ void main() {
     expect(fb.nextReviewDays, greaterThan(0));
 
     // The same mistake in a later game: counted twice, and the card is due again.
-    expect(await recordOpening(game: game('o2'), clock: _at(now.add(const Duration(minutes: 2)))), 1);
+    expect(await backfillGame(game: game('o2'), clock: _at(now.add(const Duration(minutes: 2)))), 1);
     expect((await openingTree(side: 'white')).firstWhere((m) => m.san == 'Qh5').games, 2);
+
+    // Each game's moves are on record once.
+    final slips = (await progress(clock: _at(now.add(const Duration(minutes: 3))))).slips;
+    expect((slips.moves, slips.needed), (2, 300));
+    expect(slips.patterns, isEmpty);
+    expect(slips.mistakeRate, 1.0);
   }, skip: lib == null ? 'libcoach_api not built' : false);
 }

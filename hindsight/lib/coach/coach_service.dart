@@ -29,6 +29,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         Level,
         LibrarySize,
         Moment,
+        MoveFact,
         OpeningPly,
         OpeningView,
         PackInfo,
@@ -39,6 +40,8 @@ export 'package:coach_bridge/coach_bridge.dart'
         SessionView,
         SkillChange,
         SkillView,
+        SlipPattern,
+        SlipReport,
         Streak,
         TbMove,
         TbOutcome,
@@ -154,7 +157,7 @@ class CoachService {
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
   Future<cb.Drill?> openingDrill(Side side, String fen) => cb.openingDrill(side: side.name, fen: fen);
-  Future<int> recordOpening(cb.GameDigest game) async => (await cb.recordOpening(game: game, clock: clock));
+  Future<int> backfillGame(cb.GameDigest game) async => (await cb.backfillGame(game: game, clock: clock));
 
   // ---------------------------------------------------------------- games
 

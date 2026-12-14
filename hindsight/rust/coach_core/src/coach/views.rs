@@ -219,6 +219,7 @@ impl Coach {
             cards: self.store.count_cards()?,
             due_cards: self.store.count_due(clock.now_ms)?,
             reviews: u32::try_from(self.store.review_count()?).unwrap_or(u32::MAX),
+            slips: self.slips()?,
         })
     }
 

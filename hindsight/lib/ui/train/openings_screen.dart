@@ -145,7 +145,7 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
   Future<void> _runBackfill() async {
     setState(() => _backfill = (0, 0));
     try {
-      await backfillRepertoire(ref, onProgress: (done, total) {
+      await backfillHistory(ref, onProgress: (done, total) {
         if (mounted) setState(() => _backfill = (done, total));
       });
     } catch (e) {

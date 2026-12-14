@@ -28,6 +28,7 @@ use crate::{
 
 mod drills;
 mod endgames;
+mod facts;
 mod fit;
 mod games;
 mod openings;
@@ -35,6 +36,7 @@ mod sessions;
 mod views;
 
 pub use endgames::EndgameView;
+pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use openings::RepertoireMove;
 pub use fit::{FittedParams, OptimiseJob};
 
@@ -200,6 +202,30 @@ pub struct GameDigest {
     /// The game's first moves, both sides', for the opening repertoire.
     #[serde(default)]
     pub opening_plies: Vec<OpeningPly>,
+    /// Every judged move of the player's (not book, not forced), for the
+    /// personal record of how they play.
+    #[serde(default)]
+    pub moves: Vec<MoveFact>,
+}
+
+/// One of the player's own moves: the position, the move, what it cost and
+/// the clock. Facts do not depend on any model; what is learned from them is
+/// derived and can be rebuilt.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MoveFact {
+    pub ply: u32,
+    /// The position before the move.
+    pub fen: String,
+    pub played: String,
+    pub best: Option<String>,
+    /// The player's expected points before the move, and what it lost.
+    pub ep_before: f64,
+    pub ep_loss: f64,
+    /// The review's class ("good", "inaccuracy", "mistake", "blunder", ...).
+    pub class: String,
+    pub phase: String,
+    /// The player's clock after the move.
+    pub clock_ms: Option<i64>,
 }
 
 /// One move of a game's opening, for the repertoire.
@@ -354,6 +380,8 @@ pub struct Progress {
     pub cards: u32,
     pub due_cards: u32,
     pub reviews: u32,
+    /// Where the player's mistakes cluster, from their own moves.
+    pub slips: SlipReport,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

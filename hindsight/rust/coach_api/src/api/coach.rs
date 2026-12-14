@@ -18,7 +18,7 @@ pub use coach_core::{
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         GamesSummary, IngestReport,
-        Level, Moment, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
+        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
@@ -257,10 +257,10 @@ pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
     with(|c| c.opening_drill(&side, &fen))
 }
 
-/// Adds a game's opening to the repertoire, once per game (for games
-/// learned before the repertoire existed). Returns the cards made.
-pub fn record_opening(game: GameDigest, clock: Clock) -> Result<u32> {
-    with(|c| c.record_opening(&game, clock))
+/// Adds a game learned before the repertoire and the move record existed:
+/// its opening and its moves, each once. Returns the opening cards made.
+pub fn backfill_game(game: GameDigest, clock: Clock) -> Result<u32> {
+    with(|c| c.backfill_game(&game, clock))
 }
 
 // ------------------------------------------------------------- endgames --
@@ -524,6 +524,39 @@ pub struct _GameDigest {
     pub base_ms: Option<i64>,
     pub moments: Vec<Moment>,
     pub opening_plies: Vec<OpeningPly>,
+    pub moves: Vec<MoveFact>,
+}
+
+#[frb(mirror(MoveFact))]
+pub struct _MoveFact {
+    pub ply: u32,
+    pub fen: String,
+    pub played: String,
+    pub best: Option<String>,
+    pub ep_before: f64,
+    pub ep_loss: f64,
+    pub class: String,
+    pub phase: String,
+    pub clock_ms: Option<i64>,
+}
+
+#[frb(mirror(SlipReport))]
+pub struct _SlipReport {
+    pub moves: u32,
+    pub needed: u32,
+    pub mistake_rate: f64,
+    pub patterns: Vec<SlipPattern>,
+}
+
+#[frb(mirror(SlipPattern))]
+pub struct _SlipPattern {
+    pub id: String,
+    pub label: String,
+    pub advice: String,
+    pub skill: Option<String>,
+    pub moves: u32,
+    pub rate: f64,
+    pub other_rate: f64,
 }
 
 #[frb(mirror(OpeningPly))]
@@ -679,6 +712,7 @@ pub struct _Progress {
     pub cards: u32,
     pub due_cards: u32,
     pub reviews: u32,
+    pub slips: SlipReport,
 }
 
 #[frb(mirror(PathUnit))]

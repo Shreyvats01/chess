@@ -47,7 +47,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `coach_tools` | `coach-tools`, the offline CLI |
 
@@ -117,6 +117,7 @@ The coach's own database lives in the app's support folder.
 | `game`, `game_event` | Digests of learned games and their moments |
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
+| `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
 | `daily` | XP, minutes, puzzles, goal met (streaks) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
@@ -130,7 +131,7 @@ The coach's own database lives in the app's support folder.
 | Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
-| Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, your openings, training totals |
+| Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
 
 Onboarding asks for your level, your daily goal, and optionally a Chess.com or Lichess username. "Learn from all" on the fetched list analyses those games in the background:
 - a quick pass at depth 12 with MultiPV 3;
@@ -225,6 +226,22 @@ Train › Your openings is built from your own games. Nothing is typed in.
   - Where you have no games yet, any book move counts as right.
   - After a miss, play waits for the better move. When the position has a leak card, the answer counts as that card's review.
 
+## Your move record
+
+Every game the coach learns from adds each judged move of yours to `move_fact` (migration 4): the position, your move, the best move, your expected points before it and what it cost, the review's class, the phase and your clock. These are facts, not anything learned. They do not depend on a model, so anything later fitted to them (the human-model layers in the plan) can be rebuilt from them. Games learned before the record existed are read in once, in the background, from their stored analyses.
+
+**When you slip** (Progress). Your mistakes (moves classed mistake, miss or blunder) are compared across seven situations:
+- winning, level or worse (expected points ≥ 0.7, between, ≤ 0.3);
+- a low clock (under a tenth of the starting time, or 30 seconds), counted only for moves with a recorded clock;
+- the opening, middlegame and endgame.
+
+Each situation's mistake rate is tested against your other moves. A pattern shows only when all of these hold:
+- at least 300 moves are on record, and at least 60 on each side of the comparison;
+- a two-proportion z-test gives |z| ≥ 2.69 (5% two-sided, Bonferroni-corrected for the seven comparisons);
+- the rate is at least a quarter higher.
+
+Each pattern names the skill that trains it, and tapping it starts practice. Until there is enough evidence, the card says how many moves it has seen.
+
 ## Testing
 
 ```sh
@@ -242,4 +259,4 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-- **Human-like model:** Maia-2 exported to ONNX and run in Rust with `tract`. It would play like a human at your rating and judge how hard a position is for a human. It stays behind a licence check.
+- **Human model (Phase 5 of the plan):** Maia-3 (5M parameters for low-end phones, 23M for others) as a frozen, rating-conditioned model of human play, with small personal layers on top learned from your move record: a rating fingerprint, a residual policy, an opening prior, a mistake predictor and a knowledge memory. It powers human-like bots (Shadow, Next-level, Nemesis, Rival) and "the best move you could realistically find". It waits for the model files. The weights' licence is unstated upstream, so the app will download them on request with attribution, never bundle them.

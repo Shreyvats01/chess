@@ -80,6 +80,8 @@ class ProgressView extends StatelessWidget {
             const SizedBox(height: HSpace.x2),
             _GamesCard(games: g),
             const SizedBox(height: HSpace.x8),
+            _SlipsGroup(slips: p.slips, skills: p.skills, onSkill: onSkill),
+            const SizedBox(height: HSpace.x8),
           ],
           if (p.openings.isNotEmpty) ...[
             HGroup(label: 'Openings you play', children: [
@@ -193,6 +195,59 @@ class _SkillRow extends StatelessWidget {
   }
 
   static Color _tone(double gap) => gap < -100 ? HColors.danger : (gap > 100 ? HColors.win : HColors.text);
+}
+
+/// Where your mistakes cluster, from your own moves: shown only once the
+/// record makes a pattern clear.
+class _SlipsGroup extends StatelessWidget {
+  const _SlipsGroup({required this.slips, required this.skills, required this.onSkill});
+  final SlipReport slips;
+  final List<SkillView> skills;
+  final void Function(String id, String name) onSkill;
+
+  static String _every(double rate) => rate <= 0 ? 'none' : 'every ${(1 / rate).round()}';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = slips;
+    if (s.moves < s.needed) {
+      return HGroup(
+        label: 'When you slip',
+        footer: 'Patterns show once enough of your moves are on record to make them clear.',
+        children: [
+          HRow(
+            title: 'Still learning how you play',
+            subtitle: '${s.moves} of ${s.needed} moves recorded',
+          ),
+        ],
+      );
+    }
+    return HGroup(
+      label: 'When you slip',
+      footer: s.patterns.isEmpty
+          ? null
+          : 'From your last ${s.moves} moves. Shown only where the difference is clear, not chance. Tap to practise.',
+      children: [
+        if (s.patterns.isEmpty)
+          HRow(
+            title: 'No clear pattern',
+            subtitle: 'Over ${s.moves} moves your mistakes (one in ${(1 / math.max(s.mistakeRate, 1e-9)).round()}) '
+                'are spread across situations.',
+          )
+        else
+          for (final pattern in s.patterns)
+            HRow(
+              title: pattern.label,
+              subtitle: 'A mistake ${_every(pattern.rate)} moves, against ${_every(pattern.otherRate)} otherwise. '
+                  '${pattern.advice}',
+              onTap: switch (pattern.skill) {
+                final id? => () => onSkill(id, skills.where((k) => k.id == id).firstOrNull?.name ?? pattern.label),
+                null => null,
+              },
+            ),
+      ],
+    );
+  }
 }
 
 class _GamesCard extends StatelessWidget {

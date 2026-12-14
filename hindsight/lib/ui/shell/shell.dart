@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
+import '../../coach/repertoire.dart';
 import '../../design/design.dart';
 import '../home/home_screen.dart';
 import '../play/play_screen.dart';
@@ -23,8 +26,31 @@ abstract final class Tabs {
 }
 
 /// The app's five tabs: Today, Train, Play, Review and Progress.
-class Shell extends ConsumerWidget {
+class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
+
+  @override
+  ConsumerState<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends ConsumerState<Shell> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_fillHistoryOnce()));
+  }
+
+  /// Games learned before the repertoire and the move record existed are
+  /// read in once, in the background (no engine: the stored analyses are
+  /// reused).
+  Future<void> _fillHistoryOnce() async {
+    try {
+      if (await ref.read(coachProvider).profile(historyBackfilled) != null || !mounted) return;
+      await backfillHistory(ref);
+    } catch (_) {
+      // Without the coach the review features still work; a later start tries again.
+    }
+  }
 
   static const _destinations = [
     (HIcons.house, HIcons.houseFill, 'Today'),
@@ -35,7 +61,7 @@ class Shell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final index = ref.watch(shellTabProvider);
     final wide = MediaQuery.sizeOf(context).width >= 840;
     void select(int i) {

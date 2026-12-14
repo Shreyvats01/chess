@@ -337,6 +337,16 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       feedback: _feedback,
       example: example,
       themes: done && d.puzzle != null ? _coach.themeTexts(d.puzzle!.themes) : const [],
+      // Naming the skill before the solve gives the answer away, unless
+      // the player chose it or the block is about it.
+      showSkill: done ||
+          example ||
+          d.block == BlockKind.focus ||
+          d.block == BlockKind.lesson ||
+          switch (widget.source) {
+            TrainDrills(kind: TrainKind.theme || TrainKind.skill) => true,
+            _ => false,
+          },
     );
     final actions = _Actions(
       example: example,
@@ -391,9 +401,11 @@ class _PuzzleInfo extends StatelessWidget {
     required this.feedback,
     required this.example,
     required this.themes,
+    required this.showSkill,
   });
 
   final Drill drill;
+  final bool showSkill;
   final PuzzleController puzzle;
   final DrillFeedback? feedback;
   final bool example;
@@ -420,7 +432,7 @@ class _PuzzleInfo extends StatelessWidget {
         if (drill.why.isNotEmpty)
           HIconButton(HIcons.info, tooltip: 'Why this?', size: 20, color: HColors.textSecondary, onPressed: () => _why(context)),
       ]),
-      if (drill.skillName != null) ...[
+      if (showSkill && drill.skillName != null) ...[
         const SizedBox(height: 2),
         Text(drill.skillName!, style: HType.caption),
       ],
@@ -687,7 +699,14 @@ class _RunSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final margin = HSpace.margin(context);
-    final title = rush ? '$solved solved' : (done == 0 ? 'Nothing to train right now' : 'Nice work');
+    final title = rush
+        ? '$solved solved'
+        : switch (done) {
+            0 => 'Nothing to train right now',
+            _ when solved >= done * 0.7 => 'Great work',
+            _ when solved == 0 => 'Done. These will come back.',
+            _ => 'Session done',
+          };
     final subtitle = rush
         ? (best != null && solved >= best! && solved > 0 ? 'A new best.' : 'Best: ${best ?? 0}')
         : (done == 0

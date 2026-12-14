@@ -832,7 +832,7 @@ impl Coach {
                 }
                 fb.xp = habits::xp_for_puzzle(r.success, r.hints);
                 if !r.success || r.hints >= 3 {
-                    self.add_failed_puzzle_card(p, d.skill.as_deref(), clock)?;
+                    fb.next_review_days = self.add_failed_puzzle_card(p, d.skill.as_deref(), clock)?;
                 }
             }
         }
@@ -874,7 +874,9 @@ impl Coach {
         Ok(out)
     }
 
-    fn add_failed_puzzle_card(&mut self, p: &Puzzle, skill: Option<&str>, clock: Clock) -> Result<()> {
+    /// Keeps a failed puzzle for spaced review. Returns the days until it
+    /// comes back, or None when it was already kept.
+    fn add_failed_puzzle_card(&mut self, p: &Puzzle, skill: Option<&str>, clock: Clock) -> Result<Option<f32>> {
         let skill = skill
             .map(str::to_string)
             .or_else(|| skills::skills_for_themes(p.themes.iter().map(String::as_str)).first().map(|s| s.id.to_string()));
@@ -908,8 +910,10 @@ impl Coach {
             c.reps = 1;
             self.store.update_card_schedule(&c)?;
             self.store.log_review(id, clock.now_ms, Grade::Again as u32, 0)?;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+            return Ok(Some((c.due_ms - clock.now_ms) as f32 / DAY_MS as f32));
         }
-        Ok(())
+        Ok(None)
     }
 
     fn lesson_step(&self, skill: &str, step: u32, stars: u32, now: i64) -> Result<()> {

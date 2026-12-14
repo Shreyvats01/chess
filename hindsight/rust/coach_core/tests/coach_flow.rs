@@ -68,6 +68,11 @@ fn play_session(coach: &mut Coach, id: i64, clock: Clock) -> (u32, bool) {
     while let Some(d) = coach.session_next(id, clock).unwrap() {
         let success = n % 2 == 0 || d.kind == DrillKind::Concept;
         let fb = coach.record(&d.id, DrillResult { success, ms: 15_000, hints: 0 }, clock).unwrap();
+        if d.kind == DrillKind::Puzzle {
+            // A missed puzzle is kept for review and says when it returns.
+            let back = fb.next_review_days.filter(|&days| days > 0.0);
+            assert_eq!(back.is_some(), !success, "{:?}", fb.next_review_days);
+        }
         finished |= fb.session_done;
         n += 1;
         assert!(n < 100, "session never ends");

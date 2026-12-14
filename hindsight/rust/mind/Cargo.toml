@@ -1,0 +1,22 @@
+[package]
+name = "mind"
+description = "Hindsight's Mind: a frozen Maia-3 network that predicts how people play at a given rating, and the personal models built on it."
+edition = "2024"
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+shakmaty.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# Pure Rust, reads ONNX, no native library: builds the same way for Android,
+# iOS and desktop. Chosen over onnxruntime by measurement (docs: "The Mind").
+tract-onnx = "0.23.11"
+tract-linalg = { version = "0.23.11", features = ["multithread-mm"] }
+rayon = "1.12"
+sha2 = "0.11"
+
+[dev-dependencies]
+serde_json.workspace = true

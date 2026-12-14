@@ -1,0 +1,210 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/ml/mind_service.dart';
+import 'package:hindsight/play/bot.dart';
+import 'package:hindsight/play/human_bot.dart';
+import 'package:hindsight/play/play_setup.dart';
+import 'package:hindsight/play/time_control.dart';
+import 'package:hindsight/ui/progress/fingerprint_group.dart';
+import 'package:hindsight/ui/settings/coach_brain_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+final _full = MindTier(id: 'maia3-23m', name: 'Full', file: 'maia3-23m.fp16.onnx', bytes: BigInt.from(45790054), params: 22673558, sha256: 'c0');
+final _light = MindTier(id: 'maia3-5m', name: 'Light', file: 'maia3-5m.fp16.onnx', bytes: BigInt.from(10755531), params: 5164182, sha256: 'ca');
+
+/// The coach brain without a model: answers from fixed values.
+class _FakeMind extends MindService {
+  _FakeMind({this.tier, this.saved, this.bench0 = const MindBench(singleMs: 44, batchMs: 23)}) : super(Directory('/nonexistent'));
+
+  MindTier? tier;
+  MindFingerprint? saved;
+  final MindBench bench0;
+  int fingerprints = 0;
+  final predictions = <(String, int, int)>[];
+
+  @override
+  Future<List<MindTier>> tiers() async => [_light, _full];
+  @override
+  Future<MindTier?> installed() async => tier;
+  @override
+  Future<MindBench> bench() async => bench0;
+  @override
+  Future<MindFingerprint?> savedFingerprint() async => saved;
+  @override
+  Future<double> progress() async => 0.5;
+  @override
+  Future<MindFingerprint> fingerprint({int limit = 600}) async {
+    fingerprints++;
+    return saved!;
+  }
+
+  @override
+  Future<MindPrediction> predict({required String fen, required int self, required int opponent, int top = 0}) async {
+    predictions.add((fen, self, opponent));
+    return const MindPrediction(
+      moves: [MindMove(uci: 'e2e4', prob: 0.6), MindMove(uci: 'd2d4', prob: 0.38), MindMove(uci: 'g2g4', prob: 0.02)],
+      win: 0.4,
+      draw: 0.3,
+      loss: 0.3,
+    );
+  }
+}
+
+MindFingerprint _fingerprint({required int atMs, String model = 'maia3-23m'}) => MindFingerprint(
+  model: model,
+  atMs: atMs,
+  moves: 320,
+  scoredNow: 40,
+  minMoves: 40,
+  lowest: 600,
+  highest: 2600,
+  groups: const [
+    MindEstimate(group: 'all', moves: 320, rating: 1650, low: 1500, high: 1800, top1: 0.47),
+    MindEstimate(group: 'opening', moves: 90, rating: 1900, low: 1650, high: 2600, top1: 0.6),
+    MindEstimate(group: 'middlegame', moves: 200, rating: 1550, low: 1350, high: 1750, top1: 0.4),
+    MindEstimate(group: 'endgame', moves: 30, top1: 0),
+    MindEstimate(group: 'low_clock', moves: 0, top1: 0),
+  ],
+  history: [
+    MindPoint(atMs: atMs - 30 * 86400000, model: model, rating: 1450),
+    MindPoint(atMs: atMs, model: model, rating: 1650),
+  ],
+);
+
+Widget _app(Widget home, _FakeMind mind) => ProviderScope(
+  overrides: [mindProvider.overrideWithValue(mind)],
+  child: MaterialApp(theme: buildTheme(), home: Scaffold(body: ListView(children: [home]))),
+);
+
+void main() {
+  group('the Human bot', () {
+    test('plays the likely moves and leaves the rarest out', () {
+      const moves = [('e2e4', 0.6), ('d2d4', 0.36), ('g2g4', 0.04)];
+      expect(pickHumanMove(moves, 0.0), 'e2e4');
+      expect(pickHumanMove(moves, 0.59), 'e2e4');
+      expect(pickHumanMove(moves, 0.7), 'd2d4');
+      // g2g4 is in the last 5% of the probability: never played.
+      expect(pickHumanMove(moves, 0.999), 'd2d4');
+      final counts = <String, int>{};
+      final r = math.Random(1);
+      for (var i = 0; i < 4000; i++) {
+        final m = pickHumanMove(moves, r.nextDouble());
+        counts[m] = (counts[m] ?? 0) + 1;
+      }
+      expect(counts['e2e4']! / 4000, closeTo(0.6 / 0.96, 0.03));
+      expect(counts['g2g4'], isNull);
+    });
+
+    test('reads the value head as a rough score for draw offers', () {
+      expect(centipawnsOf(0.5, 0), 0);
+      expect(centipawnsOf(0.2, 0.2), lessThan(-80));
+      expect(centipawnsOf(0.99, 0.01), greaterThan(300));
+    });
+
+    test('asks the network at its rating and plays its pick', () async {
+      final mind = _FakeMind(tier: _full);
+      final bot = HumanBot(rating: 3000, mind: mind, opponentRating: 1400, random: math.Random(3), delays: false);
+      expect((bot.rating, bot.name), (2600, 'Human'), reason: 'clamped to the ratings the network imitates');
+      final move = await bot.choose(BotTurn(startFen: kInitialFEN, ucis: const [], position: Chess.initial));
+      expect(['e2e4', 'd2d4'], contains(move!.uci));
+      expect(mind.predictions.single, (kInitialFEN, 2600, 1400));
+      expect(move.worse, isFalse);
+    });
+
+    test('the opponent survives a saved game', () {
+      const setup = PlaySetup(botRating: 1500, side: Side.black, control: TimeControl.untimed(), opponent: Opponent.human);
+      expect(PlaySetup.fromJson(setup.toJson()).opponent, Opponent.human);
+      expect(PlaySetup.fromJson({...setup.toJson()}..remove('opponent')).opponent, Opponent.coach);
+    });
+  });
+
+  group('Coach brain', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1000, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('without a model: what it is, which to add, how', (tester) async {
+      tall(tester);
+      final mind = _FakeMind();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [mindProvider.overrideWithValue(mind)],
+        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen(memoryMb: 3000)),
+      ));
+      await tester.pump();
+      expect(find.text('No coach brain yet'), findsOneWidget);
+      expect(find.text('Light · recommended'), findsOneWidget, reason: 'under 4 GB of memory');
+      expect(find.textContaining('This phone has 2.9 GB of memory'), findsOneWidget);
+      expect(find.text('Use a model file I have'), findsOneWidget);
+      expect(find.text('Remove the coach brain'), findsNothing);
+      expect(find.textContaining('have not stated a licence'), findsOneWidget);
+    });
+
+    testWidgets('with a model: its speed, and Light suggested when it is slow', (tester) async {
+      tall(tester);
+      final mind = _FakeMind(tier: _full, bench0: const MindBench(singleMs: 210, batchMs: 120));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [mindProvider.overrideWithValue(mind)],
+        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen(memoryMb: 8000)),
+      ));
+      await tester.pump();
+      expect(find.text('Full model'), findsOneWidget);
+      expect(find.text('Full · recommended'), findsOneWidget);
+      await tester.tap(find.text('Measure its speed'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('210 ms a move'), findsOneWidget);
+      expect(find.textContaining('The Light one will feel quicker'), findsOneWidget);
+    });
+  });
+
+  group('The rating you play like', () {
+    testWidgets('asks for the coach brain when there is none', (tester) async {
+      await tester.pumpWidget(_app(const FingerprintGroup(), _FakeMind()));
+      await tester.pump();
+      expect(find.text('Add the coach brain'), findsOneWidget);
+    });
+
+    testWidgets('shows each phase with its range, and what is still unknown', (tester) async {
+      final now = DateTime(2026, 6, 10);
+      final mind = _FakeMind(tier: _full, saved: _fingerprint(atMs: now.millisecondsSinceEpoch));
+      await tester.pumpWidget(_app(FingerprintGroup(now: () => now), mind));
+      await tester.pump();
+      expect(find.text('1650'), findsOneWidget);
+      expect(find.text('Likely 1500 to 1800. Its first choice for 47% of your moves.'), findsOneWidget);
+      expect(find.text('Likely 1650 to 2600+ · 90 moves'), findsOneWidget);
+      expect(find.text('Still learning: 30 of 40 moves'), findsOneWidget);
+      expect(find.text('Short of time'), findsNothing, reason: 'no clock data at all: not shown');
+      expect(find.textContaining('1450 → 1650'), findsOneWidget);
+      expect(mind.fingerprints, 0, reason: 'fresh: not measured again on its own');
+      await tester.tap(find.text('Measure again'));
+      await tester.pump();
+      expect(mind.fingerprints, 1);
+    });
+
+    testWidgets('a week-old fingerprint is measured again on its own', (tester) async {
+      final now = DateTime(2026, 6, 10);
+      final old = now.subtract(const Duration(days: 8));
+      final mind = _FakeMind(tier: _full, saved: _fingerprint(atMs: old.millisecondsSinceEpoch));
+      await tester.pumpWidget(_app(FingerprintGroup(now: () => now), mind));
+      await tester.pump();
+      await tester.pump();
+      expect(mind.fingerprints, 1);
+    });
+
+    testWidgets('a fingerprint from the other model is not shown as current', (tester) async {
+      final now = DateTime(2026, 6, 10);
+      final mind = _FakeMind(tier: _light, saved: _fingerprint(atMs: now.millisecondsSinceEpoch));
+      await tester.pumpWidget(_app(FingerprintGroup(now: () => now), mind));
+      await tester.pump();
+      expect(find.text('Measure the rating you play like'), findsOneWidget);
+      expect(find.text('1650'), findsNothing);
+    });
+  });
+}

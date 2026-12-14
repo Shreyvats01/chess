@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1257710609;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 635405875;
 
 // Section: executor
 
@@ -473,6 +473,389 @@ fn wire__crate__api__coach__lesson_concept_impl(
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_bench_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_bench",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_runs = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_bench(api_runs)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_cancel_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_cancel",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::mind::mind_cancel();
+                    })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_fingerprint_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_fingerprint",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_limit = <u32>::sse_decode(&mut deserializer);
+            let api_now_ms = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_fingerprint(api_limit, api_now_ms)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_identify_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_identify",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_identify(api_path)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_load_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_load",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_threads = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_load(api_path, api_threads)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_loaded_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_loaded",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::mind::mind_loaded())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_predict_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_predict",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_fen = <String>::sse_decode(&mut deserializer);
+            let api_elo_self = <u32>::sse_decode(&mut deserializer);
+            let api_elo_oppo = <u32>::sse_decode(&mut deserializer);
+            let api_top = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_predict(
+                            api_fen,
+                            api_elo_self,
+                            api_elo_oppo,
+                            api_top,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_progress_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_progress",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::mind::mind_progress())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_saved_fingerprint_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_saved_fingerprint",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::mind::mind_saved_fingerprint()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_tiers_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_tiers",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::mind::mind_tiers())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__mind__mind_unload_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mind_unload",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::mind::mind_unload();
+                    })?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -2173,6 +2556,54 @@ impl SseDecode for Vec<crate::api::coach::EndgameView> {
     }
 }
 
+impl SseDecode for Vec<crate::api::mind::MindEstimate> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mind::MindEstimate>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::mind::MindMove> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mind::MindMove>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::mind::MindPoint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mind::MindPoint>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::mind::MindTier> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::mind::MindTier>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::coach::Moment> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2364,6 +2795,126 @@ impl SseDecode for Vec<crate::api::coach::ThemeChoice> {
             ans_.push(<crate::api::coach::ThemeChoice>::sse_decode(deserializer));
         }
         return ans_;
+    }
+}
+
+impl SseDecode for crate::api::mind::MindBench {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_singleMs = <f64>::sse_decode(deserializer);
+        let mut var_batchMs = <f64>::sse_decode(deserializer);
+        return crate::api::mind::MindBench {
+            single_ms: var_singleMs,
+            batch_ms: var_batchMs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindEstimate {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_group = <String>::sse_decode(deserializer);
+        let mut var_moves = <u32>::sse_decode(deserializer);
+        let mut var_rating = <Option<u32>>::sse_decode(deserializer);
+        let mut var_low = <Option<u32>>::sse_decode(deserializer);
+        let mut var_high = <Option<u32>>::sse_decode(deserializer);
+        let mut var_top1 = <f32>::sse_decode(deserializer);
+        return crate::api::mind::MindEstimate {
+            group: var_group,
+            moves: var_moves,
+            rating: var_rating,
+            low: var_low,
+            high: var_high,
+            top1: var_top1,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindFingerprint {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_model = <String>::sse_decode(deserializer);
+        let mut var_atMs = <i64>::sse_decode(deserializer);
+        let mut var_moves = <u32>::sse_decode(deserializer);
+        let mut var_scoredNow = <u32>::sse_decode(deserializer);
+        let mut var_minMoves = <u32>::sse_decode(deserializer);
+        let mut var_lowest = <u32>::sse_decode(deserializer);
+        let mut var_highest = <u32>::sse_decode(deserializer);
+        let mut var_groups = <Vec<crate::api::mind::MindEstimate>>::sse_decode(deserializer);
+        let mut var_history = <Vec<crate::api::mind::MindPoint>>::sse_decode(deserializer);
+        return crate::api::mind::MindFingerprint {
+            model: var_model,
+            at_ms: var_atMs,
+            moves: var_moves,
+            scored_now: var_scoredNow,
+            min_moves: var_minMoves,
+            lowest: var_lowest,
+            highest: var_highest,
+            groups: var_groups,
+            history: var_history,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindMove {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_uci = <String>::sse_decode(deserializer);
+        let mut var_prob = <f32>::sse_decode(deserializer);
+        return crate::api::mind::MindMove {
+            uci: var_uci,
+            prob: var_prob,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindPoint {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_atMs = <i64>::sse_decode(deserializer);
+        let mut var_model = <String>::sse_decode(deserializer);
+        let mut var_rating = <u32>::sse_decode(deserializer);
+        return crate::api::mind::MindPoint {
+            at_ms: var_atMs,
+            model: var_model,
+            rating: var_rating,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindPrediction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_moves = <Vec<crate::api::mind::MindMove>>::sse_decode(deserializer);
+        let mut var_win = <f32>::sse_decode(deserializer);
+        let mut var_draw = <f32>::sse_decode(deserializer);
+        let mut var_loss = <f32>::sse_decode(deserializer);
+        return crate::api::mind::MindPrediction {
+            moves: var_moves,
+            win: var_win,
+            draw: var_draw,
+            loss: var_loss,
+        };
+    }
+}
+
+impl SseDecode for crate::api::mind::MindTier {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_file = <String>::sse_decode(deserializer);
+        let mut var_bytes = <u64>::sse_decode(deserializer);
+        let mut var_params = <u32>::sse_decode(deserializer);
+        let mut var_sha256 = <String>::sse_decode(deserializer);
+        return crate::api::mind::MindTier {
+            id: var_id,
+            name: var_name,
+            file: var_file,
+            bytes: var_bytes,
+            params: var_params,
+            sha256: var_sha256,
+        };
     }
 }
 
@@ -2561,6 +3112,30 @@ impl SseDecode for Option<crate::api::coach::LessonUnit> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::coach::LessonUnit>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::mind::MindFingerprint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::mind::MindFingerprint>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::mind::MindTier> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::mind::MindTier>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -3008,6 +3583,13 @@ impl SseDecode for u32 {
     }
 }
 
+impl SseDecode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3065,28 +3647,41 @@ fn pde_ffi_dispatcher_primary_impl(
         10 => wire__crate__api__coach__ingest_game_impl(port, ptr, rust_vec_len, data_len),
         11 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
+        21 => {
+            wire__crate__api__mind__mind_saved_fingerprint_impl(port, ptr, rust_vec_len, data_len)
+        }
+        22 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3100,7 +3695,7 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         3 => wire__crate__api__puzzles__cancel_import_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3591,6 +4186,155 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::puzzles::LibrarySize>
     for crate::api::puzzles::LibrarySize
 {
     fn into_into_dart(self) -> crate::api::puzzles::LibrarySize {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindBench {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.single_ms.into_into_dart().into_dart(),
+            self.batch_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::mind::MindBench {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindBench>
+    for crate::api::mind::MindBench
+{
+    fn into_into_dart(self) -> crate::api::mind::MindBench {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindEstimate {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.group.into_into_dart().into_dart(),
+            self.moves.into_into_dart().into_dart(),
+            self.rating.into_into_dart().into_dart(),
+            self.low.into_into_dart().into_dart(),
+            self.high.into_into_dart().into_dart(),
+            self.top1.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mind::MindEstimate
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindEstimate>
+    for crate::api::mind::MindEstimate
+{
+    fn into_into_dart(self) -> crate::api::mind::MindEstimate {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindFingerprint {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.model.into_into_dart().into_dart(),
+            self.at_ms.into_into_dart().into_dart(),
+            self.moves.into_into_dart().into_dart(),
+            self.scored_now.into_into_dart().into_dart(),
+            self.min_moves.into_into_dart().into_dart(),
+            self.lowest.into_into_dart().into_dart(),
+            self.highest.into_into_dart().into_dart(),
+            self.groups.into_into_dart().into_dart(),
+            self.history.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mind::MindFingerprint
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindFingerprint>
+    for crate::api::mind::MindFingerprint
+{
+    fn into_into_dart(self) -> crate::api::mind::MindFingerprint {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindMove {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.uci.into_into_dart().into_dart(),
+            self.prob.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::mind::MindMove {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindMove> for crate::api::mind::MindMove {
+    fn into_into_dart(self) -> crate::api::mind::MindMove {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindPoint {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.at_ms.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+            self.rating.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::mind::MindPoint {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindPoint>
+    for crate::api::mind::MindPoint
+{
+    fn into_into_dart(self) -> crate::api::mind::MindPoint {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindPrediction {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.moves.into_into_dart().into_dart(),
+            self.win.into_into_dart().into_dart(),
+            self.draw.into_into_dart().into_dart(),
+            self.loss.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::mind::MindPrediction
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindPrediction>
+    for crate::api::mind::MindPrediction
+{
+    fn into_into_dart(self) -> crate::api::mind::MindPrediction {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::mind::MindTier {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.file.into_into_dart().into_dart(),
+            self.bytes.into_into_dart().into_dart(),
+            self.params.into_into_dart().into_dart(),
+            self.sha256.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::mind::MindTier {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::mind::MindTier> for crate::api::mind::MindTier {
+    fn into_into_dart(self) -> crate::api::mind::MindTier {
         self
     }
 }
@@ -4581,6 +5325,46 @@ impl SseEncode for Vec<crate::api::coach::EndgameView> {
     }
 }
 
+impl SseEncode for Vec<crate::api::mind::MindEstimate> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mind::MindEstimate>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::mind::MindMove> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mind::MindMove>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::mind::MindPoint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mind::MindPoint>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::mind::MindTier> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::mind::MindTier>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::coach::Moment> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4741,6 +5525,80 @@ impl SseEncode for Vec<crate::api::coach::ThemeChoice> {
     }
 }
 
+impl SseEncode for crate::api::mind::MindBench {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f64>::sse_encode(self.single_ms, serializer);
+        <f64>::sse_encode(self.batch_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindEstimate {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.group, serializer);
+        <u32>::sse_encode(self.moves, serializer);
+        <Option<u32>>::sse_encode(self.rating, serializer);
+        <Option<u32>>::sse_encode(self.low, serializer);
+        <Option<u32>>::sse_encode(self.high, serializer);
+        <f32>::sse_encode(self.top1, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindFingerprint {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.model, serializer);
+        <i64>::sse_encode(self.at_ms, serializer);
+        <u32>::sse_encode(self.moves, serializer);
+        <u32>::sse_encode(self.scored_now, serializer);
+        <u32>::sse_encode(self.min_moves, serializer);
+        <u32>::sse_encode(self.lowest, serializer);
+        <u32>::sse_encode(self.highest, serializer);
+        <Vec<crate::api::mind::MindEstimate>>::sse_encode(self.groups, serializer);
+        <Vec<crate::api::mind::MindPoint>>::sse_encode(self.history, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindMove {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.uci, serializer);
+        <f32>::sse_encode(self.prob, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindPoint {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.at_ms, serializer);
+        <String>::sse_encode(self.model, serializer);
+        <u32>::sse_encode(self.rating, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindPrediction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::mind::MindMove>>::sse_encode(self.moves, serializer);
+        <f32>::sse_encode(self.win, serializer);
+        <f32>::sse_encode(self.draw, serializer);
+        <f32>::sse_encode(self.loss, serializer);
+    }
+}
+
+impl SseEncode for crate::api::mind::MindTier {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.file, serializer);
+        <u64>::sse_encode(self.bytes, serializer);
+        <u32>::sse_encode(self.params, serializer);
+        <String>::sse_encode(self.sha256, serializer);
+    }
+}
+
 impl SseEncode for crate::api::coach::Moment {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4881,6 +5739,26 @@ impl SseEncode for Option<crate::api::coach::LessonUnit> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::coach::LessonUnit>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::mind::MindFingerprint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::mind::MindFingerprint>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::mind::MindTier> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::mind::MindTier>::sse_encode(value, serializer);
         }
     }
 }
@@ -5184,6 +6062,13 @@ impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
     }
 }
 

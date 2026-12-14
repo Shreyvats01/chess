@@ -34,7 +34,7 @@ use flutter_rust_bridge::frb;
 static COACH: Mutex<Option<Coach>> = Mutex::new(None);
 /// Bumped whenever the coach is opened or closed, so a background job
 /// started for one coach is never applied to another.
-static GENERATION: AtomicU64 = AtomicU64::new(0);
+pub(crate) static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// Set while an FSRS fit runs; at most one runs at a time.
 static OPTIMISING: AtomicBool = AtomicBool::new(false);
 
@@ -43,7 +43,7 @@ fn lock() -> MutexGuard<'static, Option<Coach>> {
     COACH.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn with<T>(f: impl FnOnce(&mut Coach) -> coach_core::Result<T>) -> Result<T> {
+pub(crate) fn with<T>(f: impl FnOnce(&mut Coach) -> coach_core::Result<T>) -> Result<T> {
     let mut guard = lock();
     let coach = guard.as_mut().ok_or_else(|| anyhow!("The coach is not open"))?;
     Ok(f(coach)?)

@@ -81,10 +81,7 @@ const SITUATIONS: [Situation; 7] = [
         label: "When your clock runs low",
         advice: "Keep a reserve: play the obvious moves faster and spend the time on the critical ones.",
         skill: Some("time"),
-        test: |f| match (f.clock_ms, f.base_ms) {
-            (Some(c), Some(b)) if b > 0 => Some(c < (b / 10).max(30_000)),
-            _ => None,
-        },
+        test: |f| low_clock(f.clock_ms, f.base_ms),
     },
     Situation {
         id: "opening",
@@ -114,6 +111,16 @@ fn is_mistake(f: &FactRow) -> bool {
 }
 
 /// Pooled two-proportion z statistic for k1/n1 against k2/n2.
+/// Whether a move was played short of time: with less than a tenth of the
+/// base time left, or less than 30 seconds, whichever is more. `None` when
+/// the clock is unknown.
+pub fn low_clock(clock_ms: Option<i64>, base_ms: Option<i64>) -> Option<bool> {
+    match (clock_ms, base_ms) {
+        (Some(c), Some(b)) if b > 0 => Some(c < (b / 10).max(30_000)),
+        _ => None,
+    }
+}
+
 fn z_score(k1: u32, n1: u32, k2: u32, n2: u32) -> f64 {
     let (k1, n1, k2, n2) = (f64::from(k1), f64::from(n1), f64::from(k2), f64::from(n2));
     let p = (k1 + k2) / (n1 + n2);
@@ -177,6 +184,16 @@ impl Coach {
     pub fn record_facts(&mut self, g: &GameDigest, clock: Clock) -> Result<bool> {
         let at = g.played_ms.unwrap_or(clock.now_ms);
         self.store.tx(|s| s.add_facts(&g.id, g.base_ms, &g.moves, at, KEEP_FACTS))
+    }
+
+    /// The newest `limit` recorded moves with `model`'s scores where known.
+    pub fn mind_samples(&self, model: &str, limit: usize) -> Result<Vec<crate::store::MindSample>> {
+        self.store.mind_samples(model, limit)
+    }
+
+    /// Keeps `model`'s scores of recorded moves: (game, ply, log-probabilities, first-choice bits).
+    pub fn add_mind_scores(&mut self, model: &str, rows: &[(String, u32, Vec<f32>, u32)]) -> Result<()> {
+        self.store.tx(|s| s.add_mind_scores(model, rows))
     }
 
     /// Where the player's mistakes cluster.
@@ -296,5 +313,35 @@ mod tests {
         // At most 15 kept, by whole games: the newer one stays.
         assert!(c.store.add_facts("b", None, &digest("b", 12).moves, 9_000, 15).unwrap());
         assert_eq!(c.slips().unwrap().moves, 12);
+    }
+
+    #[test]
+    fn mind_scores_are_kept_per_model_and_dropped_with_their_moves() {
+        let mut c = Coach::in_memory(7).unwrap();
+        let clock = Clock { now_ms: 5_000, utc_offset_min: 0 };
+        c.record_facts(&digest("a", 3), clock).unwrap();
+        let s = c.mind_samples("m1", 10).unwrap();
+        assert_eq!(s.len(), 3);
+        assert!(s.iter().all(|x| x.scores.is_none()));
+        // 100 s left of 300 s is not short of time.
+        assert!(!s[0].low_clock);
+        c.add_mind_scores("m1", &[("a".into(), 1, vec![-0.5, -1.25], 2)]).unwrap();
+        let s = c.mind_samples("m1", 10).unwrap();
+        let scored: Vec<_> = s.iter().filter_map(|x| x.scores.clone()).collect();
+        assert_eq!(scored, vec![(vec![-0.5, -1.25], 2)]);
+        assert!(c.mind_samples("m2", 10).unwrap().iter().all(|x| x.scores.is_none()));
+        // A newer game pushes game a out, and its scores with it.
+        assert!(c.store.add_facts("b", None, &digest("b", 4).moves, 9_000, 4).unwrap());
+        // Recorded again, game a comes back unscored.
+        assert!(c.store.add_facts("a", None, &digest("a", 3).moves, 10_000, 100).unwrap());
+        assert!(c.mind_samples("m1", 10).unwrap().iter().all(|x| x.scores.is_none()));
+    }
+
+    #[test]
+    fn short_of_time_needs_a_known_clock() {
+        assert_eq!(low_clock(None, Some(60_000)), None);
+        assert_eq!(low_clock(Some(20_000), Some(60_000)), Some(true));
+        assert_eq!(low_clock(Some(40_000), Some(600_000)), Some(true));
+        assert_eq!(low_clock(Some(70_000), Some(600_000)), Some(false));
     }
 }

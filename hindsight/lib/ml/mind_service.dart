@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:coach_bridge/coach_bridge.dart' as cb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+
+export 'package:coach_bridge/coach_bridge.dart'
+    show MindBench, MindEstimate, MindFingerprint, MindMove, MindPoint, MindPrediction, MindTier;
+
+/// The coach brain: a Maia-3 model file kept on the phone, loaded when
+/// something needs it and unloaded after a few idle minutes, since it holds
+/// 50 to 160 MB while loaded.
+///
+/// The weights are never bundled with the app: their authors have not stated
+/// a licence for them. The player imports the file, or downloads it from a
+/// URL the build was given ([downloadBase]). Every file is checked against
+/// the two published files' size and SHA-256 before it is kept, and again
+/// each time it is loaded.
+class MindService {
+  MindService(this.dir, {this.idle = const Duration(minutes: 3)});
+
+  /// Where the model file lives (`<app support>/mind`).
+  final Directory dir;
+  final Duration idle;
+  Timer? _unload;
+  Future<cb.MindTier>? _loading;
+  int _active = 0;
+
+  /// Where "Download" fetches `<file name>` from; empty when this build was
+  /// not given one (`--dart-define=MIND_MODEL_URL=https://…/`).
+  static const downloadBase = String.fromEnvironment('MIND_MODEL_URL');
+
+  /// Threads a forward pass may use.
+  static const threads = 2;
+
+  Future<List<cb.MindTier>> tiers() => cb.mindTiers();
+
+  File _fileOf(cb.MindTier t) => File(p.join(dir.path, t.file));
+
+  /// The model on the phone, if any. A file is only ever kept after its
+  /// checksum matched, so its name is enough here.
+  Future<cb.MindTier?> installed() async {
+    for (final t in (await tiers()).reversed) {
+      if (_fileOf(t).existsSync()) return t;
+    }
+    return null;
+  }
+
+  /// Checks the file at [source] and keeps a copy, replacing any other model.
+  Future<cb.MindTier> install(String source) async {
+    final tier = await cb.mindIdentify(path: source);
+    await dir.create(recursive: true);
+    final part = File('${_fileOf(tier).path}.part');
+    await File(source).copy(part.path);
+    await _keep(part, tier);
+    return tier;
+  }
+
+  /// Downloads [tier] from [downloadBase], reporting (received, total) bytes.
+  Stream<(int, int)> download(cb.MindTier tier, {http.Client? client}) {
+    final controller = StreamController<(int, int)>();
+    () async {
+      final c = client ?? http.Client();
+      final part = File('${_fileOf(tier).path}.part');
+      try {
+        if (downloadBase.isEmpty) throw StateError('This build has no download address for the coach brain');
+        await dir.create(recursive: true);
+        final url = Uri.parse(downloadBase.endsWith('/') ? downloadBase : '$downloadBase/').resolve(tier.file);
+        final response = await c.send(http.Request('GET', url));
+        if (response.statusCode != 200) throw HttpException('Download failed (HTTP ${response.statusCode})', uri: url);
+        final total = response.contentLength ?? tier.bytes.toInt();
+        final sink = part.openWrite();
+        var received = 0;
+        try {
+          await for (final chunk in response.stream) {
+            sink.add(chunk);
+            received += chunk.length;
+            controller.add((received, total));
+          }
+        } finally {
+          await sink.close();
+        }
+        final got = await cb.mindIdentify(path: part.path);
+        if (got.id != tier.id) throw StateError('The download was ${got.name}, not ${tier.name}');
+        await _keep(part, tier);
+      } catch (e, s) {
+        if (part.existsSync()) await part.delete();
+        controller.addError(e, s);
+      } finally {
+        if (client == null) c.close();
+        await controller.close();
+      }
+    }();
+    return controller.stream;
+  }
+
+  /// Moves a checked file into place and removes the other tiers' files.
+  Future<void> _keep(File part, cb.MindTier tier) async {
+    await unload();
+    await part.rename(_fileOf(tier).path);
+    for (final t in await tiers()) {
+      if (t.id != tier.id && _fileOf(t).existsSync()) await _fileOf(t).delete();
+    }
+  }
+
+  /// Deletes the model. What it measured stays (the coach keeps it).
+  Future<void> remove() async {
+    await unload();
+    for (final t in await tiers()) {
+      if (_fileOf(t).existsSync()) await _fileOf(t).delete();
+    }
+  }
+
+  Future<void> unload() async {
+    _unload?.cancel();
+    _unload = null;
+    final loading = _loading;
+    if (loading != null) {
+      try {
+        await loading;
+      } catch (_) {
+        // A load that failed leaves nothing to free.
+      }
+    }
+    await cb.mindUnload();
+  }
+
+  /// Runs [f] with the model loaded, loading it first if needed. The model
+  /// is unloaded once nothing has used it for [idle].
+  Future<T> use<T>(Future<T> Function() f) async {
+    _unload?.cancel();
+    _active++;
+    try {
+      if (await cb.mindLoaded() == null) {
+        _loading ??= () async {
+          final tier = await installed();
+          if (tier == null) throw StateError('Add the coach brain first: Settings › Coach brain');
+          return cb.mindLoad(path: _fileOf(tier).path, threads: threads);
+        }();
+        try {
+          await _loading;
+        } finally {
+          _loading = null;
+        }
+      }
+      return await f();
+    } finally {
+      _active--;
+      if (_active == 0) {
+        _unload?.cancel();
+        _unload = Timer(idle, () => unawaited(cb.mindUnload()));
+      }
+    }
+  }
+
+  Future<cb.MindPrediction> predict({required String fen, required int self, required int opponent, int top = 0}) =>
+      use(() => cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+
+  Future<cb.MindBench> bench() => use(() => cb.mindBench(runs: 12));
+
+  /// Measures the rating the player's recent moves fit best. Minutes for a
+  /// first fit on a slow phone; later fits only score new games.
+  Future<cb.MindFingerprint> fingerprint({int limit = 600}) =>
+      use(() => cb.mindFingerprint(limit: limit, nowMs: DateTime.now().millisecondsSinceEpoch));
+
+  Future<cb.MindFingerprint?> savedFingerprint() => cb.mindSavedFingerprint();
+  Future<double> progress() => cb.mindProgress();
+  Future<void> cancel() => cb.mindCancel();
+
+  /// Total memory of this device in MB, where the platform tells (Android, Linux).
+  static int? memoryMb() {
+    try {
+      final line = File('/proc/meminfo').readAsLinesSync().firstWhere((l) => l.startsWith('MemTotal:'));
+      return int.parse(line.split(RegExp(r'\s+'))[1]) ~/ 1024;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Light below 4 GB of memory (the kernel reports a little less than the
+  /// phone's nominal size), Full otherwise.
+  static String recommendedTier(int? memoryMb) => memoryMb != null && memoryMb < 3500 ? 'maia3-5m' : 'maia3-23m';
+
+  /// A Full model this slow (one position, in ms) is better replaced by Light.
+  static const slowFullMs = 150.0;
+}
+
+final mindProvider = Provider<MindService>((ref) => throw UnimplementedError('overridden in main'));
+
+/// The installed model; null when none is, or when the coach cannot run here.
+final mindInstalledProvider = FutureProvider<cb.MindTier?>((ref) async {
+  try {
+    return await ref.watch(mindProvider).installed();
+  } catch (_) {
+    return null;
+  }
+});
+
+/// The last fingerprint measured; null before the first.
+final mindFingerprintProvider = FutureProvider<cb.MindFingerprint?>((ref) async {
+  try {
+    return await ref.watch(mindProvider).savedFingerprint();
+  } catch (_) {
+    return null;
+  }
+});

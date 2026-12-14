@@ -49,6 +49,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 | --- | --- |
 | `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
+| `mind` | The Mind: Maia-3 on tract (`maia`), its input and output encoding (`encode`), the two accepted model files (`tiers`), the rating fingerprint (`fingerprint`) |
 | `coach_tools` | `coach-tools`, the offline CLI |
 
 ## The coach's "brain"
@@ -118,6 +119,7 @@ The coach's own database lives in the app's support folder.
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
+| `mind_score` | Per model and recorded move: its log-probability at each fingerprint anchor and which anchors had it first. Derived; dropped with its move |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
 | `daily` | XP, minutes, puzzles, goal met (streaks) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
@@ -242,6 +244,59 @@ Each situation's mistake rate is tested against your other moves. A pattern show
 
 Each pattern names the skill that trains it, and tapping it starts practice. Until there is enough evidence, the card says how many moves it has seen.
 
+## The Mind
+
+The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human games to predict the move a player of a given rating makes. It takes the rating of the side to move and of its opponent as inputs, so one network covers every level. It stays frozen: everything personal sits on top of it and is learned from your move record.
+
+### The models
+
+| | Light | Full |
+| --- | --- | --- |
+| File | `maia3-5m.fp16.onnx`, 10.8 MB | `maia3-23m.fp16.onnx`, 45.8 MB |
+| Parameters | 5.2M | 22.7M |
+| One position (x86, 1 thread) | 15–16 ms | 41–44 ms |
+| Batches of 8, per position | 10–12 ms | 23–34 ms |
+| Memory while loaded | about 60 MB | about 120 MB (165 MB peak while loading) |
+| For | phones under 4 GB of memory, or slow ones | everyone else |
+
+The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use and unloads it after three idle minutes.
+
+**Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it from a URL the build was given (`--dart-define=MIND_MODEL_URL=…/`). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
+
+### Runtime: tract, fp16 widened to fp32
+
+The decision was made on measurements, not guesses:
+
+- **tract** is a pure-Rust ONNX runtime with no native library, so it builds the same way for Android, iOS and Linux. It runs every operator the graph uses (Einsum, Erf, LayerNormalization, Gemm, Gather, Tile, Clip).
+- **Widen to fp32 at load.** The published graph computes in fp16. Most CPUs have no fast fp16 arithmetic, so tract emulated it at 444 ms a position for Light. Widening to fp32 (tract's `f16_to_f32` transform) brings it to 15 ms and is closer to the exact network.
+- **Accuracy.** On 120 reference cases (30 positions × 4 rating pairs), tract matches ONNX Runtime run on the same widened graph within 0.0022 on every logit and value. Top-1 agrees on all 120. Against ONNX Runtime's own fp16 arithmetic, top-1 differs on 1 to 2 near-ties.
+- **onnxruntime** was the fallback. It needs a native library per platform, and with ORT_ENABLE_ALL it crashed on this graph. With basic optimisation and 2 threads, one position took 17.5 ms (Light) and 74 ms (Full), slower than tract at batch 1.
+
+`rust/mind/tests/golden.rs` holds the runtime to the reference numbers. They come from `ml/golden_maia3.py`, using pinned versions in `ml/requirements.txt`. The test also checks the legal-move probabilities against the Python encoding.
+
+### Encoding (established by experiment)
+
+The files come without a description of their inputs. What the network expects was worked out on the fixture games:
+
+- **Inputs.** `tokens` [batch, 64, 12]: squares a1 to h8, each with 12 planes. The first six are the side to move's pawn, knight, bishop, rook, queen and king; the next six are the opponent's.
+- **Black to move.** The board is mirrored rank by rank (square XOR 56). This explains Black's moves better than XOR 63 (paired t = 2.12 on Light, 3.15 on Full) and far better than XOR 0 or 7 (t > 6).
+- **Ratings.** `elo_self` and `elo_oppo` are raw ratings; the graph clips them to 0–5000.
+- **Policy.** 4,352 outputs: from × 64 + to in the mirrored frame. Promotions are 4096 + from_file × 32 + to_file × 4 + piece, with the pieces in the order queen, rook, bishop, knight. The knight slot rises in knight-fork promotions (17.6 against 14.0). Castling is the king's two-square move.
+- **Legal moves only.** The raw policy puts real probability on illegal moves, because training masked them. The softmax is always over legal moves only.
+- **Value.** Loss, draw and win for the side to move.
+
+### The rating you play like (fingerprint)
+
+For each of your recent recorded moves (up to 600), the network gives the probability of the move you played at nine anchor ratings, 600 to 2600. For you overall, and separately for openings, middlegames, endgames and moves made short of time, the rating with the highest total log-likelihood is your fit, refined between anchors with a parabola. The range around it is the 95% profile-likelihood interval, made twice as wide because moves from one game are not independent. Each move's probability is floored at 10⁻⁴, so one absurd move cannot outweigh dozens of explained ones. A group says nothing until it has 40 moves.
+
+This works because Maia-3's concept knowledge is flat across ratings: weaker players use the same knowledge differently (Jiao et al., 2026). Each move's scores are kept in `mind_score` per model, so a weekly refit only scores new games. A fit older than a week is redone when Progress opens. The overall rating is kept for each fit as your history.
+
+Checked with `coach-tools fingerprint`: the 500-rated fixture game's moves fit best at the lowest anchor, and Kasparov's against Deep Blue at the highest.
+
+### Human opponent
+
+In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating as its opponent's. It draws its move from the network's probabilities, dropping only the rarest moves (the last 5% of the probability). Its win and draw chances stand in for an engine score in the shared draw-offer rules.
+
 ## Testing
 
 ```sh
@@ -250,13 +305,26 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
+MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests (tool/fetch_maia3.sh gets the files)
+cargo run --release -p coach_tools -- bench-mind <maia3.onnx>             # latency and memory
+cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --player NAME
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
-CI runs all of these except `eval-tagger`, which runs only when the puzzle export is present.
+CI runs all of these except `eval-tagger` (only when the puzzle export is present) and `fingerprint`. It runs the Mind golden tests and `bench-mind` with both models, and fails if latency goes over about 2.5 times what a 4-core x86 machine measures.
 
 The endgame drill tests replay real table verdicts from `test/fixtures/endgame_probes.json`. To record new positions, run `cargo build --release -p coach_tools`, then run the tests with `UPDATE_ENDGAME_PROBES=1`.
 
 ## Next round
 
-- **Human model (Phase 5 of the plan):** Maia-3 (5M parameters for low-end phones, 23M for others) as a frozen, rating-conditioned model of human play, with small personal layers on top learned from your move record: a rating fingerprint, a residual policy, an opening prior, a mistake predictor and a knowledge memory. It powers human-like bots (Shadow, Next-level, Nemesis, Rival) and "the best move you could realistically find". It waits for the model files. The weights' licence is unstated upstream, so the app will download them on request with attribution, never bundle them.
+The Mind's runtime, model checks, rating fingerprint and Human opponent are in. These parts of the plan's Phase 5 remain:
+
+- **Personal layers on the fingerprint:**
+  - a residual policy with clock and history terms;
+  - your opening prior blended into the network's policy;
+  - a mistake predictor (AUC and calibration on held-out games);
+  - the knowledge memory and the déjà-vu memory of your mistakes.
+- **Bots built on them:** Shadow (you), Next-level you, Nemesis, Rival.
+- **"The best move you could realistically find"** in Review, and "Only 18% of 1500s find this" labels.
+- **Experiments E1–E8,** each with its gate.
+- **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.

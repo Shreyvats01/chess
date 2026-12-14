@@ -208,4 +208,39 @@ void main() {
     expect(slips.patterns, isEmpty);
     expect(slips.mistakeRate, 1.0);
   }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  // Runs after the openings test, so two moves are on record. The model part
+  // needs MAIA3_DIR (a folder with the published Maia-3 files), as the Rust
+  // golden tests do.
+  test('the mind: refuses unknown files, predicts, and scores each move once', () async {
+    final tiers = await mindTiers();
+    expect(tiers.map((t) => t.id), ['maia3-5m', 'maia3-23m']);
+    expect(await mindLoaded(), isNull);
+    final junk = File('${dir.path}/junk.onnx')..writeAsStringSync('hello');
+    await expectLater(mindIdentify(path: junk.path), throwsA(predicate((e) => '$e'.contains('not a known Maia-3 model'))));
+    await expectLater(mindLoad(path: junk.path, threads: 1), throwsA(anything));
+    await expectLater(mindPredict(fen: 'k7/8/8/8/8/8/8/K7 w - - 0 1', eloSelf: 1500, eloOppo: 1500, top: 3), throwsA(anything));
+    expect(await mindSavedFingerprint(), isNull);
+
+    final models = Platform.environment['MAIA3_DIR'];
+    if (models == null) return;
+    final tier = await mindLoad(path: '$models/maia3-5m.fp16.onnx', threads: 2);
+    expect((tier.id, (await mindLoaded())?.id), ('maia3-5m', 'maia3-5m'));
+    final p = await mindPredict(
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, top: 3);
+    expect(p.moves.first.uci, 'e2e4');
+    expect(p.moves.length, 3);
+    expect(p.win + p.draw + p.loss, closeTo(1, 1e-4));
+
+    final now = DateTime.utc(2026, 3, 5).millisecondsSinceEpoch;
+    final first = await mindFingerprint(limit: 500, nowMs: now);
+    expect((first.moves, first.scoredNow, first.minMoves), (2, 2, 40));
+    expect(first.groups.firstWhere((g) => g.group == 'all').rating, isNull, reason: 'too few moves to claim anything');
+    expect(await mindProgress(), 1.0);
+    final again = await mindFingerprint(limit: 500, nowMs: now + 1000);
+    expect(again.scoredNow, 0, reason: 'scores are kept per model');
+    expect((await mindSavedFingerprint())!.atMs, now + 1000);
+    await mindUnload();
+    expect(await mindLoaded(), isNull);
+  }, skip: lib == null ? 'libcoach_api not built' : false);
 }

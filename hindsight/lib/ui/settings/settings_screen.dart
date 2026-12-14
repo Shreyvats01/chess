@@ -10,12 +10,14 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
+import '../../ml/mind_service.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
+import 'coach_brain_screen.dart';
 import 'puzzle_library_screen.dart';
 
 /// Settings: grouped rows; each choice opens a sheet.
@@ -345,6 +347,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       HRow(
         title: 'Puzzle library',
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
+      ),
+      HRow(
+        title: 'Coach brain',
+        subtitle: 'Maia-3: plays and measures like people',
+        value: switch (ref.watch(mindInstalledProvider)) {
+          AsyncData(:final value) => value?.name ?? 'Not added',
+          _ => '',
+        },
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CoachBrainScreen())),
       ),
     ];
   }

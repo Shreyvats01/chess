@@ -36,7 +36,7 @@ mod sessions;
 mod views;
 
 pub use endgames::EndgameView;
-pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
+pub use facts::{MIN_FACTS, SlipPattern, SlipReport, low_clock};
 pub use openings::RepertoireMove;
 pub use fit::{FittedParams, OptimiseJob};
 

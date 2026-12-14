@@ -7,6 +7,7 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../train/drill_screen.dart';
+import 'fingerprint_group.dart';
 
 /// Progress: how you are doing over time, and what to work on.
 class ProgressScreen extends ConsumerWidget {
@@ -26,6 +27,7 @@ class ProgressScreen extends ConsumerWidget {
           child: ProgressView(
             progress: p,
             onSkill: (id, name) => openDrills(context, ref, TrainDrills(TrainKind.skill, name, key: id)),
+            mind: const FingerprintGroup(),
           ),
         ),
       ),
@@ -34,9 +36,13 @@ class ProgressScreen extends ConsumerWidget {
 }
 
 class ProgressView extends StatelessWidget {
-  const ProgressView({super.key, required this.progress, required this.onSkill});
+  const ProgressView({super.key, required this.progress, required this.onSkill, this.mind});
   final Progress progress;
   final void Function(String id, String name) onSkill;
+
+  /// The coach brain's fingerprint group, under the slips (left out in tests
+  /// that have no coach brain).
+  final Widget? mind;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +88,7 @@ class ProgressView extends StatelessWidget {
             const SizedBox(height: HSpace.x8),
             _SlipsGroup(slips: p.slips, skills: p.skills, onSkill: onSkill),
             const SizedBox(height: HSpace.x8),
+            if (mind != null) ...[mind!, const SizedBox(height: HSpace.x8)],
           ],
           if (p.openings.isNotEmpty) ...[
             HGroup(label: 'Openings you play', children: [

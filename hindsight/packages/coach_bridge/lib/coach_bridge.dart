@@ -3,5 +3,6 @@
 library;
 
 export 'src/rust/api/coach.dart';
+export 'src/rust/api/mind.dart';
 export 'src/rust/api/puzzles.dart';
 export 'src/rust/frb_generated.dart' show RustLib;

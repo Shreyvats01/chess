@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["coach_core", "coach_tools", "coach_api"]
+members = ["coach_core", "coach_tools", "coach_api", "mind"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +9,7 @@ rust-version = "1.97"
 
 [workspace.dependencies]
 coach_core = { path = "coach_core" }
+mind = { path = "mind" }
 shakmaty = "0.30.3"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 ruzstd = "0.9.1"

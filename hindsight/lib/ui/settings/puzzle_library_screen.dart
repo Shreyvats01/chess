@@ -157,11 +157,15 @@ class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
                     (LibrarySize.best, 'Best puzzles', 'About a million of the best rated · ~80 MB'),
                     (LibrarySize.everything, 'Everything', 'All but disliked and rarely played · ~250 MB'),
                   ])
-                    RadioListTile<LibrarySize>(
-                      value: size,
-                      enabled: !busy,
-                      title: Text(title, style: HType.body),
-                      subtitle: Text(subtitle, style: HType.caption),
+                    // Transparent Material: the group's surface is the tile's background.
+                    Material(
+                      type: MaterialType.transparency,
+                      child: RadioListTile<LibrarySize>(
+                        value: size,
+                        enabled: !busy,
+                        title: Text(title, style: HType.body),
+                        subtitle: Text(subtitle, style: HType.caption),
+                      ),
                     ),
                 ],
               ),

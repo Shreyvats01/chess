@@ -84,6 +84,15 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY(game, ply)) WITHOUT ROWID;
     CREATE INDEX move_fact_at ON move_fact(at_ms);
     ",
+    // 5: what the Mind derived from each recorded move, per model: the move's
+    // log-probability at each fingerprint anchor (little-endian f32s) and
+    // which anchors had it as their first choice. Derived, so it can always
+    // be recomputed from move_fact.
+    "
+    CREATE TABLE mind_score(
+        model TEXT NOT NULL, game TEXT NOT NULL, ply INTEGER NOT NULL, ll BLOB NOT NULL, hits INTEGER NOT NULL,
+        PRIMARY KEY(model, game, ply)) WITHOUT ROWID;
+    ",
 ];
 
 fn to_json<T: Serialize>(v: &T) -> String {
@@ -242,6 +251,19 @@ pub struct FactRow {
     pub phase: String,
     pub clock_ms: Option<i64>,
     pub base_ms: Option<i64>,
+}
+
+/// A recorded move as the Mind reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MindSample {
+    pub game: String,
+    pub ply: u32,
+    pub fen: String,
+    pub played: String,
+    pub phase: String,
+    pub low_clock: bool,
+    /// Log-probabilities per anchor and first-choice bits, once scored.
+    pub scores: Option<(Vec<f32>, u32)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -741,11 +763,55 @@ impl Store {
                 game, f.ply, f.fen, f.played, f.best, f.ep_before, f.ep_loss, f.class, f.phase, f.clock_ms, base_ms, at_ms
             ])?;
         }
-        self.conn.execute(
+        let trimmed = self.conn.execute(
             "DELETE FROM move_fact WHERE at_ms <= (SELECT at_ms FROM move_fact ORDER BY at_ms DESC LIMIT 1 OFFSET ?1)",
             [keep as i64],
         )?;
+        if trimmed > 0 {
+            self.conn.execute(
+                "DELETE FROM mind_score WHERE NOT EXISTS
+                 (SELECT 1 FROM move_fact f WHERE f.game = mind_score.game AND f.ply = mind_score.ply)",
+                [],
+            )?;
+        }
         Ok(true)
+    }
+
+    /// The newest `limit` recorded moves, with `model`'s scores where it has them.
+    pub fn mind_samples(&self, model: &str, limit: usize) -> Result<Vec<MindSample>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT f.game, f.ply, f.fen, f.played, f.phase, f.clock_ms, f.base_ms, m.ll, m.hits
+             FROM move_fact f LEFT JOIN mind_score m ON m.model = ?1 AND m.game = f.game AND m.ply = f.ply
+             ORDER BY f.at_ms DESC, f.game, f.ply LIMIT ?2",
+        )?;
+        let rows = s.query_map(params![model, limit as i64], |r| {
+            let ll: Option<Vec<u8>> = r.get(7)?;
+            let hits: Option<i64> = r.get(8)?;
+            Ok(MindSample {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                fen: r.get(2)?,
+                played: r.get(3)?,
+                phase: r.get(4)?,
+                low_clock: crate::coach::low_clock(r.get(5)?, r.get(6)?).unwrap_or(false),
+                scores: ll.zip(hits).map(|(ll, hits)| {
+                    (ll.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect(), hits as u32)
+                }),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Stores `model`'s scores of recorded moves.
+    pub fn add_mind_scores(&self, model: &str, rows: &[(String, u32, Vec<f32>, u32)]) -> Result<()> {
+        let mut s = self.conn.prepare_cached(
+            "INSERT OR REPLACE INTO mind_score(model, game, ply, ll, hits) VALUES(?1, ?2, ?3, ?4, ?5)",
+        )?;
+        for (game, ply, ll, hits) in rows {
+            let blob: Vec<u8> = ll.iter().flat_map(|x| x.to_le_bytes()).collect();
+            s.execute(params![model, game, ply, blob, hits])?;
+        }
+        Ok(())
     }
 
     /// Every move fact, newest first.
@@ -1048,6 +1114,7 @@ mod tests {
             let entry = RepertoireEntry { fen: "k7/8/8/8/8/8/8/K7 w - -".into(), uci: "a1a2".into(), san: "Ka2".into(), mine: true, ..RepertoireEntry::default() };
             assert!(s.add_repertoire("g", "white", &[entry], 1).unwrap(), "from {from}");
             assert_eq!(s.repertoire("white").unwrap().len(), 1, "from {from}");
+            s.add_mind_scores("m", &[("g".into(), 1, vec![-1.0; 9], 3)]).unwrap();
         }
     }
 

@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/coach.dart';
+import 'api/mind.dart';
 import 'api/puzzles.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -68,6 +69,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit dco_decode_box_autoadd_lesson_unit(dynamic raw);
+
+  @protected
+  MindFingerprint dco_decode_box_autoadd_mind_fingerprint(dynamic raw);
+
+  @protected
+  MindTier dco_decode_box_autoadd_mind_tier(dynamic raw);
 
   @protected
   Puzzle dco_decode_box_autoadd_puzzle(dynamic raw);
@@ -163,6 +170,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> dco_decode_list_endgame_view(dynamic raw);
 
   @protected
+  List<MindEstimate> dco_decode_list_mind_estimate(dynamic raw);
+
+  @protected
+  List<MindMove> dco_decode_list_mind_move(dynamic raw);
+
+  @protected
+  List<MindPoint> dco_decode_list_mind_point(dynamic raw);
+
+  @protected
+  List<MindTier> dco_decode_list_mind_tier(dynamic raw);
+
+  @protected
   List<Moment> dco_decode_list_moment(dynamic raw);
 
   @protected
@@ -211,6 +230,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ThemeChoice> dco_decode_list_theme_choice(dynamic raw);
 
   @protected
+  MindBench dco_decode_mind_bench(dynamic raw);
+
+  @protected
+  MindEstimate dco_decode_mind_estimate(dynamic raw);
+
+  @protected
+  MindFingerprint dco_decode_mind_fingerprint(dynamic raw);
+
+  @protected
+  MindMove dco_decode_mind_move(dynamic raw);
+
+  @protected
+  MindPoint dco_decode_mind_point(dynamic raw);
+
+  @protected
+  MindPrediction dco_decode_mind_prediction(dynamic raw);
+
+  @protected
+  MindTier dco_decode_mind_tier(dynamic raw);
+
+  @protected
   Moment dco_decode_moment(dynamic raw);
 
   @protected
@@ -245,6 +285,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit? dco_decode_opt_box_autoadd_lesson_unit(dynamic raw);
+
+  @protected
+  MindFingerprint? dco_decode_opt_box_autoadd_mind_fingerprint(dynamic raw);
+
+  @protected
+  MindTier? dco_decode_opt_box_autoadd_mind_tier(dynamic raw);
 
   @protected
   Puzzle? dco_decode_opt_box_autoadd_puzzle(dynamic raw);
@@ -319,6 +365,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -376,6 +425,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit sse_decode_box_autoadd_lesson_unit(SseDeserializer deserializer);
+
+  @protected
+  MindFingerprint sse_decode_box_autoadd_mind_fingerprint(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MindTier sse_decode_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
   Puzzle sse_decode_box_autoadd_puzzle(SseDeserializer deserializer);
@@ -471,6 +528,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> sse_decode_list_endgame_view(SseDeserializer deserializer);
 
   @protected
+  List<MindEstimate> sse_decode_list_mind_estimate(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MindMove> sse_decode_list_mind_move(SseDeserializer deserializer);
+
+  @protected
+  List<MindPoint> sse_decode_list_mind_point(SseDeserializer deserializer);
+
+  @protected
+  List<MindTier> sse_decode_list_mind_tier(SseDeserializer deserializer);
+
+  @protected
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
 
   @protected
@@ -525,6 +596,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ThemeChoice> sse_decode_list_theme_choice(SseDeserializer deserializer);
 
   @protected
+  MindBench sse_decode_mind_bench(SseDeserializer deserializer);
+
+  @protected
+  MindEstimate sse_decode_mind_estimate(SseDeserializer deserializer);
+
+  @protected
+  MindFingerprint sse_decode_mind_fingerprint(SseDeserializer deserializer);
+
+  @protected
+  MindMove sse_decode_mind_move(SseDeserializer deserializer);
+
+  @protected
+  MindPoint sse_decode_mind_point(SseDeserializer deserializer);
+
+  @protected
+  MindPrediction sse_decode_mind_prediction(SseDeserializer deserializer);
+
+  @protected
+  MindTier sse_decode_mind_tier(SseDeserializer deserializer);
+
+  @protected
   Moment sse_decode_moment(SseDeserializer deserializer);
 
   @protected
@@ -563,6 +655,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LessonUnit? sse_decode_opt_box_autoadd_lesson_unit(
     SseDeserializer deserializer,
   );
+
+  @protected
+  MindFingerprint? sse_decode_opt_box_autoadd_mind_fingerprint(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MindTier? sse_decode_opt_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
   Puzzle? sse_decode_opt_box_autoadd_puzzle(SseDeserializer deserializer);
@@ -643,6 +743,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -717,6 +820,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_lesson_unit(
     LessonUnit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_mind_fingerprint(
+    MindFingerprint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_mind_tier(
+    MindTier self,
     SseSerializer serializer,
   );
 
@@ -826,6 +941,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_mind_estimate(
+    List<MindEstimate> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mind_move(List<MindMove> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_mind_point(
+    List<MindPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mind_tier(List<MindTier> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
 
   @protected
@@ -907,6 +1040,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_mind_bench(MindBench self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_estimate(MindEstimate self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_fingerprint(
+    MindFingerprint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mind_move(MindMove self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_point(MindPoint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_prediction(
+    MindPrediction self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_mind_tier(MindTier self, SseSerializer serializer);
+
+  @protected
   void sse_encode_moment(Moment self, SseSerializer serializer);
 
   @protected
@@ -948,6 +1108,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lesson_unit(
     LessonUnit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_mind_fingerprint(
+    MindFingerprint? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_mind_tier(
+    MindTier? self,
     SseSerializer serializer,
   );
 
@@ -1040,6 +1212,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

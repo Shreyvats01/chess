@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
+import '../../ml/mind_service.dart';
+import '../../play/human_bot.dart';
 import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
 import '../../play/position_judge.dart';
@@ -34,6 +36,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   TimeControl _control = TimeControl.presets[2];
   Guidance _guidance = Guidance.blunderCheck;
   bool _fade = true;
+  Opponent _opponent = Opponent.coach;
   bool _starting = false;
 
   @override
@@ -48,6 +51,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       _control = TimeControl.fromJson({'base': int.tryParse(parts[2]), 'inc': int.parse(parts[3])});
       _guidance = Guidance.values.byName(parts[4]);
       if (parts.length > 5) _fade = parts[5] != '0';
+      if (parts.length > 6) _opponent = Opponent.values.asNameMap()[parts[6]] ?? Opponent.coach;
     } catch (_) {
       // An old or damaged setup: start from the defaults.
     }
@@ -62,7 +66,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   Future<void> _open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
 
-  Future<void> _start(int rating) async {
+  Future<void> _start(int rating, Opponent opponent) async {
     final side = switch (_side) {
       _SideChoice.white => Side.white,
       _SideChoice.black => Side.black,
@@ -73,13 +77,20 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         .read(sharedPreferencesProvider)
         .setString(
           _setupKey,
-          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}',
+          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}|${opponent.name}',
         );
     setState(() => _starting = true);
     try {
       final play = ref.read(playControllerProvider.notifier);
       final started = play.start(
-        PlaySetup(botRating: rating, side: side, control: _control, guidance: _guidance, fade: _fade),
+        PlaySetup(
+          botRating: opponent == Opponent.human ? rating.clamp(HumanBot.minRating, HumanBot.maxRating) : rating,
+          side: side,
+          control: _control,
+          guidance: _guidance,
+          fade: _fade,
+          opponent: opponent,
+        ),
       );
       if (!mounted) return;
       final open = _open();
@@ -115,6 +126,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final saved = ref.watch(savedGameProvider);
     final rating = _rating ?? _suggested();
     final inProgress = current != null && !current.over;
+    // The Human opponent needs the coach brain.
+    final brain = ref.watch(mindInstalledProvider).value != null;
+    final opponent = brain ? _opponent : Opponent.coach;
     return Scaffold(
       appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Play', style: HType.title2)),
       body: Center(
@@ -147,6 +161,28 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             ),
             const SizedBox(height: HSpace.x6),
             HOverline('Opponent', trailing: Text('$rating', style: HType.headline)),
+            if (brain) ...[
+              const SizedBox(height: HSpace.x2),
+              Row(children: [
+                for (final o in Opponent.values) ...[
+                  Expanded(
+                    child: ChoiceChip(
+                      label: Center(child: Text(o.label)),
+                      selected: opponent == o,
+                      onSelected: (_) => setState(() => _opponent = o),
+                    ),
+                  ),
+                  if (o != Opponent.values.last) const SizedBox(width: HSpace.x2),
+                ],
+              ]),
+              const SizedBox(height: HSpace.x2),
+              Text(
+                opponent == Opponent.human && (rating < HumanBot.minRating || rating > HumanBot.maxRating)
+                    ? '${opponent.about} It plays from ${HumanBot.minRating} to ${HumanBot.maxRating}.'
+                    : opponent.about,
+                style: HType.caption,
+              ),
+            ],
             Slider(
               value: rating.toDouble(),
               min: PlaySetup.minRating.toDouble(),
@@ -215,7 +251,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               icon: HIcons.play,
               expand: true,
               loading: _starting,
-              onPressed: inProgress ? null : () => unawaited(_start(rating)),
+              onPressed: inProgress ? null : () => unawaited(_start(rating, opponent)),
             ),
             if (inProgress) ...[
               const SizedBox(height: HSpace.x2),

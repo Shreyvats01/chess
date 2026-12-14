@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +15,7 @@ import 'data/book_repository.dart';
 import 'data/db.dart';
 import 'data/review_store.dart';
 import 'engine/engine_host.dart';
+import 'ml/mind_service.dart';
 import 'providers.dart';
 import 'settings/settings_controller.dart';
 
@@ -39,6 +43,7 @@ Future<void> main() async {
       bookRepositoryProvider.overrideWithValue(book),
       reviewStoreProvider.overrideWithValue(store),
       engineHostProvider.overrideWithValue(EngineHost(support)),
+      mindProvider.overrideWithValue(MindService(Directory(p.join(support.path, 'mind')))),
       if (coach != null)
         coachProvider.overrideWithValue(coach)
       else

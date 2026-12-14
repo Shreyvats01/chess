@@ -172,6 +172,7 @@ dependencies = [
 name = "coach_api"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "coach_core",
  "flutter_rust_bridge",
 ]

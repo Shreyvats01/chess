@@ -30,7 +30,7 @@ jobs:
   test:
     name: Analyze and test
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: hindsight
@@ -51,6 +51,33 @@ jobs:
         working-directory: hindsight/packages/review_core
         run: dart test
 
+      - name: Lint the Rust coach
+        working-directory: hindsight/rust
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test the Rust coach
+        working-directory: hindsight/rust
+        run: cargo test --workspace --locked
+
+      - name: Test the coach bridge
+        working-directory: hindsight/packages/coach_bridge
+        # The test loads the host build of the library through the bindings.
+        run: |
+          cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
+          flutter test
+
+      - name: Simulate the planner
+        working-directory: hindsight/rust
+        # Synthetic learners with one hidden weak skill: the coach should find
+        # it and spend its sessions on it.
+        run: |
+          {
+            echo '### Planner simulation'
+            echo '```'
+            cargo run --quiet --release --locked -p coach_tools -- simulate-planner --learners 12 --days 30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build test APK
     needs: test
@@ -67,6 +94,19 @@ jobs:
       - uses: ./.github/actions/setup-hindsight
         with:
           android: 'true'
+
+      - name: Measure the puzzle tagger
+        # Only when this run downloaded the export (not when the pack was cached).
+        run: |
+          csv="$HOME/.cache/hindsight/lichess_db_puzzle.csv.zst"
+          if [ -f "$csv" ]; then
+            {
+              echo '### Tagger against Lichess themes'
+              echo '```'
+              cargo run --quiet --release --locked --manifest-path rust/Cargo.toml -p coach_tools -- eval-tagger "$csv" --limit 20000
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # 64-bit ARM only: it runs on nearly every phone and keeps CI fast.
       # Releases build every ABI.

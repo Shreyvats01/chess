@@ -100,7 +100,7 @@ pub struct Drill {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrillResult {
     pub success: bool,
-    pub ms: u64,
+    pub ms: u32,
     /// Hints used: 1 idea, 2 piece, 3 move (or the solution shown).
     pub hints: u32,
 }
@@ -304,12 +304,12 @@ pub struct Progress {
     pub costs: Vec<Cost>,
     pub games: GamesSummary,
     pub openings: Vec<OpeningView>,
-    pub puzzles: u64,
+    pub puzzles: u32,
     pub puzzles_solved_30d: u32,
     pub puzzles_30d: u32,
     pub cards: u32,
     pub due_cards: u32,
-    pub reviews: u64,
+    pub reviews: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -327,9 +327,18 @@ pub struct PathUnit {
 pub struct PackInfo {
     pub path: String,
     pub kind: String,
-    pub count: u64,
+    pub count: u32,
     pub source: String,
     pub built_at: String,
+}
+
+/// A theme the player can train, with how many puzzles the packs hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThemeChoice {
+    pub key: String,
+    pub name: String,
+    pub about: String,
+    pub puzzles: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -478,7 +487,7 @@ impl Coach {
             .map(|p| PackInfo {
                 path: p.path().to_string_lossy().into_owned(),
                 kind: p.meta("kind").unwrap_or("").into(),
-                count: p.count(),
+                count: u32::try_from(p.count()).unwrap_or(u32::MAX),
                 source: p.meta("source").unwrap_or("").into(),
                 built_at: p.meta("built_at").unwrap_or("").into(),
             })
@@ -487,6 +496,24 @@ impl Coach {
 
     pub fn has_puzzles(&self) -> bool {
         self.core.is_some() || self.full.is_some()
+    }
+
+    /// Teaching themes with puzzles in the largest open pack, in hint order.
+    pub fn train_themes(&self) -> Vec<ThemeChoice> {
+        let Some(pack) = self.full.as_ref().or(self.core.as_ref()) else { return Vec::new() };
+        let counts = pack.theme_counts();
+        themes::TEXTS
+            .iter()
+            .filter_map(|t| {
+                let n = counts.get(t.key).copied().unwrap_or(0);
+                (n > 0).then(|| ThemeChoice {
+                    key: t.key.into(),
+                    name: t.name.into(),
+                    about: t.about.into(),
+                    puzzles: u32::try_from(n).unwrap_or(u32::MAX),
+                })
+            })
+            .collect()
     }
 
     pub fn store(&self) -> &Store {
@@ -728,7 +755,7 @@ impl Coach {
         let mut fb = Feedback::default();
         let mut daily = self.store.daily(day)?;
         let was_met = daily.goal_met;
-        daily.ms += r.ms.min(10 * 60_000) as i64;
+        daily.ms += i64::from(r.ms.min(10 * 60_000));
 
         match d.kind {
             DrillKind::Concept => {
@@ -744,7 +771,7 @@ impl Coach {
                 let id = d.card_id.expect("card drill");
                 let mut card = self.store.card(id)?.ok_or_else(|| Error::NotFound(format!("card {id}")))?;
                 let target = 30_000 + 15_000 * (card.moves.len() as u64 / 2).saturating_sub(1);
-                let grade = Grade::for_attempt(r.success, r.hints, r.ms, target);
+                let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), target);
                 let state = card.memory.zip(card.last_ms);
                 let s = self.memory.review(state, grade, now)?;
                 if grade == Grade::Again && card.reps > 0 {
@@ -755,7 +782,7 @@ impl Coach {
                 card.last_ms = Some(now);
                 card.reps += 1;
                 self.store.update_card_schedule(&card)?;
-                self.store.log_review(id, now, grade as u32, r.ms)?;
+                self.store.log_review(id, now, grade as u32, u64::from(r.ms))?;
                 fb.next_review_days = Some(s.interval_days);
                 fb.xp = habits::xp_for_review(grade);
                 daily.reviews += 1;
@@ -793,7 +820,7 @@ impl Coach {
                     rating: p.rating,
                     themes: p.themes.clone(),
                     success: r.success,
-                    ms: r.ms,
+                    ms: u64::from(r.ms),
                     hints: r.hints,
                     mode: mode.to_string(),
                     before,
@@ -1115,13 +1142,13 @@ impl Coach {
         {
             let b = &mut plan.blocks[bi];
             b.done += 1;
-            b.ms += r.ms as i64;
+            b.ms += i64::from(r.ms);
             if r.success && rated {
                 b.solved += 1;
             }
         }
         if rated && d.rated {
-            plan.adapt(r.success, r.success && r.hints == 0 && r.ms < QUICK_MS);
+            plan.adapt(r.success, r.success && r.hints == 0 && u64::from(r.ms) < QUICK_MS);
         }
         plan.xp += fb.xp;
         let b = plan.blocks[bi].clone();
@@ -1599,12 +1626,12 @@ impl Coach {
             costs: self.costs()?,
             games: summary,
             openings,
-            puzzles: self.store.attempt_count()?,
+            puzzles: u32::try_from(self.store.attempt_count()?).unwrap_or(u32::MAX),
             puzzles_30d: recent.len() as u32,
             puzzles_solved_30d: recent.iter().filter(|a| a.success).count() as u32,
             cards: self.store.count_cards()?,
             due_cards: self.store.count_due(clock.now_ms)?,
-            reviews: self.store.review_count()?,
+            reviews: u32::try_from(self.store.review_count()?).unwrap_or(u32::MAX),
         })
     }
 

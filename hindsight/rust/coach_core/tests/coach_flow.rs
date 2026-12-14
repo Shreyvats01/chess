@@ -85,6 +85,8 @@ fn the_coaching_loop() {
 
     let t = coach.today(day0).unwrap();
     assert!(t.has_puzzles && !t.placement_done);
+    let themes = coach.train_themes();
+    assert!(themes.iter().any(|t| t.key == "fork" && t.puzzles > 0), "{themes:?}");
     assert_eq!(t.rating, 1300.0);
     assert!(t.coach_line.contains("ten puzzles"), "{}", t.coach_line);
 

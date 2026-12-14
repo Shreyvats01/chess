@@ -1,0 +1,128 @@
+// Drives the real Rust coach through the generated bindings. Needs the
+// host library: `cargo build -p coach_api` in hindsight/rust (or set
+// COACH_API_LIB to the built libcoach_api). Skipped when it is missing.
+import 'dart:io';
+
+import 'package:coach_bridge/coach_bridge.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String? _library() {
+  final env = Platform.environment['COACH_API_LIB'];
+  if (env != null) return env;
+  final name = Platform.isMacOS ? 'libcoach_api.dylib' : 'libcoach_api.so';
+  for (final mode in ['debug', 'release']) {
+    final f = File('../../rust/target/$mode/$name');
+    if (f.existsSync()) return f.absolute.path;
+  }
+  return null;
+}
+
+// Three Lichess-format rows: the opponent's move, then a knight fork that
+// wins the rook on a8.
+const _csv = '''PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
+t0001,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1000,75,90,500,fork short,https://lichess.org/x,
+t0002,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1200,75,90,500,fork short,https://lichess.org/y,
+t0003,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1400,75,90,500,fork short,https://lichess.org/z,
+''';
+
+Clock _at(DateTime t) => Clock(nowMs: t.millisecondsSinceEpoch, utcOffsetMin: 0);
+
+void main() {
+  final lib = _library();
+  late Directory dir;
+
+  setUpAll(() async {
+    if (lib == null) return;
+    await RustLib.init(externalLibrary: ExternalLibrary.open(lib));
+    dir = Directory.systemTemp.createTempSync('coach_bridge_test');
+  });
+
+  tearDownAll(() async {
+    if (lib == null) return;
+    await closeCoach();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('imports a library, trains and learns from a game', () async {
+    final csv = File('${dir.path}/puzzles.csv')..writeAsStringSync(_csv);
+    final pack = '${dir.path}/puzzles_full.sqlite';
+    final updates = await importLibrary(
+      input: csv.path,
+      output: pack,
+      size: LibrarySize.best,
+      sourceName: 'test.csv',
+      builtAt: '2026-01-01',
+    ).toList();
+    expect(updates.last.done, isTrue);
+    expect(updates.last.kept, 3);
+
+    await openCoach(dbPath: '${dir.path}/coach.sqlite', fullPack: pack, seed: 1);
+    expect((await packs()).single.count, 3);
+    expect((await trainThemes()).map((t) => t.key), contains('fork'));
+
+    final now = DateTime.utc(2026, 3, 2, 12);
+    final drill = await nextDrill(kind: TrainKind.adaptive, rushIndex: 0, clock: _at(now));
+    expect(drill, isNotNull);
+    expect(drill!.kind, DrillKind.puzzle);
+    expect(drill.puzzle!.moves.first, 'd8e8');
+    expect(drill.idea, isNotEmpty);
+
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: true, ms: 9000, hints: 0),
+      clock: _at(now.add(const Duration(seconds: 10))),
+    );
+    expect(fb.xp, greaterThan(0));
+    expect(fb.ratingAfter, greaterThan(fb.ratingBefore!));
+
+    final report = await ingestGame(
+      game: GameDigest(
+        id: 'g1',
+        site: 'test',
+        side: 'white',
+        result: 0,
+        plies: 40,
+        moments: [
+          Moment(
+            ply: 21,
+            fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
+            prevFen: 'r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1',
+            prevMove: 'd8e8',
+            played: 'e1e2',
+            best: 'd5c7',
+            bestLine: ['d5c7', 'e8d7', 'c7a8'],
+            punishLine: const [],
+            accepted: const [],
+            epBefore: 0.5,
+            epLoss: 0.35,
+            onlyMoveGap: 0.3,
+            class_: 'mistake',
+            phase: 'middlegame',
+            kind: 'mistake',
+            note: 'You missed a fork.',
+          ),
+        ],
+      ),
+      clock: _at(now.add(const Duration(hours: 1))),
+    );
+    expect(report.mistakes, 1);
+    expect(report.cardsCreated, 1);
+    expect(report.costs.map((c) => c.skill), contains('forks'));
+
+    final drills = await gameDrills(gameId: 'g1');
+    expect(drills.single.kind, DrillKind.card);
+    expect(drills.single.note, 'You missed a fork.');
+
+    final t = await today(clock: _at(now.add(const Duration(hours: 2))));
+    expect(t.xpToday, greaterThan(0));
+    expect(t.games, 1);
+    expect(t.coachLine, isNotEmpty);
+
+    final p = await progress(clock: _at(now.add(const Duration(hours: 2))));
+    expect(p.puzzles, 1);
+    expect(p.cards, 1);
+    expect(p.skills, isNotEmpty);
+    expect(themeTexts(keys: ['fork', 'nope']).single.name, 'Fork');
+  }, skip: lib == null ? 'libcoach_api not built' : false);
+}

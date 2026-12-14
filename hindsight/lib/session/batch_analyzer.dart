@@ -1,0 +1,196 @@
+import 'dart:async';
+
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:review_core/review_core.dart';
+import 'package:stockfish_bridge/stockfish_bridge.dart';
+
+import '../coach/coach_providers.dart';
+import '../coach/game_learner.dart';
+import '../data/review_store.dart';
+import '../engine/position_analysis.dart';
+import '../providers.dart';
+import '../settings/settings.dart';
+import '../settings/settings_controller.dart';
+import 'review_session.dart';
+
+/// One game for the batch, with the side the player had.
+typedef BatchGame = ({ImportedGame game, Side side});
+
+/// Evaluates position [index] of [game]; null when the search was stopped.
+typedef PositionAnalyser = Future<PositionEval?> Function(ImportedGame game, int index);
+
+/// Fills in the quick pass of [analysis] for every position still missing,
+/// in order. Returns null when [cancelled] says to stop.
+Future<GameAnalysis?> quickPass(
+  ImportedGame game,
+  GameAnalysis analysis,
+  PositionAnalyser analyse, {
+  bool Function()? cancelled,
+  void Function(int index, int total)? onPosition,
+}) async {
+  final quick = [...analysis.quick];
+  final total = quick.length;
+  for (var i = 0; i < total; i++) {
+    if (quick[i] != null || analysis.full[i] != null) continue;
+    onPosition?.call(i, total);
+    PositionEval? eval;
+    while (eval == null) {
+      if (cancelled?.call() ?? false) return null;
+      eval = await analyse(game, i);
+    }
+    quick[i] = eval;
+  }
+  return GameAnalysis(quick: quick, full: analysis.full);
+}
+
+class BatchProgress {
+  const BatchProgress({
+    required this.total,
+    this.done = 0,
+    this.learned = 0,
+    this.position = 0,
+    this.positions = 0,
+    this.running = true,
+    this.error,
+  });
+
+  final int total;
+  final int done;
+
+  /// Games the coach learned from in this run (others were known already).
+  final int learned;
+  final int position, positions;
+  final bool running;
+  final String? error;
+
+  double get fraction => total == 0 ? 1 : (done + (positions == 0 ? 0 : position / positions)) / total;
+
+  BatchProgress copyWith({int? done, int? learned, int? position, int? positions, bool? running, String? error}) => BatchProgress(
+    total: total,
+    done: done ?? this.done,
+    learned: learned ?? this.learned,
+    position: position ?? this.position,
+    positions: positions ?? this.positions,
+    running: running ?? this.running,
+    error: error ?? this.error,
+  );
+}
+
+/// The engine search the batch uses: a quick pass, depth 12, MultiPV 3.
+final batchAnalyserProvider = Provider<PositionAnalyser>((ref) {
+  return (game, index) async {
+    final settings = ref.read(settingsProvider);
+    final engine = await ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
+    final (eval, _) = await analysePosition(
+      engine,
+      game.positions[index],
+      startFen: game.isStandardStart ? 'startpos' : game.startFen,
+      moves: [for (final p in game.plies.take(index)) p.uci],
+      depth: BatchAnalyzer.depth,
+      multiPv: BatchAnalyzer.multiPv,
+      onStart: (s) => ref.read(batchAnalyzerProvider.notifier)._current = s,
+    );
+    return eval;
+  };
+});
+
+final batchAnalyzerProvider = NotifierProvider<BatchAnalyzer, BatchProgress?>(BatchAnalyzer.new);
+
+/// Analyses a list of the player's games in the background (quick pass
+/// only), saves each review and hands it to the coach. It steps aside
+/// while a game is being reviewed on screen: the engine is shared.
+class BatchAnalyzer extends Notifier<BatchProgress?> {
+  static const depth = 12;
+  static const multiPv = 3;
+
+  int _generation = 0;
+  EngineSearch? _current;
+
+  @override
+  BatchProgress? build() => null;
+
+  bool get running => state?.running ?? false;
+
+  void cancel() {
+    _generation++;
+    _current?.stop();
+    _current = null;
+    final s = state;
+    if (s != null) state = s.copyWith(running: false);
+  }
+
+  void dismiss() {
+    if (!running) state = null;
+  }
+
+  Future<void> run(List<BatchGame> games) async {
+    if (running || games.isEmpty) return;
+    final generation = ++_generation;
+    bool cancelled() => generation != _generation;
+    state = BatchProgress(total: games.length);
+    for (final g in games) {
+      if (cancelled()) return;
+      try {
+        if (await _one(g, cancelled)) state = state!.copyWith(learned: state!.learned + 1);
+      } catch (e) {
+        debugPrint('Batch analysis of a game failed: $e');
+        if (cancelled()) return;
+        state = state!.copyWith(error: 'Some games could not be analysed.');
+      }
+      if (cancelled()) return;
+      state = state!.copyWith(done: state!.done + 1, position: 0, positions: 0);
+      ref.invalidate(recentReviewsProvider);
+    }
+    state = state!.copyWith(running: false);
+    refreshCoachFrom(ref);
+  }
+
+  /// Analyses, saves and learns from one game. False when the coach had
+  /// already learned from it.
+  Future<bool> _one(BatchGame g, bool Function() cancelled) async {
+    final game = g.game;
+    final id = ReviewStore.gameId(game);
+    if (await ref.read(learnedGameProvider(id).future)) return false;
+    final settings = ref.read(settingsProvider);
+    final store = ref.read(reviewStoreProvider);
+    final cached = await store.load(id);
+    var analysis = cached?.analysis;
+    if (analysis == null || analysis.length != game.plies.length + 1) analysis = GameAnalysis.empty(game.plies.length + 1);
+    final analyse = ref.read(batchAnalyserProvider);
+    final filled = await quickPass(
+      game,
+      analysis,
+      (game, i) async {
+        await _waitForEngine(cancelled);
+        if (cancelled()) return null;
+        final eval = await analyse(game, i);
+        _current = null;
+        return eval;
+      },
+      cancelled: cancelled,
+      onPosition: (i, n) => state = state!.copyWith(position: i, positions: n),
+    );
+    if (filled == null) return false;
+    final book = await ref.read(bookRepositoryProvider).forGame(
+      game,
+      polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
+      minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
+    );
+    final review = await reviewInBackground(ReviewJob(ref.read(reviewConfigProvider), book, game, filled, settings.reviewSettings(g.side)));
+    if (cancelled()) return false;
+    if (cached == null || !cached.complete) {
+      await store.save(game: game, analysis: filled, review: review, engineKey: settings.engineKey, complete: false, reviewSide: g.side);
+    }
+    await ref.read(gameLearnerProvider).learn(id: id, game: game, review: review, analysis: filled, side: g.side);
+    return true;
+  }
+
+  /// Waits while a review on screen is using the engine.
+  Future<void> _waitForEngine(bool Function() cancelled) async {
+    while (!cancelled() && (ref.read(reviewSessionProvider)?.analysing ?? false)) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+}

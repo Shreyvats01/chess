@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/online_games.dart';
+import '../../session/batch_analyzer.dart';
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
@@ -65,6 +68,24 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Analyses every listed game in the background and feeds the coach.
+  void _learnAll(List<OnlineGame> games) {
+    final batch = <BatchGame>[];
+    for (final g in games) {
+      try {
+        final game = importPgn(g.pgn);
+        batch.add((game: game, side: sideFor(game, _fetchedFor)));
+      } on PgnImportException {
+        continue;
+      }
+    }
+    if (batch.isEmpty) return;
+    unawaited(ref.read(batchAnalyzerProvider.notifier).run(batch));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Analysing ${batch.length} games in the background. Progress shows on Today.'),
+    ));
   }
 
   Future<void> _open(OnlineGame g) async {
@@ -140,7 +161,18 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
               if (games != null && games.isNotEmpty) ...[
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(margin + 4, HSpace.x2, margin, HSpace.x2),
-                  sliver: SliverToBoxAdapter(child: HOverline('Recent games · $_fetchedFor')),
+                  sliver: SliverToBoxAdapter(
+                    child: HOverline(
+                      'Recent games · $_fetchedFor',
+                      trailing: Consumer(builder: (context, ref, _) {
+                        final busy = ref.watch(batchAnalyzerProvider.select((b) => b?.running ?? false));
+                        return TextButton(
+                          onPressed: busy ? null : () => _learnAll(games),
+                          child: Text(busy ? 'Analysing…' : 'Learn from all'),
+                        );
+                      }),
+                    ),
+                  ),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: margin - HSpace.x2),

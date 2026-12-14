@@ -12,6 +12,7 @@ import '../settings/settings_screen.dart';
 import '../train/drill_screen.dart';
 import '../train/train_screen.dart';
 import '../widgets/eval_widgets.dart' show HindsightMark;
+import 'batch_card.dart';
 
 /// Today: what the coach suggests now, the daily session, and the habit
 /// loop (streak, XP, goal).
@@ -98,6 +99,7 @@ class TodayView extends StatelessWidget {
           const SizedBox(height: HSpace.x6),
           _HabitRow(today: t),
           const SizedBox(height: HSpace.x6),
+          const BatchCard(),
           if (!t.hasPuzzles) ...[
             const LibraryNeededCard(),
             const SizedBox(height: HSpace.x4),

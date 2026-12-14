@@ -91,8 +91,8 @@ class ReviewSession {
 }
 
 /// What a background review computation needs (all sendable).
-class _ReviewJob {
-  _ReviewJob(this.config, this.book, this.game, this.analysis, this.settings);
+class ReviewJob {
+  ReviewJob(this.config, this.book, this.game, this.analysis, this.settings);
   final ReviewConfig config;
   final MemoryOpeningBook book;
   final ImportedGame game;
@@ -102,7 +102,7 @@ class _ReviewJob {
   GameReview run() => GameReviewer(config: config, book: book).review(game, analysis, settings);
 }
 
-Future<GameReview> _reviewInBackground(_ReviewJob job) => Isolate.run(job.run);
+Future<GameReview> reviewInBackground(ReviewJob job) => Isolate.run(job.run);
 
 final reviewSessionProvider = NotifierProvider<ReviewSessionController, ReviewSession?>(ReviewSessionController.new);
 
@@ -343,7 +343,7 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     if (!s.analysis.quickComplete && !s.analysis.fullComplete) return;
     _reviewRunning = true;
     try {
-      final review = await _reviewInBackground(_ReviewJob(
+      final review = await reviewInBackground(ReviewJob(
         ref.read(reviewConfigProvider),
         s.book!,
         s.game,

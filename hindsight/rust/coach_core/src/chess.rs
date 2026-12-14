@@ -89,12 +89,10 @@ pub fn pack_moves(ucis: &[UciMove]) -> Vec<u8> {
 }
 
 pub fn unpack_moves(bytes: &[u8]) -> Vec<String> {
-    bytes
-        .chunks_exact(PackedUciMove::BYTES)
-        .map(|c| {
-            let arr: [u8; PackedUciMove::BYTES] = c.try_into().expect("chunk size");
-            PackedUciMove::from_bytes(arr).unpack().to_string()
-        })
+    let (chunks, _) = bytes.as_chunks::<{ PackedUciMove::BYTES }>();
+    chunks
+        .iter()
+        .map(|&arr| PackedUciMove::from_bytes(arr).unpack().to_string())
         .collect()
 }
 

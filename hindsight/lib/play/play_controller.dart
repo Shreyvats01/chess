@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 
+import '../coach/coach_providers.dart';
 import '../coach/game_learner.dart';
 import '../data/review_store.dart';
 import '../engine/engine_leases.dart';
+import '../ml/mind_service.dart';
 import '../providers.dart';
 import '../session/batch_analyzer.dart';
 import '../session/review_session.dart';
@@ -17,13 +19,29 @@ import 'assists.dart';
 import 'bot.dart';
 import 'game_coach.dart';
 import 'game_record.dart';
+import 'human_bot.dart';
+import 'shadow.dart';
 import 'play_setup.dart';
 import 'position_judge.dart';
 import 'time_control.dart';
 
 /// Makes the opponent for a game. Tests replace it.
 final botFactoryProvider = Provider<Bot Function(PlaySetup setup)>((ref) {
-  return (setup) => StockfishBot(rating: setup.botRating, engine: () => playEngine(ref));
+  return (setup) => switch (setup.opponent) {
+    Opponent.coach => StockfishBot(rating: setup.botRating, engine: () => playEngine(ref)),
+    Opponent.human => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider)),
+    Opponent.shadow => switch (ref.read(mindFingerprintProvider).value) {
+      final f? => shadowBot(
+        mind: ref.read(mindProvider),
+        fingerprint: f,
+        phases: ref.read(reviewConfigProvider).phases,
+        control: setup.control,
+        repertoire: () => ref.read(repertoireProvider(setup.side.opposite).future),
+      ),
+      // No fingerprint yet: the network at the chosen rating.
+      null => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider), name: 'Your shadow'),
+    },
+  };
 });
 
 /// The game in progress, or the one that just ended; null before the first.
@@ -656,7 +674,7 @@ class PlayController extends Notifier<PlayState?> {
       // Not the bot's fault on the clock: stop it until the retry.
       _clock?.pause();
       _flagTimer?.cancel();
-      state = _copy(botThinking: false, error: 'The engine could not move: $e');
+      state = _copy(botThinking: false, error: '${bot.name} could not move: ${e.toString().replaceFirst('Bad state: ', '')}');
       return;
     }
     if (generation != _generation || state == null || state!.over) return;

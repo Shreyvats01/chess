@@ -8,6 +8,10 @@
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
 //!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
 //!   coach-tools probe <fen> [--json]         tablebase verdict and every move's value
+//!   coach-tools bench-mind <maia3.onnx> [--threads N] [--runs N] [--budget-p50-ms MS] [--budget-batch-ms MS]
+//!   coach-tools fingerprint <maia3.onnx> <games.pgn>... --player NAME   the rating that best explains their moves
+
+mod mind_tools;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -446,7 +450,7 @@ fn peak_rss() -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe|bench-mind|fingerprint> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -461,6 +465,8 @@ fn main() -> ExitCode {
         Some("synth") => synth_csv(&args),
         Some("bench-pack") => bench_pack(&args),
         Some("probe") => probe(&args),
+        Some("bench-mind") => mind_tools::bench_mind(&args),
+        Some("fingerprint") => mind_tools::fingerprint(&args),
         _ => Err(usage().to_string()),
     };
     match result {

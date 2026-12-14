@@ -270,6 +270,21 @@ void main() {
           }
         }
       });
+
+      test('as ${side.name}: every judged move of yours is a fact', () {
+        final facts = moveFactsOf(game: game, review: review, side: side);
+        final judged = review.moves.where(
+          (m) => m.side == side && m.moveClass != MoveClass.book && m.moveClass != MoveClass.forced,
+        );
+        expect(facts.map((f) => f.ply), judged.map((m) => m.ply));
+        expect(facts, isNotEmpty);
+        for (final f in facts) {
+          final m = review.moves.firstWhere((m) => m.ply == f.ply);
+          expect(f.fen, game.plies[f.ply - 1].before.fen);
+          expect((f.played, f.class_, f.phase, f.epLoss), (m.uci, m.moveClass.name, m.phase.name, m.epLoss));
+          expect(Chess.fromSetup(Setup.parseFen(f.fen)).turn, side);
+        }
+      });
     }
   });
 }

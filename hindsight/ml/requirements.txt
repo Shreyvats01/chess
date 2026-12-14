@@ -1,0 +1,5 @@
+# Offline tools for the Mind's reference numbers. Not used by the app.
+onnx==1.23.2
+onnxruntime==1.32.0
+numpy==2.5.5
+chess==2.0.0

@@ -2,4 +2,5 @@
 //! modules; see `packages/coach_bridge`.
 
 pub mod coach;
+pub mod mind;
 pub mod puzzles;

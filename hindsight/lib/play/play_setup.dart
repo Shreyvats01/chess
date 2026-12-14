@@ -19,6 +19,17 @@ enum Guidance {
   bool get comments => this == Guidance.coach;
 }
 
+/// Who you play.
+enum Opponent {
+  coach('Coach bot', 'Stockfish held to the rating: sharp ideas, odd mistakes.'),
+  human('Human', 'The coach brain playing like a person of that rating: their openings, their mistakes.'),
+  shadow('Your shadow', 'The coach brain playing like you: each phase at the rating you play it at, and your openings.');
+
+  const Opponent(this.label, this.about);
+  final String label;
+  final String about;
+}
+
 /// A new game: the opponent, your colour, the clock and the help you get.
 class PlaySetup {
   const PlaySetup({
@@ -27,9 +38,11 @@ class PlaySetup {
     required this.control,
     this.guidance = Guidance.blunderCheck,
     this.fade = true,
+    this.opponent = Opponent.coach,
   });
 
   final int botRating;
+  final Opponent opponent;
 
   /// The side you play.
   final Side side;
@@ -40,13 +53,15 @@ class PlaySetup {
   /// improves. Off: it stops every clear mistake.
   final bool fade;
 
-  PlaySetup copyWith({int? botRating, Side? side, TimeControl? control, Guidance? guidance, bool? fade}) => PlaySetup(
-    botRating: botRating ?? this.botRating,
-    side: side ?? this.side,
-    control: control ?? this.control,
-    guidance: guidance ?? this.guidance,
-    fade: fade ?? this.fade,
-  );
+  PlaySetup copyWith({int? botRating, Side? side, TimeControl? control, Guidance? guidance, bool? fade, Opponent? opponent}) =>
+      PlaySetup(
+        botRating: botRating ?? this.botRating,
+        side: side ?? this.side,
+        control: control ?? this.control,
+        guidance: guidance ?? this.guidance,
+        fade: fade ?? this.fade,
+        opponent: opponent ?? this.opponent,
+      );
 
   Map<String, Object?> toJson() => {
     'bot': botRating,
@@ -54,6 +69,7 @@ class PlaySetup {
     'control': control.toJson(),
     'guidance': guidance.name,
     'fade': fade,
+    'opponent': opponent.name,
   };
 
   static PlaySetup fromJson(Map<String, Object?> json) => PlaySetup(
@@ -62,6 +78,7 @@ class PlaySetup {
     control: TimeControl.fromJson((json['control']! as Map).cast<String, Object?>()),
     guidance: Guidance.values.asNameMap()[json['guidance']] ?? Guidance.blunderCheck,
     fade: json['fade'] as bool? ?? true,
+    opponent: Opponent.values.asNameMap()[json['opponent']] ?? Opponent.coach,
   );
 
   /// Ratings the bot can be set to.

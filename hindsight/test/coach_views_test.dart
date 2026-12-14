@@ -164,6 +164,22 @@ void main() {
       cards: 18,
       dueCards: 3,
       reviews: 64,
+      slips: const SlipReport(
+        moves: 640,
+        needed: 300,
+        mistakeRate: 0.08,
+        patterns: [
+          SlipPattern(
+            id: 'winning',
+            label: 'When you are winning',
+            advice: 'Check their checks.',
+            skill: 'conversion',
+            moves: 200,
+            rate: 0.2,
+            otherRate: 0.05,
+          ),
+        ],
+      ),
     );
     await tester.pumpWidget(_app(ProgressView(progress: progress, onSkill: (id, _) => picked = id)));
     expect(find.text('1512'), findsOneWidget);
@@ -171,6 +187,10 @@ void main() {
     expect(find.text('Hanging pieces'), findsOneWidget);
     await tester.tap(find.text('Forks').first);
     expect(picked, 'forks');
+    await tester.scrollUntilVisible(find.text('When you are winning'), 300);
+    expect(find.text('A mistake every 5 moves, against every 20 otherwise. Check their checks.'), findsOneWidget);
+    await tester.tap(find.text('When you are winning'));
+    expect(picked, 'conversion');
     await tester.scrollUntilVisible(find.text('Italian Game'), 300);
     expect(find.text('Italian Game'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Positions in review'), 300);

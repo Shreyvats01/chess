@@ -41,6 +41,20 @@ jobs:
 
       - uses: ./.github/actions/setup-hindsight
 
+      - name: Cache the Maia-3 models
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/hindsight/maia3
+          # fetch_maia3.sh pins each file's name and SHA-256.
+          key: maia3-${{ hashFiles('hindsight/tool/fetch_maia3.sh') }}
+
+      - name: Fetch the Maia-3 models
+        # For the Mind's golden tests and benchmark below; never bundled in
+        # the app. They are attached to this repository's release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tool/fetch_maia3.sh
+
       - name: Analyze
         run: flutter analyze
 
@@ -57,14 +71,16 @@ jobs:
 
       - name: Test the Rust coach
         working-directory: hindsight/rust
-        run: cargo test --workspace --locked
+        # MAIA3_DIR turns on the golden tests: the runtime must reproduce
+        # ONNX Runtime's outputs for both models.
+        run: MAIA3_DIR="$HOME/.cache/hindsight/maia3" cargo test --workspace --locked
 
       - name: Test the coach bridge
         working-directory: hindsight/packages/coach_bridge
         # The test loads the host build of the library through the bindings.
         run: |
           cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
-          flutter test
+          MAIA3_DIR="$HOME/.cache/hindsight/maia3" flutter test
 
       - name: Simulate the planner
         working-directory: hindsight/rust
@@ -90,6 +106,22 @@ jobs:
             echo '### Puzzle queries'
             echo '```'
             $tools bench-pack "$RUNNER_TEMP/core.sqlite" --queries 400 --budget-p95-ms 20
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Benchmark the Mind
+        working-directory: hindsight/rust
+        # Forward-pass latency of both models on the runner. The budgets are a
+        # regression guard at about 2.5 times what a 4-core x86 machine
+        # measures; the phone budgets are in docs/coach-architecture.md.
+        run: |
+          tools="cargo run --quiet --release --locked -p coach_tools --"
+          models="$HOME/.cache/hindsight/maia3"
+          {
+            echo '### Mind'
+            echo '```'
+            $tools bench-mind "$models/maia3-5m.fp16.onnx" --budget-p50-ms 45 --budget-batch-ms 30
+            $tools bench-mind "$models/maia3-23m.fp16.onnx" --budget-p50-ms 110 --budget-batch-ms 85
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

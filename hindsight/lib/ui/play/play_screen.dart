@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
+import '../../ml/mind_service.dart';
+import '../../play/human_bot.dart';
 import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
 import '../../play/position_judge.dart';
@@ -34,6 +36,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   TimeControl _control = TimeControl.presets[2];
   Guidance _guidance = Guidance.blunderCheck;
   bool _fade = true;
+  Opponent _opponent = Opponent.coach;
   bool _starting = false;
 
   @override
@@ -48,6 +51,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       _control = TimeControl.fromJson({'base': int.tryParse(parts[2]), 'inc': int.parse(parts[3])});
       _guidance = Guidance.values.byName(parts[4]);
       if (parts.length > 5) _fade = parts[5] != '0';
+      if (parts.length > 6) _opponent = Opponent.values.asNameMap()[parts[6]] ?? Opponent.coach;
     } catch (_) {
       // An old or damaged setup: start from the defaults.
     }
@@ -60,9 +64,22 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     return ((r / 50).round() * 50).clamp(PlaySetup.minRating, PlaySetup.maxRating);
   }
 
+  int? _shadowRating() =>
+      ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
+
+  static String _shadowNote(MindFingerprint f) {
+    const names = {'opening': 'openings', 'middlegame': 'middlegames', 'endgame': 'endgames', 'low_clock': 'short of time'};
+    final parts = [
+      for (final g in f.groups)
+        if (g.rating != null && names.containsKey(g.group)) '${names[g.group]} ${g.rating}',
+    ];
+    final all = f.groups.firstWhere((g) => g.group == 'all').rating;
+    return parts.isEmpty ? 'Overall $all.' : 'Overall $all: ${parts.join(', ')}.';
+  }
+
   Future<void> _open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
 
-  Future<void> _start(int rating) async {
+  Future<void> _start(int rating, Opponent opponent) async {
     final side = switch (_side) {
       _SideChoice.white => Side.white,
       _SideChoice.black => Side.black,
@@ -73,13 +90,24 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         .read(sharedPreferencesProvider)
         .setString(
           _setupKey,
-          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}',
+          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}|${opponent.name}',
         );
     setState(() => _starting = true);
     try {
       final play = ref.read(playControllerProvider.notifier);
       final started = play.start(
-        PlaySetup(botRating: rating, side: side, control: _control, guidance: _guidance, fade: _fade),
+        PlaySetup(
+          botRating: switch (opponent) {
+            Opponent.coach => rating,
+            Opponent.human => rating.clamp(HumanBot.minRating, HumanBot.maxRating),
+            Opponent.shadow => _shadowRating() ?? rating,
+          },
+          side: side,
+          control: _control,
+          guidance: _guidance,
+          fade: _fade,
+          opponent: opponent,
+        ),
       );
       if (!mounted) return;
       final open = _open();
@@ -115,6 +143,17 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final saved = ref.watch(savedGameProvider);
     final rating = _rating ?? _suggested();
     final inProgress = current != null && !current.over;
+    // The Human opponent needs the coach brain; the Shadow also needs your
+    // fingerprint from the model installed.
+    final tier = ref.watch(mindInstalledProvider).value;
+    final brain = tier != null;
+    final fingerprint = ref.watch(mindFingerprintProvider).value;
+    final shadow = fingerprint != null &&
+            fingerprint.model == tier?.id &&
+            fingerprint.groups.any((g) => g.group == 'all' && g.rating != null)
+        ? fingerprint
+        : null;
+    final opponent = !brain || (_opponent == Opponent.shadow && shadow == null) ? Opponent.coach : _opponent;
     return Scaffold(
       appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Play', style: HType.title2)),
       body: Center(
@@ -146,17 +185,41 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               style: HType.body.copyWith(color: HColors.textSecondary),
             ),
             const SizedBox(height: HSpace.x6),
-            HOverline('Opponent', trailing: Text('$rating', style: HType.headline)),
-            Slider(
-              value: rating.toDouble(),
-              min: PlaySetup.minRating.toDouble(),
-              max: PlaySetup.maxRating.toDouble(),
-              divisions: (PlaySetup.maxRating - PlaySetup.minRating) ~/ 50,
-              label: '$rating',
-              semanticFormatterCallback: (v) => 'Bot rating ${v.round()}',
-              onChanged: (v) => setState(() => _rating = v.round()),
-            ),
-            Text(_ratingNote(rating, _suggested()), style: HType.caption),
+            HOverline('Opponent', trailing: Text(opponent == Opponent.shadow ? '${_shadowRating() ?? ''}' : '$rating', style: HType.headline)),
+            if (brain) ...[
+              const SizedBox(height: HSpace.x2),
+              Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
+                for (final o in Opponent.values)
+                  if (o != Opponent.shadow || shadow != null)
+                    ChoiceChip(
+                      label: Text(o.label),
+                      selected: opponent == o,
+                      onSelected: (_) => setState(() => _opponent = o),
+                    ),
+              ]),
+              const SizedBox(height: HSpace.x2),
+              Text(
+                switch (opponent) {
+                  Opponent.shadow => '${opponent.about} ${_shadowNote(shadow!)}',
+                  Opponent.human when rating < HumanBot.minRating || rating > HumanBot.maxRating =>
+                    '${opponent.about} It plays from ${HumanBot.minRating} to ${HumanBot.maxRating}.',
+                  _ => opponent.about,
+                },
+                style: HType.caption,
+              ),
+            ],
+            if (opponent != Opponent.shadow) ...[
+              Slider(
+                value: rating.toDouble(),
+                min: PlaySetup.minRating.toDouble(),
+                max: PlaySetup.maxRating.toDouble(),
+                divisions: (PlaySetup.maxRating - PlaySetup.minRating) ~/ 50,
+                label: '$rating',
+                semanticFormatterCallback: (v) => 'Bot rating ${v.round()}',
+                onChanged: (v) => setState(() => _rating = v.round()),
+              ),
+              Text(_ratingNote(rating, _suggested()), style: HType.caption),
+            ],
             const SizedBox(height: HSpace.x6),
             const HOverline('You play'),
             const SizedBox(height: HSpace.x2),
@@ -215,7 +278,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               icon: HIcons.play,
               expand: true,
               loading: _starting,
-              onPressed: inProgress ? null : () => unawaited(_start(rating)),
+              onPressed: inProgress ? null : () => unawaited(_start(rating, opponent)),
             ),
             if (inProgress) ...[
               const SizedBox(height: HSpace.x2),

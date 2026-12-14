@@ -116,11 +116,15 @@ String formatLine(List<String> sans) {
   return b.toString();
 }
 
-/// Fills the repertoire from games the coach learned before it existed:
-/// each stored review of a learned game is reviewed again (no engine; the
-/// stored analysis is reused) and its opening recorded. Each game counts
-/// once, so running it again is harmless. Reports (done, total).
-Future<int> backfillRepertoire(WidgetRef ref, {void Function(int done, int total)? onProgress, int limit = 300}) async {
+/// The profile key set once the history has been filled in.
+const historyBackfilled = 'history.backfilled';
+
+/// Fills the opening repertoire and the move record from games the coach
+/// learned before they existed: each stored review of a learned game is
+/// reviewed again (no engine; the stored analysis is reused), then its
+/// opening and moves are recorded. Each game counts once, so running it
+/// again is harmless. Reports (done, total); returns the opening cards made.
+Future<int> backfillHistory(WidgetRef ref, {void Function(int done, int total)? onProgress, int limit = 300}) async {
   final coach = ref.read(coachProvider);
   final store = ref.read(reviewStoreProvider);
   final config = ref.read(reviewConfigProvider);
@@ -147,20 +151,22 @@ Future<int> backfillRepertoire(WidgetRef ref, {void Function(int done, int total
         minGames: config.classification.bookMinGames,
       );
       final review = await reviewInBackground(ReviewJob(config, book, game, analysis, settings.reviewSettings(side)));
-      cards += await coach.recordOpening(GameDigest(
+      // The whole digest, so moves already carded as game mistakes are
+      // not carded again as opening leaks.
+      cards += await coach.backfillGame(digestGame(
         id: id,
-        site: game.ratingScale ?? 'pgn',
-        side: side.name,
-        plies: game.plies.length,
-        moments: const [],
-        openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
+        game: game,
+        review: review,
+        analysis: analysis,
+        side: side,
+        config: config,
       ));
     } catch (_) {
       continue; // A game that no longer parses is skipped.
     }
   }
   onProgress?.call(learned.length, learned.length);
-  await coach.setProfile('repertoire.backfilled', '1');
+  await coach.setProfile(historyBackfilled, '1');
   ref.invalidate(repertoireProvider);
   refreshCoach(ref);
   return cards;

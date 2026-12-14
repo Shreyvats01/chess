@@ -128,10 +128,10 @@ Future<List<RepertoireMove>> openingTree({required String side}) =>
 Future<Drill?> openingDrill({required String side, required String fen}) =>
     RustLib.instance.api.crateApiCoachOpeningDrill(side: side, fen: fen);
 
-/// Adds a game's opening to the repertoire, once per game (for games
-/// learned before the repertoire existed). Returns the cards made.
-Future<int> recordOpening({required GameDigest game, required Clock clock}) =>
-    RustLib.instance.api.crateApiCoachRecordOpening(game: game, clock: clock);
+/// Adds a game learned before the repertoire and the move record existed:
+/// its opening and its moves, each once. Returns the opening cards made.
+Future<int> backfillGame({required GameDigest game, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachBackfillGame(game: game, clock: clock);
 
 /// The endgame drills with the player's stars and what is due again.
 Future<List<EndgameView>> endgames({required Clock clock}) =>
@@ -508,6 +508,7 @@ class GameDigest {
   final PlatformInt64? baseMs;
   final List<Moment> moments;
   final List<OpeningPly> openingPlies;
+  final List<MoveFact> moves;
 
   const GameDigest({
     required this.id,
@@ -527,6 +528,7 @@ class GameDigest {
     this.baseMs,
     required this.moments,
     required this.openingPlies,
+    required this.moves,
   });
 
   @override
@@ -547,7 +549,8 @@ class GameDigest {
       accuracyEndgame.hashCode ^
       baseMs.hashCode ^
       moments.hashCode ^
-      openingPlies.hashCode;
+      openingPlies.hashCode ^
+      moves.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -570,7 +573,8 @@ class GameDigest {
           accuracyEndgame == other.accuracyEndgame &&
           baseMs == other.baseMs &&
           moments == other.moments &&
-          openingPlies == other.openingPlies;
+          openingPlies == other.openingPlies &&
+          moves == other.moves;
 }
 
 class GamesSummary {
@@ -795,6 +799,57 @@ class Moment {
           note == other.note;
 }
 
+class MoveFact {
+  final int ply;
+  final String fen;
+  final String played;
+  final String? best;
+  final double epBefore;
+  final double epLoss;
+  final String class_;
+  final String phase;
+  final PlatformInt64? clockMs;
+
+  const MoveFact({
+    required this.ply,
+    required this.fen,
+    required this.played,
+    this.best,
+    required this.epBefore,
+    required this.epLoss,
+    required this.class_,
+    required this.phase,
+    this.clockMs,
+  });
+
+  @override
+  int get hashCode =>
+      ply.hashCode ^
+      fen.hashCode ^
+      played.hashCode ^
+      best.hashCode ^
+      epBefore.hashCode ^
+      epLoss.hashCode ^
+      class_.hashCode ^
+      phase.hashCode ^
+      clockMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MoveFact &&
+          runtimeType == other.runtimeType &&
+          ply == other.ply &&
+          fen == other.fen &&
+          played == other.played &&
+          best == other.best &&
+          epBefore == other.epBefore &&
+          epLoss == other.epLoss &&
+          class_ == other.class_ &&
+          phase == other.phase &&
+          clockMs == other.clockMs;
+}
+
 class OpeningPly {
   final int ply;
   final String fen;
@@ -966,6 +1021,7 @@ class Progress {
   final int cards;
   final int dueCards;
   final int reviews;
+  final SlipReport slips;
 
   const Progress({
     required this.rating,
@@ -981,6 +1037,7 @@ class Progress {
     required this.cards,
     required this.dueCards,
     required this.reviews,
+    required this.slips,
   });
 
   @override
@@ -997,7 +1054,8 @@ class Progress {
       puzzles30D.hashCode ^
       cards.hashCode ^
       dueCards.hashCode ^
-      reviews.hashCode;
+      reviews.hashCode ^
+      slips.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1016,7 +1074,8 @@ class Progress {
           puzzles30D == other.puzzles30D &&
           cards == other.cards &&
           dueCards == other.dueCards &&
-          reviews == other.reviews;
+          reviews == other.reviews &&
+          slips == other.slips;
 }
 
 class Puzzle {
@@ -1265,6 +1324,80 @@ class SkillView {
           priority == other.priority &&
           change30D == other.change30D &&
           lessonStep == other.lessonStep;
+}
+
+class SlipPattern {
+  final String id;
+  final String label;
+  final String advice;
+  final String? skill;
+  final int moves;
+  final double rate;
+  final double otherRate;
+
+  const SlipPattern({
+    required this.id,
+    required this.label,
+    required this.advice,
+    this.skill,
+    required this.moves,
+    required this.rate,
+    required this.otherRate,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      label.hashCode ^
+      advice.hashCode ^
+      skill.hashCode ^
+      moves.hashCode ^
+      rate.hashCode ^
+      otherRate.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SlipPattern &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          advice == other.advice &&
+          skill == other.skill &&
+          moves == other.moves &&
+          rate == other.rate &&
+          otherRate == other.otherRate;
+}
+
+class SlipReport {
+  final int moves;
+  final int needed;
+  final double mistakeRate;
+  final List<SlipPattern> patterns;
+
+  const SlipReport({
+    required this.moves,
+    required this.needed,
+    required this.mistakeRate,
+    required this.patterns,
+  });
+
+  @override
+  int get hashCode =>
+      moves.hashCode ^
+      needed.hashCode ^
+      mistakeRate.hashCode ^
+      patterns.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SlipReport &&
+          runtimeType == other.runtimeType &&
+          moves == other.moves &&
+          needed == other.needed &&
+          mistakeRate == other.mistakeRate &&
+          patterns == other.patterns;
 }
 
 class Streak {

@@ -8,6 +8,7 @@ import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/ml/mind_service.dart';
 import 'package:hindsight/play/bot.dart';
 import 'package:hindsight/play/human_bot.dart';
+import 'package:hindsight/play/nemesis.dart';
 import 'package:hindsight/coach/repertoire.dart';
 import 'package:hindsight/play/play_setup.dart';
 import 'package:hindsight/play/shadow.dart';
@@ -37,6 +38,16 @@ class _FakeMind extends MindService {
   Future<List<MindTier>> tiers() async => [_light, _full];
   @override
   Future<MindTier?> installed() async => tier;
+  final personal = <bool>[];
+  List<MindTrap>? trapsFor;
+  final trapQueries = <(List<String>, List<String>, int)>[];
+
+  @override
+  Future<List<MindTrap>?> traps({required List<String> fens, required List<String> phases, required int elo, bool lowClock = false}) async {
+    trapQueries.add((fens, phases, elo));
+    return trapsFor;
+  }
+
   @override
   Future<MindBench> bench() async => bench0;
   @override
@@ -50,8 +61,16 @@ class _FakeMind extends MindService {
   }
 
   @override
-  Future<MindPrediction> predict({required String fen, required int self, required int opponent, int top = 0}) async {
+  Future<MindPrediction> predict({
+    required String fen,
+    required int self,
+    required int opponent,
+    int top = 0,
+    bool asYou = false,
+    bool lowClock = false,
+  }) async {
     predictions.add((fen, self, opponent));
+    personal.add(asYou);
     final black = fen.split(' ')[1] == 'b';
     return MindPrediction(
       moves: black
@@ -191,6 +210,73 @@ void main() {
       final reply = await bot.choose(opening);
       expect(reply!.uci, 'c7c5', reason: 'nine games of c5 outweigh the network');
       expect(mind.predictions.single.$2, 1900);
+      expect(mind.personal.single, isTrue, reason: 'plays with your style model');
+    });
+
+    test('Next-level you is your Shadow 200 points stronger in every phase', () {
+      final bot = shadowBot(
+        mind: _FakeMind(tier: _full),
+        fingerprint: _fingerprint(atMs: 0),
+        phases: phases,
+        control: const TimeControl(Duration(minutes: 10), Duration.zero),
+        repertoire: () async => Repertoire(Side.black, const []),
+        boost: nextLevelBoost,
+        name: Opponent.nextLevel.label,
+      );
+      expect((bot.name, bot.rating), ('Next-level you', 1850));
+      final afterE4 = Chess.initial.play(Move.parse('e2e4')!);
+      expect(bot.ratingAt!(BotTurn(startFen: kInitialFEN, ucis: const ['e2e4'], position: afterE4)), 2100);
+    });
+  });
+
+  group('the Nemesis', () {
+    final phases = ReviewConfig.parse(File('assets/config/review_config.json').readAsStringSync()).phases;
+    const start = BotTurn(startFen: kInitialFEN, ucis: [], position: Chess.initial);
+
+    test('sets the trap you are likeliest to fall for, if it stays sound', () {
+      expect(pickTrap(['a', 'b', 'c'], [(slip: 0.1, yours: 0.45), (slip: 0.4, yours: 0.55), (slip: 0.9, yours: 0.7)]), 'b',
+          reason: 'c gives you 0.25 expected points more than a: too costly');
+      expect(pickTrap(const [], const []), isNull);
+    });
+
+    test('asks your slip model about each plausible move and plays the trap', () async {
+      final mind = _FakeMind(tier: _full)
+        ..trapsFor = const [MindTrap(slip: 0.1, sound: 0.45), MindTrap(slip: 0.4, sound: 0.5)];
+      final bot = NemesisBot(rating: 1800, mind: mind, you: 1500, phases: phases, delays: false, random: math.Random(1));
+      final m = await bot.choose(start);
+      expect(m!.uci, 'd2d4');
+      final (fens, ph, elo) = mind.trapQueries.single;
+      expect(fens.length, 2, reason: 'g4 is below 5%: not a candidate');
+      expect((ph.first, elo), ('opening', 1500));
+      expect(mind.predictions.single.$2, 1800);
+    });
+
+    test('without a slip model it plays like a person of its rating', () async {
+      final mind = _FakeMind(tier: _full);
+      final bot = NemesisBot(rating: 1800, mind: mind, you: 1500, phases: phases, delays: false, random: math.Random(1));
+      expect(['e2e4', 'd2d4'], contains((await bot.choose(start))!.uci));
+    });
+  });
+
+  group('your style and slips in Progress', () {
+    test('say what was found and how it did on new games', () {
+      const style = MindStyle(
+        train: 500, test: 60, baseLl: -2.1, ll: -1.9, baseTop1: 0.31, top1: 0.38, active: true,
+        traits: [MindFactor(name: 'capture', size: 0.6), MindFactor(name: 'retreat', size: -0.4)],
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+      );
+      expect(styleText(style), 'More captures, fewer retreats than players of your rating. On your newest 60 moves it '
+          'picks your move first 38% of the time, against 31% without it. Your Shadow plays with it.');
+      const slips = MindSlips(
+        train: 500, test: 60, testSlips: 9, auc: 0.68, ece: 0.04, logLoss: 0.4, baseLogLoss: 0.45, active: true,
+        factors: [MindFactor(name: 'short of time', size: 2.14), MindFactor(name: 'in the opening', size: 0.7)],
+      );
+      expect(slipsText(slips), 'Likelier short of time (×2.1). Less likely in the opening. On your newest games it '
+          'ranks a slip above a good move 68% of the time. The Nemesis uses it.');
+      expect(styleText(const MindStyle(
+        train: 500, test: 60, baseLl: -2.1, ll: -2.1, baseTop1: 0.31, top1: 0.3, active: false, traits: [],
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+      )), startsWith('Your moves are not yet different enough'));
     });
   });
 

@@ -10,6 +10,59 @@ import '../settings/coach_brain_screen.dart';
 
 /// Progress › The rating you play like: the rating at which the coach brain
 /// best explains your recorded moves, overall and by phase.
+String _pct(double x) => '${(x * 100).round()}%';
+
+const _styleNames = {
+  'capture': 'captures',
+  'captured value': 'big captures',
+  'check': 'checks',
+  'castling': 'castling',
+  'promotion': 'promotions',
+  'pawn move': 'pawn moves',
+  'knight move': 'knight moves',
+  'bishop move': 'bishop moves',
+  'rook move': 'rook moves',
+  'queen move': 'queen moves',
+  'king move': 'king moves',
+  'forward': 'moves forward',
+  'retreat': 'retreats',
+  'escapes an attack': 'moving attacked pieces',
+  'onto an attacked square': 'moves onto attacked squares',
+  'flank pawn': 'flank pawn moves',
+};
+
+/// What your style model found and how it did on your newest games.
+String styleText(MindStyle s) {
+  if (!s.active) {
+    return 'Your moves are not yet different enough from players of your rating to model '
+        '(checked on your newest ${s.test} moves).';
+  }
+  final more = [for (final t in s.traits) if (t.size > 0) _styleNames[t.name] ?? t.name];
+  final less = [for (final t in s.traits) if (t.size < 0) _styleNames[t.name] ?? t.name];
+  final traits = [
+    if (more.isNotEmpty) 'More ${more.join(', ')}',
+    if (less.isNotEmpty) '${more.isEmpty ? 'Fewer' : 'fewer'} ${less.join(', ')}',
+  ].join(', ');
+  return '${traits.isEmpty ? '' : '$traits than players of your rating. '}'
+      'On your newest ${s.test} moves it picks your move first ${_pct(s.top1)} of the time, '
+      'against ${_pct(s.baseTop1)} without it. Your Shadow plays with it.';
+}
+
+/// What your slip model found and how well it predicts new games.
+String slipsText(MindSlips s) {
+  if (!s.active) {
+    return 'No pattern clear enough to predict your slips yet (checked on your newest ${s.test} moves).';
+  }
+  String factor(MindFactor f) => '${f.name} (×${f.size.toStringAsFixed(1)})';
+  final more = [for (final f in s.factors) if (f.size > 1) factor(f)];
+  final less = [for (final f in s.factors) if (f.size < 1) f.name];
+  return [
+    if (more.isNotEmpty) 'Likelier ${more.join(', ')}.',
+    if (less.isNotEmpty) 'Less likely ${less.join(', ')}.',
+    'On your newest games it ranks a slip above a good move ${_pct(s.auc)} of the time. The Nemesis uses it.',
+  ].join(' ');
+}
+
 class FingerprintGroup extends ConsumerStatefulWidget {
   const FingerprintGroup({super.key, this.now});
 
@@ -156,6 +209,10 @@ class _FingerprintGroupState extends ConsumerState<FingerprintGroup> {
               subtitle: 'Still learning: ${e.moves} of ${f.minMoves} moves',
               chevron: false,
             ),
+        if (f.style case final s?)
+          HRow(title: 'Your style', subtitle: styleText(s), value: s.active ? 'In use' : null, chevron: false),
+        if (f.slips case final s?)
+          HRow(title: 'Where you slip', subtitle: slipsText(s), value: s.active ? 'In use' : null, chevron: false),
         measureRow,
       ],
     );

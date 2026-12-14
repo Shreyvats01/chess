@@ -6,9 +6,9 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `group_name`, `loaded`, `mind`, `phase`, `position`, `uci`
+// These functions are ignored because they are not marked as `pub`: `group_name`, `learn_personal`, `loaded`, `mind`, `parse_sample`, `phase`, `position`, `rating_for`, `uci`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Busy`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `drop`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `from`, `from`, `from`
 
 Future<List<MindTier>> mindTiers() =>
     RustLib.instance.api.crateApiMindMindTiers();
@@ -51,6 +51,38 @@ Future<MindFingerprint> mindFingerprint({
 }) => RustLib.instance.api.crateApiMindMindFingerprint(
   limit: limit,
   nowMs: nowMs,
+);
+
+/// Like [`mind_predict`], reweighted towards how the player plays (their
+/// style residual) when one is in use for the loaded network. `low_clock`:
+/// the player is short of time.
+Future<MindPrediction> mindPredictAsYou({
+  required String fen,
+  required int eloSelf,
+  required int eloOppo,
+  required bool lowClock,
+  required int top,
+}) => RustLib.instance.api.crateApiMindMindPredictAsYou(
+  fen: fen,
+  eloSelf: eloSelf,
+  eloOppo: eloOppo,
+  lowClock: lowClock,
+  top: top,
+);
+
+/// [`MindTrap`] for each position (FEN, phase: opening, middlegame or
+/// endgame), the player rated `elo` and short of time or not. `None` when
+/// the loaded network has no slip model in use.
+Future<List<MindTrap>?> mindTraps({
+  required List<String> fens,
+  required List<String> phases,
+  required int elo,
+  required bool lowClock,
+}) => RustLib.instance.api.crateApiMindMindTraps(
+  fens: fens,
+  phases: phases,
+  elo: elo,
+  lowClock: lowClock,
 );
 
 /// The last fingerprint measured, if any.
@@ -129,6 +161,26 @@ class MindEstimate {
           top1 == other.top1;
 }
 
+/// A named factor and its size: a change in log-odds (style) or an odds
+/// ratio (slips).
+class MindFactor {
+  final String name;
+  final double size;
+
+  const MindFactor({required this.name, required this.size});
+
+  @override
+  int get hashCode => name.hashCode ^ size.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindFactor &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          size == other.size;
+}
+
 class MindFingerprint {
   final String model;
   final PlatformInt64 atMs;
@@ -146,6 +198,11 @@ class MindFingerprint {
   /// Overall rating at each earlier fit, oldest first, this one last.
   final List<MindPoint> history;
 
+  /// How your style residual and slip model did on your newest games;
+  /// `None` with too few moves.
+  final MindStyle? style;
+  final MindSlips? slips;
+
   const MindFingerprint({
     required this.model,
     required this.atMs,
@@ -156,6 +213,8 @@ class MindFingerprint {
     required this.highest,
     required this.groups,
     required this.history,
+    this.style,
+    this.slips,
   });
 
   @override
@@ -168,7 +227,9 @@ class MindFingerprint {
       lowest.hashCode ^
       highest.hashCode ^
       groups.hashCode ^
-      history.hashCode;
+      history.hashCode ^
+      style.hashCode ^
+      slips.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -183,7 +244,9 @@ class MindFingerprint {
           lowest == other.lowest &&
           highest == other.highest &&
           groups == other.groups &&
-          history == other.history;
+          history == other.history &&
+          style == other.style &&
+          slips == other.slips;
 }
 
 class MindMove {
@@ -258,6 +321,127 @@ class MindPrediction {
           loss == other.loss;
 }
 
+/// Your slip model on held-out games.
+class MindSlips {
+  final int train;
+  final int test;
+  final int testSlips;
+  final double auc;
+  final double ece;
+  final double logLoss;
+  final double baseLogLoss;
+
+  /// In use for warnings and the Nemesis.
+  final bool active;
+
+  /// Clear factors, all else equal: odds ratio for one standard deviation.
+  final List<MindFactor> factors;
+
+  const MindSlips({
+    required this.train,
+    required this.test,
+    required this.testSlips,
+    required this.auc,
+    required this.ece,
+    required this.logLoss,
+    required this.baseLogLoss,
+    required this.active,
+    required this.factors,
+  });
+
+  @override
+  int get hashCode =>
+      train.hashCode ^
+      test.hashCode ^
+      testSlips.hashCode ^
+      auc.hashCode ^
+      ece.hashCode ^
+      logLoss.hashCode ^
+      baseLogLoss.hashCode ^
+      active.hashCode ^
+      factors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindSlips &&
+          runtimeType == other.runtimeType &&
+          train == other.train &&
+          test == other.test &&
+          testSlips == other.testSlips &&
+          auc == other.auc &&
+          ece == other.ece &&
+          logLoss == other.logLoss &&
+          baseLogLoss == other.baseLogLoss &&
+          active == other.active &&
+          factors == other.factors;
+}
+
+/// Your style residual on held-out games: mean log-likelihood of your moves
+/// and the share picked first, by the network alone and with your residual.
+class MindStyle {
+  final int train;
+  final int test;
+  final double baseLl;
+  final double ll;
+  final double baseTop1;
+  final double top1;
+
+  /// In use for your Shadow.
+  final bool active;
+  final List<MindFactor> traits;
+
+  /// Experiment E1, on held-out moves made short of time (0 when too few).
+  final int clockMoves;
+  final double clockWithoutLl;
+  final double clockWithLl;
+
+  const MindStyle({
+    required this.train,
+    required this.test,
+    required this.baseLl,
+    required this.ll,
+    required this.baseTop1,
+    required this.top1,
+    required this.active,
+    required this.traits,
+    required this.clockMoves,
+    required this.clockWithoutLl,
+    required this.clockWithLl,
+  });
+
+  @override
+  int get hashCode =>
+      train.hashCode ^
+      test.hashCode ^
+      baseLl.hashCode ^
+      ll.hashCode ^
+      baseTop1.hashCode ^
+      top1.hashCode ^
+      active.hashCode ^
+      traits.hashCode ^
+      clockMoves.hashCode ^
+      clockWithoutLl.hashCode ^
+      clockWithLl.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindStyle &&
+          runtimeType == other.runtimeType &&
+          train == other.train &&
+          test == other.test &&
+          baseLl == other.baseLl &&
+          ll == other.ll &&
+          baseTop1 == other.baseTop1 &&
+          top1 == other.top1 &&
+          active == other.active &&
+          traits == other.traits &&
+          clockMoves == other.clockMoves &&
+          clockWithoutLl == other.clockWithoutLl &&
+          clockWithLl == other.clockWithLl;
+}
+
 /// A published model file the app accepts.
 class MindTier {
   final String id;
@@ -296,4 +480,25 @@ class MindTier {
           bytes == other.bytes &&
           params == other.params &&
           sha256 == other.sha256;
+}
+
+/// What a position holds for the player to move in it: their chance of a
+/// slip (from their slip model) and their expected score with best play
+/// (the network at its strongest).
+class MindTrap {
+  final double slip;
+  final double sound;
+
+  const MindTrap({required this.slip, required this.sound});
+
+  @override
+  int get hashCode => slip.hashCode ^ sound.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindTrap &&
+          runtimeType == other.runtimeType &&
+          slip == other.slip &&
+          sound == other.sound;
 }

@@ -7,7 +7,18 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 export 'package:coach_bridge/coach_bridge.dart'
-    show MindBench, MindEstimate, MindFingerprint, MindMove, MindPoint, MindPrediction, MindTier;
+    show
+        MindBench,
+        MindEstimate,
+        MindFactor,
+        MindFingerprint,
+        MindMove,
+        MindPoint,
+        MindPrediction,
+        MindSlips,
+        MindStyle,
+        MindTier,
+        MindTrap;
 
 /// The coach brain: a Maia-3 model file kept on the phone, loaded when
 /// something needs it and unloaded after a few idle minutes, since it holds
@@ -155,8 +166,28 @@ class MindService {
     }
   }
 
-  Future<cb.MindPrediction> predict({required String fen, required int self, required int opponent, int top = 0}) =>
-      use(() => cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+  /// What players of [self] facing [opponent] play here. [asYou]: reweighted
+  /// towards the player's own style, when their style model is in use;
+  /// [lowClock]: the one to move is short of time (style only).
+  Future<cb.MindPrediction> predict({
+    required String fen,
+    required int self,
+    required int opponent,
+    int top = 0,
+    bool asYou = false,
+    bool lowClock = false,
+  }) => use(() => asYou
+      ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, top: top == 0 ? 512 : top)
+      : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+
+  /// For each position (with its phase), the player's chance of a slip there
+  /// and their expected score with best play; null without a slip model.
+  Future<List<cb.MindTrap>?> traps({
+    required List<String> fens,
+    required List<String> phases,
+    required int elo,
+    bool lowClock = false,
+  }) => use(() => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock));
 
   Future<cb.MindBench> bench() => use(() => cb.mindBench(runs: 12));
 

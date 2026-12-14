@@ -18,12 +18,16 @@ use flutter_rust_bridge::frb;
 use mind::{
     HumanModel, Maia, Query,
     fingerprint::{self, ANCHORS, Fingerprint, Group, Phase, Scored, Scores},
+    maia::MAX_BATCH,
+    personal::{self, Case, SlipReport, Slips, Style, StyleReport},
     tiers::{self, Tier},
 };
 use serde::{Deserialize, Serialize};
+use coach_core::store::MindSample;
 use shakmaty::{CastlingMode, Chess, Move, Position, fen::Fen, uci::UciMove};
 
 use super::coach::{GENERATION, with};
+use crate::personal::{PERSONAL_KEY, Personal, saved_personal};
 
 static MIND: Mutex<Option<Arc<Maia>>> = Mutex::new(None);
 /// One long job (a fingerprint) at a time.
@@ -200,6 +204,100 @@ pub struct MindFingerprint {
     pub groups: Vec<MindEstimate>,
     /// Overall rating at each earlier fit, oldest first, this one last.
     pub history: Vec<MindPoint>,
+    /// How your style residual and slip model did on your newest games;
+    /// `None` with too few moves.
+    #[serde(default)]
+    pub style: Option<MindStyle>,
+    #[serde(default)]
+    pub slips: Option<MindSlips>,
+}
+
+/// A named factor and its size: a change in log-odds (style) or an odds
+/// ratio (slips).
+#[derive(Clone, Serialize, Deserialize)]
+pub struct MindFactor {
+    pub name: String,
+    pub size: f32,
+}
+
+/// Your style residual on held-out games: mean log-likelihood of your moves
+/// and the share picked first, by the network alone and with your residual.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct MindStyle {
+    pub train: u32,
+    pub test: u32,
+    pub base_ll: f32,
+    pub ll: f32,
+    pub base_top1: f32,
+    pub top1: f32,
+    /// In use for your Shadow.
+    pub active: bool,
+    pub traits: Vec<MindFactor>,
+    /// Experiment E1, on held-out moves made short of time (0 when too few).
+    pub clock_moves: u32,
+    pub clock_without_ll: f32,
+    pub clock_with_ll: f32,
+}
+
+impl From<&StyleReport> for MindStyle {
+    fn from(r: &StyleReport) -> Self {
+        MindStyle {
+            train: r.train,
+            test: r.test,
+            base_ll: r.base_ll,
+            ll: r.ll,
+            base_top1: r.base_top1,
+            top1: r.top1,
+            active: r.active,
+            traits: r.traits.iter().map(|(n, w)| MindFactor { name: n.clone(), size: *w }).collect(),
+            clock_moves: r.clock.as_ref().map_or(0, |c| c.moves),
+            clock_without_ll: r.clock.as_ref().map_or(0.0, |c| c.without_ll),
+            clock_with_ll: r.clock.as_ref().map_or(0.0, |c| c.with_ll),
+        }
+    }
+}
+
+/// Your slip model on held-out games.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct MindSlips {
+    pub train: u32,
+    pub test: u32,
+    pub test_slips: u32,
+    pub auc: f32,
+    pub ece: f32,
+    pub log_loss: f32,
+    pub base_log_loss: f32,
+    /// In use for warnings and the Nemesis.
+    pub active: bool,
+    /// Clear factors, all else equal: odds ratio for one standard deviation.
+    pub factors: Vec<MindFactor>,
+}
+
+impl From<&SlipReport> for MindSlips {
+    fn from(r: &SlipReport) -> Self {
+        MindSlips {
+            train: r.train,
+            test: r.test,
+            test_slips: r.test_slips,
+            auc: r.auc,
+            ece: r.ece,
+            log_loss: r.log_loss,
+            base_log_loss: r.base_log_loss,
+            active: r.active,
+            factors: r.factors.iter().map(|(n, w)| MindFactor { name: n.clone(), size: *w }).collect(),
+        }
+    }
+}
+
+/// The rating a sample is played at: short of time, its phase's, overall.
+fn rating_for(f: &Fingerprint, phase: Phase, low_clock: bool) -> Option<u32> {
+    let get = |g| f.get(g).and_then(|e| e.rating);
+    let by_phase = match phase {
+        Phase::Opening => Group::Opening,
+        Phase::Middlegame => Group::Middlegame,
+        Phase::Endgame => Group::Endgame,
+    };
+    low_clock.then(|| get(Group::LowClock)).flatten().or_else(|| get(by_phase)).or_else(|| get(Group::All))
 }
 
 fn group_name(g: Group) -> &'static str {
@@ -254,20 +352,19 @@ pub fn mind_fingerprint(limit: u32, now_ms: i64) -> Result<MindFingerprint> {
             }
             _ => {
                 rows.push(None);
-                // A move that does not parse (a corrupt record) is left out.
-                let parsed = position(&s.fen).ok().and_then(|p| {
-                    let m = s.played.parse::<UciMove>().ok()?.to_move(&p).ok()?;
-                    Some((p, m))
-                });
-                if let Some((p, m)) = parsed {
+                if let Some((p, m)) = parse_sample(s) {
                     todo.push((i, p, m));
                 }
             }
         }
     }
     let moves: Vec<(&Chess, Move)> = todo.iter().map(|(_, p, m)| (p, *m)).collect();
+    // Progress: nine passes per new move to score, then one per move to
+    // learn the personal models.
+    let learn = if samples.len() >= personal::MIN_MOVES { samples.len() } else { 0 };
+    let first = (todo.len() * ANCHORS.len()) as f32 / (todo.len() * ANCHORS.len() + learn).max(1) as f32;
     let scores = fingerprint::score(maia.as_ref(), &moves, &mut |f| {
-        PROGRESS.store((f * 1000.0) as u32, Ordering::SeqCst);
+        PROGRESS.store((f * first * 1000.0) as u32, Ordering::SeqCst);
         !CANCEL.load(Ordering::SeqCst)
     })?;
     if GENERATION.load(Ordering::SeqCst) != generation {
@@ -295,6 +392,10 @@ pub fn mind_fingerprint(limit: u32, now_ms: i64) -> Result<MindFingerprint> {
         .collect();
     let overall = f.get(Group::All).and_then(|e| e.rating);
     let scored_now = keep.len() as u32;
+    let (style, slips) = if learn > 0 { learn_personal(maia.as_ref(), &f, &samples, first)? } else { (None, None) };
+    if GENERATION.load(Ordering::SeqCst) != generation {
+        bail!("The coach was reopened while measuring");
+    }
     let result = with(|c| {
         c.add_mind_scores(model, &keep)?;
         let mut history: Vec<MindPoint> = c
@@ -321,12 +422,124 @@ pub fn mind_fingerprint(limit: u32, now_ms: i64) -> Result<MindFingerprint> {
             highest: ANCHORS[ANCHORS.len() - 1],
             groups,
             history,
+            style: style.as_ref().map(|(_, r)| r.into()),
+            slips: slips.as_ref().map(|(_, r)| r.into()),
         };
+        let kept = Personal {
+            model: model.into(),
+            style: style.filter(|(_, r)| r.active).map(|(m, _)| m),
+            slips: slips.filter(|(_, r)| r.active).map(|(m, _)| m),
+        };
+        c.set_profile(PERSONAL_KEY, &serde_json::to_string(&kept).unwrap_or_default())?;
         c.set_profile(FINGERPRINT_KEY, &serde_json::to_string(&fp).unwrap_or_default())?;
         Ok(fp)
     })?;
     PROGRESS.store(1000, Ordering::SeqCst);
     Ok(result)
+}
+
+/// A recorded move's position and move; `None` for a corrupt record.
+fn parse_sample(s: &MindSample) -> Option<(Chess, Move)> {
+    let p = position(&s.fen).ok()?;
+    let m = s.played.parse::<UciMove>().ok()?.to_move(&p).ok()?;
+    Some((p, m))
+}
+
+type Learned = (Option<(Style, StyleReport)>, Option<(Slips, SlipReport)>);
+
+/// The network's prediction for each recorded move at the rating the player
+/// plays such moves at, then the style residual and slip model fitted on
+/// them. Progress runs from `from` to 1.
+fn learn_personal(maia: &dyn HumanModel, f: &Fingerprint, samples: &[MindSample], from: f32) -> Result<Learned> {
+    let parsed: Vec<(usize, Chess, Move, Phase, u32)> = samples
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            let ph = phase(&s.phase);
+            let r = rating_for(f, ph, s.low_clock)?;
+            let (p, m) = parse_sample(s)?;
+            Some((i, p, m, ph, r))
+        })
+        .collect();
+    let mut cases = Vec::with_capacity(parsed.len());
+    for chunk in parsed.chunks(MAX_BATCH) {
+        if CANCEL.load(Ordering::SeqCst) {
+            return Err(mind::MindError::Cancelled.into());
+        }
+        let qs: Vec<Query<'_>> =
+            chunk.iter().map(|(_, p, _, _, r)| Query { position: p, elo_self: *r as f32, elo_oppo: *r as f32 }).collect();
+        for ((i, p, m, ph, _), prediction) in chunk.iter().zip(maia.predict(&qs)?) {
+            let s = &samples[*i];
+            cases.push(Case {
+                game: s.game.clone(),
+                position: p.clone(),
+                played: *m,
+                phase: *ph,
+                low_clock: s.low_clock,
+                prediction,
+                loss: s.loss,
+            });
+        }
+        let done = cases.len() as f32 / parsed.len().max(1) as f32;
+        PROGRESS.store(((from + (1.0 - from) * done) * 1000.0) as u32, Ordering::SeqCst);
+    }
+    Ok((personal::fit_style(&cases), personal::fit_slips(&cases)))
+}
+
+/// Like [`mind_predict`], reweighted towards how the player plays (their
+/// style residual) when one is in use for the loaded network. `low_clock`:
+/// the player is short of time.
+pub fn mind_predict_as_you(fen: String, elo_self: u32, elo_oppo: u32, low_clock: bool, top: u32) -> Result<MindPrediction> {
+    let maia = loaded()?;
+    let pos = position(&fen)?;
+    let q = Query { position: &pos, elo_self: elo_self as f32, elo_oppo: elo_oppo as f32 };
+    let mut p = maia.predict(&[q])?.pop().ok_or_else(|| anyhow!("no prediction"))?;
+    if let Some(style) = saved_personal(maia.tier().id)?.style {
+        style.apply(&pos, low_clock, &mut p.moves);
+    }
+    let top = if top == 0 { p.moves.len() } else { top as usize };
+    Ok(MindPrediction {
+        moves: p.moves.iter().take(top).map(|&(m, prob)| MindMove { uci: uci(m), prob }).collect(),
+        win: p.value.win,
+        draw: p.value.draw,
+        loss: p.value.loss,
+    })
+}
+
+/// What a position holds for the player to move in it: their chance of a
+/// slip (from their slip model) and their expected score with best play
+/// (the network at its strongest).
+pub struct MindTrap {
+    pub slip: f32,
+    pub sound: f32,
+}
+
+/// [`MindTrap`] for each position (FEN, phase: opening, middlegame or
+/// endgame), the player rated `elo` and short of time or not. `None` when
+/// the loaded network has no slip model in use.
+pub fn mind_traps(fens: Vec<String>, phases: Vec<String>, elo: u32, low_clock: bool) -> Result<Option<Vec<MindTrap>>> {
+    let maia = loaded()?;
+    let Some(slips) = saved_personal(maia.tier().id)?.slips else { return Ok(None) };
+    if fens.len() != phases.len() || fens.len() > MAX_BATCH {
+        bail!("mind_traps takes up to {MAX_BATCH} positions, each with its phase");
+    }
+    let positions: Vec<Chess> = fens.iter().map(|f| position(f)).collect::<Result<_>>()?;
+    let at = |elo: f32| -> Vec<Query<'_>> {
+        positions.iter().map(|p| Query { position: p, elo_self: elo, elo_oppo: elo }).collect()
+    };
+    let yours = maia.predict(&at(elo as f32))?;
+    let best = maia.predict(&at(ANCHORS[ANCHORS.len() - 1] as f32))?;
+    Ok(Some(
+        positions
+            .iter()
+            .zip(phases.iter())
+            .zip(yours.iter().zip(&best))
+            .map(|((pos, ph), (y, b))| MindTrap {
+                slip: slips.chance(&personal::slip_features(pos, y, phase(ph), low_clock)),
+                sound: b.value.win + b.value.draw / 2.0,
+            })
+            .collect(),
+    ))
 }
 
 /// The last fingerprint measured, if any.

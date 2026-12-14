@@ -74,6 +74,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindFingerprint dco_decode_box_autoadd_mind_fingerprint(dynamic raw);
 
   @protected
+  MindSlips dco_decode_box_autoadd_mind_slips(dynamic raw);
+
+  @protected
+  MindStyle dco_decode_box_autoadd_mind_style(dynamic raw);
+
+  @protected
   MindTier dco_decode_box_autoadd_mind_tier(dynamic raw);
 
   @protected
@@ -173,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MindEstimate> dco_decode_list_mind_estimate(dynamic raw);
 
   @protected
+  List<MindFactor> dco_decode_list_mind_factor(dynamic raw);
+
+  @protected
   List<MindMove> dco_decode_list_mind_move(dynamic raw);
 
   @protected
@@ -180,6 +189,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MindTier> dco_decode_list_mind_tier(dynamic raw);
+
+  @protected
+  List<MindTrap> dco_decode_list_mind_trap(dynamic raw);
 
   @protected
   List<Moment> dco_decode_list_moment(dynamic raw);
@@ -236,6 +248,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindEstimate dco_decode_mind_estimate(dynamic raw);
 
   @protected
+  MindFactor dco_decode_mind_factor(dynamic raw);
+
+  @protected
   MindFingerprint dco_decode_mind_fingerprint(dynamic raw);
 
   @protected
@@ -248,7 +263,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindPrediction dco_decode_mind_prediction(dynamic raw);
 
   @protected
+  MindSlips dco_decode_mind_slips(dynamic raw);
+
+  @protected
+  MindStyle dco_decode_mind_style(dynamic raw);
+
+  @protected
   MindTier dco_decode_mind_tier(dynamic raw);
+
+  @protected
+  MindTrap dco_decode_mind_trap(dynamic raw);
 
   @protected
   Moment dco_decode_moment(dynamic raw);
@@ -290,6 +314,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindFingerprint? dco_decode_opt_box_autoadd_mind_fingerprint(dynamic raw);
 
   @protected
+  MindSlips? dco_decode_opt_box_autoadd_mind_slips(dynamic raw);
+
+  @protected
+  MindStyle? dco_decode_opt_box_autoadd_mind_style(dynamic raw);
+
+  @protected
   MindTier? dco_decode_opt_box_autoadd_mind_tier(dynamic raw);
 
   @protected
@@ -306,6 +336,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  List<MindTrap>? dco_decode_opt_list_mind_trap(dynamic raw);
 
   @protected
   PackInfo dco_decode_pack_info(dynamic raw);
@@ -432,6 +465,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MindSlips sse_decode_box_autoadd_mind_slips(SseDeserializer deserializer);
+
+  @protected
+  MindStyle sse_decode_box_autoadd_mind_style(SseDeserializer deserializer);
+
+  @protected
   MindTier sse_decode_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
@@ -533,6 +572,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<MindFactor> sse_decode_list_mind_factor(SseDeserializer deserializer);
+
+  @protected
   List<MindMove> sse_decode_list_mind_move(SseDeserializer deserializer);
 
   @protected
@@ -540,6 +582,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MindTier> sse_decode_list_mind_tier(SseDeserializer deserializer);
+
+  @protected
+  List<MindTrap> sse_decode_list_mind_trap(SseDeserializer deserializer);
 
   @protected
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
@@ -602,6 +647,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindEstimate sse_decode_mind_estimate(SseDeserializer deserializer);
 
   @protected
+  MindFactor sse_decode_mind_factor(SseDeserializer deserializer);
+
+  @protected
   MindFingerprint sse_decode_mind_fingerprint(SseDeserializer deserializer);
 
   @protected
@@ -614,7 +662,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindPrediction sse_decode_mind_prediction(SseDeserializer deserializer);
 
   @protected
+  MindSlips sse_decode_mind_slips(SseDeserializer deserializer);
+
+  @protected
+  MindStyle sse_decode_mind_style(SseDeserializer deserializer);
+
+  @protected
   MindTier sse_decode_mind_tier(SseDeserializer deserializer);
+
+  @protected
+  MindTrap sse_decode_mind_trap(SseDeserializer deserializer);
 
   @protected
   Moment sse_decode_moment(SseDeserializer deserializer);
@@ -662,6 +719,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MindSlips? sse_decode_opt_box_autoadd_mind_slips(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MindStyle? sse_decode_opt_box_autoadd_mind_style(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   MindTier? sse_decode_opt_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
@@ -682,6 +749,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  List<MindTrap>? sse_decode_opt_list_mind_trap(SseDeserializer deserializer);
 
   @protected
   PackInfo sse_decode_pack_info(SseDeserializer deserializer);
@@ -830,6 +900,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_mind_slips(
+    MindSlips self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_mind_style(
+    MindStyle self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_mind_tier(
     MindTier self,
     SseSerializer serializer,
@@ -947,6 +1029,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_mind_factor(
+    List<MindFactor> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_mind_move(List<MindMove> self, SseSerializer serializer);
 
   @protected
@@ -957,6 +1045,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_mind_tier(List<MindTier> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_mind_trap(List<MindTrap> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
@@ -1046,6 +1137,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_mind_estimate(MindEstimate self, SseSerializer serializer);
 
   @protected
+  void sse_encode_mind_factor(MindFactor self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mind_fingerprint(
     MindFingerprint self,
     SseSerializer serializer,
@@ -1064,7 +1158,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_mind_slips(MindSlips self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_style(MindStyle self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mind_tier(MindTier self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_trap(MindTrap self, SseSerializer serializer);
 
   @protected
   void sse_encode_moment(Moment self, SseSerializer serializer);
@@ -1118,6 +1221,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_mind_slips(
+    MindSlips? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_mind_style(
+    MindStyle? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_mind_tier(
     MindTier? self,
     SseSerializer serializer,
@@ -1149,6 +1264,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_mind_trap(
+    List<MindTrap>? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_pack_info(PackInfo self, SseSerializer serializer);

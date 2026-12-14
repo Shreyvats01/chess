@@ -61,10 +61,10 @@ impl Coach {
                     *losses.entry(id).or_default() += m.ep_loss / ids.len() as f64;
                 }
             }
-            if m.kind == "mistake" {
-                report.mistakes += 1;
-            } else {
-                report.found += 1;
+            match m.kind.as_str() {
+                "mistake" => report.mistakes += 1,
+                "found" => report.found += 1,
+                _ => {} // caught by the blunder check: evidence, but not played
             }
             let theme_list: Vec<String> = missed.iter().map(|t| t.to_string()).collect();
             events.push(EventRow {
@@ -83,7 +83,7 @@ impl Coach {
                 clock_ms: m.clock_ms,
                 at_ms: clock.now_ms,
             });
-            if m.kind == "mistake" && m.ep_loss >= CARD_MIN_LOSS
+            if (m.kind == "mistake" || m.kind == "caught") && m.ep_loss >= CARD_MIN_LOSS
                 && let (Some(pf), Some(pm)) = (&m.prev_fen, &m.prev_move) {
                     let solver = if m.only_move_gap >= ONLY_MOVE_GAP && forcing { 3 } else { 1 };
                     let take = best_line.len().min(2 * solver - 1);

@@ -14,6 +14,9 @@ enum Guidance {
   final String about;
 
   bool get takebacks => this != Guidance.off;
+  bool get checksMoves => this != Guidance.off;
+  bool get givesHints => this == Guidance.hints || this == Guidance.coach;
+  bool get comments => this == Guidance.coach;
 }
 
 /// A new game: the opponent, your colour, the clock and the help you get.
@@ -23,6 +26,7 @@ class PlaySetup {
     required this.side,
     required this.control,
     this.guidance = Guidance.blunderCheck,
+    this.fade = true,
   });
 
   final int botRating;
@@ -32,11 +36,16 @@ class PlaySetup {
   final TimeControl control;
   final Guidance guidance;
 
-  PlaySetup copyWith({int? botRating, Side? side, TimeControl? control, Guidance? guidance}) => PlaySetup(
+  /// Whether the blunder check eases off as the player's blunder checking
+  /// improves. Off: it stops every clear mistake.
+  final bool fade;
+
+  PlaySetup copyWith({int? botRating, Side? side, TimeControl? control, Guidance? guidance, bool? fade}) => PlaySetup(
     botRating: botRating ?? this.botRating,
     side: side ?? this.side,
     control: control ?? this.control,
     guidance: guidance ?? this.guidance,
+    fade: fade ?? this.fade,
   );
 
   Map<String, Object?> toJson() => {
@@ -44,6 +53,7 @@ class PlaySetup {
     'side': side.name,
     'control': control.toJson(),
     'guidance': guidance.name,
+    'fade': fade,
   };
 
   static PlaySetup fromJson(Map<String, Object?> json) => PlaySetup(
@@ -51,6 +61,7 @@ class PlaySetup {
     side: json['side'] == 'black' ? Side.black : Side.white,
     control: TimeControl.fromJson((json['control']! as Map).cast<String, Object?>()),
     guidance: Guidance.values.asNameMap()[json['guidance']] ?? Guidance.blunderCheck,
+    fade: json['fade'] as bool? ?? true,
   );
 
   /// Ratings the bot can be set to.

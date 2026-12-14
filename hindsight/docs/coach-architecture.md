@@ -127,13 +127,55 @@ The coach's own database lives in the app's support folder.
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, the session card (5, 10 or 20 minutes), due reviews, background analysis progress, weekly report |
 | Train | Puzzles at your level, review, Puzzle Rush, by theme, the skill path |
-| Play | Placeholder for the next round (play the coach) |
+| Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, your openings, training totals |
 
 Onboarding asks for your level, your daily goal, and optionally a Chess.com or Lichess username. "Learn from all" on the fetched list analyses those games in the background:
 - a quick pass at depth 12 with MultiPV 3;
 - it waits whenever a review on screen is using the engine.
+
+## Playing the coach
+
+The Play tab sets up a game: the bot's rating (the coach suggests your own), your colour, a time control, and how much the coach helps. A game survives an app restart, and a finished game goes to your reviews and through the background review, so the coach learns from it like any of your games.
+
+### The bot
+
+`StockfishBot` (`lib/play/bot.dart`) plays near a rating:
+- from 1320 up, with Stockfish's own `UCI_Elo` limit;
+- below it, with `Skill Level` and a depth cap, set by feel.
+
+It thinks for a share of its clock (1/40 of what is left, plus most of the increment, between 0.1 and 3 s) and waits a human-looking moment before moving. While a game holds the engine, the background review waits and the review on screen pauses.
+
+### Clocks
+
+Clocks read a monotonic stopwatch, so a late timer never costs time. Each side's clock starts after both have moved. No clock runs while the game is out of sight, whether the app is in the background or the screen is closed.
+
+### The coach's help
+
+| Level | What you get |
+| --- | --- |
+| Off | A real game: no help, no takebacks |
+| Blunder check | Before a move counts, the coach checks it |
+| Hints | Blunder check, plus hints when you ask: the idea, then the piece, then the move |
+| Coach | Hints, plus a line on each of your moves |
+
+**How a move is checked** (`lib/play/game_coach.dart`, `position_judge.dart`):
+1. While you think, a full-strength search runs on your position (depth 12, MultiPV 3, at most 0.8 s).
+2. After you move, a second search runs on the new position (depth 10, at most 0.4 s). Neither is taken from your clock.
+3. The move's loss in expected points is the review's own measure, from the first search's lines where possible, so the best move never shows a loss from search noise. It is classified with the review's own classifier.
+4. A move that loses at least the threshold is held on the board with the reason, for example "Your bishop on a6 can be taken." or "This allows mate in one.", and the punishing reply is drawn as a red arrow. You choose: play it anyway, or take it back. A game that is already lost is left alone.
+5. Without the engine, a quick check still runs: mate in one, and pieces left where they can be won (by static exchange evaluation).
+
+**Training wheels that fade.** The threshold is 0.15 expected points until the coach knows your Blunder check skill. With "Ease off as I improve" on, the threshold rises in a straight line:
+- 0.15 when the skill is 100 points below your overall rating;
+- 0.35 when it is 200 points above.
+
+So the check gets out of your way as you get better at checking your own moves, and it never lets a big blunder through.
+
+**What the coach learns from the help.** The help used in a game is kept beside it (`play.assists.<review id>`) until the coach has learned the game:
+- A move found after a hint or a warning earns no credit: its "found" moment is dropped.
+- A move the check stopped and you took back is learned as a `caught` moment. It counts against the skills it shows, and it becomes a card, so you practise that position. It is left out of the game's own figures: mistakes, blunders, points lost, and what costs you points.
 
 ## Testing
 
@@ -143,12 +185,12 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
-flutter test                                         # widgets: Today, Progress, puzzle controller, batch pass
+flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play
 ```
 
 CI runs all of these except `eval-tagger`, which runs only when the puzzle export is present.
 
 ## Next round
 
-- **Play with the coach:** Stockfish at a chosen strength, with a blunder check before moves, idea → piece → move hints, and commentary that fades as skills improve. Plus an opening trainer built from your own repertoire, and authored endgame drills.
+- **More to play:** an opening trainer built from your own repertoire, and endgame drills with exact tablebases for the basic mates and king-and-pawn endings.
 - **Human-like model:** Maia-2 exported to ONNX and run in Rust with `tract`. It would play like a human at your rating and judge how hard a position is for a human. It stays behind a licence check.

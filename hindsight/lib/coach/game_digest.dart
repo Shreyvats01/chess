@@ -1,11 +1,16 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
+import '../play/assists.dart';
 import '../play/game_record.dart';
 import 'coach_service.dart';
 
 /// What the coach learns from one reviewed game, for the player on [side]:
 /// the result and accuracies, and each training moment with its lines.
+///
+/// For a game against a bot, [assists] is the help the player had: a move
+/// found after a hint or a blunder warning earns no credit, and each move
+/// the blunder check stopped is learned as a "caught" mistake.
 GameDigest digestGame({
   required String id,
   required ImportedGame game,
@@ -13,11 +18,19 @@ GameDigest digestGame({
   required GameAnalysis analysis,
   required Side side,
   required ReviewConfig config,
+  GameAssists? assists,
 }) {
   final summary = side == Side.white ? review.white : review.black;
   final opponent = side == Side.white ? game.black : game.white;
   final moments = trainingMoments(game, review, analysis, side, winProbability: config.winProbability);
   double? phase(GamePhase p) => summary.phases[p]?.accuracy;
+  final helped = assists?.helped ?? const <int>{};
+  String phaseAt(int ply) {
+    for (final m in review.moves) {
+      if (m.ply == ply) return m.phase.name;
+    }
+    return review.moves.isEmpty ? GamePhase.middlegame.name : review.moves.last.phase.name;
+  }
   return GameDigest(
     id: id,
     site: game.ratingScale ?? 'pgn',
@@ -36,6 +49,7 @@ GameDigest digestGame({
     baseMs: baseClockMs(game.timeControl),
     moments: [
       for (final m in moments)
+        if (m.kind != MomentKind.found || !helped.contains(m.ply))
         Moment(
           ply: m.ply,
           fen: m.fen,
@@ -55,6 +69,27 @@ GameDigest digestGame({
           clockMs: m.clockMs,
           kind: m.kind.name,
           note: m.note,
+        ),
+      for (final c in assists?.caught ?? const <CaughtBlunder>[])
+        Moment(
+          ply: c.ply,
+          fen: c.fen,
+          prevFen: c.prevFen,
+          prevMove: c.prevMove,
+          played: c.played,
+          best: c.best,
+          bestLine: c.bestLine,
+          punishLine: c.punishLine,
+          accepted: c.accepted,
+          epBefore: c.epBefore,
+          epLoss: c.epLoss,
+          onlyMoveGap: c.onlyMoveGap,
+          class_: c.moveClass,
+          phase: phaseAt(c.ply),
+          motif: c.motif,
+          clockMs: c.clockMs,
+          kind: 'caught',
+          note: c.note,
         ),
     ],
   );

@@ -60,7 +60,10 @@ void main() {
     await tester.tap(find.text('Black'));
     await tester.tap(find.text('No clock'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(HButton, 'Play'));
+    expect(find.text('Ease off as I improve'), findsOneWidget);
+    final play = find.widgetWithText(HButton, 'Play');
+    await tester.scrollUntilVisible(play, 200);
+    await tester.tap(play);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -93,9 +96,17 @@ void main() {
     await tester.pump();
     expect(c.read(playControllerProvider)!.moves, isEmpty);
 
-    // Walk into the fool's mate.
+    // A hint, then walk into the fool's mate. Without an engine, the hint
+    // cannot come, but the quick blunder check still sees the mate.
     await c.read(playControllerProvider.notifier).move(const NormalMove(from: Square.f2, to: Square.f3));
+    await tester.pump();
+    expect(find.widgetWithText(HButton, 'Get a hint'), findsOneWidget);
     await c.read(playControllerProvider.notifier).move(const NormalMove(from: Square.g2, to: Square.g4));
+    await tester.pump();
+    expect(find.text('Blunder check'), findsOneWidget);
+    expect(find.text('This allows mate in one.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(HButton, 'Play g4'));
+    await tester.pump();
     await tester.pump();
     expect(find.text('You lost by checkmate'), findsOneWidget);
     expect(find.text('Review'), findsOneWidget);

@@ -7,17 +7,20 @@ import 'package:review_core/review_core.dart';
 
 import '../../audio/sounds.dart';
 import '../../design/design.dart';
+import '../../play/game_coach.dart';
 import '../../play/game_record.dart';
 import '../../play/play_controller.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
 import '../import/import_flow.dart';
+import '../train/drill_widgets.dart';
 import '../widgets/board/chess_board.dart';
 import 'clock_view.dart';
 
 /// A game against the bot: the board, both clocks, the moves, and what you
-/// can do (take back, offer a draw, resign). When it ends, the result and
-/// the way to its review.
+/// can do (take back, offer a draw, resign), with the coach's help: the
+/// blunder check, hints and a word on each move. When it ends, the result
+/// and the way to its review.
 class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
 
@@ -106,18 +109,29 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     ref.listen(playControllerProvider.select((s) => s?.outcome), (prev, next) {
       if (prev == null && next != null) Haptics.brilliant();
     });
+    ref.listen(playControllerProvider.select((s) => s?.pending?.verdict), (prev, next) {
+      if (prev == null && next != null) Haptics.error();
+    });
     if (s == null) {
       return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
     }
     final settings = ref.watch(settingsProvider);
     final orientation = _flipped ? s.you.opposite : s.you;
+    final threat = s.pending?.verdict?.threat;
+    final threatMove = threat == null ? null : Move.parse(threat);
+    final hint = s.hint;
     final board = ChessBoard(
-      position: s.position,
+      position: s.board,
       orientation: orientation,
       theme: settings.boardTheme,
       pieceSet: settings.pieceSet,
       coordinates: settings.coordinates,
       lastMove: s.lastMove,
+      marks: [if (hint != null && s.hintLevel >= 2) hint.move.from],
+      arrows: [
+        if (threatMove is NormalMove) BoardArrow(threatMove.from, threatMove.to, color: HColors.danger),
+        if (hint != null && s.hintLevel >= 3) BoardArrow(hint.move.from, hint.move.to),
+      ],
       onMove: s.yourTurn ? _onMove : null,
       onLongPress: () => setState(() => _flipped = !_flipped),
       semanticLabel: 'Game board, you play ${s.you == Side.white ? 'White' : 'Black'}',
@@ -132,6 +146,25 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final bottom = _PlayerBar(name: 'You', side: orientation, state: s, thinking: false);
     final panel = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _MoveStrip(moves: s.moves, controller: _moves),
+      if (s.pending?.verdict case final verdict?) ...[
+        const SizedBox(height: HSpace.x3),
+        _Warning(verdict: verdict, onKeep: () => unawaited(_play.keepMove()), onTakeBack: _play.retractMove),
+      ] else if (s.checking) ...[
+        const SizedBox(height: HSpace.x3),
+        Text('Checking your move…', style: HType.caption),
+      ],
+      if (s.comment case final line? when s.pending == null) ...[
+        const SizedBox(height: HSpace.x3),
+        _CoachComment(line: line),
+      ],
+      if (hint != null && s.hintLevel >= 1 && s.yourTurn) ...[
+        const SizedBox(height: HSpace.x3),
+        Callout(icon: HIcons.lightbulb, title: 'Hint', text: hint.idea),
+      ],
+      if (s.notice != null) ...[
+        const SizedBox(height: HSpace.x3),
+        Text(s.notice!, style: HType.caption),
+      ],
       if (s.error != null) ...[
         const SizedBox(height: HSpace.x3),
         _Banner(
@@ -141,6 +174,21 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         ),
       ],
       const SizedBox(height: HSpace.x3),
+      if (!s.over && s.setup.guidance.givesHints && s.yourTurn) ...[
+        HButton(
+          switch (s.hintLevel) {
+            0 => 'Get a hint',
+            1 => 'Show the piece',
+            2 => 'Show the move',
+            _ => 'No more hints',
+          },
+          kind: HButtonKind.ghost,
+          icon: HIcons.lightbulb,
+          loading: s.hintLoading,
+          onPressed: s.canHint ? () => unawaited(_play.hint()) : null,
+        ),
+        const SizedBox(height: HSpace.x2),
+      ],
       if (s.over) _Result(state: s, onReview: () => _review(s), onDone: () => Navigator.maybePop(context)) else _Actions(
         state: s,
         onTakeBack: () => unawaited(_play.takeBack()),
@@ -316,6 +364,10 @@ class _Result extends StatelessWidget {
               : 'Saved to your reviews. Your coach is going through it now and will turn your mistakes into training.',
           style: HType.body.copyWith(color: HColors.textSecondary),
         ),
+        if (_help(state) case final help?) ...[
+          const SizedBox(height: HSpace.x2),
+          Text(help, style: HType.body.copyWith(color: HColors.textSecondary)),
+        ],
         const SizedBox(height: HSpace.x4),
         Row(children: [
           Expanded(child: HButton('Done', kind: HButtonKind.ghost, onPressed: onDone)),
@@ -325,6 +377,70 @@ class _Result extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// What the coach's help amounted to, for the result card.
+String? _help(PlayState s) {
+  String times(int n, String one) => n == 1 ? 'one $one' : '$n ${one}s';
+  final parts = [
+    if (s.caught > 0) 'The blunder check stopped ${times(s.caught, 'move')}; you will practise ${s.caught == 1 ? 'that position' : 'those positions'}.',
+    if (s.hintsUsed > 0) 'You used ${times(s.hintsUsed, 'hint')}.',
+  ];
+  return parts.isEmpty ? null : parts.join(' ');
+}
+
+/// The blunder check stopped your move: why, and what to do about it.
+class _Warning extends StatelessWidget {
+  const _Warning({required this.verdict, required this.onKeep, required this.onTakeBack});
+
+  final MoveVerdict verdict;
+  final VoidCallback onKeep, onTakeBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = verdict.reason.isEmpty ? '${verdict.san} gives away much of your position.' : verdict.reason;
+    return Semantics(
+      liveRegion: true,
+      label: 'Blunder check. $reason',
+      child: HSurface(
+        padding: const EdgeInsets.all(HSpace.x4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ExcludeSemantics(
+            child: Row(children: [
+              const Icon(HIcons.warning, size: 20, color: HColors.danger),
+              const SizedBox(width: HSpace.x3),
+              Expanded(child: Text('Blunder check', style: HType.headline)),
+            ]),
+          ),
+          const SizedBox(height: HSpace.x2),
+          ExcludeSemantics(child: Text(reason, style: HType.body)),
+          const SizedBox(height: HSpace.x4),
+          Row(children: [
+            Expanded(child: HButton('Play ${verdict.san}', kind: HButtonKind.ghost, onPressed: onKeep)),
+            const SizedBox(width: HSpace.x3),
+            Expanded(child: HButton('Take it back', onPressed: onTakeBack)),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The coach's word on your last move.
+class _CoachComment extends StatelessWidget {
+  const _CoachComment({required this.line});
+
+  final CoachLine line;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ExcludeSemantics(child: ClassBadge(line.moveClass, size: 20)),
+      const SizedBox(width: HSpace.x3),
+      Expanded(child: Text(line.text, style: HType.body)),
+    ]),
+  );
 }
 
 class _Banner extends StatelessWidget {

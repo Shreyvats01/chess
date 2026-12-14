@@ -134,7 +134,8 @@ pub struct GameRow {
 pub struct EventRow {
     pub game: String,
     pub ply: u32,
-    /// "mistake" or "found" (a critical move the player got right).
+    /// "mistake", "found" (a critical move the player got right) or "caught"
+    /// (a mistake the blunder check stopped).
     pub kind: String,
     pub fen: String,
     pub played: String,

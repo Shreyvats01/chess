@@ -163,7 +163,10 @@ pub struct Moment {
     pub phase: String,
     pub motif: Option<String>,
     pub clock_ms: Option<i64>,
-    /// "mistake", or "found" for a critical move the player got right.
+    /// "mistake"; "found" for a critical move the player got right; or
+    /// "caught" for a mistake the blunder check stopped in a game against a
+    /// bot. A caught mistake counts against the skills and becomes a card,
+    /// but was not played, so it is left out of the game's own figures.
     pub kind: String,
     /// The review's one-line explanation.
     pub note: String,
@@ -416,7 +419,7 @@ fn moment_skills(m: &Moment, missed: &[&str], allowed: &[&str], base_ms: Option<
             push(&mut out, s.id);
         }
     }
-    if m.kind != "mistake" {
+    if m.kind == "found" {
         return out;
     }
     // Allowing a tactic, or simply losing a lot, is a failed blunder check.

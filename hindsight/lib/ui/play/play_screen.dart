@@ -9,6 +9,7 @@ import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
 import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
+import '../../play/position_judge.dart';
 import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
 import 'game_screen.dart';
@@ -32,6 +33,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   _SideChoice _side = _SideChoice.white;
   TimeControl _control = TimeControl.presets[2];
   Guidance _guidance = Guidance.blunderCheck;
+  bool _fade = true;
   bool _starting = false;
 
   @override
@@ -45,6 +47,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       _side = _SideChoice.values.byName(parts[1]);
       _control = TimeControl.fromJson({'base': int.tryParse(parts[2]), 'inc': int.parse(parts[3])});
       _guidance = Guidance.values.byName(parts[4]);
+      if (parts.length > 5) _fade = parts[5] != '0';
     } catch (_) {
       // An old or damaged setup: start from the defaults.
     }
@@ -68,11 +71,16 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final base = _control.base?.inMilliseconds;
     await ref
         .read(sharedPreferencesProvider)
-        .setString(_setupKey, '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}');
+        .setString(
+          _setupKey,
+          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}',
+        );
     setState(() => _starting = true);
     try {
       final play = ref.read(playControllerProvider.notifier);
-      final started = play.start(PlaySetup(botRating: rating, side: side, control: _control, guidance: _guidance));
+      final started = play.start(
+        PlaySetup(botRating: rating, side: side, control: _control, guidance: _guidance, fade: _fade),
+      );
       if (!mounted) return;
       final open = _open();
       await started;
@@ -189,6 +197,18 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                   onTap: () => setState(() => _guidance = g),
                 ),
             ]),
+            if (_guidance.checksMoves) ...[
+              const SizedBox(height: HSpace.x3),
+              HGroup(children: [
+                HSwitchRow(
+                  title: 'Ease off as I improve',
+                  subtitle: ref.watch(trainingWheelsProvider).value?.describe(fade: _fade) ??
+                      'The blunder check stops fewer moves as your blunder checking improves.',
+                  value: _fade,
+                  onChanged: (v) => setState(() => _fade = v),
+                ),
+              ]),
+            ],
             const SizedBox(height: HSpace.x6),
             HButton(
               inProgress ? 'New game' : 'Play',

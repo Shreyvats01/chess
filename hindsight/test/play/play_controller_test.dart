@@ -1,18 +1,23 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' as io;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/data/review_store.dart';
 import 'package:hindsight/engine/engine_leases.dart';
+import 'package:hindsight/engine/position_analysis.dart';
+import 'package:hindsight/play/assists.dart';
 import 'package:hindsight/play/bot.dart';
+import 'package:hindsight/play/game_coach.dart';
 import 'package:hindsight/play/game_record.dart';
 import 'package:hindsight/play/play_controller.dart';
 import 'package:hindsight/play/play_setup.dart';
+import 'package:hindsight/play/position_judge.dart';
 import 'package:hindsight/play/time_control.dart';
 import 'package:hindsight/providers.dart';
 import 'package:hindsight/settings/settings_controller.dart';
+import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -43,6 +48,51 @@ class _ScriptBot extends Bot {
   void cancel() {}
 }
 
+/// The engine for the coach's help: lines (UCI, centipawns for the side to
+/// move) from [lines], or the first legal move at 0.00.
+class _FakeJudge implements PositionJudge {
+  _FakeJudge([this.lines]);
+  final List<(String, int)>? Function(List<String> ucis)? lines;
+  int calls = 0;
+  bool fail = false;
+
+  @override
+  Future<PositionEval?> judge({
+    required String startFen,
+    required List<String> ucis,
+    required Position position,
+    required int depth,
+    int multiPv = 1,
+    int? movetimeMs,
+  }) async {
+    calls++;
+    if (fail) throw StateError('no engine');
+    final terminal = terminalEval(position);
+    if (terminal != null) return PositionEval(eval: terminal);
+    var out = lines?.call(ucis);
+    if (out == null) {
+      final first = position.legalMoves.entries.firstWhere((e) => e.value.isNotEmpty);
+      out = [(standardUci(position, NormalMove(from: first.key, to: first.value.squares.first)), 0)];
+    }
+    final evals = [
+      for (final (uci, cp) in out)
+        EngineLine(uci: uci, eval: Eval.fromUci(cp: cp, sideToMove: position.turn), pv: [uci]),
+    ];
+    return PositionEval(eval: evals.first.eval, lines: evals, depth: depth);
+  }
+
+  @override
+  void cancel() {}
+}
+
+/// After 1.e4 e5, Nf3 is best and Ba6 hangs the bishop.
+List<(String, int)>? _hangingBishop(List<String> ucis) {
+  final line = ucis.join(' ');
+  if (line == 'e2e4 e7e5') return [('g1f3', 30), ('b1c3', 20)];
+  if (line == 'e2e4 e7e5 f1a6') return [('b7a6', 300)];
+  return null;
+}
+
 NormalMove _m(String uci) => Move.parse(uci)! as NormalMove;
 
 Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 20));
@@ -55,14 +105,14 @@ Future<void> _until(bool Function() done) async {
 }
 
 void main() {
-  late Directory dir;
+  late io.Directory dir;
   late ReviewStore store;
   late SharedPreferences prefs;
 
   setUpAll(() => sqfliteFfiInit());
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('play-test');
+    dir = await io.Directory.systemTemp.createTemp('play-test');
     store = await ReviewStore.open(databaseFactoryFfi, dir);
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
@@ -70,11 +120,16 @@ void main() {
 
   tearDown(() => dir.delete(recursive: true));
 
-  ProviderContainer container(Bot bot) {
+  final config = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync());
+
+  ProviderContainer container(Bot bot, {PositionJudge? judge}) {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       reviewStoreProvider.overrideWithValue(store),
+      reviewConfigProvider.overrideWithValue(config),
       botFactoryProvider.overrideWithValue((_) => bot),
+      positionJudgeProvider.overrideWithValue(() => judge ?? _FakeJudge()),
+      trainingWheelsProvider.overrideWith((ref) async => const TrainingWheels()),
     ]);
     addTearDown(c.dispose);
     return c;
@@ -241,5 +296,166 @@ void main() {
     expect(c.read(playControllerProvider), isNull);
     expect(await store.recent(), isEmpty);
     expect(c.read(engineLeasesProvider), isEmpty);
+  });
+
+  test('a bot move made while the game is out of sight does not start your clock', () async {
+    final bot = _ScriptBot(['e7e5', 'b8c6']);
+    final c = container(bot);
+    final play = c.read(playControllerProvider.notifier);
+    await play.start(untimed.copyWith(control: const TimeControl(Duration(minutes: 5), Duration.zero)));
+    await play.move(_m('e2e4'));
+    final clock = c.read(playControllerProvider)!.clock!;
+    expect(clock.running, Side.white);
+    bot.hold = Completer<void>();
+    final moving = play.move(_m('g1f3'));
+    await _settle();
+    expect(clock.running, Side.black);
+    play.pauseClock();
+    bot.hold!.complete();
+    await moving;
+    expect(c.read(playControllerProvider)!.moves.length, 4);
+    expect(clock.running, isNull);
+    play.resumeClock();
+    expect(clock.running, Side.white);
+  });
+
+  group('coach help', () {
+    test('the blunder check stops a hanging move; taking it back teaches the coach', () async {
+      final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(_hangingBishop));
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      var s = c.read(playControllerProvider)!;
+      final verdict = s.pending!.verdict!;
+      expect(verdict.reason, 'Your bishop on a6 can be taken.');
+      expect(verdict.threat, 'b7a6');
+      expect(s.yourTurn, isFalse);
+      expect(s.canTakeBack, isFalse);
+      expect(s.moves.length, 2);
+      expect(s.board.board.roleAt(Square.a6), Role.bishop);
+      expect(s.lastMove, _m('f1a6'));
+
+      play.retractMove();
+      s = c.read(playControllerProvider)!;
+      expect(s.pending, isNull);
+      expect(s.caught, 1);
+      expect(s.yourTurn, isTrue);
+      expect(s.board.board.roleAt(Square.a6), isNull);
+
+      await play.move(_m('g1f3'));
+      s = c.read(playControllerProvider)!;
+      expect(s.pending, isNull);
+      expect(s.moves.map((m) => m.uci), ['e2e4', 'e7e5', 'g1f3', 'b8c6']);
+
+      play.resign();
+      await _until(() => c.read(playControllerProvider)!.reviewId != null);
+      final assists = GameAssists.load(prefs, c.read(playControllerProvider)!.reviewId!)!;
+      final caught = assists.caught.single;
+      expect(caught.ply, 3);
+      expect(caught.played, 'f1a6');
+      expect(caught.best, 'g1f3');
+      expect(caught.prevMove, 'e7e5');
+      expect(caught.prevFen, isNotNull);
+      expect(caught.epLoss, greaterThan(0.15));
+      expect(caught.note, contains('Your bishop on a6 can be taken.'));
+      expect(assists.helped, contains(3));
+    });
+
+    test('keeping a stopped move plays it', () async {
+      final c = container(_ScriptBot(['e7e5', 'b7a6']), judge: _FakeJudge(_hangingBishop));
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      await play.keepMove();
+      final s = c.read(playControllerProvider)!;
+      expect(s.pending, isNull);
+      expect(s.caught, 0);
+      expect(s.moves.map((m) => m.uci), ['e2e4', 'e7e5', 'f1a6', 'b7a6']);
+    });
+
+    test('the check eases off as blunder checking improves', () async {
+      final c = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewStoreProvider.overrideWithValue(store),
+        reviewConfigProvider.overrideWithValue(config),
+        botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
+        positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
+        trainingWheelsProvider.overrideWith(
+          (ref) async => const TrainingWheels(skill: 1900, overall: 1500, provisional: false),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      // Ba6 loses about 0.28: below the eased threshold of 0.35.
+      await play.move(_m('f1a6'));
+      expect(c.read(playControllerProvider)!.moves.length, 4);
+    });
+
+    test('without the engine, the quick check still warns', () async {
+      final judge = _FakeJudge()..fail = true;
+      final c = container(_ScriptBot(['e7e5']), judge: judge);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      var s = c.read(playControllerProvider)!;
+      expect(s.pending!.verdict!.engine, isFalse);
+      expect(s.pending!.verdict!.reason, 'Your bishop on a6 can be taken.');
+      play.retractMove();
+      s = c.read(playControllerProvider)!;
+      // Nothing to drill without the engine's lines.
+      expect(s.caught, 0);
+      expect(s.yourTurn, isTrue);
+    });
+
+    test('hints: the idea, then the piece, then the move', () async {
+      final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(_hangingBishop));
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed.copyWith(guidance: Guidance.hints));
+      await play.move(_m('e2e4'));
+      await play.hint();
+      var s = c.read(playControllerProvider)!;
+      expect(s.hintLevel, 1);
+      expect(s.hint!.uci, 'g1f3');
+      expect(s.hint!.idea, isNotEmpty);
+      await play.hint();
+      await play.hint();
+      s = c.read(playControllerProvider)!;
+      expect(s.hintLevel, 3);
+      expect(s.canHint, isFalse);
+      expect(s.hintsUsed, 3);
+      await play.move(_m('g1f3'));
+      s = c.read(playControllerProvider)!;
+      expect(s.hint, isNull);
+      expect(s.hintLevel, 0);
+      expect(s.moves.length, 4);
+    });
+
+    test('at the Coach level, a word on each move', () async {
+      final c = container(_ScriptBot(['e7e5']), judge: _FakeJudge(_hangingBishop));
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed.copyWith(guidance: Guidance.coach));
+      await play.move(_m('e2e4'));
+      await play.move(_m('g1f3'));
+      final line = c.read(playControllerProvider)!.comment!;
+      expect(line.moveClass, MoveClass.best);
+      expect(line.text, startsWith('Nf3 is the best move'));
+    });
+
+    test('with guidance off, the engine is never asked', () async {
+      final judge = _FakeJudge(_hangingBishop);
+      final c = container(_ScriptBot(['e7e5', 'b7a6']), judge: judge);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed.copyWith(guidance: Guidance.off));
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      expect(judge.calls, 0);
+      expect(c.read(playControllerProvider)!.moves.length, 4);
+      expect(c.read(playControllerProvider)!.canTakeBack, isFalse);
+    });
   });
 }

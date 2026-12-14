@@ -61,7 +61,11 @@ pub struct SourceInfo {
 pub struct BuildReport {
     pub rows: u64,
     pub filtered_out: u64,
+    /// Rows that are malformed, illegal or not text (counted in `rows` only
+    /// when they could be split).
     pub invalid: u64,
+    /// Of the invalid rows: lines that are not UTF-8.
+    pub not_utf8: u64,
     pub written: u64,
 }
 
@@ -89,28 +93,122 @@ impl<R: Read> Read for CountingReader<R> {
     }
 }
 
-type Source = BufReader<CountingReader<File>>;
+type Compressed = BufReader<CountingReader<File>>;
 
-/// Decodes every zstd frame in a row (zstd files may hold several).
+/// The compressed file, with room to put back a frame's magic number once
+/// it has been read to see what kind of frame comes next.
+struct Source {
+    inner: Compressed,
+    back: [u8; 4],
+    back_at: usize,
+}
+
+impl Source {
+    fn unread(&mut self, magic: [u8; 4]) {
+        self.back = magic;
+        self.back_at = 0;
+    }
+
+    /// The next frame's magic number, or `None` at the end of the file.
+    fn magic(&mut self) -> std::io::Result<Option<[u8; 4]>> {
+        let mut m = [0u8; 4];
+        let mut got = 0;
+        while got < 4 {
+            match self.read(&mut m[got..]) {
+                Ok(0) => break,
+                Ok(n) => got += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+        match got {
+            0 => Ok(None),
+            4 => Ok(Some(m)),
+            _ => Err(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "zstd: the file ends inside a frame")),
+        }
+    }
+}
+
+impl Read for Source {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.back_at < self.back.len() {
+            let n = (self.back.len() - self.back_at).min(buf.len());
+            buf[..n].copy_from_slice(&self.back[self.back_at..self.back_at + n]);
+            self.back_at += n;
+            return Ok(n);
+        }
+        self.inner.read(buf)
+    }
+}
+
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
+
+/// Skippable frames (magic 0x184D2A50 to 0x184D2A5F) hold no data: pzstd
+/// writes one before each frame, and the seekable format ends with one.
+fn is_skippable(magic: &[u8]) -> bool {
+    magic.len() >= 4 && magic[1..4] == [0x2A, 0x4D, 0x18] && magic[0] & 0xF0 == 0x50
+}
+
+enum Frames {
+    /// Between frames: the next one starts here.
+    Between(Source),
+    In(Box<StreamingDecoder<Source, FrameDecoder>>),
+    Done,
+}
+
+/// Decodes every frame of a zstd file in turn (a file may hold several),
+/// steps over skippable frames, and checks each frame's content checksum,
+/// so a damaged file or a decoding fault is an error rather than wrong rows.
 struct ZstdFrames {
-    current: Option<StreamingDecoder<Source, FrameDecoder>>,
+    state: Frames,
+    frames: u32,
 }
 
 impl Read for ZstdFrames {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        use std::io::{Error, ErrorKind};
+        if buf.is_empty() {
+            return Ok(0);
+        }
         loop {
-            let Some(dec) = self.current.as_mut() else { return Ok(0) };
-            let n = dec.read(buf)?;
-            if n > 0 || buf.is_empty() {
-                return Ok(n);
+            // A failure leaves `Done`: errors end the stream.
+            match std::mem::replace(&mut self.state, Frames::Done) {
+                Frames::Done => return Ok(0),
+                Frames::In(mut dec) => {
+                    let n = dec.read(buf)?;
+                    if n > 0 {
+                        self.state = Frames::In(dec);
+                        return Ok(n);
+                    }
+                    self.frames += 1;
+                    let frame = &dec.decoder;
+                    if let (Some(stored), Some(decoded)) = (frame.get_checksum_from_data(), frame.get_calculated_checksum())
+                        && stored != decoded
+                    {
+                        return Err(Error::new(
+                            ErrorKind::InvalidData,
+                            format!("zstd frame {}: checksum mismatch (the file is damaged)", self.frames),
+                        ));
+                    }
+                    self.state = Frames::Between(dec.into_inner());
+                }
+                Frames::Between(mut source) => {
+                    let Some(magic) = source.magic()? else { return Ok(0) };
+                    if is_skippable(&magic) {
+                        let mut len = [0u8; 4];
+                        source.read_exact(&mut len)?;
+                        let len = u64::from(u32::from_le_bytes(len));
+                        if std::io::copy(&mut (&mut source).take(len), &mut std::io::sink())? < len {
+                            return Err(Error::new(ErrorKind::UnexpectedEof, "zstd: the file ends inside a skippable frame"));
+                        }
+                        self.state = Frames::Between(source);
+                        continue;
+                    }
+                    source.unread(magic);
+                    let dec = StreamingDecoder::new(source).map_err(|e| Error::new(ErrorKind::InvalidData, format!("zstd: {e}")))?;
+                    self.state = Frames::In(Box::new(dec));
+                }
             }
-            let mut source = self.current.take().expect("decoder").into_inner();
-            if source.fill_buf()?.is_empty() {
-                return Ok(0);
-            }
-            self.current = Some(
-                StreamingDecoder::new(source).map_err(|e| std::io::Error::other(e.to_string()))?,
-            );
         }
     }
 }
@@ -123,25 +221,48 @@ pub struct Input {
     pub total_bytes: u64,
 }
 
-const ZSTD_MAGIC: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
-
 /// Opens a CSV file, plain or zstd-compressed (detected from its magic).
 pub fn open_input(path: &Path) -> Result<Input> {
     let file = File::open(path)?;
     let total_bytes = file.metadata()?.len();
     let count = Arc::new(AtomicU64::new(0));
-    let mut source = BufReader::with_capacity(1 << 16, CountingReader { inner: file, count: count.clone() });
-    let is_zstd = source.fill_buf()?.starts_with(&ZSTD_MAGIC);
+    let mut inner = BufReader::with_capacity(1 << 16, CountingReader { inner: file, count: count.clone() });
+    let head = inner.fill_buf()?;
+    let is_zstd = head.starts_with(&ZSTD_MAGIC) || is_skippable(head);
     let lines: Box<dyn BufRead + Send> = if is_zstd {
-        let dec = StreamingDecoder::new(source).map_err(|e| Error::Other(format!("zstd: {e}")))?;
-        Box::new(BufReader::with_capacity(1 << 16, ZstdFrames { current: Some(dec) }))
+        let source = Source { inner, back: [0; 4], back_at: 4 };
+        Box::new(BufReader::with_capacity(1 << 16, ZstdFrames { state: Frames::Between(source), frames: 0 }))
     } else {
-        Box::new(source)
+        Box::new(inner)
     };
     Ok(Input { lines, bytes_read: count, total_bytes })
 }
 
+/// A file that gave no rows, or mostly lines that are not text, is not a
+/// puzzle CSV: better an error than an empty pack.
+fn check_input(input: &Path, report: &BuildReport) -> Result<()> {
+    if report.rows == 0 || report.not_utf8 > report.rows {
+        return Err(Error::Other(format!(
+            "{}: not a Lichess puzzle CSV ({} rows, {} lines that are not text)",
+            input.display(),
+            report.rows,
+            report.not_utf8
+        )));
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------- rows -----
+
+/// Reads the next line into `buf`: `None` at the end, `Some(None)` for a
+/// line that is not UTF-8 (one bad row must not stop a build).
+pub fn next_line<'a, R: BufRead + ?Sized>(lines: &mut R, buf: &'a mut Vec<u8>) -> std::io::Result<Option<Option<&'a str>>> {
+    buf.clear();
+    if lines.read_until(b'\n', buf)? == 0 {
+        return Ok(None);
+    }
+    Ok(Some(std::str::from_utf8(buf).ok()))
+}
 
 /// A stable pseudo-random order for equal ratings.
 fn shuffle_key(pid: &str, seed: u64) -> u32 {
@@ -240,14 +361,15 @@ pub fn build_core(input: &Path, out: &Path, opts: &CoreOptions, source: &SourceI
     let mut by_band: HashMap<i32, Heap> = HashMap::new();
 
     // Pass 1: choose.
-    let mut line = String::new();
+    let mut buf = Vec::new();
     let mut lines = open_input(input)?.lines;
-    loop {
-        line.clear();
-        if lines.read_line(&mut line)? == 0 {
-            break;
-        }
-        let row = match lichess::split_row(&line) {
+    while let Some(line) = next_line(&mut lines, &mut buf)? {
+        let Some(line) = line else {
+            report.invalid += 1;
+            report.not_utf8 += 1;
+            continue;
+        };
+        let row = match lichess::split_row(line) {
             Ok(Some(r)) => r,
             Ok(None) => continue,
             Err(_) => {
@@ -267,22 +389,23 @@ pub fn build_core(input: &Path, out: &Path, opts: &CoreOptions, source: &SourceI
             offer(by_theme.entry((t.to_string(), band)).or_default(), opts.per_theme_band, score, row.id);
         }
     }
+    check_input(input, &report)?;
     let selected: HashSet<String> = by_theme
         .into_values()
         .chain(by_band.into_values())
         .flat_map(|h| h.into_iter().map(|Reverse((_, pid))| pid))
         .collect();
 
+    if selected.is_empty() {
+        return Err(Error::Other(format!("{}: no puzzles pass the filters", input.display())));
+    }
+
     // Pass 2: validate and write.
     let tmp = temp_path(out);
     let mut writer = PackWriter::create(&tmp)?;
     let mut lines = open_input(input)?.lines;
-    loop {
-        line.clear();
-        if lines.read_line(&mut line)? == 0 {
-            break;
-        }
-        let Ok(Some(row)) = lichess::split_row(&line) else { continue };
+    while let Some(line) = next_line(&mut lines, &mut buf)? {
+        let Some(Ok(Some(row))) = line.map(lichess::split_row) else { continue };
         if !selected.contains(row.id) {
             continue;
         }
@@ -295,6 +418,13 @@ pub fn build_core(input: &Path, out: &Path, opts: &CoreOptions, source: &SourceI
         }
     }
     report.written = writer.rows();
+    if report.written == 0 {
+        drop(writer);
+        for p in [tmp.clone(), tmp.with_extension("staging")] {
+            let _ = std::fs::remove_file(p);
+        }
+        return Err(Error::Other(format!("{}: no valid puzzles to pack", input.display())));
+    }
     let meta = [
         ("kind", "core".to_string()),
         ("source", source.name.clone()),
@@ -359,7 +489,7 @@ fn import_into(
     let Input { mut lines, bytes_read, total_bytes } = open_input(input)?;
     let mut writer = PackWriter::create(tmp)?;
     let mut report = BuildReport::default();
-    let mut line = String::new();
+    let mut buf = Vec::new();
     let report_progress = |report: &BuildReport, progress: &mut dyn FnMut(ImportProgress) -> bool| {
         progress(ImportProgress {
             rows: report.rows,
@@ -368,12 +498,13 @@ fn import_into(
             total_bytes,
         })
     };
-    loop {
-        line.clear();
-        if lines.read_line(&mut line)? == 0 {
-            break;
-        }
-        let row = match lichess::split_row(&line) {
+    while let Some(line) = next_line(&mut lines, &mut buf)? {
+        let Some(line) = line else {
+            report.invalid += 1;
+            report.not_utf8 += 1;
+            continue;
+        };
+        let row = match lichess::split_row(line) {
             Ok(Some(r)) => r,
             Ok(None) => continue,
             Err(_) => {
@@ -404,6 +535,7 @@ fn import_into(
     if !report_progress(&report, progress) {
         return Err(Error::Cancelled);
     }
+    check_input(input, &report)?;
     Ok((report, writer))
 }
 
@@ -460,6 +592,108 @@ mod tests {
         let zst = read(&fixture(&d, 200, true));
         assert_eq!(plain.lines().count(), 201);
         assert_eq!(plain, zst);
+    }
+
+    #[test]
+    fn a_row_that_is_not_utf8_is_skipped_and_counted() {
+        let d = dir("utf8");
+        let csv = synth::rows(&SynthOptions { rows: 300, seed: 9, invalid_share: 0.0 });
+        let mut bytes = csv.as_bytes().to_vec();
+        // Break the 101st data row with a byte that cannot start UTF-8.
+        let at = csv.match_indices('\n').nth(100).unwrap().0 + 3;
+        bytes[at] = 0xFF;
+        let input = d.join("bad.csv.zst");
+        std::fs::write(&input, ruzstd::encoding::compress_to_vec(&bytes[..], ruzstd::encoding::CompressionLevel::Fastest)).unwrap();
+        let opts = FullOptions { quality: Quality::COMPLETE, max_count: None };
+        let r = import_full(&input, &d.join("full.sqlite"), &opts, &source(), &mut |_| true).unwrap();
+        assert_eq!((r.not_utf8, r.rows), (1, 299));
+        assert_eq!(r.invalid, 1 + (r.rows - r.written - r.filtered_out));
+    }
+
+    #[test]
+    fn a_damaged_frame_is_an_error_not_wrong_rows() {
+        let d = dir("damaged");
+        let csv = synth::rows(&SynthOptions { rows: 300, seed: 9, invalid_share: 0.0 });
+        let mut bytes = ruzstd::encoding::compress_to_vec(csv.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
+        // The frame ends with its content checksum.
+        *bytes.last_mut().unwrap() ^= 0x55;
+        let input = d.join("damaged.csv.zst");
+        std::fs::write(&input, bytes).unwrap();
+        let mut s = String::new();
+        let err = open_input(&input).unwrap().lines.read_to_string(&mut s).unwrap_err();
+        assert!(err.to_string().contains("checksum mismatch"), "{err}");
+    }
+
+    #[test]
+    fn skippable_frames_are_stepped_over() {
+        let d = dir("skippable");
+        let csv = synth::rows(&SynthOptions { rows: 200, seed: 4, invalid_share: 0.0 });
+        let (a, b) = csv.split_at(csv.rfind('\n').unwrap() / 2);
+        let frame = |text: &str| ruzstd::encoding::compress_to_vec(text.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
+        let skip = |magic: u8, data: &[u8]| {
+            let mut f = vec![magic, 0x2A, 0x4D, 0x18];
+            f.extend((data.len() as u32).to_le_bytes());
+            f.extend(data);
+            f
+        };
+        // As pzstd writes: a skippable frame before each frame, and one at
+        // the end as in the seekable format.
+        let mut bytes = skip(0x50, &[1, 2, 3, 4]);
+        bytes.extend(frame(a));
+        bytes.extend(skip(0x5E, &[]));
+        bytes.extend(frame(b));
+        bytes.extend(skip(0x5F, &[9; 300]));
+        let p = d.join("skippable.csv.zst");
+        std::fs::write(&p, &bytes).unwrap();
+        let mut s = String::new();
+        open_input(&p).unwrap().lines.read_to_string(&mut s).unwrap();
+        assert_eq!(s, csv);
+
+        // A file cut inside a frame header is an error.
+        std::fs::write(&p, &bytes[..bytes.len() - 302]).unwrap();
+        assert!(open_input(&p).unwrap().lines.read_to_string(&mut String::new()).is_err());
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_puzzle_csv_is_an_error() {
+        let d = dir("notcsv");
+        let p = d.join("random.bin");
+        std::fs::write(&p, (0..200_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect::<Vec<_>>()).unwrap();
+        let out = d.join("full.sqlite");
+        let opts = FullOptions { quality: Quality::COMPLETE, max_count: None };
+        let err = import_full(&p, &out, &opts, &source(), &mut |_| true).unwrap_err();
+        assert!(err.to_string().contains("not a Lichess puzzle CSV"), "{err}");
+        assert!(!out.exists() && !temp_path(&out).exists());
+        let opts = CoreOptions::default();
+        assert!(build_core(&p, &d.join("core.sqlite"), &opts, &source()).is_err());
+    }
+
+    /// Decodes ZSTD_CHECK (a .zst) and compares it with ZSTD_CHECK_PLAIN.
+    #[test]
+    #[ignore = "needs a large file"]
+    fn zstd_matches_reference() {
+        use std::io::Read as _;
+        let zst = std::env::var("ZSTD_CHECK").unwrap();
+        let plain = std::env::var("ZSTD_CHECK_PLAIN").unwrap();
+        let mut a = open_input(Path::new(&zst)).unwrap().lines;
+        let mut b = BufReader::new(File::open(plain).unwrap());
+        let (mut ba, mut bb) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+        let mut at = 0u64;
+        loop {
+            let na = a.read(&mut ba).unwrap();
+            if na == 0 {
+                let mut rest = Vec::new();
+                b.read_to_end(&mut rest).unwrap();
+                assert!(rest.is_empty(), "decoded stream ends early at {at}");
+                break;
+            }
+            b.read_exact(&mut bb[..na]).unwrap();
+            if let Some(i) = (0..na).find(|&i| ba[i] != bb[i]) {
+                panic!("first difference at byte {}", at + i as u64);
+            }
+            at += na as u64;
+        }
+        eprintln!("{at} bytes match");
     }
 
     #[test]

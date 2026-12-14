@@ -101,7 +101,7 @@ The [Lichess puzzle database](https://database.lichess.org/#puzzles) is CC0 and 
 | Core, bundled | `tool/fetch_puzzles.sh` → `coach-tools build-core` (CI) | Stratified by theme × 100-point band (≤ 70 per cell, ≤ 3,000 per band), popularity ≥ 80, ≥ 200 plays, RD ≤ 85 |
 | Full, optional | Settings › Puzzle library, on the phone | "Best" (popularity ≥ 85, ≥ 300 plays, RD ≤ 80; about 1M) or "Everything" (all but the disliked and barely played; about 3M) |
 
-Every row is checked before it goes into a pack: its moves must be legal (shakmaty) and the line must end on the solver's move. Positions and moves are stored packed, and themes as a bitmask. Queries use a rating index, filter on the bitmask, and skip puzzles you have seen.
+Every row is checked before it goes into a pack: its moves must be legal (shakmaty) and the line must end on the solver's move. The export is read by a pure-Rust zstd decoder (`ruzstd`, so phones need no native library). It handles every frame of a file, steps over skippable frames (the Lichess export starts with one, as `pzstd` writes it), and checks each frame's checksum. A row that is not text is counted and skipped, and a file that gives no rows is an error, not an empty pack. If the build still fails in CI, `tool/fetch_puzzles.sh` checks the download with the `zstd` tool and builds from its output. Positions and moves are stored packed, and themes as a bitmask. Queries use a rating index, filter on the bitmask, and skip puzzles you have seen.
 
 The core pack is not committed. CI builds it from the monthly export and caches it, like the Stockfish network. A checkout without it still runs: the app offers the download in Settings, and tests use synthetic rows (`coach_core::synth`).
 

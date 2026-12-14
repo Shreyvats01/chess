@@ -11,7 +11,6 @@
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    io::BufRead,
     path::{Path, PathBuf},
     process::ExitCode,
     time::Instant,
@@ -100,10 +99,11 @@ fn build_core(args: &Args) -> Result<(), String> {
     let r = builder::build_core(&input, &out, &opts, &source(args)).map_err(|e| e.to_string())?;
     let size = std::fs::metadata(&out).map_or(0, |m| m.len());
     println!(
-        "rows {} · filtered {} · invalid {} · written {} · {:.1} MB · {:.0}s",
+        "rows {} · filtered {} · invalid {} (not UTF-8 {}) · written {} · {:.1} MB · {:.0}s",
         r.rows,
         r.filtered_out,
         r.invalid,
+        r.not_utf8,
         r.written,
         size as f64 / 1e6,
         t.elapsed().as_secs_f64()
@@ -130,7 +130,14 @@ fn import(args: &Args) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
     eprintln!();
-    println!("rows {} · kept {} · invalid {} · {:.0}s", r.rows, r.written, r.invalid, t.elapsed().as_secs_f64());
+    println!(
+        "rows {} · kept {} · invalid {} (not UTF-8 {}) · {:.0}s",
+        r.rows,
+        r.written,
+        r.invalid,
+        r.not_utf8,
+        t.elapsed().as_secs_f64()
+    );
     Ok(())
 }
 
@@ -196,16 +203,13 @@ fn eval_tagger(args: &Args) -> Result<(), String> {
     let mut lines = builder::open_input(&input).map_err(|e| e.to_string())?.lines;
     let mut counts: BTreeMap<&'static str, (u32, u32, u32)> = BTreeMap::new(); // tp, fp, fn
     let mut n = 0usize;
-    let mut line = String::new();
+    let mut buf = Vec::new();
     let t = Instant::now();
     let mut produced: HashSet<&'static str> = HashSet::new();
     let mut rows = Vec::new();
     while n < limit {
-        line.clear();
-        if lines.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
-            break;
-        }
-        let Ok(Some(p)) = lichess::parse_line(&line) else { continue };
+        let Some(line) = builder::next_line(&mut lines, &mut buf).map_err(|e| e.to_string())? else { break };
+        let Some(Ok(Some(p))) = line.map(lichess::parse_line) else { continue };
         let Ok(tags) = tagger::tag_puzzle(&p) else { continue };
         produced.extend(tags.iter().copied());
         rows.push((p.themes, tags));

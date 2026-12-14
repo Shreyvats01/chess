@@ -2,8 +2,6 @@
 //! puzzle themes (evidence from puzzles, and what to drill) and receives
 //! evidence from the player's own games.
 
-use crate::themes;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SkillGroup {
     Tactics,
@@ -268,6 +266,7 @@ pub fn all_referenced_themes() -> impl Iterator<Item = &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::themes;
 
     #[test]
     fn skills_are_unique_and_use_known_themes() {

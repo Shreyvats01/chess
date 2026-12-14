@@ -23,3 +23,8 @@ codegen-units = 1
 opt-level = 3
 # Keeps panics as unwinds so flutter_rust_bridge can turn them into Dart errors.
 panic = "unwind"
+
+# Debug and test builds still optimise dependencies (SQLite, FSRS, zstd):
+# tests that build packs or fit FSRS would otherwise be slow.
+[profile.dev.package."*"]
+opt-level = 2

@@ -14,18 +14,18 @@
 
 pub mod builder;
 pub mod chess;
-// pub mod coach;
+pub mod coach;
 pub mod error;
 pub mod glicko;
-// pub mod habits;
-// pub mod lessons;
+pub mod habits;
+pub mod lessons;
 pub mod lichess;
-// pub mod memory;
-// pub mod model;
+pub mod memory;
+pub mod model;
 pub mod pack;
-// pub mod planner;
+pub mod planner;
 pub mod skills;
-// pub mod store;
+pub mod store;
 pub mod synth;
 pub mod tagger;
 pub mod themes;

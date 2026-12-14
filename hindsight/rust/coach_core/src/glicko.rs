@@ -57,10 +57,10 @@ impl Glicko {
 
     /// The opponent rating against which this player is expected to score
     /// `p` (ignoring the opponent's deviation): used to pitch puzzles at a
-    /// target success rate.
-    pub fn rating_for_expected(&self, p: f64) -> f64 {
+    /// target success rate. `opponent_rd` is the puzzles' typical deviation.
+    pub fn rating_for_expected(&self, p: f64, opponent_rd: f64) -> f64 {
         let p = p.clamp(0.01, 0.99);
-        self.rating - SCALE * ((p / (1.0 - p)).ln() / g(self.rd / SCALE))
+        self.rating - SCALE * ((p / (1.0 - p)).ln() / g(opponent_rd / SCALE))
     }
 
     /// Rating after a period with `games`, with system constant `tau`.
@@ -165,9 +165,9 @@ mod tests {
     #[test]
     fn expected_score_inverts() {
         let p = Glicko::new(1600.0, 80.0);
-        let r = p.rating_for_expected(0.75);
+        let r = p.rating_for_expected(0.75, 80.0);
         assert!(r < 1600.0);
-        assert!((p.expected(r, 0.0) - 0.75).abs() < 0.01);
+        assert!((p.expected(r, 80.0) - 0.75).abs() < 0.01);
     }
 
     #[test]

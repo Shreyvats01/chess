@@ -112,7 +112,7 @@ fn fork(l: &Line<'_>) -> bool {
     let them = l.them();
     l.solver().any(|i| {
         let m = l.moves[i];
-        if m.role() == Role::King || i + 2 >= l.moves.len() + 1 || i + 1 >= l.moves.len() {
+        if m.role() == Role::King || i + 1 >= l.moves.len() {
             return false;
         }
         let b = l.after(i).board();
@@ -211,7 +211,7 @@ fn discovered(l: &Line<'_>) -> (bool, bool) {
                 }
                 if b1.role_at(t) == Some(Role::King) {
                     check = true;
-                    if i + 2 < l.moves.len() + 1 && l.moves.len() > i + 1 {
+                    if i + 1 < l.moves.len() {
                         attack = true;
                     }
                 } else if b1.role_at(t) != Some(Role::Pawn) && l.later_capture_on(i, t) {
@@ -233,11 +233,10 @@ fn hanging_piece(l: &Line<'_>) -> bool {
     if victim == Role::Pawn || l.solver_moves() > 2 {
         return false;
     }
-    if let Some((_, prev)) = &l.previous {
-        if prev.is_capture() && prev.to() == m.to() {
+    if let Some((_, prev)) = &l.previous
+        && prev.is_capture() && prev.to() == m.to() {
             return false; // a recapture: a trade, not a free piece
         }
-    }
     see(l.pos[0].board(), m.to(), l.us, m.from()) >= value(victim)
 }
 
@@ -478,11 +477,10 @@ fn king_attack(l: &Line<'_>, tags: &mut Vec<&'static str>) {
     if is_endgame(b) || (checks(l) == 0 && !l.ends_in_mate()) {
         return;
     }
-    if checks(l) >= 2 || l.ends_in_mate() {
-        if shield_pawns(b, k, them) <= 1 && (b.by_color(l.us) & b.queens()).any() {
+    if (checks(l) >= 2 || l.ends_in_mate())
+        && shield_pawns(b, k, them) <= 1 && (b.by_color(l.us) & b.queens()).any() {
             tags.push("exposedKing");
         }
-    }
     if relative_rank(k, them) > 1 {
         return;
     }

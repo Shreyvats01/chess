@@ -99,6 +99,13 @@ Future<SessionView> session({required PlatformInt64 id}) =>
 Future<Drill?> sessionNext({required PlatformInt64 id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachSessionNext(id: id, clock: clock);
 
+/// A lesson from the skill path as its own short session (concept, two
+/// examples, practice); drive it with [`session_next`].
+Future<SessionView> startLesson({
+  required String skill,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachStartLesson(skill: skill, clock: clock);
+
 Future<Drill> lessonConcept({required String skill}) =>
     RustLib.instance.api.crateApiCoachLessonConcept(skill: skill);
 

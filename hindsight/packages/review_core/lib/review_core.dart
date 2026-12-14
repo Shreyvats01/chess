@@ -16,3 +16,4 @@ export 'src/polyglot.dart';
 export 'src/review.dart';
 export 'src/summary.dart';
 export 'src/tactics.dart';
+export 'src/training.dart';

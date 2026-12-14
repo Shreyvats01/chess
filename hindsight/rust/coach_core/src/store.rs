@@ -63,6 +63,8 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE lesson_progress(
         unit TEXT PRIMARY KEY, step INTEGER NOT NULL, stars INTEGER NOT NULL, updated_ms INTEGER NOT NULL);
     ",
+    // 2: lessons opened from the path run as their own sessions.
+    "ALTER TABLE session ADD COLUMN kind TEXT NOT NULL DEFAULT 'daily';",
 ];
 
 fn to_json<T: Serialize>(v: &T) -> String {
@@ -758,10 +760,12 @@ impl Store {
 
     // ------------------------------------------------------ sessions ---
 
-    pub fn add_session(&self, day: i64, created_ms: i64, plan: &str) -> Result<i64> {
+    /// `kind` is "daily" for the day's plan, "lesson" for a lesson opened
+    /// from the path.
+    pub fn add_session(&self, day: i64, created_ms: i64, plan: &str, kind: &str) -> Result<i64> {
         self.conn.execute(
-            "INSERT INTO session(day, created_ms, plan, done, xp) VALUES(?1, ?2, ?3, 0, 0)",
-            params![day, created_ms, plan],
+            "INSERT INTO session(day, created_ms, plan, done, xp, kind) VALUES(?1, ?2, ?3, 0, 0, ?4)",
+            params![day, created_ms, plan, kind],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -784,11 +788,15 @@ impl Store {
         Ok(())
     }
 
-    /// The latest session started on `day`.
+    /// The latest daily session started on `day`.
     pub fn session_for_day(&self, day: i64) -> Result<Option<i64>> {
         Ok(self
             .conn
-            .query_row("SELECT id FROM session WHERE day = ?1 ORDER BY id DESC LIMIT 1", [day], |r| r.get(0))
+            .query_row(
+                "SELECT id FROM session WHERE day = ?1 AND kind = 'daily' ORDER BY id DESC LIMIT 1",
+                [day],
+                |r| r.get(0),
+            )
             .optional()?)
     }
 

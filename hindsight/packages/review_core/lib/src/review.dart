@@ -53,6 +53,7 @@ class MoveReview {
     required this.phase,
     required this.scoring,
     this.phrase,
+    this.motif,
     this.clockMs,
   });
 
@@ -77,6 +78,7 @@ class MoveReview {
   /// "Nf3 is a blunder" and the full coach comment.
   final String headline, comment;
   final String? phrase;
+  final Motif? motif;
   final GamePhase phase;
 
   /// Counted in Game Rating.
@@ -103,6 +105,7 @@ class MoveReview {
     'headline': headline,
     'comment': comment,
     'phrase': phrase,
+    if (motif != null) 'motif': motif!.name,
     'phase': phase.name,
     'scoring': scoring,
     'clock': clockMs,
@@ -125,6 +128,7 @@ class MoveReview {
     headline: j['headline']! as String,
     comment: j['comment']! as String,
     phrase: j['phrase'] as String?,
+    motif: Motif.parse(j['motif'] as String?),
     phase: GamePhase.values.byName(j['phase']! as String),
     scoring: j['scoring'] as bool? ?? false,
     clockMs: j['clock'] as int?,
@@ -332,6 +336,7 @@ class GameReviewer {
           headline: explanation.headline,
           comment: explanation.text,
           phrase: explanation.phrase,
+          motif: explanation.motif,
           phase: split.phaseOf(k),
           scoring: scoring[k] != null,
           clockMs: ply.clock?.inMilliseconds,

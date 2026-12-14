@@ -137,6 +137,32 @@ pub struct Inputs<'a> {
     pub games: u32,
 }
 
+/// A plan with one lesson: the concept card, worked examples, then
+/// practice. Used when the player opens a unit from the skill path.
+pub fn lesson_plan(skill: &str, rating_before: f64, now_ms: i64) -> Option<Plan> {
+    let unit = lessons::unit(skill)?;
+    let mut b = Block::new(
+        BlockKind::Lesson,
+        1 + lessons::EXAMPLES + lessons::PRACTICE,
+        0.8,
+        format!("{}: a short card, two examples, then practice.", unit.title),
+    );
+    b.skill = Some(skill.to_string());
+    b.rating_before = Some(rating_before);
+    Some(Plan {
+        budget_min: 5,
+        blocks: vec![b],
+        offset: 0.0,
+        miss_run: 0,
+        win_run: 0,
+        served: Vec::new(),
+        started_ms: now_ms,
+        xp: 0,
+        focus: None,
+        activity: None,
+    })
+}
+
 /// The rating to pitch a puzzle at for expected score `p`.
 pub fn pitch(player: &Glicko, p: f64, offset: f64) -> f64 {
     (player.rating_for_expected(p, PUZZLE_RD) + offset).clamp(400.0, 3200.0)

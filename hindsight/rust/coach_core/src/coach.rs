@@ -957,7 +957,18 @@ impl Coach {
             None => self.budget_min()?,
         };
         let plan = self.plan_inputs_and_plan(budget, clock)?;
-        let id = self.store.add_session(clock.local_day(), clock.now_ms, &serde_json::to_string(&plan)?)?;
+        let id = self.store.add_session(clock.local_day(), clock.now_ms, &serde_json::to_string(&plan)?, "daily")?;
+        Ok(self.session_view(id, &plan, false))
+    }
+
+    /// A lesson from the skill path, run as its own short session: the
+    /// concept, two worked examples, then practice. Drive it with
+    /// [`Coach::session_next`].
+    pub fn start_lesson(&mut self, skill: &str, clock: Clock) -> Result<SessionView> {
+        let def = skills::skill(skill).ok_or_else(|| Error::NotFound(skill.into()))?;
+        let rating = self.skill_rating(Some(def), clock)?.rating;
+        let plan = planner::lesson_plan(def.id, rating, clock.now_ms).ok_or_else(|| Error::NotFound(skill.into()))?;
+        let id = self.store.add_session(clock.local_day(), clock.now_ms, &serde_json::to_string(&plan)?, "lesson")?;
         Ok(self.session_view(id, &plan, false))
     }
 

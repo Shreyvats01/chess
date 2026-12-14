@@ -6,9 +6,29 @@ import 'eval.dart';
 import 'game.dart';
 import 'tactics.dart';
 
+/// The pattern a coach comment is about, for training. Set when a detector
+/// recognised one; the coach groups mistakes by it.
+enum Motif {
+  mate,
+  hanging,
+  missedMaterial,
+  fork,
+  pin,
+  skewer,
+  backRank,
+  simplification;
+
+  static Motif? parse(String? name) {
+    for (final m in values) {
+      if (m.name == name) return m;
+    }
+    return null;
+  }
+}
+
 /// A coach comment for one move.
 class Explanation {
-  const Explanation({required this.headline, required this.detail, this.phrase});
+  const Explanation({required this.headline, required this.detail, this.phrase, this.motif});
 
   /// "Nf3 is a blunder".
   final String headline;
@@ -19,6 +39,9 @@ class Explanation {
   /// Short past-tense phrase for summaries ("hung the knight"), if a
   /// detector produced one.
   final String? phrase;
+
+  /// What the comment is about, if a detector named a pattern.
+  final Motif? motif;
 
   String get text => detail.isEmpty ? '$headline.' : '$headline. $detail';
 }
@@ -97,15 +120,23 @@ Explanation explainMove(ExplainInput x) {
   }
 
   final d = _Detectors(x);
-  final found = d.mate() ??
-      d.hanging() ??
-      d.missedMaterial() ??
-      d.fork() ??
-      d.lineTactics() ??
-      d.backRank() ??
-      d.simplification() ??
+  Motif? motif;
+  (String, String?)? named(Motif m, (String, String?)? r) {
+    if (r != null) motif = m;
+    return r;
+  }
+
+  final found = named(Motif.mate, d.mate()) ??
+      named(Motif.hanging, d.hanging()) ??
+      named(Motif.missedMaterial, d.missedMaterial()) ??
+      named(Motif.fork, d.fork()) ??
+      named(Motif.pin, d.lineTactics()) ??
+      named(Motif.backRank, d.backRank()) ??
+      named(Motif.simplification, d.simplification()) ??
       d.fallback();
-  return Explanation(headline: headline, detail: found.$1, phrase: found.$2);
+  // Line tactics are pins or skewers; the comment says which.
+  if (motif == Motif.pin && !found.$1.contains('pin')) motif = Motif.skewer;
+  return Explanation(headline: headline, detail: found.$1, phrase: found.$2, motif: motif);
 }
 
 class _Detectors {

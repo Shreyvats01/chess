@@ -160,6 +160,26 @@ fn the_coaching_loop() {
     assert!(lesson.unit.as_ref().unwrap().title.contains("Fork"));
     coach.record(&lesson.id, DrillResult { success: true, ms: 30_000, hints: 0 }, later).unwrap();
     assert!(coach.path(later).unwrap().iter().any(|u| u.unit.skill == "forks" && u.step >= 1));
+
+    // A whole lesson from the path: concept, two examples, three practice
+    // puzzles. It is not today's session.
+    let today_session = coach.today(later).unwrap().session.map(|s| s.id);
+    let lesson = coach.start_lesson("pins", later).unwrap();
+    assert_eq!(lesson.steps, 6);
+    let mut kinds = Vec::new();
+    while let Some(d) = coach.session_next(lesson.id, later).unwrap() {
+        kinds.push(d.kind);
+        let fb = coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, later).unwrap();
+        if kinds.len() == 6 {
+            assert!(fb.session_done);
+        }
+    }
+    assert_eq!(kinds[0], DrillKind::Concept);
+    assert_eq!(&kinds[1..3], &[DrillKind::Example, DrillKind::Example]);
+    assert!(kinds[3..].iter().all(|k| *k == DrillKind::Puzzle), "{kinds:?}");
+    let pins = coach.path(later).unwrap().into_iter().find(|u| u.unit.skill == "pins").unwrap();
+    assert!(pins.complete && pins.stars >= 1, "{pins:?}");
+    assert_eq!(coach.today(later).unwrap().session.map(|s| s.id), today_session);
 }
 
 #[test]

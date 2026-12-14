@@ -159,6 +159,12 @@ pub fn session_next(id: i64, clock: Clock) -> Result<Option<Drill>> {
     with(|c| c.session_next(id, clock))
 }
 
+/// A lesson from the skill path as its own short session (concept, two
+/// examples, practice); drive it with [`session_next`].
+pub fn start_lesson(skill: String, clock: Clock) -> Result<SessionView> {
+    with(|c| c.start_lesson(&skill, clock))
+}
+
 pub fn lesson_concept(skill: String) -> Result<Drill> {
     with(|c| c.lesson_concept(&skill))
 }

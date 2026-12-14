@@ -17,6 +17,7 @@ import '../settings/settings_screen.dart';
 import '../widgets/board/chess_board.dart';
 import '../widgets/board/pieces.dart';
 import '../widgets/eval_widgets.dart';
+import 'at_your_level.dart';
 import 'explore_engine.dart';
 
 enum _Mode { game, explore, best, retry }
@@ -340,6 +341,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       evalText: (e) => evalLabel(e, settings.evalFormat, config),
       canBest: _canBest(_session),
       canRetry: m != null && m.moveClass.canRetry,
+      level: switch ((m, review.ratingsUsed[m?.side])) {
+        (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book =>
+          AtYourLevel(before: game.positions[_ply - 1], played: m.uci, best: m.bestUci, rating: rating),
+        _ => null,
+      },
       onBest: () {
         Navigator.pop(sheet);
         _showBest();
@@ -764,11 +770,15 @@ class _CoachSheet extends StatelessWidget {
     required this.canRetry,
     required this.onBest,
     required this.onRetry,
+    this.level,
   });
 
   final _Mode mode;
   final MoveReview? move;
   final LiveAnalysis? live;
+
+  /// What people at the mover's rating play here (with the coach brain).
+  final Widget? level;
   final Position livePosition;
   final String Function(Eval) evalText;
   final bool canBest, canRetry;
@@ -820,6 +830,7 @@ class _CoachSheet extends StatelessWidget {
         const SizedBox(height: HSpace.x2),
         Text(m.bestLine, style: HType.body.copyWith(color: HColors.textSecondary)),
       ],
+      ?level,
       const SizedBox(height: HSpace.x6),
       Row(children: [
         if (canBest && !playedBest) Expanded(child: HButton('Show best', icon: HIcons.play, kind: HButtonKind.ghost, onPressed: onBest)),

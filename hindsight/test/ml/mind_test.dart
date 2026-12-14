@@ -13,6 +13,7 @@ import 'package:hindsight/play/play_setup.dart';
 import 'package:hindsight/play/shadow.dart';
 import 'package:hindsight/play/time_control.dart';
 import 'package:hindsight/ui/progress/fingerprint_group.dart';
+import 'package:hindsight/ui/review/at_your_level.dart';
 import 'package:hindsight/ui/settings/coach_brain_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart' show GamePhase, ReviewConfig;
@@ -275,6 +276,28 @@ void main() {
       await tester.pump();
       expect(find.text('Measure the rating you play like'), findsOneWidget);
       expect(find.text('1650'), findsNothing);
+    });
+  });
+
+  group('At your level', () {
+    testWidgets('what people at the rating play, and how rare your move and the best are', (tester) async {
+      final mind = _FakeMind(tier: _full);
+      await tester.pumpWidget(_app(AtYourLevel(before: Chess.initial, played: 'g2g4', best: 'e2e4', rating: 1500), mind));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('Players at 1500: e4 60%, d4 38%, g4 2%. Your g4: 2% of them. The best, e4: 60%, which most of them find.'),
+        findsOneWidget,
+      );
+      expect(mind.predictions.single.$2, 1500);
+    });
+
+    testWidgets('says nothing without the coach brain', (tester) async {
+      final mind = _FakeMind();
+      await tester.pumpWidget(_app(AtYourLevel(before: Chess.initial, played: 'e2e4', best: 'e2e4', rating: 1500), mind));
+      await tester.pump();
+      expect(find.text('At your level'), findsNothing);
+      expect(mind.predictions, isEmpty);
     });
   });
 }

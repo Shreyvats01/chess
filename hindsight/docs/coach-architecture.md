@@ -301,6 +301,10 @@ In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating 
 - **Each phase at your rating for it.** It uses the review's own divider on the game so far. When its clock is short (the move record's line), it uses your short-of-time rating. A phase without enough moves falls back to your overall rating.
 - **Your own openings.** Your moves in the position, from your repertoire for that colour, are blended into the network's probabilities with a Dirichlet prior: (games + 4 × network) / (all games + 4). A move you have played four times carries half the weight.
 
+### At your level
+
+In Review, a move's explanation adds what players at the mover's rating (the rating the review used, kept to 600–2600) play in that position: the network's three likeliest moves with their shares, the share that would have played your move and the share that finds the best one. A best move under 15% is called "a hard find at this level"; one at 50% or more is one "most of them find". Without the coach brain the section is not shown.
+
 ## Testing
 
 ```sh
@@ -321,7 +325,7 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint, Human opponent and Shadow are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, Human opponent, Shadow and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
 
 - **Personal layers on the fingerprint:**
   - a residual policy with clock and history terms;
@@ -329,6 +333,6 @@ The Mind's runtime, model checks, rating fingerprint, Human opponent and Shadow 
   - a mistake predictor (AUC and calibration on held-out games);
   - the knowledge memory and the déjà-vu memory of your mistakes.
 - **Bots built on them:** Next-level you, Nemesis, Rival. The Shadow is in; it will improve as the residual policy arrives.
-- **"The best move you could realistically find"** in Review, and "Only 18% of 1500s find this" labels.
+- **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
 - **Experiments E1–E8,** each with its gate.
 - **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.

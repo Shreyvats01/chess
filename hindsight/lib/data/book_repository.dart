@@ -68,6 +68,12 @@ class BookRepository {
     return book.subsetForGame(game, builtIn, minGames: minGames);
   }
 
+  /// Book continuations from one position (by [epdOf]), most played first.
+  Future<List<BookMove>> movesFrom(String epd) async => [
+    for (final row in await _db.rawQuery('SELECT uci, san, games FROM moves WHERE epd = ? ORDER BY games DESC', [epd]))
+      BookMove(uci: row['uci']! as String, san: row['san']! as String, games: row['games']! as int),
+  ];
+
   Future<PolyglotBook?> _loadPolyglot(String path) async {
     if (_polyglotPath == path && _polyglot != null) return _polyglot;
     final file = File(path);

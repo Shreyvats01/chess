@@ -65,6 +65,15 @@ const MIGRATIONS: &[&str] = &[
     ",
     // 2: lessons opened from the path run as their own sessions.
     "ALTER TABLE session ADD COLUMN kind TEXT NOT NULL DEFAULT 'daily';",
+    // 3: the opening repertoire, from the first moves of the player's games.
+    "
+    CREATE TABLE repertoire(
+        side TEXT NOT NULL, fen TEXT NOT NULL, uci TEXT NOT NULL, san TEXT NOT NULL,
+        mine INTEGER NOT NULL, games INTEGER NOT NULL, loss_sum REAL NOT NULL, book INTEGER NOT NULL,
+        best TEXT, accepted TEXT NOT NULL, last_ms INTEGER NOT NULL,
+        PRIMARY KEY(side, fen, uci)) WITHOUT ROWID;
+    CREATE TABLE repertoire_game(game TEXT PRIMARY KEY, side TEXT NOT NULL, at_ms INTEGER NOT NULL);
+    ",
 ];
 
 fn to_json<T: Serialize>(v: &T) -> String {
@@ -159,6 +168,9 @@ pub enum CardKind {
     /// An endgame drill ("endgame:<id>"), scheduled like the others but
     /// served from the Endgames list rather than in reviews.
     Endgame,
+    /// An opening move that keeps costing points
+    /// ("opening:<side>:<position>").
+    Opening,
 }
 
 impl CardKind {
@@ -167,6 +179,7 @@ impl CardKind {
             CardKind::Mistake => "mistake",
             CardKind::Puzzle => "puzzle",
             CardKind::Endgame => "endgame",
+            CardKind::Opening => "opening",
         }
     }
 
@@ -174,16 +187,48 @@ impl CardKind {
         match s {
             "mistake" => CardKind::Mistake,
             "endgame" => CardKind::Endgame,
+            "opening" => CardKind::Opening,
             _ => CardKind::Puzzle,
         }
     }
+}
+
+/// One move of a game's opening, as the repertoire stores it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RepertoireEntry {
+    /// The position before the move, without the move counters.
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    /// Expected points lost (0 for the opponent's moves).
+    pub loss: f64,
+    pub book: bool,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+}
+
+/// A move of the repertoire with its totals over the player's games.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RepertoireRow {
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    pub games: u32,
+    pub loss_sum: f64,
+    pub book: bool,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+    pub last_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CardRow {
     pub id: i64,
     pub kind: CardKind,
-    /// Unique source: "game:<id>:<ply>" or "puzzle:<pid>".
+    /// Unique source: "game:<id>:<ply>", "puzzle:<pid>", "endgame:<id>" or
+    /// "opening:<side>:<position>".
     pub reference: String,
     /// Puzzle format: the position before `moves[0]`, the opponent's move.
     pub fen: String,
@@ -619,6 +664,67 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    // ---------------------------------------------------- repertoire ---
+
+    /// Records a game's opening moves once. False if the game was already
+    /// in the repertoire.
+    pub fn add_repertoire(&self, game: &str, side: &str, plies: &[RepertoireEntry], now_ms: i64) -> Result<bool> {
+        let added = self.conn.execute(
+            "INSERT OR IGNORE INTO repertoire_game(game, side, at_ms) VALUES(?1, ?2, ?3)",
+            params![game, side, now_ms],
+        )?;
+        if added == 0 {
+            return Ok(false);
+        }
+        let mut s = self.conn.prepare_cached(
+            "INSERT INTO repertoire(side, fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms)
+             VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT(side, fen, uci) DO UPDATE SET
+               games = games + 1, loss_sum = loss_sum + excluded.loss_sum, book = max(book, excluded.book),
+               best = coalesce(excluded.best, best),
+               accepted = CASE WHEN excluded.accepted = '[]' THEN accepted ELSE excluded.accepted END,
+               last_ms = excluded.last_ms",
+        )?;
+        for e in plies {
+            s.execute(params![
+                side,
+                e.fen,
+                e.uci,
+                e.san,
+                e.mine,
+                e.loss,
+                e.book,
+                e.best,
+                to_json(&e.accepted),
+                now_ms
+            ])?;
+        }
+        Ok(true)
+    }
+
+    /// Every move recorded for `side` ("white" or "black").
+    pub fn repertoire(&self, side: &str) -> Result<Vec<RepertoireRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms FROM repertoire
+             WHERE side = ?1 ORDER BY fen, games DESC, uci",
+        )?;
+        let rows = s.query_map([side], |r| {
+            Ok(RepertoireRow {
+                fen: r.get(0)?,
+                uci: r.get(1)?,
+                san: r.get(2)?,
+                mine: r.get(3)?,
+                games: r.get(4)?,
+                loss_sum: r.get(5)?,
+                book: r.get(6)?,
+                best: r.get(7)?,
+                accepted: from_json(&r.get::<_, String>(8)?),
+                last_ms: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     // --------------------------------------------------------- cards ---
 
     /// Adds a card unless one with the same reference exists. Returns its id.
@@ -650,6 +756,13 @@ impl Store {
             ],
         )?;
         Ok((self.conn.last_insert_rowid(), true))
+    }
+
+    /// Makes a card due now (a mistake repeated in a game), unless it is
+    /// already due. Returns whether it changed.
+    pub fn bring_due(&self, reference: &str, now_ms: i64) -> Result<bool> {
+        let n = self.conn.execute("UPDATE card SET due_ms = ?2 WHERE ref = ?1 AND due_ms > ?2", params![reference, now_ms])?;
+        Ok(n > 0)
     }
 
     pub fn card_by_ref(&self, reference: &str) -> Result<Option<CardRow>> {
@@ -853,6 +966,26 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrades_from_every_earlier_version() {
+        for from in 1..MIGRATIONS.len() {
+            // A database left at version `from`, with some data in it.
+            let conn = Connection::open_in_memory().unwrap();
+            for (i, sql) in MIGRATIONS.iter().take(from).enumerate() {
+                conn.execute_batch(sql).unwrap();
+                conn.execute_batch(&format!("PRAGMA user_version = {}", i + 1)).unwrap();
+            }
+            conn.execute("INSERT INTO profile(key, value) VALUES('goal', '30')", []).unwrap();
+            let s = Store::init(conn).unwrap();
+            let version: i64 = s.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+            assert_eq!(version as usize, MIGRATIONS.len(), "from {from}");
+            assert_eq!(s.get("goal").unwrap().as_deref(), Some("30"), "from {from}");
+            let entry = RepertoireEntry { fen: "k7/8/8/8/8/8/8/K7 w - -".into(), uci: "a1a2".into(), san: "Ka2".into(), mine: true, ..RepertoireEntry::default() };
+            assert!(s.add_repertoire("g", "white", &[entry], 1).unwrap(), "from {from}");
+            assert_eq!(s.repertoire("white").unwrap().len(), 1, "from {from}");
+        }
+    }
 
     #[test]
     fn migrates_and_round_trips() {

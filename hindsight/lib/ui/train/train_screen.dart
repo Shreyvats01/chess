@@ -8,6 +8,7 @@ import '../settings/puzzle_library_screen.dart';
 import 'drill_screen.dart';
 import 'drill_widgets.dart';
 import 'endgame_screen.dart';
+import 'openings_screen.dart';
 
 /// Train: free practice by mode or theme, and the skill path.
 class TrainScreen extends ConsumerWidget {
@@ -19,6 +20,7 @@ class TrainScreen extends ConsumerWidget {
     final path = ref.watch(pathProvider);
     final best = ref.watch(rushBestProvider).value ?? 0;
     final endgames = ref.watch(endgamesProvider).value;
+    final leaks = ref.watch(openingLeakCountProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
     final hasPuzzles = t?.hasPuzzles ?? true;
@@ -52,6 +54,14 @@ class TrainScreen extends ConsumerWidget {
                 title: 'Puzzle Rush',
                 subtitle: 'Three minutes, three mistakes  ·  Best $best',
                 onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.book),
+                title: 'Your openings',
+                subtitle: leaks == null || leaks == 0
+                    ? 'Line practice from your own games'
+                    : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.crown),

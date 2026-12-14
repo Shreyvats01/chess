@@ -182,6 +182,7 @@ impl Coach {
             .collect();
         costs.sort_by(|a, b| b.points.total_cmp(&a.points));
         report.costs = costs;
+        report.opening_leaks = self.record_opening(g, clock)?;
 
         let mut daily = self.store.daily(day)?;
         daily.xp += habits::XP_GAME_LEARNED;

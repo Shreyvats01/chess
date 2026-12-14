@@ -47,7 +47,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `coach_tools` | `coach-tools`, the offline CLI |
 
@@ -116,6 +116,7 @@ The coach's own database lives in the app's support folder.
 | `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after |
 | `game`, `game_event` | Digests of learned games and their moments |
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
+| `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
 | `daily` | XP, minutes, puzzles, goal met (streaks) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
@@ -126,7 +127,7 @@ The coach's own database lives in the app's support folder.
 | Tab | What it does |
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, the session card (5, 10 or 20 minutes), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, endgames, by theme, the skill path |
+| Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, your openings, training totals |
@@ -200,6 +201,30 @@ Train › Endgames holds 12 drills (`rust/coach_core/data/endgames.json`): the b
   A drill finished after a slip counts as a miss.
 - **Scheduling.** Each drill you have tried is a card (`endgame:<id>`) on the usual FSRS schedule. Its target time is 20 seconds a move, and its result updates the drill's skill. Endgame cards are kept out of the general review queue: the list marks them "Due again".
 
+## Openings
+
+Train › Your openings is built from your own games. Nothing is typed in.
+
+**The repertoire** (`coach_core::coach::openings`, migration 3):
+- Every game the coach learns from adds its first 24 plies, both sides', to a tree keyed by position (a FEN without move counters, so transpositions meet). Each game counts once.
+- Each of your moves keeps:
+  - how often you played it;
+  - the expected points it lost on average;
+  - whether it is a book move;
+  - the review's best move there, and the other moves within 0.03 of it.
+- **A leak** is a move of yours that is not book, costs at least 0.05 on average, and is not the best move. The threshold is lower than a game mistake's (0.08) because small losses repeat in every game you reach that position.
+- **Leak cards.** Each leak becomes a card (`opening:<side>:<position>`) that starts with the opponent's move, like a puzzle. Playing the same move in a later game brings its card due again. A move that is already a game-mistake card is not carded twice.
+- **Backfill.** Games learned before the repertoire existed can be added from the Openings screen. Their stored analyses are reviewed again, without the engine.
+
+**The screen** (`lib/ui/train/openings_screen.dart`):
+- White and Black are shown apart.
+- Leaks are listed with the line that reaches them and are ordered by points lost over all games. Each one opens its card as a drill.
+- **"Practise your lines"** (`lib/coach/opening_trainer.dart`) plays from the start:
+  - Your opponents answer with the moves they actually played, as often as they played them. Where your games run out, the book's top moves answer.
+  - Your move counts as right if it is the review's best move, one of the moves about as good, or one of your own sound moves (book, or under 0.03 lost).
+  - Where you have no games yet, any book move counts as right.
+  - After a miss, play waits for the better move. When the position has a leak card, the answer counts as that card's review.
+
 ## Testing
 
 ```sh
@@ -208,7 +233,7 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
-flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames
+flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
 CI runs all of these except `eval-tagger`, which runs only when the puzzle export is present.
@@ -217,5 +242,4 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-- **Opening trainer:** a repertoire built from your own games. The lines where you lose points become drills that answer with the moves you actually face.
 - **Human-like model:** Maia-2 exported to ONNX and run in Rust with `tract`. It would play like a human at your rating and judge how hard a position is for a human. It stays behind a licence check.

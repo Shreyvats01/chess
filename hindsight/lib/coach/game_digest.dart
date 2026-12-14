@@ -47,6 +47,7 @@ GameDigest digestGame({
     accuracyMiddlegame: phase(GamePhase.middlegame),
     accuracyEndgame: phase(GamePhase.endgame),
     baseMs: baseClockMs(game.timeControl),
+    openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
     moments: [
       for (final m in moments)
         if (m.kind != MomentKind.found || !helped.contains(m.ply))
@@ -93,6 +94,48 @@ GameDigest digestGame({
         ),
     ],
   );
+}
+
+/// Plies of each game kept for the opening repertoire (twelve moves each).
+const openingPlyLimit = 24;
+
+/// The first moves of [game], both sides', for the coach's repertoire. The
+/// player's own moves carry what they cost, the engine's choice, and the
+/// other moves about as good.
+List<OpeningPly> openingPliesOf({
+  required ImportedGame game,
+  required GameReview review,
+  required GameAnalysis analysis,
+  required Side side,
+  required ReviewConfig config,
+  double acceptMargin = 0.03,
+}) {
+  final wp = config.winProbability;
+  double ep(EngineLine l) => l.eval.expectedPoints(side, k: wp.k, cpClamp: wp.cpClamp);
+  final out = <OpeningPly>[];
+  for (final m in review.moves) {
+    if (m.ply > openingPlyLimit || m.ply < 1 || m.ply > game.plies.length) continue;
+    final mine = m.side == side;
+    final before = mine && m.ply - 1 < analysis.length ? analysis.at(m.ply - 1) : null;
+    final best = before?.best;
+    final bestEp = best == null ? null : ep(best);
+    out.add(OpeningPly(
+      ply: m.ply,
+      fen: game.plies[m.ply - 1].before.fen,
+      uci: m.uci,
+      san: m.san,
+      mine: mine,
+      book: m.moveClass == MoveClass.book,
+      epLoss: mine ? m.epLoss : null,
+      best: mine ? (best?.uci ?? m.bestUci) : null,
+      accepted: [
+        if (before != null && bestEp != null)
+          for (final l in before.lines.skip(1))
+            if (ep(l) >= bestEp - acceptMargin) l.uci,
+      ],
+    ));
+  }
+  return out;
 }
 
 /// 1, ½ or 0 for [side], or null for an unfinished game.

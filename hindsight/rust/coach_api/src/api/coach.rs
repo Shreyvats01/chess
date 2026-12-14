@@ -18,7 +18,7 @@ pub use coach_core::{
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         GamesSummary, IngestReport,
-        Level, Moment, OpeningView, PackInfo, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
+        Level, Moment, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
@@ -243,6 +243,24 @@ pub fn ingest_game(game: GameDigest, clock: Clock) -> Result<IngestReport> {
 /// The cards made from one game's mistakes, to drill right after a review.
 pub fn game_drills(game_id: String) -> Result<Vec<Drill>> {
     with(|c| c.game_drills(&game_id))
+}
+
+// ------------------------------------------------------------- openings --
+
+/// Every move of your repertoire as `side` ("white" or "black"), by position.
+pub fn opening_tree(side: String) -> Result<Vec<RepertoireMove>> {
+    with(|c| c.opening_tree(&side))
+}
+
+/// The card for a costly move of yours at `fen`, if there is one.
+pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
+    with(|c| c.opening_drill(&side, &fen))
+}
+
+/// Adds a game's opening to the repertoire, once per game (for games
+/// learned before the repertoire existed). Returns the cards made.
+pub fn record_opening(game: GameDigest, clock: Clock) -> Result<u32> {
+    with(|c| c.record_opening(&game, clock))
 }
 
 // ------------------------------------------------------------- endgames --
@@ -505,6 +523,35 @@ pub struct _GameDigest {
     pub accuracy_endgame: Option<f64>,
     pub base_ms: Option<i64>,
     pub moments: Vec<Moment>,
+    pub opening_plies: Vec<OpeningPly>,
+}
+
+#[frb(mirror(OpeningPly))]
+pub struct _OpeningPly {
+    pub ply: u32,
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    pub book: bool,
+    pub ep_loss: Option<f64>,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+}
+
+#[frb(mirror(RepertoireMove))]
+pub struct _RepertoireMove {
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    pub games: u32,
+    pub avg_loss: f64,
+    pub book: bool,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+    pub leak: bool,
+    pub last_ms: i64,
 }
 
 #[frb(mirror(Cost))]
@@ -520,6 +567,7 @@ pub struct _IngestReport {
     pub mistakes: u32,
     pub found: u32,
     pub cards_created: u32,
+    pub opening_leaks: u32,
     pub costs: Vec<Cost>,
     pub skills: Vec<SkillChange>,
     pub xp: i64,

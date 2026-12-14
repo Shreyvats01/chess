@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:coach_bridge/coach_bridge.dart' as cb;
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -28,10 +29,12 @@ export 'package:coach_bridge/coach_bridge.dart'
         Level,
         LibrarySize,
         Moment,
+        OpeningPly,
         OpeningView,
         PackInfo,
         PathUnit,
         Progress,
+        RepertoireMove,
         Puzzle,
         SessionView,
         SkillChange,
@@ -146,6 +149,12 @@ class CoachService {
 
   /// The exact verdict for a king and queen, rook or pawn against king.
   Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);
+
+  // ------------------------------------------------------------- openings
+
+  Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
+  Future<cb.Drill?> openingDrill(Side side, String fen) => cb.openingDrill(side: side.name, fen: fen);
+  Future<int> recordOpening(cb.GameDigest game) async => (await cb.recordOpening(game: game, clock: clock));
 
   // ---------------------------------------------------------------- games
 

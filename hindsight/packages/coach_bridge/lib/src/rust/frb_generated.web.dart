@@ -168,6 +168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> dco_decode_list_moment(dynamic raw);
 
   @protected
+  List<OpeningPly> dco_decode_list_opening_ply(dynamic raw);
+
+  @protected
   List<OpeningView> dco_decode_list_opening_view(dynamic raw);
 
   @protected
@@ -189,6 +192,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
 
   @protected
+  List<RepertoireMove> dco_decode_list_repertoire_move(dynamic raw);
+
+  @protected
   List<SkillChange> dco_decode_list_skill_change(dynamic raw);
 
   @protected
@@ -202,6 +208,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Moment dco_decode_moment(dynamic raw);
+
+  @protected
+  OpeningPly dco_decode_opening_ply(dynamic raw);
 
   @protected
   OpeningView dco_decode_opening_view(dynamic raw);
@@ -259,6 +268,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
+
+  @protected
+  RepertoireMove dco_decode_repertoire_move(dynamic raw);
 
   @protected
   SessionView dco_decode_session_view(dynamic raw);
@@ -449,6 +461,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
 
   @protected
+  List<OpeningPly> sse_decode_list_opening_ply(SseDeserializer deserializer);
+
+  @protected
   List<OpeningView> sse_decode_list_opening_view(SseDeserializer deserializer);
 
   @protected
@@ -474,6 +489,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RepertoireMove> sse_decode_list_repertoire_move(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SkillChange> sse_decode_list_skill_change(SseDeserializer deserializer);
 
   @protected
@@ -487,6 +507,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Moment sse_decode_moment(SseDeserializer deserializer);
+
+  @protected
+  OpeningPly sse_decode_opening_ply(SseDeserializer deserializer);
 
   @protected
   OpeningView sse_decode_opening_view(SseDeserializer deserializer);
@@ -554,6 +577,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (PlatformInt64, double) sse_decode_record_i_64_f_64(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RepertoireMove sse_decode_repertoire_move(SseDeserializer deserializer);
 
   @protected
   SessionView sse_decode_session_view(SseDeserializer deserializer);
@@ -775,6 +801,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_opening_ply(
+    List<OpeningPly> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_opening_view(
     List<OpeningView> self,
     SseSerializer serializer,
@@ -811,6 +843,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_repertoire_move(
+    List<RepertoireMove> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_skill_change(
     List<SkillChange> self,
     SseSerializer serializer,
@@ -833,6 +871,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_moment(Moment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opening_ply(OpeningPly self, SseSerializer serializer);
 
   @protected
   void sse_encode_opening_view(OpeningView self, SseSerializer serializer);
@@ -912,6 +953,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_record_i_64_f_64(
     (PlatformInt64, double) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_repertoire_move(
+    RepertoireMove self,
     SseSerializer serializer,
   );
 

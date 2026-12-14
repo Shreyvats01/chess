@@ -1,6 +1,8 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'coach_service.dart';
+import 'repertoire.dart';
 
 /// The coach, opened at startup (see main.dart).
 final coachProvider = Provider<CoachService>((ref) => throw UnimplementedError('overridden in main'));
@@ -13,6 +15,18 @@ final packsProvider = FutureProvider<List<PackInfo>>((ref) => ref.watch(coachPro
 
 /// The endgame drills with your stars and what is due again.
 final endgamesProvider = FutureProvider<List<EndgameView>>((ref) => ref.watch(coachProvider).endgames());
+
+/// Your openings as White or as Black, from your games.
+final repertoireProvider = FutureProvider.family<Repertoire, Side>((ref, side) async {
+  return Repertoire(side, await ref.watch(coachProvider).openingTree(side));
+});
+
+/// Costly opening moves as White and as Black.
+final openingLeakCountProvider = FutureProvider<int>((ref) async {
+  final white = await ref.watch(repertoireProvider(Side.white).future);
+  final black = await ref.watch(repertoireProvider(Side.black).future);
+  return white.leaks.length + black.leaks.length;
+});
 
 /// Drills made from one game's mistakes (by review id).
 final gameDrillsProvider = FutureProvider.family<List<Drill>, String>((ref, id) => ref.watch(coachProvider).gameDrills(id));
@@ -33,6 +47,7 @@ final rushBestProvider = FutureProvider<int>((ref) async {
 void refreshCoach(WidgetRef ref) {
   ref.invalidate(todayProvider);
   ref.invalidate(endgamesProvider);
+  ref.invalidate(repertoireProvider);
   ref.invalidate(progressProvider);
   ref.invalidate(pathProvider);
 }
@@ -40,6 +55,7 @@ void refreshCoach(WidgetRef ref) {
 void refreshCoachFrom(Ref ref) {
   ref.invalidate(todayProvider);
   ref.invalidate(endgamesProvider);
+  ref.invalidate(repertoireProvider);
   ref.invalidate(progressProvider);
   ref.invalidate(pathProvider);
 }

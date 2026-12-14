@@ -30,10 +30,12 @@ mod drills;
 mod endgames;
 mod fit;
 mod games;
+mod openings;
 mod sessions;
 mod views;
 
 pub use endgames::EndgameView;
+pub use openings::RepertoireMove;
 pub use fit::{FittedParams, OptimiseJob};
 
 /// Puzzles attempted this recently are not served again.
@@ -195,6 +197,30 @@ pub struct GameDigest {
     /// Start of the game's clock, to judge time trouble.
     pub base_ms: Option<i64>,
     pub moments: Vec<Moment>,
+    /// The game's first moves, both sides', for the opening repertoire.
+    #[serde(default)]
+    pub opening_plies: Vec<OpeningPly>,
+}
+
+/// One move of a game's opening, for the repertoire.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OpeningPly {
+    /// 1 for White's first move.
+    pub ply: u32,
+    /// The position before the move.
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    /// The player's own move (not the opponent's).
+    pub mine: bool,
+    /// The review counted it as a book move.
+    pub book: bool,
+    /// For the player's moves: expected points lost.
+    pub ep_loss: Option<f64>,
+    /// For the player's moves: the engine's choice.
+    pub best: Option<String>,
+    /// For the player's moves: other moves about as good as `best`.
+    pub accepted: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -210,6 +236,9 @@ pub struct IngestReport {
     pub mistakes: u32,
     pub found: u32,
     pub cards_created: u32,
+    /// Opening moves that cost points: new cards, or old ones brought due
+    /// again because the move was repeated.
+    pub opening_leaks: u32,
     /// Points this game lost, by skill (largest first).
     pub costs: Vec<Cost>,
     pub skills: Vec<SkillChange>,

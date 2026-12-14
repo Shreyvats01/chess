@@ -293,9 +293,13 @@ This works because Maia-3's concept knowledge is flat across ratings: weaker pla
 
 Checked with `coach-tools fingerprint`: the 500-rated fixture game's moves fit best at the lowest anchor, and Kasparov's against Deep Blue at the highest.
 
-### Human opponent
+### Human opponent and your Shadow
 
 In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating as its opponent's. It draws its move from the network's probabilities, dropping only the rarest moves (the last 5% of the probability). Its win and draw chances stand in for an engine score in the shared draw-offer rules.
+
+"Your shadow" (once you have a fingerprint) is the same network playing like you:
+- **Each phase at your rating for it.** It uses the review's own divider on the game so far. When its clock is short (the move record's line), it uses your short-of-time rating. A phase without enough moves falls back to your overall rating.
+- **Your own openings.** Your moves in the position, from your repertoire for that colour, are blended into the network's probabilities with a Dirichlet prior: (games + 4 × network) / (all games + 4). A move you have played four times carries half the weight.
 
 ## Testing
 
@@ -317,14 +321,14 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint and Human opponent are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, Human opponent and Shadow are in. These parts of the plan's Phase 5 remain:
 
 - **Personal layers on the fingerprint:**
   - a residual policy with clock and history terms;
   - your opening prior blended into the network's policy;
   - a mistake predictor (AUC and calibration on held-out games);
   - the knowledge memory and the déjà-vu memory of your mistakes.
-- **Bots built on them:** Shadow (you), Next-level you, Nemesis, Rival.
+- **Bots built on them:** Next-level you, Nemesis, Rival. The Shadow is in; it will improve as the residual policy arrives.
 - **"The best move you could realistically find"** in Review, and "Only 18% of 1500s find this" labels.
 - **Experiments E1–E8,** each with its gate.
 - **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.

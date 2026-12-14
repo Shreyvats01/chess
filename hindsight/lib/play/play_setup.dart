@@ -22,7 +22,8 @@ enum Guidance {
 /// Who you play.
 enum Opponent {
   coach('Coach bot', 'Stockfish held to the rating: sharp ideas, odd mistakes.'),
-  human('Human', 'The coach brain playing like a person of that rating: their openings, their mistakes.');
+  human('Human', 'The coach brain playing like a person of that rating: their openings, their mistakes.'),
+  shadow('Your shadow', 'The coach brain playing like you: each phase at the rating you play it at, and your openings.');
 
   const Opponent(this.label, this.about);
   final String label;

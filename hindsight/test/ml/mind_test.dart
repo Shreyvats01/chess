@@ -1,18 +1,23 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:dartchess/dartchess.dart';
+import 'package:dartchess/dartchess.dart' hide File;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/ml/mind_service.dart';
 import 'package:hindsight/play/bot.dart';
 import 'package:hindsight/play/human_bot.dart';
+import 'package:hindsight/coach/repertoire.dart';
 import 'package:hindsight/play/play_setup.dart';
+import 'package:hindsight/play/shadow.dart';
 import 'package:hindsight/play/time_control.dart';
 import 'package:hindsight/ui/progress/fingerprint_group.dart';
 import 'package:hindsight/ui/settings/coach_brain_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:review_core/review_core.dart' show GamePhase, ReviewConfig;
+
+import '../coach/opening_trainer_test.dart' show move;
 
 final _full = MindTier(id: 'maia3-23m', name: 'Full', file: 'maia3-23m.fp16.onnx', bytes: BigInt.from(45790054), params: 22673558, sha256: 'c0');
 final _light = MindTier(id: 'maia3-5m', name: 'Light', file: 'maia3-5m.fp16.onnx', bytes: BigInt.from(10755531), params: 5164182, sha256: 'ca');
@@ -46,8 +51,11 @@ class _FakeMind extends MindService {
   @override
   Future<MindPrediction> predict({required String fen, required int self, required int opponent, int top = 0}) async {
     predictions.add((fen, self, opponent));
-    return const MindPrediction(
-      moves: [MindMove(uci: 'e2e4', prob: 0.6), MindMove(uci: 'd2d4', prob: 0.38), MindMove(uci: 'g2g4', prob: 0.02)],
+    final black = fen.split(' ')[1] == 'b';
+    return MindPrediction(
+      moves: black
+          ? const [MindMove(uci: 'e7e5', prob: 0.5), MindMove(uci: 'c7c5', prob: 0.3), MindMove(uci: 'e7e6', prob: 0.2)]
+          : const [MindMove(uci: 'e2e4', prob: 0.6), MindMove(uci: 'd2d4', prob: 0.38), MindMove(uci: 'g2g4', prob: 0.02)],
       win: 0.4,
       draw: 0.3,
       loss: 0.3,
@@ -120,6 +128,68 @@ void main() {
       const setup = PlaySetup(botRating: 1500, side: Side.black, control: TimeControl.untimed(), opponent: Opponent.human);
       expect(PlaySetup.fromJson(setup.toJson()).opponent, Opponent.human);
       expect(PlaySetup.fromJson({...setup.toJson()}..remove('opponent')).opponent, Opponent.coach);
+    });
+  });
+
+  group('your Shadow', () {
+    final phases = ReviewConfig.parse(File('assets/config/review_config.json').readAsStringSync()).phases;
+
+    test('your own moves outweigh the network once you have played them a few times', () {
+      const network = [('e2e4', 0.6), ('d2d4', 0.3), ('c2c4', 0.1)];
+      expect(blendHabits(network, {}), network);
+      final once = blendHabits(network, {'c2c4': 1});
+      expect(once.first.$1, 'e2e4', reason: 'one game is a hint, not a habit');
+      expect(once.firstWhere((m) => m.$1 == 'c2c4').$2, closeTo((1 + 4 * 0.1) / 5, 1e-9));
+      final habit = blendHabits(network, {'c2c4': 6, 'h7h5': 50});
+      expect(habit.first.$1, 'c2c4', reason: 'an illegal move in the record is ignored');
+      expect(habit.fold<double>(0, (a, m) => a + m.$2), closeTo(1, 1e-9));
+    });
+
+    test('knows the phase of a game in progress', () {
+      BotTurn turn(List<String> ucis) => BotTurn(startFen: kInitialFEN, ucis: ucis, position: Chess.initial);
+      expect(livePhase(turn(const []), phases), GamePhase.opening);
+      expect(livePhase(turn(const ['e2e4', 'e7e5', 'g1f3']), phases), GamePhase.opening);
+      const kings = BotTurn(startFen: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', ucis: [], position: Chess.initial);
+      expect(livePhase(kings, phases), GamePhase.endgame);
+    });
+
+    test('plays each phase at your rating for it, and your openings', () async {
+      final mind = _FakeMind(tier: _full);
+      final f = _fingerprint(atMs: 0);
+      final rep = Repertoire(Side.black, [move(const ['e4'], 'c5', games: 9)]);
+      final bot = shadowBot(
+        mind: mind,
+        fingerprint: f,
+        phases: phases,
+        control: const TimeControl(Duration(minutes: 10), Duration.zero),
+        repertoire: () async => rep,
+      );
+      expect((bot.name, bot.rating), ('Your shadow', 1650));
+      final afterE4 = Chess.initial.play(Move.parse('e2e4')!);
+      final opening = BotTurn(startFen: kInitialFEN, ucis: const ['e2e4'], position: afterE4, timeLeft: const Duration(minutes: 9));
+      expect(bot.ratingAt!(opening), 1900, reason: 'openings rating');
+      final late = BotTurn(startFen: kInitialFEN, ucis: const ['e2e4'], position: afterE4, timeLeft: const Duration(seconds: 20));
+      expect(bot.ratingAt!(late), 1900, reason: 'short of time, with no rating for it: the phase\'s');
+      final pressed = shadowBot(
+        mind: mind,
+        fingerprint: MindFingerprint(
+          model: f.model, atMs: 0, moves: f.moves, scoredNow: 0, minMoves: 40, lowest: 600, highest: 2600, history: const [],
+          groups: [
+            ...f.groups.where((g) => g.group != 'low_clock'),
+            const MindEstimate(group: 'low_clock', moves: 60, rating: 1300, low: 1100, high: 1500, top1: 0.3),
+          ],
+        ),
+        phases: phases,
+        control: const TimeControl(Duration(minutes: 10), Duration.zero),
+        repertoire: () async => rep,
+      );
+      expect(pressed.ratingAt!(late), 1300);
+      expect(pressed.ratingAt!(opening), 1900);
+      const end = BotTurn(startFen: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', ucis: [], position: Chess.initial);
+      expect(bot.ratingAt!(end), 1650, reason: 'endgames have too few moves: overall');
+      final reply = await bot.choose(opening);
+      expect(reply!.uci, 'c7c5', reason: 'nine games of c5 outweigh the network');
+      expect(mind.predictions.single.$2, 1900);
     });
   });
 

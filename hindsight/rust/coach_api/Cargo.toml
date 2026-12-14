@@ -1,0 +1,18 @@
+[package]
+name = "coach_api"
+description = "flutter_rust_bridge API of Hindsight's coach."
+edition = "2021"
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+coach_core.workspace = true
+flutter_rust_bridge = "=2.13.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

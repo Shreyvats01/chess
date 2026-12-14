@@ -1,0 +1,16 @@
+[package]
+name = "coach_tools"
+description = "Offline tools for Hindsight's coach: build puzzle packs, evaluate the tagger, simulate the planner."
+edition = "2024"
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "coach-tools"
+path = "src/main.rs"
+
+[dependencies]
+coach_core.workspace = true
+serde_json.workspace = true

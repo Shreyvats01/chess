@@ -1,0 +1,17 @@
+[package]
+name = "coach_core"
+description = "Hindsight's on-device coach: puzzle packs, tagger, skill model, spaced repetition and planner."
+edition = "2024"
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+shakmaty.workspace = true
+rusqlite.workspace = true
+ruzstd.workspace = true
+fsrs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

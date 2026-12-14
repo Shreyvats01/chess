@@ -28,7 +28,7 @@ Flutter UI (Dart): Today · Train · Play · Review · Progress
   ├── review_core       move classes, accuracy, explanations, motifs, training moments
   ├── stockfish_bridge  Stockfish 19 over FFI (C++)
   └── coach_bridge      flutter_rust_bridge plugin ──► rust/coach_api ──► rust/coach_core
-rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, synth
+rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, synth, bench-pack, probe
 ```
 
 **Why Rust for the coach.** The same crate serves two jobs:
@@ -47,7 +47,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `coach_tools` | `coach-tools`, the offline CLI |
 
@@ -126,7 +126,7 @@ The coach's own database lives in the app's support folder.
 | Tab | What it does |
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, the session card (5, 10 or 20 minutes), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, by theme, the skill path |
+| Train | Puzzles at your level, review, Puzzle Rush, endgames, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, your openings, training totals |
@@ -177,6 +177,29 @@ So the check gets out of your way as you get better at checking your own moves, 
 - A move found after a hint or a warning earns no credit: its "found" moment is dropped.
 - A move the check stopped and you took back is learned as a `caught` moment. It counts against the skills it shows, and it becomes a card, so you practise that position. It is left out of the game's own figures: mistakes, blunders, points lost, and what costs you points.
 
+## Endgames
+
+Train › Endgames holds 12 drills (`rust/coach_core/data/endgames.json`): the basic mates, king and pawn (winning and holding), the Lucena and Philidor positions, and bishop and knight. You take the side to move. The other side defends perfectly, and every move you make is judged, so a slip is caught on the move that makes it.
+
+**Exact tables** (`coach_core::tablebase`). King and queen, rook or pawn against king are solved by retrograde analysis the first time they are needed, in about 0.3 s:
+- Every legal position is stored with its distance to mate in plies, or as a draw: 512 KiB per ending.
+- Mates are found first, then the search works outward one ply at a time. A won position is reached first by its quickest win. A lost one is settled only when its last escape is closed, so it gets its longest defence.
+- King and pawn looks up promotions in the queen and rook tables, so its values are distances to mate too.
+- Tests check the known longest mates (10 moves with the queen, 16 with the rook), textbook pawn endings, mirroring for Black, and that a spread of over 2,000 positions per table equals the minimax of its moves.
+
+`coach-tools probe <fen> [--json]` prints a verdict and every move's value.
+
+**The drill** (`lib/coach/endgame_controller.dart`):
+- **Table drills.** Each of your moves is looked up. One that throws the result away (stalemate, a hanging queen, a pawn push that lets the king in front) stops play until you take it back or end the attempt. The defender plays the longest resistance. When you are the one holding a draw, the attacker plays the move that leaves you the fewest saving replies.
+- **Engine drills.** Full-strength Stockfish plays the defence. A win counts as slipping below +2 pawns (unless the engine sees mate), and a hold counts as falling to −2.5. Background reviews wait while a drill uses the engine.
+- **Finishing.** A drill ends at mate, at a safe promotion, or once the draw has been held for the set number of moves.
+- **Stars.** A clean finish starts at three stars:
+  - one star off for more than one wasted move against perfect play (or over par in an engine drill), and two off past four wasted moves (or past halfway from par to the limit);
+  - one star off for any help (hints or takebacks), two for three or more.
+
+  A drill finished after a slip counts as a miss.
+- **Scheduling.** Each drill you have tried is a card (`endgame:<id>`) on the usual FSRS schedule. Its target time is 20 seconds a move, and its result updates the drill's skill. Endgame cards are kept out of the general review queue: the list marks them "Due again".
+
 ## Testing
 
 ```sh
@@ -185,12 +208,14 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
-flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play
+flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames
 ```
 
 CI runs all of these except `eval-tagger`, which runs only when the puzzle export is present.
 
+The endgame drill tests replay real table verdicts from `test/fixtures/endgame_probes.json`. To record new positions, run `cargo build --release -p coach_tools`, then run the tests with `UPDATE_ENDGAME_PROBES=1`.
+
 ## Next round
 
-- **More to play:** an opening trainer built from your own repertoire, and endgame drills with exact tablebases for the basic mates and king-and-pawn endings.
+- **Opening trainer:** a repertoire built from your own games. The lines where you lose points become drills that answer with the moves you actually face.
 - **Human-like model:** Maia-2 exported to ONNX and run in Rust with `tract`. It would play like a human at your rating and judge how hard a position is for a human. It stays behind a licence check.

@@ -125,4 +125,29 @@ void main() {
     expect(p.skills, isNotEmpty);
     expect(themeTexts(keys: ['fork', 'nope']).single.name, 'Fork');
   }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('endgames: the catalogue, a drill, its stars and the tablebase', () async {
+    final now = DateTime.utc(2026, 3, 3, 12);
+    final list = await endgames(clock: _at(now));
+    expect(list.map((e) => e.id), contains('kqk-centre'));
+    final e = list.firstWhere((e) => e.id == 'kqk-centre');
+    expect((e.goal, e.judge, e.stars, e.due), (EndgameGoal.win, EndgameJudge.tablebase, 0, false));
+
+    final drill = await endgameDrill(id: 'kqk-centre', clock: _at(now));
+    expect(drill.kind, DrillKind.endgame);
+    expect(drill.puzzle!.fen, e.fen);
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: true, ms: 60000, hints: 0),
+      clock: _at(now.add(const Duration(minutes: 1))),
+    );
+    expect(fb.nextReviewDays, greaterThan(0));
+    final after = (await endgames(clock: _at(now.add(const Duration(minutes: 2))))).firstWhere((e) => e.id == 'kqk-centre');
+    expect((after.stars, after.attempts), (3, 1));
+
+    final p = (await tablebaseProbe(fen: e.fen))!;
+    expect((p.ending, p.outcome, p.plies), (Ending.kqk, TbOutcome.win, 13));
+    expect(p.moves.first.uci, 'h1c6');
+    expect(await tablebaseProbe(fen: '8/8/8/3k4/8/8/8/R3K2R w - - 0 1'), isNull);
+  }, skip: lib == null ? 'libcoach_api not built' : false);
 }

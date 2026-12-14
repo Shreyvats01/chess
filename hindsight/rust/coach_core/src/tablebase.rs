@@ -110,9 +110,12 @@ fn flip(o: Outcome) -> Outcome {
     }
 }
 
+/// A result and its plies to mate, from the side to move.
+type Value = (Outcome, Option<u32>);
+
 /// The value of a position reached by a move, for its side to move: a mate
 /// or stalemate, a table position, or a bare-kings (or minor piece) draw.
-fn after_move(pos: &Chess) -> Result<Option<(Outcome, Option<u32>)>> {
+fn after_move(pos: &Chess) -> Result<Option<Value>> {
     if pos.is_checkmate() {
         return Ok(Some((Outcome::Loss, Some(0))));
     }
@@ -123,7 +126,7 @@ fn after_move(pos: &Chess) -> Result<Option<(Outcome, Option<u32>)>> {
 }
 
 /// The table and value for `pos`, from its side to move.
-fn lookup(pos: &Chess) -> Result<Option<(Ending, (Outcome, Option<u32>))>> {
+fn lookup(pos: &Chess) -> Result<Option<(Ending, Value)>> {
     let board = pos.board();
     if board.occupied().count() != 3 {
         return Ok(None);
@@ -492,6 +495,10 @@ fn build(ending: Ending) -> Table {
     }
 
     let mut preds = Vec::with_capacity(32);
+    // A promotion win can be queued twice at one depth (from the promotion
+    // and from a mate found backwards); expanding it twice would count a
+    // Black escape as closed twice.
+    let mut expanded = vec![false; SIZE];
     for depth in 0..buckets.len() {
         let mut k = 0;
         while k < buckets[depth].len() {
@@ -500,9 +507,10 @@ fn build(ending: Ending) -> Table {
             if values[i] == UNKNOWN {
                 values[i] = depth as u8; // a promotion win, reached in order
             }
-            if usize::from(values[i]) != depth {
-                continue; // settled sooner by another route
+            if usize::from(values[i]) != depth || expanded[i] {
+                continue; // settled sooner by another route, or done
             }
+            expanded[i] = true;
             let (stm, wk, wx, bk) = unindex(i);
             let next = depth + 1;
             if next >= buckets.len() {
@@ -632,6 +640,85 @@ mod tests {
             let best = pr.best_moves()[0];
             assert_eq!(best.outcome, pr.outcome, "{fen}");
             assert_eq!(best.plies, pr.plies, "{fen}");
+        }
+    }
+
+    #[test]
+    fn a_pawn_push_that_lets_the_king_in_front_is_a_draw() {
+        // 1.e7? Kf7 and the pawn falls; 1.Ke5 wins.
+        let pr = p("8/6k1/4P3/5K2/8/8/8/8 w - - 0 1");
+        assert_eq!(pr.outcome, Outcome::Win);
+        let push = pr.moves.iter().find(|m| m.uci == "e6e7").unwrap();
+        assert_eq!(push.outcome, Outcome::Draw);
+        assert_eq!(p("8/4Pk2/8/5K2/8/8/8/8 w - - 0 1").outcome, Outcome::Draw);
+        assert_eq!(p("8/4P1k1/8/5K2/8/8/8/8 b - - 0 1").outcome, Outcome::Draw);
+    }
+
+    /// The FEN of a table position, White having the extra piece.
+    fn fen_at(ending: Ending, i: usize) -> String {
+        let (stm, wk, wx, bk) = unindex(i);
+        let piece = match ending {
+            Ending::Kqk => 'Q',
+            Ending::Krk => 'R',
+            Ending::Kpk => 'P',
+        };
+        let mut rows = Vec::new();
+        for rank in (0..8).rev() {
+            let mut row = String::new();
+            let mut empty = 0;
+            for file in 0..8 {
+                let sq = rank * 8 + file;
+                let c = if sq == wk {
+                    Some('K')
+                } else if sq == wx {
+                    Some(piece)
+                } else if sq == bk {
+                    Some('k')
+                } else {
+                    None
+                };
+                match c {
+                    Some(c) => {
+                        if empty > 0 {
+                            row.push_str(&empty.to_string());
+                            empty = 0;
+                        }
+                        row.push(c);
+                    }
+                    None => empty += 1,
+                }
+            }
+            if empty > 0 {
+                row.push_str(&empty.to_string());
+            }
+            rows.push(row);
+        }
+        format!("{} {} - - 0 1", rows.join("/"), if stm == WHITE { 'w' } else { 'b' })
+    }
+
+    #[test]
+    fn every_value_is_the_minimax_of_its_moves() {
+        // A spread of positions from each table, both sides to move: the
+        // stored value equals the best of the values its moves reach.
+        for ending in [Ending::Kqk, Ending::Krk, Ending::Kpk] {
+            let t = table(ending);
+            let mut checked = 0;
+            for i in (0..SIZE).step_by(61) {
+                if t.values[i] == ILLEGAL {
+                    continue;
+                }
+                let fen = fen_at(ending, i);
+                let pr = p(&fen);
+                checked += 1;
+                match pr.moves.first() {
+                    None => assert!(matches!(pr.outcome, Outcome::Loss | Outcome::Draw), "{fen}"),
+                    Some(best) => {
+                        assert_eq!(best.outcome, pr.outcome, "{fen}");
+                        assert_eq!(best.plies, pr.plies, "{fen}");
+                    }
+                }
+            }
+            assert!(checked > 2_000, "{ending:?}: only {checked} positions");
         }
     }
 

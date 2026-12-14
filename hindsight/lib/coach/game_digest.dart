@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
+import '../play/game_record.dart';
 import 'coach_service.dart';
 
 /// What the coach learns from one reviewed game, for the player on [side]:
@@ -84,6 +85,9 @@ int? _playedMs(String? date) {
 /// Whether [game] is the player's own: the side's name matches one of the
 /// usernames they fetched games for.
 bool isOwnGame(ImportedGame game, Side side, Iterable<String> usernames) {
+  // Games played in the app say which side the user had.
+  final played = hindsightPlayer(game);
+  if (played != null) return played == side;
   final name = (side == Side.white ? game.white : game.black).name.trim().toLowerCase();
   return usernames.any((u) => u.trim().isNotEmpty && u.trim().toLowerCase() == name);
 }

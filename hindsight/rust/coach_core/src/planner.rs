@@ -184,8 +184,8 @@ pub fn choose_focus(inputs: &Inputs<'_>, rng: &mut Rng) -> Option<Focus> {
     for def in skills::SKILLS.iter().filter(|s| s.has_drills()) {
         let row = model::skill_or_new(inputs.skills, def.id, &inputs.overall, inputs.now_ms);
         let mut p = model::sample_priority(&row, &inputs.overall, rng);
-        // Without games yet, introduce the path in order.
-        if inputs.games == 0 {
+        // Without games yet, introduce unexplored skills in path order.
+        if inputs.games == 0 && row.n < 5 {
             let tier = lessons::unit(def.id).map_or(4, |u| u.tier);
             p *= 1.0 / f64::from(tier);
         }

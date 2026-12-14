@@ -11,6 +11,9 @@ final pathProvider = FutureProvider<List<PathUnit>>((ref) => ref.watch(coachProv
 final themesProvider = FutureProvider<List<ThemeChoice>>((ref) => ref.watch(coachProvider).themes());
 final packsProvider = FutureProvider<List<PackInfo>>((ref) => ref.watch(coachProvider).packs());
 
+/// The endgame drills with your stars and what is due again.
+final endgamesProvider = FutureProvider<List<EndgameView>>((ref) => ref.watch(coachProvider).endgames());
+
 /// Drills made from one game's mistakes (by review id).
 final gameDrillsProvider = FutureProvider.family<List<Drill>, String>((ref, id) => ref.watch(coachProvider).gameDrills(id));
 
@@ -29,12 +32,14 @@ final rushBestProvider = FutureProvider<int>((ref) async {
 /// Everything the coach shows changed (after training, a game or a setting).
 void refreshCoach(WidgetRef ref) {
   ref.invalidate(todayProvider);
+  ref.invalidate(endgamesProvider);
   ref.invalidate(progressProvider);
   ref.invalidate(pathProvider);
 }
 
 void refreshCoachFrom(Ref ref) {
   ref.invalidate(todayProvider);
+  ref.invalidate(endgamesProvider);
   ref.invalidate(progressProvider);
   ref.invalidate(pathProvider);
 }

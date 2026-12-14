@@ -27,11 +27,13 @@ use crate::{
 };
 
 mod drills;
+mod endgames;
 mod fit;
 mod games;
 mod sessions;
 mod views;
 
+pub use endgames::EndgameView;
 pub use fit::{FittedParams, OptimiseJob};
 
 /// Puzzles attempted this recently are not served again.
@@ -78,6 +80,8 @@ pub enum DrillKind {
     Concept,
     /// A worked example: shown with the solution available.
     Example,
+    /// An endgame to play out (see [`Coach::endgame_drill`]).
+    Endgame,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

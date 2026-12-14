@@ -7,6 +7,7 @@
 //!   coach-tools simulate-planner [--learners N] [--days N] [--seed N]
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
 //!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
+//!   coach-tools probe <fen> [--json]         tablebase verdict and every move's value
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -409,6 +410,29 @@ fn bench_pack(args: &Args) -> Result<(), String> {
     if over.is_empty() { Ok(()) } else { Err(format!("over the {budget_ms} ms budget: {}", over.join(", "))) }
 }
 
+/// Prints the tablebase verdict for a position, and each move's.
+fn probe(args: &Args) -> Result<(), String> {
+    // `--json` before the FEN takes its first field as the flag's value.
+    let json = args.flags.get("json");
+    let mut parts: Vec<&str> = json.filter(|v| *v != "true").map(String::as_str).into_iter().collect();
+    parts.extend(args.positional.iter().skip(1).map(String::as_str));
+    let fen = Some(parts.join(" ")).filter(|f| !f.is_empty()).ok_or("probe <fen> [--json]")?;
+    let t = Instant::now();
+    let Some(p) = coach_core::tablebase::probe(&fen).map_err(|e| e.to_string())? else {
+        return Err("not a king and queen, rook or pawn against king position".into());
+    };
+    if json.is_some() {
+        println!("{}", serde_json::to_string(&p).map_err(|e| e.to_string())?);
+        return Ok(());
+    }
+    let plies = |p: Option<u32>| p.map_or(String::new(), |n| format!(" in {n} plies"));
+    println!("{:?}: {:?}{} for the side to move ({:.0} ms)", p.ending, p.outcome, plies(p.plies), t.elapsed().as_secs_f64() * 1e3);
+    for m in &p.moves {
+        println!("  {:<6} {:?}{}", m.uci, m.outcome, plies(m.plies));
+    }
+    Ok(())
+}
+
 /// Peak resident memory of this process (Linux only).
 fn peak_rss() -> Option<String> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
@@ -418,7 +442,7 @@ fn peak_rss() -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -432,6 +456,7 @@ fn main() -> ExitCode {
         Some("simulate-planner") => simulate_planner(&args),
         Some("synth") => synth_csv(&args),
         Some("bench-pack") => bench_pack(&args),
+        Some("probe") => probe(&args),
         _ => Err(usage().to_string()),
     };
     match result {

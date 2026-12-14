@@ -193,6 +193,10 @@ impl Coach {
             DrillKind::Example => {
                 fb.xp = 5;
             }
+            DrillKind::Endgame => {
+                self.apply_endgame(d, r, &mut fb, clock)?;
+                daily.reviews += 1;
+            }
             DrillKind::Card => {
                 let id = d.card_id.expect("card drill");
                 let mut card = self.store.card(id)?.ok_or_else(|| Error::NotFound(format!("card {id}")))?;

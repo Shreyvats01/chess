@@ -221,6 +221,23 @@ class DrillActions extends StatelessWidget {
   }
 }
 
+/// Up to three stars, as earned on a lesson or an endgame.
+class Stars extends StatelessWidget {
+  const Stars(this.n, {super.key, this.size = 14});
+  final int n;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$n of 3 stars',
+    excludeSemantics: true,
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < 3; i++)
+        Icon(i < n ? HIcons.starFill : HIcons.star, size: size, color: i < n ? const Color(0xFFF2C230) : HColors.textTertiary),
+    ]),
+  );
+}
+
 /// A drill that could not load, with a way to try again.
 class DrillProblem extends StatelessWidget {
   const DrillProblem({super.key, required this.message, required this.onRetry});

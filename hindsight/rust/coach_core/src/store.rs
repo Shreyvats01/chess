@@ -156,6 +156,9 @@ pub enum CardKind {
     Mistake,
     /// A puzzle they failed.
     Puzzle,
+    /// An endgame drill ("endgame:<id>"), scheduled like the others but
+    /// served from the Endgames list rather than in reviews.
+    Endgame,
 }
 
 impl CardKind {
@@ -163,11 +166,16 @@ impl CardKind {
         match self {
             CardKind::Mistake => "mistake",
             CardKind::Puzzle => "puzzle",
+            CardKind::Endgame => "endgame",
         }
     }
 
     fn parse(s: &str) -> CardKind {
-        if s == "mistake" { CardKind::Mistake } else { CardKind::Puzzle }
+        match s {
+            "mistake" => CardKind::Mistake,
+            "endgame" => CardKind::Endgame,
+            _ => CardKind::Puzzle,
+        }
     }
 }
 
@@ -644,6 +652,11 @@ impl Store {
         Ok((self.conn.last_insert_rowid(), true))
     }
 
+    pub fn card_by_ref(&self, reference: &str) -> Result<Option<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE ref = ?1"))?;
+        Ok(s.query_row([reference], card_from_row).optional()?)
+    }
+
     pub fn card(&self, id: i64) -> Result<Option<CardRow>> {
         Ok(self
             .conn
@@ -655,7 +668,8 @@ impl Store {
     /// reviewed) are due from creation.
     pub fn due_cards(&self, now_ms: i64, limit: usize) -> Result<Vec<CardRow>> {
         let mut s = self.conn.prepare_cached(&format!(
-            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND due_ms <= ?1 ORDER BY due_ms LIMIT ?2"
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind != 'endgame' AND due_ms <= ?1
+             ORDER BY due_ms LIMIT ?2"
         ))?;
         let rows = s.query_map(params![now_ms, limit as i64], card_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -663,7 +677,7 @@ impl Store {
 
     pub fn count_due(&self, now_ms: i64) -> Result<u32> {
         Ok(self.conn.query_row(
-            "SELECT COUNT(*) FROM card WHERE suspended = 0 AND due_ms <= ?1",
+            "SELECT COUNT(*) FROM card WHERE suspended = 0 AND kind != 'endgame' AND due_ms <= ?1",
             [now_ms],
             |r| r.get(0),
         )?)

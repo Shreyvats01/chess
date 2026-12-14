@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `lock`, `mode`, `with`
+// These functions are ignored because they are not marked as `pub`: `lock`, `mode`, `optimise_in_background`, `with`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`
 
 /// Opens (or creates) coach.sqlite and the puzzle packs that exist.
@@ -119,6 +119,21 @@ Future<IngestReport> ingestGame({
 /// The cards made from one game's mistakes, to drill right after a review.
 Future<List<Drill>> gameDrills({required String gameId}) =>
     RustLib.instance.api.crateApiCoachGameDrills(gameId: gameId);
+
+/// The endgame drills with the player's stars and what is due again.
+Future<List<EndgameView>> endgames({required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachEndgames(clock: clock);
+
+/// Starts endgame `id`. Record it with [`record_drill`], with `hints` set
+/// to three minus the stars earned (and `success` false when it failed).
+Future<Drill> endgameDrill({required String id, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachEndgameDrill(id: id, clock: clock);
+
+/// The tablebase verdict for a king and queen, rook or pawn against king
+/// position, with every move's value; none for other material. The tables
+/// are built on the first call (a fraction of a second).
+Future<TbProbe?> tablebaseProbe({required String fen}) =>
+    RustLib.instance.api.crateApiCoachTablebaseProbe(fen: fen);
 
 Future<Today> today({required Clock clock}) =>
     RustLib.instance.api.crateApiCoachToday(clock: clock);
@@ -347,7 +362,7 @@ class DrillFeedback {
           sessionXp == other.sessionXp;
 }
 
-enum DrillKind { puzzle, card, concept, example }
+enum DrillKind { puzzle, card, concept, example, endgame }
 
 class DrillResult {
   final bool success;
@@ -372,6 +387,95 @@ class DrillResult {
           ms == other.ms &&
           hints == other.hints;
 }
+
+enum EndgameGoal { win, draw }
+
+enum EndgameJudge { tablebase, engine }
+
+class EndgameView {
+  final String id;
+  final String group;
+  final String title;
+  final EndgameGoal goal;
+  final String fen;
+  final EndgameJudge judge;
+  final int? par;
+  final int? limit;
+  final int? hold;
+  final String skill;
+  final String skillName;
+  final int rating;
+  final String idea;
+  final String about;
+  final int stars;
+  final int attempts;
+  final bool due;
+
+  const EndgameView({
+    required this.id,
+    required this.group,
+    required this.title,
+    required this.goal,
+    required this.fen,
+    required this.judge,
+    this.par,
+    this.limit,
+    this.hold,
+    required this.skill,
+    required this.skillName,
+    required this.rating,
+    required this.idea,
+    required this.about,
+    required this.stars,
+    required this.attempts,
+    required this.due,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      group.hashCode ^
+      title.hashCode ^
+      goal.hashCode ^
+      fen.hashCode ^
+      judge.hashCode ^
+      par.hashCode ^
+      limit.hashCode ^
+      hold.hashCode ^
+      skill.hashCode ^
+      skillName.hashCode ^
+      rating.hashCode ^
+      idea.hashCode ^
+      about.hashCode ^
+      stars.hashCode ^
+      attempts.hashCode ^
+      due.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EndgameView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          group == other.group &&
+          title == other.title &&
+          goal == other.goal &&
+          fen == other.fen &&
+          judge == other.judge &&
+          par == other.par &&
+          limit == other.limit &&
+          hold == other.hold &&
+          skill == other.skill &&
+          skillName == other.skillName &&
+          rating == other.rating &&
+          idea == other.idea &&
+          about == other.about &&
+          stars == other.stars &&
+          attempts == other.attempts &&
+          due == other.due;
+}
+
+enum Ending { kqk, krk, kpk }
 
 class GameDigest {
   final String id;
@@ -1054,6 +1158,56 @@ class Streak {
           current == other.current &&
           best == other.best &&
           todayMet == other.todayMet;
+}
+
+class TbMove {
+  final String uci;
+  final TbOutcome outcome;
+  final int? plies;
+
+  const TbMove({required this.uci, required this.outcome, this.plies});
+
+  @override
+  int get hashCode => uci.hashCode ^ outcome.hashCode ^ plies.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TbMove &&
+          runtimeType == other.runtimeType &&
+          uci == other.uci &&
+          outcome == other.outcome &&
+          plies == other.plies;
+}
+
+enum TbOutcome { win, draw, loss }
+
+class TbProbe {
+  final Ending ending;
+  final TbOutcome outcome;
+  final int? plies;
+  final List<TbMove> moves;
+
+  const TbProbe({
+    required this.ending,
+    required this.outcome,
+    this.plies,
+    required this.moves,
+  });
+
+  @override
+  int get hashCode =>
+      ending.hashCode ^ outcome.hashCode ^ plies.hashCode ^ moves.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TbProbe &&
+          runtimeType == other.runtimeType &&
+          ending == other.ending &&
+          outcome == other.outcome &&
+          plies == other.plies &&
+          moves == other.moves;
 }
 
 class ThemeChoice {

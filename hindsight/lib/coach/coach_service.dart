@@ -16,6 +16,10 @@ export 'package:coach_bridge/coach_bridge.dart'
         DrillFeedback,
         DrillKind,
         DrillResult,
+        Ending,
+        EndgameGoal,
+        EndgameJudge,
+        EndgameView,
         GameDigest,
         GamesSummary,
         ImportUpdate,
@@ -33,6 +37,9 @@ export 'package:coach_bridge/coach_bridge.dart'
         SkillChange,
         SkillView,
         Streak,
+        TbMove,
+        TbOutcome,
+        TbProbe,
         ThemeChoice,
         Today,
         TrainKind,
@@ -131,6 +138,14 @@ class CoachService {
   Future<cb.SessionView> startLesson(String skill) => cb.startLesson(skill: skill, clock: clock);
   Future<cb.SessionView> session(int id) => cb.session(id: id);
   Future<cb.Drill?> sessionNext(int id) => cb.sessionNext(id: id, clock: clock);
+
+  // ------------------------------------------------------------- endgames
+
+  Future<List<cb.EndgameView>> endgames() => cb.endgames(clock: clock);
+  Future<cb.Drill> endgameDrill(String id) => cb.endgameDrill(id: id, clock: clock);
+
+  /// The exact verdict for a king and queen, rook or pawn against king.
+  Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);
 
   // ---------------------------------------------------------------- games
 

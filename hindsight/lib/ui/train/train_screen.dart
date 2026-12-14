@@ -6,6 +6,8 @@ import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../settings/puzzle_library_screen.dart';
 import 'drill_screen.dart';
+import 'drill_widgets.dart';
+import 'endgame_screen.dart';
 
 /// Train: free practice by mode or theme, and the skill path.
 class TrainScreen extends ConsumerWidget {
@@ -16,6 +18,7 @@ class TrainScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final path = ref.watch(pathProvider);
     final best = ref.watch(rushBestProvider).value ?? 0;
+    final endgames = ref.watch(endgamesProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
     final hasPuzzles = t?.hasPuzzles ?? true;
@@ -51,6 +54,12 @@ class TrainScreen extends ConsumerWidget {
                 onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
               ),
               HRow(
+                leading: const _ModeIcon(HIcons.crown),
+                title: 'Endgames',
+                subtitle: _endgameLine(endgames),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen())),
+              ),
+              HRow(
                 leading: const _ModeIcon(HIcons.list),
                 title: 'By theme',
                 subtitle: 'Forks, pins, mates, endgames …',
@@ -77,6 +86,14 @@ class TrainScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+String _endgameLine(List<EndgameView>? list) {
+  if (list == null || list.isEmpty) return 'Basic mates, king and pawn, rook endings';
+  final due = list.where((e) => e.due).length;
+  final stars = list.fold<int>(0, (n, e) => n + e.stars);
+  final earned = '$stars of ${3 * list.length} stars';
+  return due == 0 ? 'Mates, pawn and rook endings  ·  $earned' : '$due due again  ·  $earned';
 }
 
 class _ModeIcon extends StatelessWidget {
@@ -111,7 +128,7 @@ class PathList extends ConsumerWidget {
             if (u.recommended) 'Recommended',
             u.complete ? 'Done' : (u.step == 0 ? u.unit.summary : 'In progress'),
           ].join('  ·  '),
-          trailing: _Stars(u.stars),
+          trailing: Stars(u.stars),
           onTap: enabled ? () => startLesson(context, ref, u) : null,
         ),
     ]);
@@ -147,21 +164,6 @@ class _UnitBadge extends StatelessWidget {
       child: Icon(unit.complete ? HIcons.check : HIcons.cap, size: 18, color: color),
     );
   }
-}
-
-class _Stars extends StatelessWidget {
-  const _Stars(this.n);
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: '$n of 3 stars',
-    excludeSemantics: true,
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < 3; i++)
-        Icon(i < n ? HIcons.starFill : HIcons.star, size: 14, color: i < n ? const Color(0xFFF2C230) : HColors.textTertiary),
-    ]),
-  );
 }
 
 /// Every teaching theme with puzzles in the library.

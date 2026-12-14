@@ -15,6 +15,7 @@
 pub mod builder;
 pub mod chess;
 pub mod coach;
+pub mod endgames;
 pub mod error;
 pub mod glicko;
 pub mod habits;
@@ -27,6 +28,7 @@ pub mod planner;
 pub mod skills;
 pub mod store;
 pub mod synth;
+pub mod tablebase;
 pub mod tagger;
 pub mod themes;
 pub mod util;

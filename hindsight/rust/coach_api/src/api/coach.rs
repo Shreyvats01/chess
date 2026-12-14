@@ -16,15 +16,17 @@ use std::{
 use anyhow::{Result, anyhow};
 pub use coach_core::{
     coach::{
-        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, Feedback as DrillFeedback, GameDigest, GamesSummary,
-        IngestReport,
+        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
+        GamesSummary, IngestReport,
         Level, Moment, OpeningView, PackInfo, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
+    endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
+    tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
     util::Clock,
 };
 use flutter_rust_bridge::frb;
@@ -243,6 +245,26 @@ pub fn game_drills(game_id: String) -> Result<Vec<Drill>> {
     with(|c| c.game_drills(&game_id))
 }
 
+// ------------------------------------------------------------- endgames --
+
+/// The endgame drills with the player's stars and what is due again.
+pub fn endgames(clock: Clock) -> Result<Vec<EndgameView>> {
+    with(|c| c.endgames(clock))
+}
+
+/// Starts endgame `id`. Record it with [`record_drill`], with `hints` set
+/// to three minus the stars earned (and `success` false when it failed).
+pub fn endgame_drill(id: String, clock: Clock) -> Result<Drill> {
+    with(|c| c.endgame_drill(&id, clock))
+}
+
+/// The tablebase verdict for a king and queen, rook or pawn against king
+/// position, with every move's value; none for other material. The tables
+/// are built on the first call (a fraction of a second).
+pub fn tablebase_probe(fen: String) -> Result<Option<TbProbe>> {
+    Ok(coach_core::tablebase::probe(&fen)?)
+}
+
 // ---------------------------------------------------------------- views --
 
 pub fn today(clock: Clock) -> Result<Today> {
@@ -289,6 +311,69 @@ pub enum _DrillKind {
     Card,
     Concept,
     Example,
+    Endgame,
+}
+
+#[frb(mirror(EndgameGoal))]
+pub enum _EndgameGoal {
+    Win,
+    Draw,
+}
+
+#[frb(mirror(EndgameJudge))]
+pub enum _EndgameJudge {
+    Tablebase,
+    Engine,
+}
+
+#[frb(mirror(EndgameView))]
+pub struct _EndgameView {
+    pub id: String,
+    pub group: String,
+    pub title: String,
+    pub goal: EndgameGoal,
+    pub fen: String,
+    pub judge: EndgameJudge,
+    pub par: Option<u32>,
+    pub limit: Option<u32>,
+    pub hold: Option<u32>,
+    pub skill: String,
+    pub skill_name: String,
+    pub rating: i32,
+    pub idea: String,
+    pub about: String,
+    pub stars: u32,
+    pub attempts: u32,
+    pub due: bool,
+}
+
+#[frb(mirror(Ending))]
+pub enum _Ending {
+    Kqk,
+    Krk,
+    Kpk,
+}
+
+#[frb(mirror(TbOutcome))]
+pub enum _TbOutcome {
+    Win,
+    Draw,
+    Loss,
+}
+
+#[frb(mirror(TbProbe))]
+pub struct _TbProbe {
+    pub ending: Ending,
+    pub outcome: TbOutcome,
+    pub plies: Option<u32>,
+    pub moves: Vec<TbMove>,
+}
+
+#[frb(mirror(TbMove))]
+pub struct _TbMove {
+    pub uci: String,
+    pub outcome: TbOutcome,
+    pub plies: Option<u32>,
 }
 
 #[frb(mirror(BlockKind))]

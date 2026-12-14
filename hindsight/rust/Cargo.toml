@@ -18,7 +18,11 @@ serde_json = "1"
 thiserror = "2"
 
 [profile.release]
-lto = "thin"
+# Measured on coach_api (x86_64): fat LTO is 4.5% smaller than thin (7.28 vs
+# 7.62 MB) at the same speed; dropping debug info takes it to 5.2 MB.
+# Symbol names stay, so panic backtraces are still readable.
+lto = "fat"
+strip = "debuginfo"
 codegen-units = 1
 opt-level = 3
 # Keeps panics as unwinds so flutter_rust_bridge can turn them into Dart errors.

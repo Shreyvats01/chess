@@ -6,6 +6,7 @@
 //!   coach-tools eval-tagger <puzzles.csv[.zst]> [--limit N]
 //!   coach-tools simulate-planner [--learners N] [--days N] [--seed N]
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
+//!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -343,8 +344,81 @@ fn synth_csv(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Times what the trainer asks a pack for: opening it, sampling puzzles
+/// (by rating, by theme, by two themes) and lesson examples. Fails when the
+/// 95th percentile of any query kind is over the budget.
+fn bench_pack(args: &Args) -> Result<(), String> {
+    let path = args.path(1, "pack")?;
+    let queries: usize = args.num("queries", 300)?;
+    let budget_ms: f64 = args.num("budget-p95-ms", 20.0)?;
+    let t = Instant::now();
+    let pack = Pack::open(&path).map_err(|e| e.to_string())?;
+    let open_ms = t.elapsed().as_secs_f64() * 1e3;
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    println!("{}: {} puzzles · {:.1} MB · opened in {open_ms:.1} ms", path.display(), pack.count(), size as f64 / 1e6);
+
+    let mut themes: Vec<(String, u64)> = pack.theme_counts().iter().map(|(k, n)| (k.clone(), *n)).collect();
+    themes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let themes: Vec<String> = themes.into_iter().filter(|(_, n)| *n > 0).take(30).map(|(k, _)| k).collect();
+    if themes.is_empty() {
+        return Err("the pack has no themes".into());
+    }
+    let mut rng = Rng::new(7);
+    let none = HashSet::new();
+    let mut times: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    let mut found = 0usize;
+    for i in 0..queries {
+        let centre = rng.range_i64(700, 2300) as i32;
+        let mut filter = PuzzleFilter::rating(centre - 150, centre + 150);
+        let pick = |rng: &mut Rng| themes[rng.range_i64(0, themes.len() as i64 - 1) as usize].clone();
+        let kind = match i % 4 {
+            0 => "rating",
+            1 => {
+                filter.any = vec![pick(&mut rng)];
+                "one theme"
+            }
+            2 => {
+                filter.all = vec![pick(&mut rng), pick(&mut rng)];
+                "two themes"
+            }
+            _ => {
+                filter.any = vec![pick(&mut rng)];
+                "examples"
+            }
+        };
+        let t = Instant::now();
+        let n = if kind == "examples" {
+            pack.examples(&filter, 3).map_err(|e| e.to_string())?.len()
+        } else {
+            pack.sample(&filter, 8, &none, &mut rng).map_err(|e| e.to_string())?.len()
+        };
+        times.entry(kind).or_default().push(t.elapsed().as_secs_f64() * 1e3);
+        found += n;
+    }
+    let mut over = Vec::new();
+    for (kind, mut ms) in times {
+        ms.sort_by(f64::total_cmp);
+        let at = |q: f64| ms[((ms.len() - 1) as f64 * q).round() as usize];
+        let p95 = at(0.95);
+        println!("  {kind:<10} n {:>4} · p50 {:>6.2} ms · p95 {:>6.2} ms · max {:>6.2} ms", ms.len(), at(0.5), p95, at(1.0));
+        if p95 > budget_ms {
+            over.push(format!("{kind} p95 {p95:.1} ms"));
+        }
+    }
+    println!("  {found} puzzles returned · peak RSS {}", peak_rss().unwrap_or_else(|| "unknown".into()));
+    if over.is_empty() { Ok(()) } else { Err(format!("over the {budget_ms} ms budget: {}", over.join(", "))) }
+}
+
+/// Peak resident memory of this process (Linux only).
+fn peak_rss() -> Option<String> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    let kb: f64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(format!("{:.1} MB", kb / 1024.0))
+}
+
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -357,6 +431,7 @@ fn main() -> ExitCode {
         Some("eval-tagger") => eval_tagger(&args),
         Some("simulate-planner") => simulate_planner(&args),
         Some("synth") => synth_csv(&args),
+        Some("bench-pack") => bench_pack(&args),
         _ => Err(usage().to_string()),
     };
     match result {

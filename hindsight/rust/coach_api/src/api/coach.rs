@@ -7,7 +7,10 @@
 
 use std::{
     path::Path,
-    sync::{Mutex, MutexGuard},
+    sync::{
+        Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 
 use anyhow::{Result, anyhow};
@@ -27,6 +30,11 @@ pub use coach_core::{
 use flutter_rust_bridge::frb;
 
 static COACH: Mutex<Option<Coach>> = Mutex::new(None);
+/// Bumped whenever the coach is opened or closed, so a background job
+/// started for one coach is never applied to another.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Set while an FSRS fit runs; at most one runs at a time.
+static OPTIMISING: AtomicBool = AtomicBool::new(false);
 
 fn lock() -> MutexGuard<'static, Option<Coach>> {
     // A panic inside a call leaves the coach usable: its state is in SQLite.
@@ -49,13 +57,62 @@ pub fn init_app() {
 pub fn open_coach(db_path: String, core_pack: Option<String>, full_pack: Option<String>, seed: i64) -> Result<()> {
     let mut coach = Coach::open(Path::new(&db_path), seed as u64)?;
     coach.set_packs(core_pack.as_deref().map(Path::new), full_pack.as_deref().map(Path::new))?;
-    *lock() = Some(coach);
+    let mut guard = lock();
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    *guard = Some(coach);
     Ok(())
 }
 
 /// Closes the coach (for tests and before replacing a pack file).
 pub fn close_coach() {
-    *lock() = None;
+    let mut guard = lock();
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    *guard = None;
+}
+
+/// Refits FSRS on its own thread when enough new reviews have come in. The
+/// fit takes seconds on a phone, so the coach is locked only to take the
+/// snapshot and to adopt the result, never while fitting.
+fn optimise_in_background() {
+    if OPTIMISING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let job = {
+        let guard = lock();
+        let generation = GENERATION.load(Ordering::SeqCst);
+        guard.as_ref().map(|c| (c.optimise_job(), generation))
+    };
+    let (job, generation) = match job {
+        Some((Ok(Some(job)), generation)) => (job, generation),
+        Some((Err(e), _)) => {
+            log::warn!("FSRS: could not read the review log: {e}");
+            OPTIMISING.store(false, Ordering::SeqCst);
+            return;
+        }
+        _ => {
+            OPTIMISING.store(false, Ordering::SeqCst);
+            return;
+        }
+    };
+    let spawned = std::thread::Builder::new().name("fsrs-fit".into()).spawn(move || {
+        match job.fit() {
+            Ok(fitted) => {
+                let mut guard = lock();
+                // The coach was reopened or closed while fitting: drop it.
+                if GENERATION.load(Ordering::SeqCst) == generation {
+                    if let Some(Err(e)) = guard.as_mut().map(|c| c.adopt_params(fitted)) {
+                        log::warn!("FSRS: could not save the fitted parameters: {e}");
+                    }
+                }
+            }
+            Err(e) => log::info!("FSRS: kept the current parameters: {e}"),
+        }
+        OPTIMISING.store(false, Ordering::SeqCst);
+    });
+    if let Err(e) = spawned {
+        log::warn!("FSRS: could not start the fit: {e}");
+        OPTIMISING.store(false, Ordering::SeqCst);
+    }
 }
 
 pub fn set_packs(core_pack: Option<String>, full_pack: Option<String>) -> Result<()> {
@@ -142,7 +199,9 @@ pub fn next_drill(kind: TrainKind, key: Option<String>, rush_index: u32, clock: 
 /// Records the outcome of a drill served by [`next_drill`],
 /// [`session_next`], [`game_drills`] or [`lesson_concept`].
 pub fn record_drill(drill_id: String, result: DrillResult, clock: Clock) -> Result<DrillFeedback> {
-    with(|c| c.record(&drill_id, result, clock))
+    let feedback = with(|c| c.record(&drill_id, result, clock))?;
+    optimise_in_background();
+    Ok(feedback)
 }
 
 /// Today's session: the open one, or a new plan for `budget_min` minutes.
@@ -174,11 +233,9 @@ pub fn lesson_concept(skill: String) -> Result<Drill> {
 /// Learns from a reviewed game: skills, costs and cards from mistakes.
 /// Ingesting the same game again changes nothing.
 pub fn ingest_game(game: GameDigest, clock: Clock) -> Result<IngestReport> {
-    with(|c| {
-        let report = c.ingest_game(&game, clock)?;
-        c.maybe_optimise()?;
-        Ok(report)
-    })
+    let report = with(|c| c.ingest_game(&game, clock))?;
+    optimise_in_background();
+    Ok(report)
 }
 
 /// The cards made from one game's mistakes, to drill right after a review.

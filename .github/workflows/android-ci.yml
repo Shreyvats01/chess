@@ -78,6 +78,21 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Benchmark the puzzle queries
+        working-directory: hindsight/rust
+        # A synthetic pack the size of the bundled one. Fails when the 95th
+        # percentile of a query kind is over 20 ms.
+        run: |
+          tools="cargo run --quiet --release --locked -p coach_tools --"
+          $tools synth "$RUNNER_TEMP/p.csv" --rows 400000 --seed 3
+          $tools build-core "$RUNNER_TEMP/p.csv" "$RUNNER_TEMP/core.sqlite"
+          {
+            echo '### Puzzle queries'
+            echo '```'
+            $tools bench-pack "$RUNNER_TEMP/core.sqlite" --queries 400 --budget-p95-ms 20
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build test APK
     needs: test

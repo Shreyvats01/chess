@@ -20,6 +20,7 @@ import 'bot.dart';
 import 'game_coach.dart';
 import 'game_record.dart';
 import 'human_bot.dart';
+import 'nemesis.dart';
 import 'shadow.dart';
 import 'play_setup.dart';
 import 'position_judge.dart';
@@ -30,17 +31,26 @@ final botFactoryProvider = Provider<Bot Function(PlaySetup setup)>((ref) {
   return (setup) => switch (setup.opponent) {
     Opponent.coach => StockfishBot(rating: setup.botRating, engine: () => playEngine(ref)),
     Opponent.human => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider)),
-    Opponent.shadow => switch (ref.read(mindFingerprintProvider).value) {
+    Opponent.shadow || Opponent.nextLevel => switch (ref.read(mindFingerprintProvider).value) {
       final f? => shadowBot(
         mind: ref.read(mindProvider),
         fingerprint: f,
         phases: ref.read(reviewConfigProvider).phases,
         control: setup.control,
         repertoire: () => ref.read(repertoireProvider(setup.side.opposite).future),
+        boost: setup.opponent == Opponent.nextLevel ? nextLevelBoost : 0,
+        name: setup.opponent.label,
       ),
       // No fingerprint yet: the network at the chosen rating.
-      null => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider), name: 'Your shadow'),
+      null => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider), name: setup.opponent.label),
     },
+    Opponent.nemesis => NemesisBot(
+      rating: setup.botRating,
+      mind: ref.read(mindProvider),
+      you: ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating ??
+          setup.botRating,
+      phases: ref.read(reviewConfigProvider).phases,
+    ),
   };
 });
 

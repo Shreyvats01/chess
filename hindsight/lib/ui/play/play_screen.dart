@@ -12,6 +12,7 @@ import '../../play/human_bot.dart';
 import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
 import '../../play/position_judge.dart';
+import '../../play/shadow.dart' show nextLevelBoost;
 import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
 import 'game_screen.dart';
@@ -67,13 +68,13 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   int? _shadowRating() =>
       ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
 
-  static String _shadowNote(MindFingerprint f) {
+  static String _shadowNote(MindFingerprint f, {int boost = 0}) {
     const names = {'opening': 'openings', 'middlegame': 'middlegames', 'endgame': 'endgames', 'low_clock': 'short of time'};
     final parts = [
       for (final g in f.groups)
-        if (g.rating != null && names.containsKey(g.group)) '${names[g.group]} ${g.rating}',
+        if (g.rating != null && names.containsKey(g.group)) '${names[g.group]} ${g.rating! + boost}',
     ];
-    final all = f.groups.firstWhere((g) => g.group == 'all').rating;
+    final all = f.groups.firstWhere((g) => g.group == 'all').rating! + boost;
     return parts.isEmpty ? 'Overall $all.' : 'Overall $all: ${parts.join(', ')}.';
   }
 
@@ -101,6 +102,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             Opponent.coach => rating,
             Opponent.human => rating.clamp(HumanBot.minRating, HumanBot.maxRating),
             Opponent.shadow => _shadowRating() ?? rating,
+            Opponent.nextLevel => ((_shadowRating() ?? rating) + nextLevelBoost).clamp(HumanBot.minRating, HumanBot.maxRating),
+            Opponent.nemesis => rating.clamp(HumanBot.minRating, HumanBot.maxRating),
           },
           side: side,
           control: _control,
@@ -153,7 +156,14 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             fingerprint.groups.any((g) => g.group == 'all' && g.rating != null)
         ? fingerprint
         : null;
-    final opponent = !brain || (_opponent == Opponent.shadow && shadow == null) ? Opponent.coach : _opponent;
+    final traps = shadow != null && shadow.slips?.active == true;
+    bool offered(Opponent o) => switch (o) {
+      Opponent.coach || Opponent.human => true,
+      Opponent.shadow || Opponent.nextLevel => shadow != null,
+      Opponent.nemesis => traps,
+    };
+    final opponent = !brain || !offered(_opponent) ? Opponent.coach : _opponent;
+    final likeYou = opponent == Opponent.shadow || opponent == Opponent.nextLevel;
     return Scaffold(
       appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Play', style: HType.title2)),
       body: Center(
@@ -185,12 +195,16 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               style: HType.body.copyWith(color: HColors.textSecondary),
             ),
             const SizedBox(height: HSpace.x6),
-            HOverline('Opponent', trailing: Text(opponent == Opponent.shadow ? '${_shadowRating() ?? ''}' : '$rating', style: HType.headline)),
+            HOverline('Opponent', trailing: Text(switch (opponent) {
+              Opponent.shadow => '${_shadowRating() ?? ''}',
+              Opponent.nextLevel => '${(_shadowRating() ?? rating) + nextLevelBoost}',
+              _ => '$rating',
+            }, style: HType.headline)),
             if (brain) ...[
               const SizedBox(height: HSpace.x2),
               Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
                 for (final o in Opponent.values)
-                  if (o != Opponent.shadow || shadow != null)
+                  if (offered(o))
                     ChoiceChip(
                       label: Text(o.label),
                       selected: opponent == o,
@@ -201,6 +215,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               Text(
                 switch (opponent) {
                   Opponent.shadow => '${opponent.about} ${_shadowNote(shadow!)}',
+                  Opponent.nextLevel => '${opponent.about} ${_shadowNote(shadow!, boost: nextLevelBoost)}',
                   Opponent.human when rating < HumanBot.minRating || rating > HumanBot.maxRating =>
                     '${opponent.about} It plays from ${HumanBot.minRating} to ${HumanBot.maxRating}.',
                   _ => opponent.about,
@@ -208,7 +223,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 style: HType.caption,
               ),
             ],
-            if (opponent != Opponent.shadow) ...[
+            if (!likeYou) ...[
               Slider(
                 value: rating.toDouble(),
                 min: PlaySetup.minRating.toDouble(),

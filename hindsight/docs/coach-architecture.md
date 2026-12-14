@@ -300,6 +300,39 @@ In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating 
 "Your shadow" (once you have a fingerprint) is the same network playing like you:
 - **Each phase at your rating for it.** It uses the review's own divider on the game so far. When its clock is short (the move record's line), it uses your short-of-time rating. A phase without enough moves falls back to your overall rating.
 - **Your own openings.** Your moves in the position, from your repertoire for that colour, are blended into the network's probabilities with a Dirichlet prior: (games + 4 × network) / (all games + 4). A move you have played four times carries half the weight.
+- **Your style,** once your style model has passed its test (below).
+
+"Next-level you" is your Shadow 200 points stronger in every phase, keeping your openings and style. "Nemesis" (once your slip model has passed its test) plays at the chosen rating:
+- it takes the moves at least 5% of players of its rating play here (up to six);
+- for each, it asks your slip model how likely you are to slip in the position that follows, and the network at 2600 what that position is worth;
+- it plays the likeliest trap among those that give you at most 0.15 expected points more than its soundest choice. The plan allowed 0.3; tightened so the traps stay sound.
+
+### Your style and your slips
+
+Each fingerprint fit goes on to run the network once more on each of your recorded moves, at the rating you play that kind of move at (short of time, the phase, overall). Two small models are fitted on those predictions (`mind::personal`). Each is judged on your newest tenth of games, which it never saw, and is used only if it beats the plain network there. Both need 200 moves.
+
+**Style residual (32 weights).**
+- **Form:** Δlogit(move) = w · φ(move), added to the network's log-probabilities. φ has 16 move features (capture and its value, check, castling, promotion, which piece, forward, retreat, escaping an attack, moving onto an attacked square, flank pawn), repeated for moves made short of time. The network has no clock input; the repeat is experiment E1, and the report compares held-out short-of-time moves with and without it.
+- **Fit:** penalised maximum likelihood by Newton's method. The penalty (a Gaussian prior on w) is picked by five-fold cross-validation over whole games, so little data keeps the residual near zero (the Maia4All lesson).
+- **Gate:** held-out log-likelihood at least 0.005 nats a move better, and at least as many moves predicted first.
+- **Checked on the real network** (`mind/tests/personal.rs`, the Light model): games where "you" are Maia at 1500 with a planted habit (captures and checks e^1.2 times likelier).
+  - On 524 moves the residual found check +1.35 and capture +1.33.
+  - Held-out log-likelihood went from −1.554 to −1.504, against −1.484 for the planted habit itself.
+  - With no habit it picked the strongest prior and stayed off.
+  - Picking the prior on a single split instead found the habit but failed the gate; cross-validation fixed that.
+
+**Slip model.**
+- **Form:** Bayesian logistic regression (Gaussian prior, Laplace posterior) on what the network sees in a position at your rating: how spread its prediction is, how sure its first choice is, how many legal moves there are, the clock, the phase, being in check, its expected score, and the material. A slip is losing at least 0.1 expected points. Predictions are moderated by the posterior's spread (MacKay's probit approximation).
+- **Held-out measures:** AUC, calibration error (ten bins), and log-loss against always predicting your slip rate.
+- **Gate:** AUC at least 0.6, log-loss below the base rate's, and at least 3 held-out slips.
+- **What Progress names:** only factors whose 95% interval excludes "no effect", as odds ratios. These are adjusted for each other, unlike the slip patterns above them.
+- **Engine-free,** so the Nemesis can use it during play.
+
+Progress shows both under the fingerprint. Only the models in use are stored (`mind.personal` in the profile, tied to the network that made them); a different network refits.
+
+### At your level
+
+In Review, a move's explanation adds what players at the mover's rating (the rating the review used, kept to 600–2600) play in that position: the network's three likeliest moves with their shares, the share that would have played your move and the share that finds the best one. A best move under 15% is called "a hard find at this level"; one at 50% or more is one "most of them find". Without the coach brain the section is not shown.
 
 ## Testing
 
@@ -309,7 +342,7 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
-MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests (tool/fetch_maia3.sh gets the files)
+MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests and the style residual on the real network (tool/fetch_maia3.sh gets the files)
 cargo run --release -p coach_tools -- bench-mind <maia3.onnx>             # latency and memory
 cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --player NAME
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
@@ -321,14 +354,12 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint, Human opponent and Shadow are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level and Nemesis opponents, and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
 
-- **Personal layers on the fingerprint:**
-  - a residual policy with clock and history terms;
-  - your opening prior blended into the network's policy;
-  - a mistake predictor (AUC and calibration on held-out games);
-  - the knowledge memory and the déjà-vu memory of your mistakes.
-- **Bots built on them:** Next-level you, Nemesis, Rival. The Shadow is in; it will improve as the residual policy arrives.
-- **"The best move you could realistically find"** in Review, and "Only 18% of 1500s find this" labels.
-- **Experiments E1–E8,** each with its gate.
+- **The residual on the network's own square features.** Our exported graph gives only the policy and value heads, so the residual uses hand-made move features. With hidden-state outputs from the export, the plan's (U·z_s)ᵀ(V·z_d) form, position codes, concept probes and the look-ahead probe become possible.
+- **The knowledge memory and the déjà-vu memory of your mistakes,** and the teaching agent on top of them.
+- **Rival:** a named opponent's fingerprint and style from their public games.
+- **History terms in the residual** (the last moves' types), next to the clock terms.
+- **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
+- **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
 - **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.

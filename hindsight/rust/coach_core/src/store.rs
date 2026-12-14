@@ -262,6 +262,8 @@ pub struct MindSample {
     pub played: String,
     pub phase: String,
     pub low_clock: bool,
+    /// Expected points the move lost.
+    pub loss: f32,
     /// Log-probabilities per anchor and first-choice bits, once scored.
     pub scores: Option<(Vec<f32>, u32)>,
 }
@@ -780,7 +782,7 @@ impl Store {
     /// The newest `limit` recorded moves, with `model`'s scores where it has them.
     pub fn mind_samples(&self, model: &str, limit: usize) -> Result<Vec<MindSample>> {
         let mut s = self.conn.prepare_cached(
-            "SELECT f.game, f.ply, f.fen, f.played, f.phase, f.clock_ms, f.base_ms, m.ll, m.hits
+            "SELECT f.game, f.ply, f.fen, f.played, f.phase, f.clock_ms, f.base_ms, m.ll, m.hits, f.ep_loss
              FROM move_fact f LEFT JOIN mind_score m ON m.model = ?1 AND m.game = f.game AND m.ply = f.ply
              ORDER BY f.at_ms DESC, f.game, f.ply LIMIT ?2",
         )?;
@@ -794,6 +796,7 @@ impl Store {
                 played: r.get(3)?,
                 phase: r.get(4)?,
                 low_clock: crate::coach::low_clock(r.get(5)?, r.get(6)?).unwrap_or(false),
+                loss: r.get::<_, f64>(9)? as f32,
                 scores: ll.zip(hits).map(|(ll, hits)| {
                     (ll.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect(), hits as u32)
                 }),

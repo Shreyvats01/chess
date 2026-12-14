@@ -16,6 +16,8 @@ class HumanBot extends Bot {
     this.name = 'Human',
     this.ratingAt,
     this.habits,
+    this.asYou = false,
+    this.shortOfTime,
     math.Random? random,
     this.delays = true,
   }) : rating = rating.clamp(minRating, maxRating),
@@ -48,13 +50,24 @@ class HumanBot extends Bot {
   /// blended into the network's probabilities ([blendHabits]).
   final Future<Map<String, int>> Function(BotTurn turn)? habits;
 
+  /// Plays with the player's own style model (the Shadow), told when it is
+  /// short of time.
+  final bool asYou;
+  final bool Function(BotTurn turn)? shortOfTime;
+
   @override
   Future<BotMove?> choose(BotTurn turn) async {
     final id = ++_turn;
     if (turn.position.legalMoves.isEmpty) return null;
     final started = Stopwatch()..start();
     final self = (ratingAt?.call(turn) ?? rating).clamp(minRating, maxRating);
-    final p = await mind.predict(fen: turn.position.fen, self: self, opponent: opponentRating ?? self);
+    final p = await mind.predict(
+      fen: turn.position.fen,
+      self: self,
+      opponent: opponentRating ?? self,
+      asYou: asYou,
+      lowClock: shortOfTime?.call(turn) ?? false,
+    );
     if (id != _turn || p.moves.isEmpty) return null;
     var moves = [for (final m in p.moves) (m.uci, m.prob)];
     final counts = await habits?.call(turn);

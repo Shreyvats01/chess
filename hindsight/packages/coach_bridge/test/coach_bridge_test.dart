@@ -240,6 +240,12 @@ void main() {
     final again = await mindFingerprint(limit: 500, nowMs: now + 1000);
     expect(again.scoredNow, 0, reason: 'scores are kept per model');
     expect((await mindSavedFingerprint())!.atMs, now + 1000);
+    expect((again.style, again.slips), (null, null), reason: 'too few moves for personal models');
+    final asYou = await mindPredictAsYou(
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lowClock: false, top: 3);
+    expect([for (final m in asYou.moves) m.uci], [for (final m in p.moves) m.uci], reason: 'no style model: the network as is');
+    expect(await mindTraps(fens: const ['k7/8/8/8/8/8/8/K6R b - - 0 1'], phases: const ['endgame'], elo: 1500, lowClock: false), isNull,
+        reason: 'no slip model in use');
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);

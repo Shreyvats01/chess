@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "skill": "loose_pieces",
+      "tier": 1,
+      "title": "Loose pieces",
+      "summary": "Count attackers and defenders before anything else.",
+      "concept": [
+        "A loose piece is one that nobody defends. It costs nothing to attack it, and it can disappear the moment your attention slips.",
+        "Before each move, look at every piece on the board, yours and theirs: which ones are attacked, and which ones are defended? A free piece is the simplest win in chess, and the easiest loss.",
+        "A trapped piece is a cousin of the loose piece: it is attacked and every square it could flee to is covered."
+      ],
+      "checklist": [
+        "Which of their pieces are undefended?",
+        "Which of mine are undefended, or attacked more often than defended?",
+        "Can a piece be attacked and left with nowhere to go?"
+      ]
+    },
+    {
+      "skill": "blunder_check",
+      "tier": 1,
+      "title": "The blunder check",
+      "summary": "Ask what their best reply is before you let go of the piece.",
+      "concept": [
+        "Most games below master level are decided by one move that gives something away. The cure is a habit, not a talent.",
+        "Before you play, imagine the move is made and look at the board through your opponent's eyes: every check, every capture, every threat they now have.",
+        "If one of them hurts, your move needs another look. This takes seconds, and it saves whole games."
+      ],
+      "checklist": [
+        "What checks does my opponent have after my move?",
+        "What can they capture, and is it defended?",
+        "What did my move stop defending?"
+      ]
+    },
+    {
+      "skill": "mates",
+      "tier": 1,
+      "title": "Checkmate patterns",
+      "summary": "Know the shapes, then look for them.",
+      "concept": [
+        "Checkmates repeat. The same few patterns, with a queen beside the king, a rook on the edge or a knight in a crowded corner, appear again and again.",
+        "When the enemy king has few free squares, look at every check you have, even the ones that give up material. A check that leaves no escape ends the game, whatever it costs.",
+        "Count the king's flight squares: if you can cover them all with one check, it is mate."
+      ],
+      "checklist": [
+        "Which squares can their king move to?",
+        "Which of my checks covers those squares?",
+        "Is a sacrifice on the king's shelter worth a look?"
+      ]
+    },
+    {
+      "skill": "forks",
+      "tier": 1,
+      "title": "Forks",
+      "summary": "One piece, two targets.",
+      "concept": [
+        "A fork is one piece attacking two things at once. Your opponent can only save one of them.",
+        "Knights fork most often because they jump and attack in odd directions, but queens, pawns and even kings fork too. The best forks hit the king, so the other piece falls next move.",
+        "Look for two enemy pieces, especially the king, the queen and the rooks, that one of your pieces could attack from the same square."
+      ],
+      "checklist": [
+        "Are two of their valuable pieces a knight's jump apart from one square?",
+        "Is there a check that also attacks something else?",
+        "Is the forking square safe for my piece?"
+      ]
+    },
+    {
+      "skill": "pins",
+      "tier": 2,
+      "title": "Pins and skewers",
+      "summary": "Pieces stuck on a line.",
+      "concept": [
+        "A pin holds a piece in front of something more valuable. If it moves, what is behind it is lost, or with the king behind it, it cannot move at all.",
+        "A pinned piece is a weak piece: attack it again, ideally with a pawn, and it often cannot be saved.",
+        "A skewer is the reverse: the valuable piece is in front. It has to move, and the piece behind it falls."
+      ],
+      "checklist": [
+        "Are their king and queen, or queen and rook, on the same line?",
+        "Is one of their pieces pinned? Can I attack it again?",
+        "Is one of mine pinned, so it is not really defending?"
+      ]
+    },
+    {
+      "skill": "back_rank",
+      "tier": 2,
+      "title": "The back rank",
+      "summary": "A king behind its own pawns can be trapped there.",
+      "concept": [
+        "After castling, the king often sits behind three pawns. That is safe, until a rook or queen lands on the back rank with check and the pawns block every escape.",
+        "Check your own back rank: if your king has no free square and only one piece guards the rank, an opponent who removes or distracts it mates you.",
+        "The quiet fix is a little window: a pawn move such as h3 or h6 gives the king a square to breathe."
+      ],
+      "checklist": [
+        "Does their king have an escape square off the back rank?",
+        "How many pieces guard their back rank? Can I distract them?",
+        "Is my own back rank safe?"
+      ]
+    },
+    {
+      "skill": "discovered",
+      "tier": 2,
+      "title": "Discovered attacks",
+      "summary": "Move one piece to unleash another.",
+      "concept": [
+        "When one of your pieces stands between your rook, bishop or queen and a target, moving it away reveals an attack. The moving piece is free to make a threat of its own.",
+        "That makes two threats from one move. If the revealed attack is a check, the moving piece can go almost anywhere, even capture something defended, because the check must be answered first.",
+        "A double check, when both pieces give check, can only be answered by moving the king."
+      ],
+      "checklist": [
+        "Which of my pieces stand in front of my long-range pieces?",
+        "What would they hit if the front piece moved?",
+        "Can the front piece move with a threat or a check?"
+      ]
+    },
+    {
+      "skill": "defenders",
+      "tier": 2,
+      "title": "Removing the defender",
+      "summary": "If one piece holds everything together, take it away.",
+      "concept": [
+        "Often a position is held by a single piece that guards a key square or another piece. Capture it, distract it or lure it away, and what it guarded falls.",
+        "There are several ways: capture the defender, deflect it with a check or an offer it cannot refuse, attract a piece to a bad square, or put something in the way of its defence.",
+        "Ask of each enemy piece: what is this one doing? Then ask whether it can do two jobs at once."
+      ],
+      "checklist": [
+        "Which enemy piece is guarding something important?",
+        "Can I capture it, or force it to move?",
+        "Is any enemy piece doing two jobs?"
+      ]
+    },
+    {
+      "skill": "pawns",
+      "tier": 2,
+      "title": "Pawns that promote",
+      "summary": "A pawn near the end of the board is worth far more than one point.",
+      "concept": [
+        "A passed pawn, with no enemy pawns in its way, ties the opponent down: a piece has to watch it, or it becomes a queen.",
+        "The closer it gets, the more it is worth. On the seventh rank it can force a sacrifice or win a piece that tries to stop it.",
+        "Look for sacrifices that clear the path, and for the rare moments when a knight is better than a queen as the new piece."
+      ],
+      "checklist": [
+        "Do I have a passed pawn? What stops it?",
+        "Can I remove or deflect the blocker?",
+        "Does promoting give check or stalemate?"
+      ]
+    },
+    {
+      "skill": "pawn_endgames",
+      "tier": 2,
+      "title": "Pawn endgames",
+      "summary": "The king is a fighting piece; count the moves.",
+      "concept": [
+        "With only kings and pawns left, every tempo counts, and so does the position of the kings.",
+        "Opposition, the kings facing each other with one square between them, decides many endings: the side that does not have to move usually wins the standoff.",
+        "Count races exactly: how many moves to promote, and can the other king catch the pawn? The square rule gives a quick answer."
+      ],
+      "checklist": [
+        "Can their king catch my pawn (the square rule)?",
+        "Who has the opposition?",
+        "Should my king lead my pawn or attack theirs?"
+      ]
+    },
+    {
+      "skill": "king_attack",
+      "tier": 3,
+      "title": "Attacking the king",
+      "summary": "Open lines toward the king, then bring more attackers than defenders.",
+      "concept": [
+        "An attack works when you have more pieces near the enemy king than they can bring to defend it.",
+        "Weaknesses in the king's shelter, like a pushed pawn or a missing fianchetto bishop, are targets. A sacrifice that rips the shelter open is often worth more than the material it costs.",
+        "Before sacrificing, count: after the dust settles, which of my pieces join the attack, and how fast?"
+      ],
+      "checklist": [
+        "How many of my pieces can reach their king? How many defend it?",
+        "Which pawn in front of their king is the weakest?",
+        "After my sacrifice, what is my next check or threat?"
+      ]
+    },
+    {
+      "skill": "calculation",
+      "tier": 3,
+      "title": "Calculation",
+      "summary": "See the whole line before you start it.",
+      "concept": [
+        "Some tactics need three or four moves to pay off. Starting one and seeing the flaw halfway through is the most expensive kind of mistake.",
+        "Calculate forcing moves first: checks, captures and threats. They limit your opponent's replies, so the tree of moves stays small.",
+        "At the end of a line, look at the final position with fresh eyes: is it really winning, or did you miss a defence?"
+      ],
+      "checklist": [
+        "What are all my checks, captures and threats?",
+        "For each, what are all of their replies?",
+        "Did I look for their best defence, not just the one I hope for?"
+      ]
+    },
+    {
+      "skill": "quiet_moves",
+      "tier": 3,
+      "title": "Quiet moves",
+      "summary": "Sometimes the strongest move threatens nothing obvious.",
+      "concept": [
+        "Not every winning move is a check or a capture. A quiet move can prepare an unstoppable threat, take away the last escape square, or leave the opponent with only bad moves.",
+        "An in-between move is a cousin: instead of the expected recapture, you first play a stronger move, often a check, and recapture after.",
+        "When the forcing moves do not work, ask what you would play if it were your move twice."
+      ],
+      "checklist": [
+        "If I had two moves in a row, what would I do?",
+        "Is there an in-between check before I recapture?",
+        "Can I take away their last good move?"
+      ]
+    },
+    {
+      "skill": "defence",
+      "tier": 3,
+      "title": "Defence",
+      "summary": "Find the one move that holds.",
+      "concept": [
+        "When your opponent has a threat, there is often only one move that holds. Finding it saves the game; missing it loses on the spot.",
+        "List their threats first. Then look for moves that meet all of them at once: a counter-attack, a block, or a trade that removes the attacker.",
+        "A good defensive move often has a sting of its own: a threat that forces them to stop and answer."
+      ],
+      "checklist": [
+        "What exactly is my opponent threatening?",
+        "Which of my moves stop every threat?",
+        "Do I have a check or counter-threat that changes the order?"
+      ]
+    },
+    {
+      "skill": "rook_endgames",
+      "tier": 3,
+      "title": "Rook endgames",
+      "summary": "Active rooks, and two positions worth knowing by heart.",
+      "concept": [
+        "Rook endgames are the most common endgames. An active rook, attacking pawns or cutting off the king, is worth more than a pawn.",
+        "Put rooks behind passed pawns, your own or the opponent's. A rook in front of its own pawn gets stuck.",
+        "Two positions decide many games: building a bridge to escape checks (the winning side), and the third-rank defence (the defending side)."
+      ],
+      "checklist": [
+        "Is my rook active, or tied to defence?",
+        "Is my rook behind the passed pawn?",
+        "Can I cut their king off from the pawn?"
+      ]
+    },
+    {
+      "skill": "opening",
+      "tier": 3,
+      "title": "Opening principles",
+      "summary": "Develop, castle, fight for the centre.",
+      "concept": [
+        "In the first moves, every move should help: bring out a knight or bishop, control the centre, or get the king to safety.",
+        "Moving the same piece twice, grabbing pawns with the queen, or leaving the king in the middle usually costs more than it gains.",
+        "Traps in the opening punish exactly these habits, so playing sound moves also keeps you out of them."
+      ],
+      "checklist": [
+        "Does my move develop a piece or fight for the centre?",
+        "Is my king castled, or can it castle soon?",
+        "Am I moving a piece twice without a good reason?"
+      ]
+    },
+    {
+      "skill": "conversion",
+      "tier": 3,
+      "title": "Winning won positions",
+      "summary": "When you are ahead, simplify and stay safe.",
+      "concept": [
+        "Getting a winning position is only half the work. Many points are lost by rushing, missing a counter-attack or allowing a stalemate.",
+        "When you are ahead in material, trade pieces, not pawns. Fewer pieces means fewer chances for the opponent to stir up trouble.",
+        "Before each move in a won position, the blunder check matters more than ever: what is their best try?"
+      ],
+      "checklist": [
+        "Can I trade a pair of pieces?",
+        "What is my opponent's most dangerous try?",
+        "Is there any stalemate or perpetual check?"
+      ]
+    },
+    {
+      "skill": "minor_endgames",
+      "tier": 4,
+      "title": "Bishop and knight endgames",
+      "summary": "Good bishops, bad bishops and the knight's blind spots.",
+      "concept": [
+        "A bishop is strong when its own pawns are on the other colour, and weak when they block it.",
+        "Knights are slow over long distances and struggle against passed pawns on the edge of the board.",
+        "With pawns on both wings, the bishop is usually better; with all pawns on one wing, the knight can hold."
+      ],
+      "checklist": [
+        "Are my pawns on the same colour as my bishop?",
+        "Can their knight reach my passed pawn in time?",
+        "Can my king get into their position?"
+      ]
+    },
+    {
+      "skill": "queen_endgames",
+      "tier": 4,
+      "title": "Queen endgames",
+      "summary": "Checks everywhere: keep your king safe.",
+      "concept": [
+        "In queen endgames the queens can give check from far away, so king safety decides the game.",
+        "A passed pawn far up the board is the main winning plan; the defender's hope is perpetual check.",
+        "Hide your king from checks, ideally near your passed pawn, before pushing."
+      ],
+      "checklist": [
+        "Can their queen give perpetual check?",
+        "Where can my king hide from checks?",
+        "Can a check also win their queen (a skewer)?"
+      ]
+    },
+    {
+      "skill": "strategy",
+      "tier": 4,
+      "title": "Plans and quiet positions",
+      "summary": "When there is no tactic, improve your worst piece.",
+      "concept": [
+        "Most moves in a game are not tactics. In quiet positions, the question is how to make your position a little better.",
+        "Find your worst piece and give it a better square. Look for weak squares and pawns in the opponent's camp, and aim your pieces at them.",
+        "Small improvements add up, and they often create the tactics later."
+      ],
+      "checklist": [
+        "Which of my pieces is doing the least?",
+        "Which enemy pawn or square is weak?",
+        "What would my opponent like to do, and can I stop it?"
+      ]
+    },
+    {
+      "skill": "time",
+      "tier": 4,
+      "title": "Using your clock",
+      "summary": "Spend time where the game is decided.",
+      "concept": [
+        "Time trouble turns good positions into losses. The fix is to spend time where it matters and move faster where it does not.",
+        "Think longest when the position changes: after a capture, when there are checks, or when you are about to commit to a plan.",
+        "In the opening and in simple positions, trust your principles and move. Quick puzzle solving trains the patterns that make this possible."
+      ],
+      "checklist": [
+        "Is this a critical moment (checks, captures, a change of plan)?",
+        "Do I have enough time left for the rest of the game?",
+        "Is this an easy move I can make quickly?"
+      ]
+    }
+  ]
+}

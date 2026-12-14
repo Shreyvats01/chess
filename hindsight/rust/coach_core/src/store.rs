@@ -1,0 +1,901 @@
+//! coach.sqlite: everything the coach knows about the player. Owned by the
+//! Rust core; the app never writes it directly. Migrations follow
+//! `PRAGMA user_version`.
+
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+use crate::{Result, glicko::Glicko, memory::CardMemory};
+
+const MIGRATIONS: &[&str] = &[
+    // 1: the first schema.
+    "
+    CREATE TABLE profile(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE skill(
+        id TEXT PRIMARY KEY, rating REAL NOT NULL, rd REAL NOT NULL, vol REAL NOT NULL,
+        n INTEGER NOT NULL, impact REAL NOT NULL, impact_games INTEGER NOT NULL,
+        updated_ms INTEGER NOT NULL);
+    CREATE TABLE skill_history(
+        skill TEXT NOT NULL, day INTEGER NOT NULL, rating REAL NOT NULL, rd REAL NOT NULL,
+        impact REAL NOT NULL, PRIMARY KEY(skill, day)) WITHOUT ROWID;
+    CREATE TABLE puzzle_attempt(
+        id INTEGER PRIMARY KEY, pid TEXT NOT NULL, at_ms INTEGER NOT NULL, day INTEGER NOT NULL,
+        rating INTEGER NOT NULL, themes TEXT NOT NULL, success INTEGER NOT NULL, ms INTEGER NOT NULL,
+        hints INTEGER NOT NULL, mode TEXT NOT NULL, before REAL NOT NULL, after REAL NOT NULL);
+    CREATE INDEX puzzle_attempt_at ON puzzle_attempt(at_ms);
+    CREATE TABLE game(
+        id TEXT PRIMARY KEY, site TEXT NOT NULL, played_ms INTEGER, added_ms INTEGER NOT NULL,
+        side TEXT NOT NULL, result REAL, accuracy REAL, opponent TEXT, opponent_rating INTEGER,
+        opening TEXT, time_control TEXT, plies INTEGER NOT NULL, mistakes INTEGER NOT NULL,
+        blunders INTEGER NOT NULL, ep_lost REAL NOT NULL, accuracy_by_phase TEXT NOT NULL);
+    CREATE TABLE game_event(
+        id INTEGER PRIMARY KEY, game TEXT NOT NULL, ply INTEGER NOT NULL, kind TEXT NOT NULL,
+        fen TEXT NOT NULL, played TEXT NOT NULL, best TEXT NOT NULL, ep_loss REAL NOT NULL,
+        class TEXT NOT NULL, phase TEXT NOT NULL, motif TEXT, themes TEXT NOT NULL,
+        skills TEXT NOT NULL, clock_ms INTEGER, at_ms INTEGER NOT NULL);
+    CREATE INDEX game_event_game ON game_event(game);
+    CREATE TABLE card(
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL, ref TEXT NOT NULL UNIQUE, fen TEXT NOT NULL,
+        moves TEXT NOT NULL, accepted TEXT NOT NULL, themes TEXT NOT NULL, skill TEXT,
+        rating INTEGER NOT NULL, note TEXT NOT NULL, game TEXT,
+        stability REAL, difficulty REAL, stability_fast REAL,
+        due_ms INTEGER NOT NULL, last_ms INTEGER, reps INTEGER NOT NULL, lapses INTEGER NOT NULL,
+        created_ms INTEGER NOT NULL, suspended INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX card_due ON card(suspended, due_ms);
+    CREATE TABLE review_log(
+        id INTEGER PRIMARY KEY, card INTEGER NOT NULL, at_ms INTEGER NOT NULL, grade INTEGER NOT NULL,
+        ms INTEGER NOT NULL);
+    CREATE TABLE session(
+        id INTEGER PRIMARY KEY, day INTEGER NOT NULL, created_ms INTEGER NOT NULL,
+        plan TEXT NOT NULL, done INTEGER NOT NULL, xp INTEGER NOT NULL);
+    CREATE INDEX session_day ON session(day);
+    CREATE TABLE daily(
+        day INTEGER PRIMARY KEY, xp INTEGER NOT NULL, ms INTEGER NOT NULL, puzzles INTEGER NOT NULL,
+        solved INTEGER NOT NULL, reviews INTEGER NOT NULL, goal_met INTEGER NOT NULL,
+        freeze_used INTEGER NOT NULL);
+    CREATE TABLE bandit_arm(
+        activity TEXT PRIMARY KEY, n REAL NOT NULL, mean REAL NOT NULL, m2 REAL NOT NULL);
+    CREATE TABLE lesson_progress(
+        unit TEXT PRIMARY KEY, step INTEGER NOT NULL, stars INTEGER NOT NULL, updated_ms INTEGER NOT NULL);
+    ",
+    // 2: lessons opened from the path run as their own sessions.
+    "ALTER TABLE session ADD COLUMN kind TEXT NOT NULL DEFAULT 'daily';",
+];
+
+fn to_json<T: Serialize>(v: &T) -> String {
+    serde_json::to_string(v).expect("serialisable")
+}
+
+fn from_json<T: DeserializeOwned + Default>(s: &str) -> T {
+    serde_json::from_str(s).unwrap_or_default()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillRow {
+    pub id: String,
+    pub glicko: Glicko,
+    /// Pieces of evidence (puzzles and game moments).
+    pub n: u32,
+    /// Expected points lost per game in this skill (moving average).
+    pub impact: f64,
+    pub impact_games: u32,
+    pub updated_ms: i64,
+}
+
+impl SkillRow {
+    pub fn new(id: &str, glicko: Glicko, now_ms: i64) -> Self {
+        Self { id: id.to_string(), glicko, n: 0, impact: 0.0, impact_games: 0, updated_ms: now_ms }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AttemptRow {
+    pub pid: String,
+    pub at_ms: i64,
+    pub day: i64,
+    pub rating: i32,
+    pub themes: Vec<String>,
+    pub success: bool,
+    pub ms: u64,
+    pub hints: u32,
+    pub mode: String,
+    pub before: f64,
+    pub after: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameRow {
+    pub id: String,
+    pub site: String,
+    pub played_ms: Option<i64>,
+    pub added_ms: i64,
+    pub side: String,
+    /// 1, 0.5 or 0 for the player; None when unfinished.
+    pub result: Option<f64>,
+    pub accuracy: Option<f64>,
+    pub opponent: Option<String>,
+    pub opponent_rating: Option<i32>,
+    pub opening: Option<String>,
+    pub time_control: Option<String>,
+    pub plies: u32,
+    pub mistakes: u32,
+    pub blunders: u32,
+    pub ep_lost: f64,
+    /// Accuracy in the opening, middlegame and endgame (None if not reached).
+    pub accuracy_by_phase: [Option<f64>; 3],
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EventRow {
+    pub game: String,
+    pub ply: u32,
+    /// "mistake" or "found" (a critical move the player got right).
+    pub kind: String,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub ep_loss: f64,
+    pub class: String,
+    pub phase: String,
+    pub motif: Option<String>,
+    pub themes: Vec<String>,
+    pub skills: Vec<String>,
+    pub clock_ms: Option<i64>,
+    pub at_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CardKind {
+    /// A position from the player's own game.
+    Mistake,
+    /// A puzzle they failed.
+    Puzzle,
+}
+
+impl CardKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            CardKind::Mistake => "mistake",
+            CardKind::Puzzle => "puzzle",
+        }
+    }
+
+    fn parse(s: &str) -> CardKind {
+        if s == "mistake" { CardKind::Mistake } else { CardKind::Puzzle }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CardRow {
+    pub id: i64,
+    pub kind: CardKind,
+    /// Unique source: "game:<id>:<ply>" or "puzzle:<pid>".
+    pub reference: String,
+    /// Puzzle format: the position before `moves[0]`, the opponent's move.
+    pub fen: String,
+    pub moves: Vec<String>,
+    /// Other first moves that also count as solving it.
+    pub accepted: Vec<String>,
+    pub themes: Vec<String>,
+    pub skill: Option<String>,
+    pub rating: i32,
+    /// What happened, in the coach's words.
+    pub note: String,
+    pub game: Option<String>,
+    pub memory: Option<CardMemory>,
+    pub due_ms: i64,
+    pub last_ms: Option<i64>,
+    pub reps: u32,
+    pub lapses: u32,
+    pub created_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DailyRow {
+    pub day: i64,
+    pub xp: i64,
+    /// Time spent training.
+    pub ms: i64,
+    pub puzzles: u32,
+    pub solved: u32,
+    pub reviews: u32,
+    pub goal_met: bool,
+    pub freeze_used: bool,
+}
+
+/// Running mean and variance of an activity's reward (Welford).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct ArmRow {
+    pub n: f64,
+    pub mean: f64,
+    pub m2: f64,
+}
+
+impl ArmRow {
+    pub fn add(&mut self, x: f64) {
+        self.n += 1.0;
+        let d = x - self.mean;
+        self.mean += d / self.n;
+        self.m2 += d * (x - self.mean);
+    }
+
+    pub fn variance(&self) -> f64 {
+        if self.n > 1.0 { self.m2 / (self.n - 1.0) } else { 1.0 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LessonRow {
+    pub step: u32,
+    pub stars: u32,
+    pub updated_ms: i64,
+}
+
+pub struct Store {
+    conn: Connection,
+}
+
+fn card_from_row(r: &Row<'_>) -> rusqlite::Result<CardRow> {
+    let stability: Option<f64> = r.get("stability")?;
+    let difficulty: Option<f64> = r.get("difficulty")?;
+    let stability_fast: Option<f64> = r.get("stability_fast")?;
+    let memory = match (stability, difficulty) {
+        (Some(s), Some(d)) => Some(CardMemory {
+            stability: s as f32,
+            difficulty: d as f32,
+            stability_fast: stability_fast.unwrap_or(s) as f32,
+        }),
+        _ => None,
+    };
+    Ok(CardRow {
+        id: r.get("id")?,
+        kind: CardKind::parse(&r.get::<_, String>("kind")?),
+        reference: r.get("ref")?,
+        fen: r.get("fen")?,
+        moves: from_json(&r.get::<_, String>("moves")?),
+        accepted: from_json(&r.get::<_, String>("accepted")?),
+        themes: from_json(&r.get::<_, String>("themes")?),
+        skill: r.get("skill")?,
+        rating: r.get("rating")?,
+        note: r.get("note")?,
+        game: r.get("game")?,
+        memory,
+        due_ms: r.get("due_ms")?,
+        last_ms: r.get("last_ms")?,
+        reps: r.get("reps")?,
+        lapses: r.get("lapses")?,
+        created_ms: r.get("created_ms")?,
+    })
+}
+
+fn attempt_from_row(r: &Row<'_>) -> rusqlite::Result<AttemptRow> {
+    Ok(AttemptRow {
+        pid: r.get("pid")?,
+        at_ms: r.get("at_ms")?,
+        day: r.get("day")?,
+        rating: r.get("rating")?,
+        themes: from_json(&r.get::<_, String>("themes")?),
+        success: r.get("success")?,
+        ms: r.get::<_, i64>("ms")? as u64,
+        hints: r.get("hints")?,
+        mode: r.get("mode")?,
+        before: r.get("before")?,
+        after: r.get("after")?,
+    })
+}
+
+fn daily_from_row(r: &Row<'_>) -> rusqlite::Result<DailyRow> {
+    Ok(DailyRow {
+        day: r.get("day")?,
+        xp: r.get("xp")?,
+        ms: r.get("ms")?,
+        puzzles: r.get("puzzles")?,
+        solved: r.get("solved")?,
+        reviews: r.get("reviews")?,
+        goal_met: r.get("goal_met")?,
+        freeze_used: r.get("freeze_used")?,
+    })
+}
+
+const CARD_COLUMNS: &str = "id, kind, ref, fen, moves, accepted, themes, skill, rating, note, game, stability, \
+     difficulty, stability_fast, due_ms, last_ms, reps, lapses, created_ms";
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Self::init(Connection::open(path)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self> {
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
+        let version = conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? as usize;
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version) {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(sql)?;
+            tx.execute_batch(&format!("PRAGMA user_version = {}", i + 1))?;
+            tx.commit()?;
+        }
+        Ok(Self { conn })
+    }
+
+    /// Explicit transactions, for callers that need `&mut` access to other
+    /// state while writing (the coach's `record`).
+    pub fn begin(&self) -> Result<()> {
+        self.conn.execute_batch("BEGIN")?;
+        Ok(())
+    }
+
+    pub fn commit(&self) -> Result<()> {
+        self.conn.execute_batch("COMMIT")?;
+        Ok(())
+    }
+
+    pub fn rollback(&self) {
+        let _ = self.conn.execute_batch("ROLLBACK");
+    }
+
+    /// Runs `f` in a transaction.
+    pub fn tx<T>(&self, f: impl FnOnce(&Store) -> Result<T>) -> Result<T> {
+        let tx = self.conn.unchecked_transaction()?;
+        let out = f(self)?;
+        tx.commit()?;
+        Ok(out)
+    }
+
+    // ------------------------------------------------------- profile ---
+
+    pub fn get(&self, key: &str) -> Result<Option<String>> {
+        Ok(self.conn.query_row("SELECT value FROM profile WHERE key = ?1", [key], |r| r.get(0)).optional()?)
+    }
+
+    pub fn set(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO profile(key, value) VALUES(?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_json<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        Ok(self.get(key)?.and_then(|s| serde_json::from_str(&s).ok()))
+    }
+
+    pub fn set_json<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+        self.set(key, &to_json(value))
+    }
+
+    // -------------------------------------------------------- skills ---
+
+    pub fn skills(&self) -> Result<HashMap<String, SkillRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT id, rating, rd, vol, n, impact, impact_games, updated_ms FROM skill",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(SkillRow {
+                id: r.get(0)?,
+                glicko: Glicko { rating: r.get(1)?, rd: r.get(2)?, volatility: r.get(3)? },
+                n: r.get(4)?,
+                impact: r.get(5)?,
+                impact_games: r.get(6)?,
+                updated_ms: r.get(7)?,
+            })
+        })?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let row = row?;
+            out.insert(row.id.clone(), row);
+        }
+        Ok(out)
+    }
+
+    /// Saves a skill and its snapshot for `day`.
+    pub fn save_skill(&self, s: &SkillRow, day: i64) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT INTO skill(id, rating, rd, vol, n, impact, impact_games, updated_ms)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT(id) DO UPDATE SET rating = excluded.rating, rd = excluded.rd,
+                   vol = excluded.vol, n = excluded.n, impact = excluded.impact,
+                   impact_games = excluded.impact_games, updated_ms = excluded.updated_ms",
+            )?
+            .execute(params![
+                s.id,
+                s.glicko.rating,
+                s.glicko.rd,
+                s.glicko.volatility,
+                s.n,
+                s.impact,
+                s.impact_games,
+                s.updated_ms
+            ])?;
+        self.conn
+            .prepare_cached(
+                "INSERT INTO skill_history(skill, day, rating, rd, impact) VALUES(?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(skill, day) DO UPDATE SET rating = excluded.rating, rd = excluded.rd,
+                   impact = excluded.impact",
+            )?
+            .execute(params![s.id, day, s.glicko.rating, s.glicko.rd, s.impact])?;
+        Ok(())
+    }
+
+    /// (day, rating, rd, impact) for `skill` since `from_day`.
+    pub fn skill_history(&self, skill: &str, from_day: i64) -> Result<Vec<(i64, f64, f64, f64)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT day, rating, rd, impact FROM skill_history WHERE skill = ?1 AND day >= ?2 ORDER BY day",
+        )?;
+        let rows = s.query_map(params![skill, from_day], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The latest snapshot of every skill on or before `day`.
+    pub fn skills_as_of(&self, day: i64) -> Result<HashMap<String, (f64, f64)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT h.skill, h.rating, h.rd FROM skill_history h
+             JOIN (SELECT skill, MAX(day) AS d FROM skill_history WHERE day <= ?1 GROUP BY skill) m
+               ON h.skill = m.skill AND h.day = m.d",
+        )?;
+        let rows = s.query_map([day], |r| Ok((r.get::<_, String>(0)?, (r.get(1)?, r.get(2)?))))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    // ------------------------------------------------------ attempts ---
+
+    pub fn add_attempt(&self, a: &AttemptRow) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT INTO puzzle_attempt(pid, at_ms, day, rating, themes, success, ms, hints, mode, before, after)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            )?
+            .execute(params![
+                a.pid,
+                a.at_ms,
+                a.day,
+                a.rating,
+                to_json(&a.themes),
+                a.success,
+                a.ms as i64,
+                a.hints,
+                a.mode,
+                a.before,
+                a.after
+            ])?;
+        Ok(())
+    }
+
+    pub fn attempts_since(&self, from_ms: i64) -> Result<Vec<AttemptRow>> {
+        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE at_ms >= ?1 ORDER BY at_ms")?;
+        let rows = s.query_map([from_ms], attempt_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn attempted_since(&self, from_ms: i64) -> Result<HashSet<String>> {
+        let mut s = self.conn.prepare_cached("SELECT DISTINCT pid FROM puzzle_attempt WHERE at_ms >= ?1")?;
+        let rows = s.query_map([from_ms], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn attempt_count(&self) -> Result<u64> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM puzzle_attempt", [], |r| r.get::<_, i64>(0))? as u64)
+    }
+
+    /// Best Rush score (puzzles solved in one run).
+    pub fn best_of(&self, key: &str) -> Result<i64> {
+        Ok(self.get(key)?.and_then(|v| v.parse().ok()).unwrap_or(0))
+    }
+
+    // --------------------------------------------------------- games ---
+
+    pub fn has_game(&self, id: &str) -> Result<bool> {
+        Ok(self.conn.query_row("SELECT 1 FROM game WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some())
+    }
+
+    pub fn add_game(&self, g: &GameRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO game(id, site, played_ms, added_ms, side, result, accuracy, opponent,
+               opponent_rating, opening, time_control, plies, mistakes, blunders, ep_lost, accuracy_by_phase)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+            params![
+                g.id,
+                g.site,
+                g.played_ms,
+                g.added_ms,
+                g.side,
+                g.result,
+                g.accuracy,
+                g.opponent,
+                g.opponent_rating,
+                g.opening,
+                g.time_control,
+                g.plies,
+                g.mistakes,
+                g.blunders,
+                g.ep_lost,
+                to_json(&g.accuracy_by_phase)
+            ],
+        )?;
+        self.conn.execute("DELETE FROM game_event WHERE game = ?1", [&g.id])?;
+        Ok(())
+    }
+
+    /// Games, most recent first (by when they were played, else added).
+    pub fn games(&self, limit: usize) -> Result<Vec<GameRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT id, site, played_ms, added_ms, side, result, accuracy, opponent, opponent_rating, opening,
+               time_control, plies, mistakes, blunders, ep_lost, accuracy_by_phase
+             FROM game ORDER BY COALESCE(played_ms, added_ms) DESC LIMIT ?1",
+        )?;
+        let rows = s.query_map([limit as i64], |r| {
+            Ok(GameRow {
+                id: r.get(0)?,
+                site: r.get(1)?,
+                played_ms: r.get(2)?,
+                added_ms: r.get(3)?,
+                side: r.get(4)?,
+                result: r.get(5)?,
+                accuracy: r.get(6)?,
+                opponent: r.get(7)?,
+                opponent_rating: r.get(8)?,
+                opening: r.get(9)?,
+                time_control: r.get(10)?,
+                plies: r.get(11)?,
+                mistakes: r.get(12)?,
+                blunders: r.get(13)?,
+                ep_lost: r.get(14)?,
+                accuracy_by_phase: from_json(&r.get::<_, String>(15)?),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_event(&self, e: &EventRow) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT INTO game_event(game, ply, kind, fen, played, best, ep_loss, class, phase, motif, themes,
+                   skills, clock_ms, at_ms)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            )?
+            .execute(params![
+                e.game,
+                e.ply,
+                e.kind,
+                e.fen,
+                e.played,
+                e.best,
+                e.ep_loss,
+                e.class,
+                e.phase,
+                e.motif,
+                to_json(&e.themes),
+                to_json(&e.skills),
+                e.clock_ms,
+                e.at_ms
+            ])?;
+        Ok(())
+    }
+
+    pub fn events(&self, game: Option<&str>) -> Result<Vec<EventRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT game, ply, kind, fen, played, best, ep_loss, class, phase, motif, themes, skills, clock_ms, at_ms
+             FROM game_event WHERE (?1 IS NULL OR game = ?1) ORDER BY at_ms, ply",
+        )?;
+        let rows = s.query_map([game], |r| {
+            Ok(EventRow {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                kind: r.get(2)?,
+                fen: r.get(3)?,
+                played: r.get(4)?,
+                best: r.get(5)?,
+                ep_loss: r.get(6)?,
+                class: r.get(7)?,
+                phase: r.get(8)?,
+                motif: r.get(9)?,
+                themes: from_json(&r.get::<_, String>(10)?),
+                skills: from_json(&r.get::<_, String>(11)?),
+                clock_ms: r.get(12)?,
+                at_ms: r.get(13)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    // --------------------------------------------------------- cards ---
+
+    /// Adds a card unless one with the same reference exists. Returns its id.
+    pub fn add_card(&self, c: &CardRow) -> Result<(i64, bool)> {
+        if let Some(id) = self
+            .conn
+            .query_row("SELECT id FROM card WHERE ref = ?1", [&c.reference], |r| r.get(0))
+            .optional()?
+        {
+            return Ok((id, false));
+        }
+        self.conn.execute(
+            "INSERT INTO card(kind, ref, fen, moves, accepted, themes, skill, rating, note, game, due_ms, reps,
+               lapses, created_ms)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, 0, ?12)",
+            params![
+                c.kind.as_str(),
+                c.reference,
+                c.fen,
+                to_json(&c.moves),
+                to_json(&c.accepted),
+                to_json(&c.themes),
+                c.skill,
+                c.rating,
+                c.note,
+                c.game,
+                c.due_ms,
+                c.created_ms
+            ],
+        )?;
+        Ok((self.conn.last_insert_rowid(), true))
+    }
+
+    pub fn card(&self, id: i64) -> Result<Option<CardRow>> {
+        Ok(self
+            .conn
+            .query_row(&format!("SELECT {CARD_COLUMNS} FROM card WHERE id = ?1"), [id], card_from_row)
+            .optional()?)
+    }
+
+    /// Cards due by `now_ms`, most overdue first. New cards (never
+    /// reviewed) are due from creation.
+    pub fn due_cards(&self, now_ms: i64, limit: usize) -> Result<Vec<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND due_ms <= ?1 ORDER BY due_ms LIMIT ?2"
+        ))?;
+        let rows = s.query_map(params![now_ms, limit as i64], card_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn count_due(&self, now_ms: i64) -> Result<u32> {
+        Ok(self.conn.query_row(
+            "SELECT COUNT(*) FROM card WHERE suspended = 0 AND due_ms <= ?1",
+            [now_ms],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub fn count_cards(&self) -> Result<u32> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM card WHERE suspended = 0", [], |r| r.get(0))?)
+    }
+
+    /// Cards from games, never reviewed yet, newest first.
+    pub fn new_mistake_cards(&self, limit: usize) -> Result<Vec<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = 'mistake' AND reps = 0
+             ORDER BY created_ms DESC LIMIT ?1"
+        ))?;
+        let rows = s.query_map([limit as i64], card_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn cards_for_game(&self, game: &str) -> Result<Vec<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE game = ?1 ORDER BY id"))?;
+        let rows = s.query_map([game], card_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn update_card_schedule(&self, c: &CardRow) -> Result<()> {
+        let m = c.memory;
+        self.conn
+            .prepare_cached(
+                "UPDATE card SET stability = ?2, difficulty = ?3, stability_fast = ?4, due_ms = ?5, last_ms = ?6,
+                   reps = ?7, lapses = ?8 WHERE id = ?1",
+            )?
+            .execute(params![
+                c.id,
+                m.map(|m| f64::from(m.stability)),
+                m.map(|m| f64::from(m.difficulty)),
+                m.map(|m| f64::from(m.stability_fast)),
+                c.due_ms,
+                c.last_ms,
+                c.reps,
+                c.lapses
+            ])?;
+        Ok(())
+    }
+
+    pub fn suspend_card(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE card SET suspended = 1 WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn log_review(&self, card: i64, at_ms: i64, grade: u32, ms: u64) -> Result<()> {
+        self.conn
+            .prepare_cached("INSERT INTO review_log(card, at_ms, grade, ms) VALUES(?1, ?2, ?3, ?4)")?
+            .execute(params![card, at_ms, grade, ms as i64])?;
+        Ok(())
+    }
+
+    /// (card, at_ms, grade) for every logged review.
+    pub fn review_log(&self) -> Result<Vec<(i64, i64, u32)>> {
+        let mut s = self.conn.prepare_cached("SELECT card, at_ms, grade FROM review_log ORDER BY at_ms")?;
+        let rows = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn review_count(&self) -> Result<u64> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM review_log", [], |r| r.get::<_, i64>(0))? as u64)
+    }
+
+    // --------------------------------------------------------- daily ---
+
+    pub fn daily(&self, day: i64) -> Result<DailyRow> {
+        Ok(self
+            .conn
+            .query_row("SELECT * FROM daily WHERE day = ?1", [day], daily_from_row)
+            .optional()?
+            .unwrap_or(DailyRow { day, ..DailyRow::default() }))
+    }
+
+    pub fn save_daily(&self, d: &DailyRow) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT OR REPLACE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )?
+            .execute(params![d.day, d.xp, d.ms, d.puzzles, d.solved, d.reviews, d.goal_met, d.freeze_used])?;
+        Ok(())
+    }
+
+    /// Days in [from, to], ascending; days without activity are absent.
+    pub fn daily_range(&self, from: i64, to: i64) -> Result<Vec<DailyRow>> {
+        let mut s = self.conn.prepare_cached("SELECT * FROM daily WHERE day BETWEEN ?1 AND ?2 ORDER BY day")?;
+        let rows = s.query_map(params![from, to], daily_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    // ------------------------------------------------------ sessions ---
+
+    /// `kind` is "daily" for the day's plan, "lesson" for a lesson opened
+    /// from the path.
+    pub fn add_session(&self, day: i64, created_ms: i64, plan: &str, kind: &str) -> Result<i64> {
+        self.conn.execute(
+            "INSERT INTO session(day, created_ms, plan, done, xp, kind) VALUES(?1, ?2, ?3, 0, 0, ?4)",
+            params![day, created_ms, plan, kind],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// (day, plan, done, xp)
+    pub fn session(&self, id: i64) -> Result<Option<(i64, String, bool, i64)>> {
+        Ok(self
+            .conn
+            .query_row("SELECT day, plan, done, xp FROM session WHERE id = ?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
+            .optional()?)
+    }
+
+    pub fn save_session(&self, id: i64, plan: &str, done: bool, xp: i64) -> Result<()> {
+        self.conn.execute(
+            "UPDATE session SET plan = ?2, done = ?3, xp = ?4 WHERE id = ?1",
+            params![id, plan, done, xp],
+        )?;
+        Ok(())
+    }
+
+    /// The latest daily session started on `day`.
+    pub fn session_for_day(&self, day: i64) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id FROM session WHERE day = ?1 AND kind = 'daily' ORDER BY id DESC LIMIT 1",
+                [day],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    // ---------------------------------------------------------- arms ---
+
+    pub fn arms(&self) -> Result<HashMap<String, ArmRow>> {
+        let mut s = self.conn.prepare_cached("SELECT activity, n, mean, m2 FROM bandit_arm")?;
+        let rows = s.query_map([], |r| Ok((r.get::<_, String>(0)?, ArmRow { n: r.get(1)?, mean: r.get(2)?, m2: r.get(3)? })))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_arm(&self, activity: &str, a: &ArmRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO bandit_arm(activity, n, mean, m2) VALUES(?1, ?2, ?3, ?4)",
+            params![activity, a.n, a.mean, a.m2],
+        )?;
+        Ok(())
+    }
+
+    // ------------------------------------------------------- lessons ---
+
+    pub fn lessons(&self) -> Result<HashMap<String, LessonRow>> {
+        let mut s = self.conn.prepare_cached("SELECT unit, step, stars, updated_ms FROM lesson_progress")?;
+        let rows = s.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, LessonRow { step: r.get(1)?, stars: r.get(2)?, updated_ms: r.get(3)? }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_lesson(&self, unit: &str, l: &LessonRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO lesson_progress(unit, step, stars, updated_ms) VALUES(?1, ?2, ?3, ?4)",
+            params![unit, l.step, l.stars, l.updated_ms],
+        )?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_and_round_trips() {
+        let dir = std::env::temp_dir().join(format!("coach-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("coach.sqlite");
+        {
+            let s = Store::open(&path).unwrap();
+            s.set("goal", "50").unwrap();
+            let mut sk = SkillRow::new("forks", Glicko::new(1400.0, 200.0), 5);
+            sk.impact = 0.12;
+            s.save_skill(&sk, 100).unwrap();
+            sk.glicko.rating = 1450.0;
+            s.save_skill(&sk, 101).unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.get("goal").unwrap().as_deref(), Some("50"));
+        let skills = s.skills().unwrap();
+        assert_eq!(skills["forks"].glicko.rating, 1450.0);
+        assert_eq!(s.skill_history("forks", 0).unwrap().len(), 2);
+        assert_eq!(s.skills_as_of(100).unwrap()["forks"].0, 1400.0);
+
+        let card = CardRow {
+            id: 0,
+            kind: CardKind::Mistake,
+            reference: "game:g1:21".into(),
+            fen: "8/8/8/8/8/8/8/K6k w - - 0 1".into(),
+            moves: vec!["a1a2".into(), "h1h2".into()],
+            accepted: vec![],
+            themes: vec!["fork".into()],
+            skill: Some("forks".into()),
+            rating: 1500,
+            note: "You missed a fork.".into(),
+            game: Some("g1".into()),
+            memory: None,
+            due_ms: 10,
+            last_ms: None,
+            reps: 0,
+            lapses: 0,
+            created_ms: 10,
+        };
+        let (id, fresh) = s.add_card(&card).unwrap();
+        assert!(fresh);
+        assert_eq!(s.add_card(&card).unwrap(), (id, false));
+        assert_eq!(s.count_due(9).unwrap(), 0);
+        assert_eq!(s.due_cards(10, 5).unwrap()[0].moves, card.moves);
+        let mut c = s.card(id).unwrap().unwrap();
+        c.memory = Some(CardMemory { stability: 3.0, difficulty: 5.0, stability_fast: 2.0 });
+        c.due_ms = 1000;
+        c.reps = 1;
+        s.update_card_schedule(&c).unwrap();
+        assert_eq!(s.card(id).unwrap().unwrap().memory, c.memory);
+        assert!(s.new_mistake_cards(5).unwrap().is_empty());
+
+        let mut d = s.daily(7).unwrap();
+        d.xp += 30;
+        s.save_daily(&d).unwrap();
+        assert_eq!(s.daily(7).unwrap().xp, 30);
+        assert_eq!(s.daily_range(0, 10).unwrap().len(), 1);
+    }
+}

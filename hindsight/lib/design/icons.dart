@@ -52,6 +52,33 @@ abstract final class HIcons {
   static const IconData crown = IconData(0xe616, fontFamily: _r);
   static const IconData user = IconData(0xe4c2, fontFamily: _r);
 
+  // Coach: tabs and training.
+  static const IconData house = IconData(0xe2c2, fontFamily: _r);
+  static const IconData houseFill = IconData(0xe2c2, fontFamily: _f);
+  static const IconData puzzle = IconData(0xe596, fontFamily: _r);
+  static const IconData puzzleFill = IconData(0xe596, fontFamily: _f);
+  static const IconData sword = IconData(0xe5ba, fontFamily: _r);
+  static const IconData swordFill = IconData(0xe5ba, fontFamily: _f);
+  static const IconData review = IconData(0xe30c, fontFamily: _r);
+  static const IconData reviewFill = IconData(0xe30c, fontFamily: _f);
+  static const IconData chart = IconData(0xe156, fontFamily: _r);
+  static const IconData chartFill = IconData(0xe156, fontFamily: _f);
+  static const IconData flame = IconData(0xe620, fontFamily: _r);
+  static const IconData flameFill = IconData(0xe620, fontFamily: _f);
+  static const IconData snowflake = IconData(0xe5aa, fontFamily: _r);
+  static const IconData trophy = IconData(0xe67e, fontFamily: _r);
+  static const IconData cap = IconData(0xe62c, fontFamily: _r);
+  static const IconData sparkle = IconData(0xe6a4, fontFamily: _r);
+  static const IconData gauge = IconData(0xe628, fontFamily: _r);
+  static const IconData sun = IconData(0xe472, fontFamily: _r);
+  static const IconData lock = IconData(0xe308, fontFamily: _r);
+  static const IconData checkCircle = IconData(0xe184, fontFamily: _r);
+  static const IconData checkCircleFill = IconData(0xe184, fontFamily: _f);
+  static const IconData trendUp = IconData(0xe4ae, fontFamily: _r);
+  static const IconData trendDown = IconData(0xe4ac, fontFamily: _r);
+  static const IconData calendar = IconData(0xe10a, fontFamily: _r);
+  static const IconData barChart = IconData(0xe150, fontFamily: _r);
+
   // Badge glyphs.
   static const IconData bookFill = IconData(0xe0e6, fontFamily: _f);
   static const IconData checksBold = IconData(0xe53a, fontFamily: _b);

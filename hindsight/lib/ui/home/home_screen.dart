@@ -13,10 +13,9 @@ import '../import/import_flow.dart';
 import '../import/paste_pgn_screen.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/board/mini_board.dart';
-import '../widgets/eval_widgets.dart';
 
-/// Home: your latest review up top, earlier ones below, and one way to
-/// start a new review.
+/// The Review tab: your latest review up top, earlier ones below, and one
+/// way to start a new review.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -28,11 +27,7 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         centerTitle: false,
         titleSpacing: margin,
-        title: Row(mainAxisSize: MainAxisSize.min, children: [
-          const HindsightMark(size: 28),
-          const SizedBox(width: 10),
-          Text('Hindsight', style: HType.headline.copyWith(fontSize: 18, letterSpacing: -0.3)),
-        ]),
+        title: Text('Review', style: HType.title2),
         actions: [
           HIconButton(
             HIcons.settings,

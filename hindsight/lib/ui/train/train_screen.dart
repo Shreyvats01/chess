@@ -1,0 +1,226 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../coach/coach_providers.dart';
+import '../../coach/coach_service.dart';
+import '../../design/design.dart';
+import '../settings/puzzle_library_screen.dart';
+import 'drill_screen.dart';
+
+/// Train: free practice by mode or theme, and the skill path.
+class TrainScreen extends ConsumerWidget {
+  const TrainScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final path = ref.watch(pathProvider);
+    final best = ref.watch(rushBestProvider).value ?? 0;
+    final margin = HSpace.margin(context);
+    final t = today.value;
+    final hasPuzzles = t?.hasPuzzles ?? true;
+    return Scaffold(
+      appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Train', style: HType.title2)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
+            if (!hasPuzzles) ...[
+              const LibraryNeededCard(),
+              const SizedBox(height: HSpace.x6),
+            ],
+            HGroup(label: 'Practice', children: [
+              HRow(
+                leading: const _ModeIcon(HIcons.target),
+                title: 'Puzzles at your level',
+                subtitle: t == null ? null : 'Puzzle rating ${t.rating.round()}',
+                onTap: hasPuzzles ? () => openDrills(context, ref, const TrainDrills(TrainKind.adaptive, 'Puzzles')) : null,
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.retry),
+                title: 'Review',
+                subtitle: t == null
+                    ? 'Positions you missed, when they are due'
+                    : (t.dueCards == 0 ? 'Nothing due right now' : '${t.dueCards} due now'),
+                onTap: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.lightning),
+                title: 'Puzzle Rush',
+                subtitle: 'Three minutes, three mistakes  ·  Best $best',
+                onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.list),
+                title: 'By theme',
+                subtitle: 'Forks, pins, mates, endgames …',
+                onTap: hasPuzzles
+                    ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ThemePickerScreen()))
+                    : null,
+              ),
+            ]),
+            const SizedBox(height: HSpace.x8),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Skill path')),
+            const SizedBox(height: HSpace.x1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text('Short lessons, ordered by what will help you most.', style: HType.caption),
+            ),
+            const SizedBox(height: HSpace.x3),
+            path.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Text(coachErrorText(e), style: HType.callout),
+              data: (units) => PathList(units: units, enabled: hasPuzzles),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeIcon extends StatelessWidget {
+  const _ModeIcon(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(color: HColors.overlay, borderRadius: BorderRadius.circular(HRadius.button)),
+    child: Icon(icon, size: 20, color: HColors.text),
+  );
+}
+
+/// The skill path: one row per unit, with stars for practice solved.
+class PathList extends ConsumerWidget {
+  const PathList({super.key, required this.units, this.enabled = true, this.limit});
+  final List<PathUnit> units;
+  final bool enabled;
+  final int? limit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shown = limit == null ? units : units.take(limit!).toList();
+    return HGroup(children: [
+      for (final u in shown)
+        HRow(
+          leading: _UnitBadge(unit: u),
+          title: u.unit.title,
+          subtitle: [
+            if (u.recommended) 'Recommended',
+            u.complete ? 'Done' : (u.step == 0 ? u.unit.summary : 'In progress'),
+          ].join('  ·  '),
+          trailing: _Stars(u.stars),
+          onTap: enabled ? () => startLesson(context, ref, u) : null,
+        ),
+    ]);
+  }
+}
+
+/// Starts a unit's lesson: the concept, two examples, then practice.
+Future<void> startLesson(BuildContext context, WidgetRef ref, PathUnit u) async {
+  try {
+    final s = await ref.read(coachProvider).startLesson(u.unit.skill);
+    if (!context.mounted) return;
+    await openDrills(context, ref, SessionDrills(s.id.toInt(), u.unit.title));
+  } catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coachErrorText(e))));
+  }
+}
+
+class _UnitBadge extends StatelessWidget {
+  const _UnitBadge({required this.unit});
+  final PathUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = unit.complete ? HColors.win : (unit.recommended ? HColors.text : HColors.textTertiary);
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: unit.complete ? const Color(0x226DBE45) : HColors.overlay,
+        border: Border.all(color: unit.recommended && !unit.complete ? HColors.text : HColors.hairline, width: 1.5),
+      ),
+      child: Icon(unit.complete ? HIcons.check : HIcons.cap, size: 18, color: color),
+    );
+  }
+}
+
+class _Stars extends StatelessWidget {
+  const _Stars(this.n);
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$n of 3 stars',
+    excludeSemantics: true,
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < 3; i++)
+        Icon(i < n ? HIcons.starFill : HIcons.star, size: 14, color: i < n ? const Color(0xFFF2C230) : HColors.textTertiary),
+    ]),
+  );
+}
+
+/// Every teaching theme with puzzles in the library.
+class ThemePickerScreen extends ConsumerWidget {
+  const ThemePickerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themes = ref.watch(themesProvider);
+    final margin = HSpace.margin(context);
+    return Scaffold(
+      appBar: AppBar(
+        leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+        title: Text('By theme', style: HType.headline),
+      ),
+      body: themes.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text(coachErrorText(e), style: HType.callout)),
+        data: (list) => Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
+              HGroup(children: [
+                for (final t in list)
+                  HRow(
+                    title: t.name,
+                    subtitle: t.about,
+                    value: _count(t.puzzles),
+                    onTap: () => openDrills(context, ref, TrainDrills(TrainKind.theme, t.name, key: t.key)),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
+}
+
+/// Shown when the app has no puzzles yet.
+class LibraryNeededCard extends StatelessWidget {
+  const LibraryNeededCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => HSurface(
+    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
+    child: Row(children: [
+      const Icon(HIcons.database, size: 24, color: HColors.text),
+      const SizedBox(width: HSpace.x3),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Get the puzzle library', style: HType.headline),
+          const SizedBox(height: 2),
+          Text('Millions of rated puzzles from Lichess, free. Downloaded once, then everything runs offline.', style: HType.caption),
+        ]),
+      ),
+      const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+    ]),
+  );
+}

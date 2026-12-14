@@ -1,8 +1,8 @@
 name: Set up the Hindsight build
 description: >
-  Installs Flutter and fetches Dart packages. For Android builds it also
-  installs Java, caches Gradle and fetches the Stockfish network that the
-  app bundles.
+  Installs Flutter and Rust and fetches Dart packages. For Android builds it
+  also installs Java, caches Gradle, fetches the Stockfish network and builds
+  the puzzle pack that the app bundles.
 
 inputs:
   flutter-version:
@@ -43,6 +43,19 @@ runs:
         flutter-version: ${{ inputs.flutter-version }}
         cache: true
 
+    # The coach (hindsight/rust) is built by Cargokit inside the Flutter build,
+    # which adds the Android targets itself through rustup.
+    - name: Set up Rust
+      shell: bash
+      run: |
+        rustup toolchain install stable --profile minimal --component clippy
+        rustup default stable
+
+    - name: Cache Rust builds
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: hindsight/rust
+
     - name: Restore the Stockfish network
       if: inputs.android == 'true'
       uses: actions/cache@v5
@@ -56,11 +69,32 @@ runs:
       shell: bash
       run: hindsight/tool/fetch_nnue.sh
 
+    # The pack is rebuilt from Lichess's monthly export once a month, and
+    # whenever the code that builds it changes.
+    - name: Name the puzzle pack
+      if: inputs.android == 'true'
+      id: puzzles
+      shell: bash
+      run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the puzzle pack
+      if: inputs.android == 'true'
+      uses: actions/cache@v5
+      with:
+        path: hindsight/assets/puzzles/core.sqlite
+        key: puzzles-${{ steps.puzzles.outputs.month }}-${{ hashFiles('hindsight/tool/fetch_puzzles.sh', 'hindsight/rust/Cargo.lock', 'hindsight/rust/coach_core/src/builder.rs', 'hindsight/rust/coach_core/src/pack.rs', 'hindsight/rust/coach_core/src/lichess.rs', 'hindsight/rust/coach_core/src/themes.rs') }}
+
+    - name: Build the puzzle pack
+      if: inputs.android == 'true'
+      shell: bash
+      run: hindsight/tool/fetch_puzzles.sh
+
     - name: Get Dart packages
       shell: bash
       working-directory: hindsight
-      # review_core has its own dev dependencies (package:test), which
-      # flutter analyze needs to resolve when it checks that package.
+      # review_core and coach_bridge have their own dev dependencies, which
+      # flutter analyze needs to resolve when it checks those packages.
       run: |
         flutter pub get --enforce-lockfile
         (cd packages/review_core && dart pub get)
+        (cd packages/coach_bridge && flutter pub get)

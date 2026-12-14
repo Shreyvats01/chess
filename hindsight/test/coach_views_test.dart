@@ -1,0 +1,179 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/coach/coach_service.dart';
+import 'package:hindsight/data/online_games.dart';
+import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/ui/progress/progress_screen.dart';
+import 'package:hindsight/ui/today/today_screen.dart';
+import 'package:hindsight/ui/train/train_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+Widget _app(Widget child) => ProviderScope(child: MaterialApp(theme: buildTheme(), home: Scaffold(body: child)));
+
+const _weekly = Weekly(xp: 120, activeDays: 4, puzzles: 30, solved: 22, reviews: 9, minutes: 41, ratingChange: 35);
+
+Today _today({SessionView? session, bool hasPuzzles = true, int games = 3, int dueCards = 0}) => Today(
+      coachLine: 'Forks cost you most this week. Let\'s fix that.',
+      streak: const Streak(current: 6, best: 9, todayMet: false),
+      freezes: 1,
+      xpToday: 15,
+      goalXp: 50,
+      goalMet: false,
+      dueCards: dueCards,
+      newMistakes: 2,
+      budgetMin: 10,
+      session: session,
+      hasPuzzles: hasPuzzles,
+      placementDone: true,
+      games: games,
+      rating: 1480,
+      ratingRd: 90,
+      weekly: _weekly,
+    );
+
+SkillView _skill(String id, String name, String group, double rating) => SkillView(
+      id: id,
+      name: name,
+      blurb: '',
+      group: group,
+      rating: rating,
+      rd: 80,
+      provisional: false,
+      evidence: 30,
+      pointsPerGame: 0.2,
+      games: 5,
+      priority: 1,
+      change30D: 12,
+      lessonStep: 0,
+    );
+
+void main() {
+  setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
+
+  testWidgets('Today offers a session with a choice of length', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    int? started;
+    await tester.pumpWidget(_app(TodayView(
+      today: _today(dueCards: 4),
+      onStart: (m) => started = m,
+      onContinue: (_) {},
+      onReview: () {},
+      onImport: (_) {},
+    )));
+    expect(find.text('Forks cost you most this week. Let\'s fix that.'), findsOneWidget);
+    expect(find.text('4 positions are due for review'), findsOneWidget);
+    await tester.tap(find.text('20 min'));
+    await tester.pump();
+    await tester.tap(find.text('Start'));
+    expect(started, 20);
+    await tester.scrollUntilVisible(find.text('THIS WEEK'), 300);
+    expect(find.text('4/7'), findsOneWidget);
+    expect(find.text('+35'), findsOneWidget);
+  });
+
+  testWidgets('Today shows the plan of an unfinished session', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    int? continued;
+    const session = SessionView(
+      id: 7,
+      budgetMin: 10,
+      blocks: [
+        BlockView(kind: BlockKind.warmup, title: 'Warm-up', why: '', count: 2, done: 2, solved: 2),
+        BlockView(kind: BlockKind.focus, title: 'Focus: forks', why: 'Forks cost you 0.3 points a game.', skillName: 'Forks', count: 5, done: 1, solved: 1),
+      ],
+      done: false,
+      xp: 10,
+      step: 3,
+      steps: 7,
+    );
+    await tester.pumpWidget(_app(TodayView(
+      today: _today(session: session),
+      onStart: (_) {},
+      onContinue: (id) => continued = id,
+      onReview: () {},
+      onImport: (_) {},
+    )));
+    expect(find.text('3 of 7'), findsOneWidget);
+    expect(find.text('Focus: forks'), findsOneWidget);
+    expect(find.text('1/5'), findsOneWidget);
+    await tester.tap(find.text('Focus: forks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Forks cost you 0.3 points a game.'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Forks cost you 0.3 points a game.'))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    expect(continued, 7);
+  });
+
+  testWidgets('Today asks for games and a puzzle library when it has neither', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    GameSite? site;
+    await tester.pumpWidget(_app(TodayView(
+      today: _today(hasPuzzles: false, games: 0),
+      onStart: (_) {},
+      onContinue: (_) {},
+      onReview: () {},
+      onImport: (s) => site = s,
+    )));
+    expect(find.byType(LibraryNeededCard), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('LEARN FROM YOUR GAMES'), 300);
+    await tester.scrollUntilVisible(find.text('From Lichess'), 200);
+    await tester.tap(find.text('From Lichess'));
+    expect(site, GameSite.lichess);
+  });
+
+  testWidgets('Progress ranks costs and groups skills', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    String? picked;
+    final progress = Progress(
+      rating: 1512,
+      ratingRd: 60,
+      ratingHistory: const [(1, 1450), (2, 1490), (3, 1512)],
+      skills: [
+        _skill('forks', 'Forks', 'tactics', 1400),
+        _skill('rook_endgames', 'Rook endgames', 'endgames', 1550),
+      ],
+      costs: const [
+        Cost(skill: 'forks', name: 'Forks', points: 0.31),
+        Cost(skill: 'hanging', name: 'Hanging pieces', points: 0.12),
+      ],
+      games: GamesSummary(
+        games: 6,
+        accuracy: 78,
+        recentAccuracy: Float64List.fromList([70, 75, 81, 79, 84, 80]),
+        mistakesPerGame: 2.5,
+        blundersPerGame: 0.8,
+        accuracyByPhase: const [88, 74, null],
+        timeTroubleMistakes: 3,
+        timeTroubleShare: 0.2,
+      ),
+      openings: const [OpeningView(name: 'Italian Game', games: 4, score: 0.625, accuracy: 81)],
+      puzzles: 120,
+      puzzlesSolved30D: 40,
+      puzzles30D: 55,
+      cards: 18,
+      dueCards: 3,
+      reviews: 64,
+    );
+    await tester.pumpWidget(_app(ProgressView(progress: progress, onSkill: (id, _) => picked = id)));
+    expect(find.text('1512'), findsOneWidget);
+    expect(find.text('What\'s costing you points'.toUpperCase()), findsOneWidget);
+    expect(find.text('Hanging pieces'), findsOneWidget);
+    await tester.tap(find.text('Forks').first);
+    expect(picked, 'forks');
+    await tester.scrollUntilVisible(find.text('Italian Game'), 300);
+    expect(find.text('Italian Game'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Positions in review'), 300);
+    expect(find.text('18  ·  3 due'), findsOneWidget);
+  });
+}

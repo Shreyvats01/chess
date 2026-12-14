@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 import 'package:stockfish_bridge/stockfish_bridge.dart';
 
+import '../coach/game_learner.dart';
 import '../data/review_store.dart';
 import '../engine/position_analysis.dart';
 import '../providers.dart';
@@ -89,8 +91,8 @@ class ReviewSession {
 }
 
 /// What a background review computation needs (all sendable).
-class _ReviewJob {
-  _ReviewJob(this.config, this.book, this.game, this.analysis, this.settings);
+class ReviewJob {
+  ReviewJob(this.config, this.book, this.game, this.analysis, this.settings);
   final ReviewConfig config;
   final MemoryOpeningBook book;
   final ImportedGame game;
@@ -100,7 +102,7 @@ class _ReviewJob {
   GameReview run() => GameReviewer(config: config, book: book).review(game, analysis, settings);
 }
 
-Future<GameReview> _reviewInBackground(_ReviewJob job) => Isolate.run(job.run);
+Future<GameReview> reviewInBackground(ReviewJob job) => Isolate.run(job.run);
 
 final reviewSessionProvider = NotifierProvider<ReviewSessionController, ReviewSession?>(ReviewSessionController.new);
 
@@ -159,6 +161,7 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
         final r = state?.review;
         if (r != null) await store.updateAccuracies(id, r.white.accuracy, r.black.accuracy);
         ref.invalidate(recentReviewsProvider);
+        _learn();
         return;
       }
       await _analyse(generation);
@@ -296,6 +299,28 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     await _recompute(generation, save: false);
     await _save(complete: true);
     ref.invalidate(recentReviewsProvider);
+    _learn();
+  }
+
+  /// Hands a finished review of the player's own game to the coach. The
+  /// review never depends on it, so failures are only logged.
+  void _learn() {
+    final s = state;
+    final review = s?.review;
+    if (s == null || review == null || !s.analysis.fullComplete) return;
+    unawaited(() async {
+      try {
+        await ref.read(gameLearnerProvider).learnIfOwn(
+          id: s.id,
+          game: s.game,
+          review: review,
+          analysis: s.analysis,
+          side: s.reviewSide,
+        );
+      } catch (e) {
+        debugPrint('Coach could not learn from ${s.id}: $e');
+      }
+    }());
   }
 
   /// Recomputes the review at most a few times a second while the full pass
@@ -318,7 +343,7 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     if (!s.analysis.quickComplete && !s.analysis.fullComplete) return;
     _reviewRunning = true;
     try {
-      final review = await _reviewInBackground(_ReviewJob(
+      final review = await reviewInBackground(ReviewJob(
         ref.read(reviewConfigProvider),
         s.book!,
         s.game,

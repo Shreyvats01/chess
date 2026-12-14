@@ -1,0 +1,5 @@
+# flutter_rust_bridge_codegen generate (run here) writes the bindings:
+# Rust into ../../rust/coach_api/src/frb_generated.rs, Dart into lib/src/rust.
+rust_input: crate::api
+rust_root: ../../rust/coach_api/
+dart_output: lib/src/rust

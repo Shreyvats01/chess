@@ -6,6 +6,8 @@ import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'coach/coach_providers.dart';
+import 'coach/coach_service.dart';
 import 'data/book_repository.dart';
 import 'data/db.dart';
 import 'data/review_store.dart';
@@ -21,6 +23,15 @@ Future<void> main() async {
   final config = ReviewConfig.parse(await rootBundle.loadString('assets/config/review_config.json'));
   final book = await BookRepository.open(factory, support);
   final store = await ReviewStore.open(factory, support);
+  // The coach is separate from reviewing: if it cannot open, reviews still work.
+  CoachService? coach;
+  Object? coachError;
+  try {
+    coach = await CoachService.open(support);
+  } catch (e) {
+    coachError = e;
+    debugPrint('The coach could not open: $e');
+  }
   runApp(ProviderScope(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
@@ -28,6 +39,10 @@ Future<void> main() async {
       bookRepositoryProvider.overrideWithValue(book),
       reviewStoreProvider.overrideWithValue(store),
       engineHostProvider.overrideWithValue(EngineHost(support)),
+      if (coach != null)
+        coachProvider.overrideWithValue(coach)
+      else
+        coachProvider.overrideWith((ref) => throw StateError('The coach could not start: $coachError')),
     ],
     child: const HindsightApp(),
   ));

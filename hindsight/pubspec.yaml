@@ -49,6 +49,8 @@ dependencies:
     path: packages/review_core
   stockfish_bridge:
     path: packages/stockfish_bridge
+  coach_bridge:
+    path: packages/coach_bridge
   dartchess: ^0.15.0
 
 dev_dependencies:
@@ -77,6 +79,7 @@ flutter:
     - assets/book/book.sqlite
     - assets/sounds/
     - assets/nnue/
+    - assets/puzzles/
 
   # Geist (SIL Open Font License 1.1, assets/fonts/OFL.txt).
   fonts:

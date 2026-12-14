@@ -1,0 +1,49 @@
+// Builds the Rust coach (../../../rust/coach_api) for each Android ABI the
+// app targets, with Cargokit and the Android NDK.
+
+group = "dev.hindsight.coach_bridge"
+version = "1.0"
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath("com.android.tools.build:gradle:9.3.1")
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: "com.android.library"
+
+android {
+    namespace = "dev.hindsight.coach_bridge"
+
+    compileSdk = 36
+
+    // The NDK version declared in the app's android/app/build.gradle.kts.
+    ndkVersion = android.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdk = 24
+    }
+}
+
+apply from: "../cargokit/gradle/plugin.gradle"
+cargokit {
+    manifestDir = "../../../rust/coach_api"
+    libname = "coach_api"
+}

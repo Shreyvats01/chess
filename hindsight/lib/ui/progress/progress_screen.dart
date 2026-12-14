@@ -1,0 +1,300 @@
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../coach/coach_providers.dart';
+import '../../coach/coach_service.dart';
+import '../../design/design.dart';
+import '../train/drill_screen.dart';
+
+/// Progress: how you are doing over time, and what to work on.
+class ProgressScreen extends ConsumerWidget {
+  const ProgressScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(progressProvider);
+    final margin = HSpace.margin(context);
+    return Scaffold(
+      appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Progress', style: HType.title2)),
+      body: progress.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text(coachErrorText(e), style: HType.callout)),
+        data: (p) => RefreshIndicator(
+          onRefresh: () async => refreshCoach(ref),
+          child: ProgressView(
+            progress: p,
+            onSkill: (id, name) => openDrills(context, ref, TrainDrills(TrainKind.skill, name, key: id)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ProgressView extends StatelessWidget {
+  const ProgressView({super.key, required this.progress, required this.onSkill});
+  final Progress progress;
+  final void Function(String id, String name) onSkill;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = progress;
+    final margin = HSpace.margin(context);
+    final groups = <String, List<SkillView>>{};
+    for (final s in p.skills) {
+      groups.putIfAbsent(s.group, () => []).add(s);
+    }
+    const groupNames = {'tactics': 'Tactics', 'endgames': 'Endgames', 'play': 'Playing well'};
+    final g = p.games;
+    final maxCost = p.costs.fold<double>(0, (m, c) => math.max(m, c.points));
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
+          _RatingCard(progress: p),
+          const SizedBox(height: HSpace.x8),
+          if (p.costs.isNotEmpty) ...[
+            HGroup(
+              label: 'What\'s costing you points',
+              footer: 'Expected points lost per game in your recent analysed games. Tap to practise.',
+              children: [
+                for (final c in p.costs.take(6))
+                  _CostRow(cost: c, max: maxCost, onTap: () => onSkill(c.skill, c.name)),
+              ],
+            ),
+            const SizedBox(height: HSpace.x8),
+          ],
+          for (final entry in groups.entries) ...[
+            HGroup(
+              label: groupNames[entry.key] ?? entry.key,
+              children: [
+                for (final s in entry.value) _SkillRow(skill: s, overall: p.rating, onTap: () => onSkill(s.id, s.name)),
+              ],
+            ),
+            const SizedBox(height: HSpace.x8),
+          ],
+          if (g.games > 0) ...[
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Your games')),
+            const SizedBox(height: HSpace.x2),
+            _GamesCard(games: g),
+            const SizedBox(height: HSpace.x8),
+          ],
+          if (p.openings.isNotEmpty) ...[
+            HGroup(label: 'Openings you play', children: [
+              for (final o in p.openings.take(8))
+                HRow(
+                  title: o.name,
+                  subtitle: '${o.games} ${o.games == 1 ? 'game' : 'games'}'
+                      '${o.accuracy == null ? '' : '  ·  ${o.accuracy!.toStringAsFixed(0)}% accuracy'}',
+                  value: '${(o.score * 100).round()}%',
+                ),
+            ]),
+            const SizedBox(height: HSpace.x8),
+          ],
+          HGroup(label: 'Training', children: [
+            HRow(title: 'Puzzles played', value: '${p.puzzles}'),
+            HRow(
+              title: 'Solved in the last 30 days',
+              value: p.puzzles30D == 0 ? '—' : '${p.puzzlesSolved30D}/${p.puzzles30D}',
+            ),
+            HRow(title: 'Positions in review', value: '${p.cards}  ·  ${p.dueCards} due'),
+            HRow(title: 'Reviews done', value: '${p.reviews}'),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _RatingCard extends StatelessWidget {
+  const _RatingCard({required this.progress});
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = progress;
+    final history = [for (final (_, r) in p.ratingHistory) r];
+    return HSurface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Puzzle rating', style: HType.caption),
+        const SizedBox(height: HSpace.x1),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text('${p.rating.round()}', style: HType.display),
+          const SizedBox(width: HSpace.x2),
+          Text('± ${p.ratingRd.round()}', style: HType.callout.copyWith(color: HColors.textSecondary)),
+        ]),
+        if (p.ratingRd > 150)
+          Text('Provisional: a few more puzzles will settle it.', style: HType.caption),
+        if (history.length >= 2) ...[
+          const SizedBox(height: HSpace.x4),
+          Sparkline(values: history, height: 64),
+          const SizedBox(height: HSpace.x1),
+          Text('Last ${history.length} days with training', style: HType.caption.copyWith(color: HColors.textTertiary)),
+        ],
+      ]),
+    );
+  }
+}
+
+class _CostRow extends StatelessWidget {
+  const _CostRow({required this.cost, required this.max, required this.onTap});
+  final Cost cost;
+  final double max;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => HRow(
+    title: cost.name,
+    subtitle: '${cost.points.toStringAsFixed(2)} points a game',
+    trailing: SizedBox(
+      width: 72,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: max <= 0 ? 0 : cost.points / max,
+          minHeight: 6,
+          color: const Color(0xFFF08A24),
+          backgroundColor: HColors.overlay,
+        ),
+      ),
+    ),
+    onTap: onTap,
+  );
+}
+
+class _SkillRow extends StatelessWidget {
+  const _SkillRow({required this.skill, required this.overall, required this.onTap});
+  final SkillView skill;
+  final double overall;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = skill;
+    final change = s.change30D.round();
+    final tag = s.provisional ? 'Not enough data yet' : s.blurb;
+    return HRow(
+      title: s.name,
+      subtitle: tag,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (change != 0 && !s.provisional) ...[
+          Icon(change > 0 ? HIcons.trendUp : HIcons.trendDown, size: 14, color: change > 0 ? HColors.win : HColors.danger),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          s.provisional ? '~${s.rating.round()}' : '${s.rating.round()}',
+          style: HType.headline.copyWith(color: s.provisional ? HColors.textTertiary : _tone(s.rating - overall)),
+        ),
+      ]),
+      onTap: onTap,
+    );
+  }
+
+  static Color _tone(double gap) => gap < -100 ? HColors.danger : (gap > 100 ? HColors.win : HColors.text);
+}
+
+class _GamesCard extends StatelessWidget {
+  const _GamesCard({required this.games});
+  final GamesSummary games;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = games;
+    String acc(double? a) => a == null ? '—' : a.toStringAsFixed(0);
+    Widget stat(String value, String label) => Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: HType.title2),
+        Text(label, style: HType.caption),
+      ]),
+    );
+    final phases = g.accuracyByPhase;
+    return HSurface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          stat('${g.games}', 'games analysed'),
+          stat(acc(g.accuracy), 'average accuracy'),
+          stat(g.blundersPerGame.toStringAsFixed(1), 'blunders a game'),
+        ]),
+        if (g.recentAccuracy.length >= 2) ...[
+          const SizedBox(height: HSpace.x4),
+          Sparkline(values: g.recentAccuracy, height: 48),
+          const SizedBox(height: HSpace.x1),
+          Text('Accuracy, game by game', style: HType.caption.copyWith(color: HColors.textTertiary)),
+        ],
+        const SizedBox(height: HSpace.x4),
+        Row(children: [
+          stat(acc(phases.isNotEmpty ? phases[0] : null), 'opening'),
+          stat(acc(phases.length > 1 ? phases[1] : null), 'middlegame'),
+          stat(acc(phases.length > 2 ? phases[2] : null), 'endgame'),
+        ]),
+        if (g.timeTroubleMistakes > 0) ...[
+          const SizedBox(height: HSpace.x4),
+          Row(children: [
+            const Icon(HIcons.clock, size: 18, color: HColors.textSecondary),
+            const SizedBox(width: HSpace.x2),
+            Expanded(
+              child: Text(
+                '${g.timeTroubleMistakes} mistakes came with little time left '
+                '(${(g.timeTroubleShare * 100).round()}% of the points you lost).',
+                style: HType.callout,
+              ),
+            ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+/// A small line chart of [values], oldest first.
+class Sparkline extends StatelessWidget {
+  const Sparkline({super.key, required this.values, this.height = 56});
+  final List<double> values;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    width: double.infinity,
+    child: CustomPaint(painter: _SparkPainter(values)),
+  );
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final span = math.max(hi - lo, 1e-6);
+    Offset at(int i) => Offset(
+      size.width * i / (values.length - 1),
+      size.height - 3 - (size.height - 6) * (values[i] - lo) / span,
+    );
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = const Color(0x146DBE45));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = HColors.win
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(at(values.length - 1), 3.5, Paint()..color = HColors.win);
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter old) => old.values != values;
+}

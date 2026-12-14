@@ -1,0 +1,218 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:coach_bridge/coach_bridge.dart' as cb;
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+
+export 'package:coach_bridge/coach_bridge.dart'
+    show
+        BlockKind,
+        BlockView,
+        Clock,
+        Cost,
+        Drill,
+        DrillFeedback,
+        DrillKind,
+        DrillResult,
+        GameDigest,
+        GamesSummary,
+        ImportUpdate,
+        IngestReport,
+        LessonUnit,
+        Level,
+        LibrarySize,
+        Moment,
+        OpeningView,
+        PackInfo,
+        PathUnit,
+        Progress,
+        Puzzle,
+        SessionView,
+        SkillChange,
+        SkillView,
+        Streak,
+        ThemeChoice,
+        Today,
+        TrainKind,
+        Weekly;
+
+/// Where the full Lichess puzzle export is published (CC0).
+final lichessPuzzlesUrl = Uri.parse('https://database.lichess.org/lichess_db_puzzle.csv.zst');
+
+/// The device's clock for the coach: now, and the offset that makes days
+/// local days.
+cb.Clock deviceClock([DateTime? at]) {
+  final now = at ?? DateTime.now();
+  return cb.Clock(nowMs: now.millisecondsSinceEpoch, utcOffsetMin: now.timeZoneOffset.inMinutes);
+}
+
+/// The on-device coach (Rust, through coach_bridge). One per app; every
+/// call that depends on the day passes the device clock.
+class CoachService {
+  CoachService._(this._dir);
+
+  final Directory _dir;
+
+  String get corePath => p.join(_dir.path, 'puzzles_core.sqlite');
+  String get fullPath => p.join(_dir.path, 'puzzles_full.sqlite');
+  String get _downloadPath => p.join(_dir.path, 'lichess_db_puzzle.csv.zst');
+
+  /// Loads the library, installs the bundled puzzle pack if this build has
+  /// one, and opens coach.sqlite in [support].
+  static Future<CoachService> open(Directory support) async {
+    await cb.RustLib.init();
+    final dir = Directory(p.join(support.path, 'coach'));
+    await dir.create(recursive: true);
+    final service = CoachService._(dir);
+    await service._installBundledPack();
+    await cb.openCoach(
+      dbPath: p.join(dir.path, 'coach.sqlite'),
+      corePack: File(service.corePath).existsSync() ? service.corePath : null,
+      fullPack: File(service.fullPath).existsSync() ? service.fullPath : null,
+      seed: DateTime.now().microsecondsSinceEpoch,
+    );
+    return service;
+  }
+
+  /// SQLite needs a real file: copy the pack out of the app bundle once per
+  /// build of it (core.json stamps each build).
+  Future<void> _installBundledPack() async {
+    String stamp;
+    try {
+      stamp = await rootBundle.loadString('assets/puzzles/core.json', cache: false);
+    } catch (_) {
+      return; // This build has no pack; Settings › Puzzle library can import one.
+    }
+    final marker = File('$corePath.json');
+    if (File(corePath).existsSync() && marker.existsSync() && marker.readAsStringSync() == stamp) return;
+    final data = await rootBundle.load('assets/puzzles/core.sqlite');
+    final tmp = File('$corePath.part');
+    await tmp.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+    await tmp.rename(corePath);
+    await marker.writeAsString(stamp);
+  }
+
+  cb.Clock get clock => deviceClock();
+
+  // ---------------------------------------------------------------- views
+
+  Future<cb.Today> today() => cb.today(clock: clock);
+  Future<cb.Progress> progress() => cb.progress(clock: clock);
+  Future<List<cb.PathUnit>> path() => cb.path(clock: clock);
+  Future<List<cb.ThemeChoice>> themes() => cb.trainThemes();
+  Future<List<cb.PackInfo>> packs() => cb.packs();
+  List<cb.ThemeChoice> themeTexts(List<String> keys) => cb.themeTexts(keys: keys);
+
+  // ------------------------------------------------------------- settings
+
+  Future<int> goalXp() async => (await cb.goalXp()).toInt();
+  Future<void> setGoalXp(int xp) => cb.setGoalXp(xp: xp);
+  Future<int> budgetMin() => cb.budgetMin();
+  Future<void> setBudgetMin(int minutes) => cb.setBudgetMin(minutes: minutes);
+  Future<String?> profile(String key) => cb.profileValue(key: key);
+  Future<void> setProfile(String key, String value) => cb.setProfileValue(key: key, value: value);
+  Future<void> setLevel(cb.Level level) => cb.setLevel(level: level, clock: clock);
+
+  // ------------------------------------------------------------- training
+
+  Future<cb.Drill?> next(cb.TrainKind kind, {String? key, int rushIndex = 0}) =>
+      cb.nextDrill(kind: kind, key: key, rushIndex: rushIndex, clock: clock);
+
+  Future<cb.DrillFeedback> record(cb.Drill drill, {required bool success, required int ms, required int hints}) =>
+      cb.recordDrill(
+        drillId: drill.id,
+        result: cb.DrillResult(success: success, ms: ms.clamp(0, 0x7fffffff), hints: hints),
+        clock: clock,
+      );
+
+  Future<cb.SessionView> startSession({int? budgetMin}) => cb.startSession(budgetMin: budgetMin, clock: clock);
+  Future<cb.SessionView> startLesson(String skill) => cb.startLesson(skill: skill, clock: clock);
+  Future<cb.SessionView> session(int id) => cb.session(id: id);
+  Future<cb.Drill?> sessionNext(int id) => cb.sessionNext(id: id, clock: clock);
+
+  // ---------------------------------------------------------------- games
+
+  Future<cb.IngestReport> learn(cb.GameDigest game) => cb.ingestGame(game: game, clock: clock);
+  Future<List<cb.Drill>> gameDrills(String gameId) => cb.gameDrills(gameId: gameId);
+
+  // ------------------------------------------------------- puzzle library
+
+  bool get hasFullLibrary => File(fullPath).existsSync();
+
+  /// Downloads the Lichess export, reporting (received, total) bytes; total
+  /// is 0 when the server does not say. Resumes nothing: a cancelled
+  /// download starts over.
+  Stream<(int, int)> download({http.Client? client, Uri? from}) {
+    final controller = StreamController<(int, int)>();
+    final c = client ?? http.Client();
+    var cancelled = false;
+    controller.onCancel = () => cancelled = true;
+    unawaited(() async {
+      final part = File('$_downloadPath.part');
+      IOSink? sink;
+      try {
+        final response = await c.send(http.Request('GET', from ?? lichessPuzzlesUrl));
+        if (response.statusCode != 200) {
+          throw HttpException('The server answered ${response.statusCode}.');
+        }
+        final total = response.contentLength ?? 0;
+        var received = 0;
+        sink = part.openWrite();
+        await for (final chunk in response.stream) {
+          if (cancelled) break;
+          sink.add(chunk);
+          received += chunk.length;
+          controller.add((received, total));
+        }
+        await sink.close();
+        sink = null;
+        if (cancelled) {
+          await part.delete();
+        } else {
+          await part.rename(_downloadPath);
+        }
+      } catch (e, st) {
+        await sink?.close();
+        if (part.existsSync()) await part.delete();
+        if (!cancelled) controller.addError(e, st);
+      } finally {
+        if (client == null) c.close();
+        await controller.close();
+      }
+    }());
+    return controller.stream;
+  }
+
+  /// Builds the full library from the downloaded export (or [input]), then
+  /// opens it. The download is deleted afterwards to save space.
+  Stream<cb.ImportUpdate> importLibrary(cb.LibrarySize size, {String? input}) async* {
+    final source = input ?? _downloadPath;
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    yield* cb.importLibrary(
+      input: source,
+      output: fullPath,
+      size: size,
+      sourceName: p.basename(source),
+      builtAt: today,
+    );
+    await cb.setPacks(corePack: File(corePath).existsSync() ? corePath : null, fullPack: fullPath);
+    if (input == null && File(_downloadPath).existsSync()) await File(_downloadPath).delete();
+  }
+
+  void cancelImport() => cb.cancelImport();
+
+  Future<void> removeFullLibrary() async {
+    await cb.setPacks(corePack: File(corePath).existsSync() ? corePath : null, fullPack: null);
+    final f = File(fullPath);
+    if (f.existsSync()) await f.delete();
+  }
+}
+
+/// A Rust error as one readable line.
+String coachErrorText(Object e) {
+  final s = e.toString();
+  final i = s.indexOf(':');
+  return s.startsWith('AnyhowException') && i >= 0 ? s.substring(i + 1).trim() : s;
+}

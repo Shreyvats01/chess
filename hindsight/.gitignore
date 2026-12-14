@@ -49,6 +49,9 @@ app.*.map.json
 
 # Stockfish network: fetched by tool/fetch_nnue.sh (98 MB, not committed)
 /assets/nnue/*.nnue
+# Puzzle pack: built by tool/fetch_puzzles.sh (not committed)
+/assets/puzzles/*.sqlite*
+/assets/puzzles/core.json
 # Python
 __pycache__/
 .venv/

@@ -1,0 +1,520 @@
+//! The coach, one per app. Every call that depends on the day takes a
+//! [`Clock`] from the device, so streaks and schedules follow local time.
+//!
+//! The types are coach_core's own; the `#[frb(mirror)]` blocks below only
+//! tell flutter_rust_bridge their fields, so keep them in step. Two are
+//! renamed for Dart: `Unit` (taken by the bridge) and `Feedback` (Flutter's).
+
+use std::{
+    path::Path,
+    sync::{Mutex, MutexGuard},
+};
+
+use anyhow::{Result, anyhow};
+pub use coach_core::{
+    coach::{
+        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, Feedback as DrillFeedback, GameDigest, GamesSummary,
+        IngestReport,
+        Level, Moment, OpeningView, PackInfo, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
+        Today, TrainMode, Weekly,
+    },
+    habits::Streak,
+    lessons::Unit as LessonUnit,
+    pack::Puzzle,
+    planner::BlockKind,
+    util::Clock,
+};
+use flutter_rust_bridge::frb;
+
+static COACH: Mutex<Option<Coach>> = Mutex::new(None);
+
+fn lock() -> MutexGuard<'static, Option<Coach>> {
+    // A panic inside a call leaves the coach usable: its state is in SQLite.
+    COACH.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn with<T>(f: impl FnOnce(&mut Coach) -> coach_core::Result<T>) -> Result<T> {
+    let mut guard = lock();
+    let coach = guard.as_mut().ok_or_else(|| anyhow!("The coach is not open"))?;
+    Ok(f(coach)?)
+}
+
+#[frb(init)]
+pub fn init_app() {
+    flutter_rust_bridge::setup_default_user_utils();
+}
+
+/// Opens (or creates) coach.sqlite and the puzzle packs that exist.
+/// Calling it again reopens everything.
+pub fn open_coach(db_path: String, core_pack: Option<String>, full_pack: Option<String>, seed: i64) -> Result<()> {
+    let mut coach = Coach::open(Path::new(&db_path), seed as u64)?;
+    coach.set_packs(core_pack.as_deref().map(Path::new), full_pack.as_deref().map(Path::new))?;
+    *lock() = Some(coach);
+    Ok(())
+}
+
+/// Closes the coach (for tests and before replacing a pack file).
+pub fn close_coach() {
+    *lock() = None;
+}
+
+pub fn set_packs(core_pack: Option<String>, full_pack: Option<String>) -> Result<()> {
+    with(|c| c.set_packs(core_pack.as_deref().map(Path::new), full_pack.as_deref().map(Path::new)))
+}
+
+pub fn packs() -> Result<Vec<PackInfo>> {
+    with(|c| Ok(c.packs()))
+}
+
+pub fn train_themes() -> Result<Vec<ThemeChoice>> {
+    with(|c| Ok(c.train_themes()))
+}
+
+// ------------------------------------------------------------ settings --
+
+pub fn goal_xp() -> Result<i64> {
+    with(|c| c.goal_xp())
+}
+
+pub fn set_goal_xp(xp: i64) -> Result<()> {
+    with(|c| c.set_goal_xp(xp))
+}
+
+pub fn budget_min() -> Result<u32> {
+    with(|c| c.budget_min())
+}
+
+pub fn set_budget_min(minutes: u32) -> Result<()> {
+    with(|c| c.set_budget_min(minutes))
+}
+
+/// App settings kept with the coach (usernames, onboarding state, …).
+pub fn profile_value(key: String) -> Result<Option<String>> {
+    with(|c| c.profile(&key))
+}
+
+pub fn set_profile_value(key: String, value: String) -> Result<()> {
+    with(|c| c.set_profile(&key, &value))
+}
+
+pub fn set_level(level: Level, clock: Clock) -> Result<()> {
+    with(|c| c.set_level(level, clock))
+}
+
+pub fn placement_done() -> Result<bool> {
+    with(|c| c.placement_done())
+}
+
+// ------------------------------------------------------------ training --
+
+/// How to pick the next puzzle outside a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrainKind {
+    /// At your level, any theme.
+    Adaptive,
+    /// One theme; pass its key.
+    Theme,
+    /// One skill; pass its id.
+    Skill,
+    /// Puzzle Rush: pass how many were solved so far in the run.
+    Rush,
+    /// Failed puzzles and mistakes, due ones first.
+    Review,
+}
+
+fn mode(kind: TrainKind, key: Option<String>, rush_index: u32) -> Result<TrainMode> {
+    Ok(match kind {
+        TrainKind::Adaptive => TrainMode::Adaptive,
+        TrainKind::Theme => TrainMode::Theme(key.ok_or_else(|| anyhow!("Which theme?"))?),
+        TrainKind::Skill => TrainMode::Skill(key.ok_or_else(|| anyhow!("Which skill?"))?),
+        TrainKind::Rush => TrainMode::Rush(rush_index),
+        TrainKind::Review => TrainMode::Review,
+    })
+}
+
+/// The next drill in a mode, or none when there is nothing to serve (no
+/// pack, or nothing due in review).
+pub fn next_drill(kind: TrainKind, key: Option<String>, rush_index: u32, clock: Clock) -> Result<Option<Drill>> {
+    let m = mode(kind, key, rush_index)?;
+    with(|c| c.next(&m, clock))
+}
+
+/// Records the outcome of a drill served by [`next_drill`],
+/// [`session_next`], [`game_drills`] or [`lesson_concept`].
+pub fn record_drill(drill_id: String, result: DrillResult, clock: Clock) -> Result<DrillFeedback> {
+    with(|c| c.record(&drill_id, result, clock))
+}
+
+/// Today's session: the open one, or a new plan for `budget_min` minutes.
+pub fn start_session(budget_min: Option<u32>, clock: Clock) -> Result<SessionView> {
+    with(|c| c.start_session(budget_min, clock))
+}
+
+pub fn session(id: i64) -> Result<SessionView> {
+    with(|c| c.session(id))
+}
+
+/// The session's next drill, or none when it is complete.
+pub fn session_next(id: i64, clock: Clock) -> Result<Option<Drill>> {
+    with(|c| c.session_next(id, clock))
+}
+
+/// A lesson from the skill path as its own short session (concept, two
+/// examples, practice); drive it with [`session_next`].
+pub fn start_lesson(skill: String, clock: Clock) -> Result<SessionView> {
+    with(|c| c.start_lesson(&skill, clock))
+}
+
+pub fn lesson_concept(skill: String) -> Result<Drill> {
+    with(|c| c.lesson_concept(&skill))
+}
+
+// --------------------------------------------------------------- games --
+
+/// Learns from a reviewed game: skills, costs and cards from mistakes.
+/// Ingesting the same game again changes nothing.
+pub fn ingest_game(game: GameDigest, clock: Clock) -> Result<IngestReport> {
+    with(|c| {
+        let report = c.ingest_game(&game, clock)?;
+        c.maybe_optimise()?;
+        Ok(report)
+    })
+}
+
+/// The cards made from one game's mistakes, to drill right after a review.
+pub fn game_drills(game_id: String) -> Result<Vec<Drill>> {
+    with(|c| c.game_drills(&game_id))
+}
+
+// ---------------------------------------------------------------- views --
+
+pub fn today(clock: Clock) -> Result<Today> {
+    with(|c| c.today(clock))
+}
+
+pub fn progress(clock: Clock) -> Result<Progress> {
+    with(|c| c.progress(clock))
+}
+
+/// The skill path, most useful unit first.
+pub fn path(clock: Clock) -> Result<Vec<PathUnit>> {
+    with(|c| c.path(clock))
+}
+
+/// Short text for theme keys (chips on a puzzle), in the order given.
+#[frb(sync)]
+pub fn theme_texts(keys: Vec<String>) -> Vec<ThemeChoice> {
+    keys.iter()
+        .filter_map(|k| coach_core::themes::text(k))
+        .map(|t| ThemeChoice { key: t.key.into(), name: t.name.into(), about: t.about.into(), puzzles: 0 })
+        .collect()
+}
+
+// -------------------------------------------------------------- mirrors --
+
+#[frb(mirror(Clock))]
+pub struct _Clock {
+    pub now_ms: i64,
+    pub utc_offset_min: i32,
+}
+
+#[frb(mirror(Level))]
+pub enum _Level {
+    New,
+    Casual,
+    Club,
+    Strong,
+}
+
+#[frb(mirror(DrillKind))]
+pub enum _DrillKind {
+    Puzzle,
+    Card,
+    Concept,
+    Example,
+}
+
+#[frb(mirror(BlockKind))]
+pub enum _BlockKind {
+    Placement,
+    Warmup,
+    Review,
+    OwnMistakes,
+    Lesson,
+    Focus,
+    Mix,
+}
+
+#[frb(mirror(Puzzle))]
+pub struct _Puzzle {
+    pub id: String,
+    pub fen: String,
+    pub moves: Vec<String>,
+    pub rating: i32,
+    pub rd: i32,
+    pub popularity: i32,
+    pub plays: u32,
+    pub themes: Vec<String>,
+    pub opening: Option<String>,
+}
+
+#[frb(mirror(LessonUnit))]
+pub struct _LessonUnit {
+    pub skill: String,
+    pub tier: u32,
+    pub title: String,
+    pub summary: String,
+    pub concept: Vec<String>,
+    pub checklist: Vec<String>,
+}
+
+#[frb(mirror(Drill))]
+pub struct _Drill {
+    pub id: String,
+    pub kind: DrillKind,
+    pub puzzle: Option<Puzzle>,
+    pub card_id: Option<i64>,
+    pub accepted: Vec<String>,
+    pub note: Option<String>,
+    pub unit: Option<LessonUnit>,
+    pub skill: Option<String>,
+    pub skill_name: Option<String>,
+    pub idea: String,
+    pub why: String,
+    pub session: Option<i64>,
+    pub block: Option<BlockKind>,
+    pub rated: bool,
+    pub step: u32,
+    pub steps: u32,
+}
+
+#[frb(mirror(DrillResult))]
+pub struct _DrillResult {
+    pub success: bool,
+    pub ms: u32,
+    pub hints: u32,
+}
+
+#[frb(mirror(SkillChange))]
+pub struct _SkillChange {
+    pub skill: String,
+    pub name: String,
+    pub before: f64,
+    pub after: f64,
+}
+
+#[frb(mirror(Streak))]
+pub struct _Streak {
+    pub current: u32,
+    pub best: u32,
+    pub today_met: bool,
+}
+
+#[frb(mirror(DrillFeedback))]
+pub struct _DrillFeedback {
+    pub xp: i64,
+    pub rating_before: Option<f64>,
+    pub rating_after: Option<f64>,
+    pub skills: Vec<SkillChange>,
+    pub next_review_days: Option<f32>,
+    pub goal_met_now: bool,
+    pub streak: Streak,
+    pub session_done: bool,
+    pub session_xp: i64,
+}
+
+#[frb(mirror(Moment))]
+pub struct _Moment {
+    pub ply: u32,
+    pub fen: String,
+    pub prev_fen: Option<String>,
+    pub prev_move: Option<String>,
+    pub played: String,
+    pub best: String,
+    pub best_line: Vec<String>,
+    pub punish_line: Vec<String>,
+    pub accepted: Vec<String>,
+    pub ep_before: f64,
+    pub ep_loss: f64,
+    pub only_move_gap: f64,
+    pub class: String,
+    pub phase: String,
+    pub motif: Option<String>,
+    pub clock_ms: Option<i64>,
+    pub kind: String,
+    pub note: String,
+}
+
+#[frb(mirror(GameDigest))]
+pub struct _GameDigest {
+    pub id: String,
+    pub site: String,
+    pub played_ms: Option<i64>,
+    pub side: String,
+    pub result: Option<f64>,
+    pub accuracy: Option<f64>,
+    pub opponent: Option<String>,
+    pub opponent_rating: Option<i32>,
+    pub opening: Option<String>,
+    pub time_control: Option<String>,
+    pub plies: u32,
+    pub accuracy_opening: Option<f64>,
+    pub accuracy_middlegame: Option<f64>,
+    pub accuracy_endgame: Option<f64>,
+    pub base_ms: Option<i64>,
+    pub moments: Vec<Moment>,
+}
+
+#[frb(mirror(Cost))]
+pub struct _Cost {
+    pub skill: String,
+    pub name: String,
+    pub points: f64,
+}
+
+#[frb(mirror(IngestReport))]
+pub struct _IngestReport {
+    pub already_known: bool,
+    pub mistakes: u32,
+    pub found: u32,
+    pub cards_created: u32,
+    pub costs: Vec<Cost>,
+    pub skills: Vec<SkillChange>,
+    pub xp: i64,
+}
+
+#[frb(mirror(BlockView))]
+pub struct _BlockView {
+    pub kind: BlockKind,
+    pub title: String,
+    pub why: String,
+    pub skill_name: Option<String>,
+    pub count: u32,
+    pub done: u32,
+    pub solved: u32,
+}
+
+#[frb(mirror(SessionView))]
+pub struct _SessionView {
+    pub id: i64,
+    pub budget_min: u32,
+    pub blocks: Vec<BlockView>,
+    pub done: bool,
+    pub xp: i64,
+    pub step: u32,
+    pub steps: u32,
+}
+
+#[frb(mirror(Weekly))]
+pub struct _Weekly {
+    pub xp: i64,
+    pub active_days: u32,
+    pub puzzles: u32,
+    pub solved: u32,
+    pub reviews: u32,
+    pub minutes: f64,
+    pub rating_change: f64,
+    pub most_improved: Option<SkillChange>,
+}
+
+#[frb(mirror(Today))]
+pub struct _Today {
+    pub coach_line: String,
+    pub streak: Streak,
+    pub freezes: u32,
+    pub xp_today: i64,
+    pub goal_xp: i64,
+    pub goal_met: bool,
+    pub due_cards: u32,
+    pub new_mistakes: u32,
+    pub budget_min: u32,
+    pub session: Option<SessionView>,
+    pub has_puzzles: bool,
+    pub placement_done: bool,
+    pub games: u32,
+    pub rating: f64,
+    pub rating_rd: f64,
+    pub weekly: Weekly,
+}
+
+#[frb(mirror(SkillView))]
+pub struct _SkillView {
+    pub id: String,
+    pub name: String,
+    pub blurb: String,
+    pub group: String,
+    pub rating: f64,
+    pub rd: f64,
+    pub provisional: bool,
+    pub evidence: u32,
+    pub points_per_game: f64,
+    pub games: u32,
+    pub priority: f64,
+    pub change_30d: f64,
+    pub lesson_step: u32,
+}
+
+#[frb(mirror(OpeningView))]
+pub struct _OpeningView {
+    pub name: String,
+    pub games: u32,
+    pub score: f64,
+    pub accuracy: Option<f64>,
+}
+
+#[frb(mirror(GamesSummary))]
+pub struct _GamesSummary {
+    pub games: u32,
+    pub accuracy: Option<f64>,
+    pub recent_accuracy: Vec<f64>,
+    pub mistakes_per_game: f64,
+    pub blunders_per_game: f64,
+    pub accuracy_by_phase: Vec<Option<f64>>,
+    pub time_trouble_mistakes: u32,
+    pub time_trouble_share: f64,
+}
+
+#[frb(mirror(Progress))]
+pub struct _Progress {
+    pub rating: f64,
+    pub rating_rd: f64,
+    pub rating_history: Vec<(i64, f64)>,
+    pub skills: Vec<SkillView>,
+    pub costs: Vec<Cost>,
+    pub games: GamesSummary,
+    pub openings: Vec<OpeningView>,
+    pub puzzles: u32,
+    pub puzzles_solved_30d: u32,
+    pub puzzles_30d: u32,
+    pub cards: u32,
+    pub due_cards: u32,
+    pub reviews: u32,
+}
+
+#[frb(mirror(PathUnit))]
+pub struct _PathUnit {
+    pub unit: LessonUnit,
+    pub skill_name: String,
+    pub step: u32,
+    pub stars: u32,
+    pub complete: bool,
+    pub recommended: bool,
+    pub rating: f64,
+}
+
+#[frb(mirror(PackInfo))]
+pub struct _PackInfo {
+    pub path: String,
+    pub kind: String,
+    pub count: u32,
+    pub source: String,
+    pub built_at: String,
+}
+
+#[frb(mirror(ThemeChoice))]
+pub struct _ThemeChoice {
+    pub key: String,
+    pub name: String,
+    pub about: String,
+    pub puzzles: u32,
+}

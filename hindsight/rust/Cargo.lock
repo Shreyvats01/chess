@@ -175,6 +175,7 @@ dependencies = [
  "anyhow",
  "coach_core",
  "flutter_rust_bridge",
+ "log",
 ]
 
 [[package]]

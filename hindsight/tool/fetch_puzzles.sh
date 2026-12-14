@@ -33,9 +33,32 @@ if [ -z "$CSV" ]; then
 fi
 [ -f "$CSV" ] || { echo "No puzzle export at $CSV" >&2; exit 1; }
 
-echo "Building the core pack from $CSV"
-cargo run --quiet --release --manifest-path "$ROOT/rust/Cargo.toml" -p coach_tools -- \
-  build-core "$CSV" "$OUT.part" --source "$(basename "$CSV")"
+build() {
+  echo "Building the core pack from $1"
+  cargo run --quiet --release --manifest-path "$ROOT/rust/Cargo.toml" -p coach_tools -- \
+    build-core "$1" "$OUT.part" --source "$(basename "$CSV")"
+}
+if ! build "$CSV"; then
+  # Tell a damaged download from a fault in the built-in zstd reader (the
+  # one the app uses for on-device imports): check the file with the zstd
+  # tool and, if it is sound, build from its output instead.
+  case "$CSV" in *.zst) ;; *) exit 1 ;; esac
+  command -v zstd > /dev/null || exit 1
+  if ! zstd -tq "$CSV"; then
+    if [ -z "${PUZZLE_CSV:-}" ]; then
+      echo "The download is damaged; removing it so the next run fetches it again" >&2
+      rm -f "$CSV"
+    else
+      echo "$CSV is damaged" >&2
+    fi
+    exit 1
+  fi
+  echo "::warning::The built-in zstd reader failed on a sound $(basename "$CSV"); building from the zstd tool's output"
+  PLAIN="$CACHE/lichess_db_puzzle.csv"
+  zstd -dqf "$CSV" -o "$PLAIN"
+  trap 'rm -f "$PLAIN"' EXIT
+  build "$PLAIN"
+fi
 mv "$OUT.part" "$OUT"
 # The app copies the pack out of its bundle when this stamp changes.
 printf '{"sha256":"%s","bytes":%s}\n' "$(sha256sum "$OUT" | cut -d' ' -f1)" "$(wc -c < "$OUT" | tr -d ' ')" \

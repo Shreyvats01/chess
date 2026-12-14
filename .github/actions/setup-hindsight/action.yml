@@ -8,6 +8,13 @@ inputs:
   flutter-version:
     description: Flutter SDK version. Keep it in step with the version the app is developed on.
     default: 3.50.3
+  rust-version:
+    description: >
+      Rust toolchain for linting and testing the coach. It is pinned so that
+      lints added in a new Rust release cannot turn a build red on their own;
+      rust-canary.yml tries the latest stable every week. Raise it together
+      with fixing what the canary reports.
+    default: 1.100.0
   android:
     description: Also prepare the Android toolchain and the engine network ('true' or 'false').
     default: 'false'
@@ -43,13 +50,18 @@ runs:
         flutter-version: ${{ inputs.flutter-version }}
         cache: true
 
-    # The coach (hindsight/rust) is built by Cargokit inside the Flutter build,
-    # which adds the Android targets itself through rustup.
+    # Clippy and the tests use the pinned toolchain. The app's own build goes
+    # through Cargokit, which always builds with 'stable' and adds the Android
+    # targets itself, so stable is installed too.
     - name: Set up Rust
       shell: bash
+      env:
+        RUST_VERSION: ${{ inputs.rust-version }}
       run: |
-        rustup toolchain install stable --profile minimal --component clippy
-        rustup default stable
+        rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy
+        rustup toolchain install stable --profile minimal
+        rustup default "$RUST_VERSION"
+        rustc --version
 
     - name: Cache Rust builds
       uses: Swatinem/rust-cache@v2

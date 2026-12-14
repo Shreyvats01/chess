@@ -83,6 +83,7 @@ void main() {
         side: 'white',
         result: 0,
         plies: 40,
+        openingPlies: const [],
         moments: [
           Moment(
             ply: 21,
@@ -124,5 +125,77 @@ void main() {
     expect(p.cards, 1);
     expect(p.skills, isNotEmpty);
     expect(themeTexts(keys: ['fork', 'nope']).single.name, 'Fork');
+  }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('endgames: the catalogue, a drill, its stars and the tablebase', () async {
+    final now = DateTime.utc(2026, 3, 3, 12);
+    final list = await endgames(clock: _at(now));
+    expect(list.map((e) => e.id), contains('kqk-centre'));
+    final e = list.firstWhere((e) => e.id == 'kqk-centre');
+    expect((e.goal, e.judge, e.stars, e.due), (EndgameGoal.win, EndgameJudge.tablebase, 0, false));
+
+    final drill = await endgameDrill(id: 'kqk-centre', clock: _at(now));
+    expect(drill.kind, DrillKind.endgame);
+    expect(drill.puzzle!.fen, e.fen);
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: true, ms: 60000, hints: 0),
+      clock: _at(now.add(const Duration(minutes: 1))),
+    );
+    expect(fb.nextReviewDays, greaterThan(0));
+    final after = (await endgames(clock: _at(now.add(const Duration(minutes: 2))))).firstWhere((e) => e.id == 'kqk-centre');
+    expect((after.stars, after.attempts), (3, 1));
+
+    final p = (await tablebaseProbe(fen: e.fen))!;
+    expect((p.ending, p.outcome, p.plies), (Ending.kqk, TbOutcome.win, 13));
+    expect(p.moves.first.uci, 'h1c6');
+    expect(await tablebaseProbe(fen: '8/8/8/3k4/8/8/8/R3K2R w - - 0 1'), isNull);
+  }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('openings: a costly move joins the tree and becomes a card, once per game', () async {
+    final now = DateTime.utc(2026, 3, 4, 12);
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const e5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    GameDigest game(String id) => GameDigest(
+      id: id,
+      site: 'test',
+      side: 'white',
+      plies: 30,
+      moments: const [],
+      openingPlies: const [
+        OpeningPly(ply: 1, fen: start, uci: 'e2e4', san: 'e4', mine: true, book: true, epLoss: 0, best: 'e2e4', accepted: []),
+        OpeningPly(ply: 2, fen: e4, uci: 'e7e5', san: 'e5', mine: false, book: true, accepted: []),
+        OpeningPly(ply: 3, fen: e5, uci: 'd1h5', san: 'Qh5', mine: true, book: false, epLoss: 0.09, best: 'g1f3', accepted: ['b1c3']),
+      ],
+    );
+    expect(await recordOpening(game: game('o1'), clock: _at(now)), 1);
+    expect(await recordOpening(game: game('o1'), clock: _at(now)), 0, reason: 'each game counts once');
+
+    final tree = await openingTree(side: 'white');
+    expect(tree.map((m) => (m.san, m.mine, m.games)), unorderedEquals([('e4', true, 1), ('e5', false, 1), ('Qh5', true, 1)]));
+    final qh5 = tree.firstWhere((m) => m.san == 'Qh5');
+    expect((qh5.leak, qh5.best), (true, 'g1f3'));
+    expect(qh5.accepted, ['b1c3']);
+    expect(qh5.avgLoss, closeTo(0.09, 1e-9));
+    expect(qh5.fen, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -');
+    expect(tree.firstWhere((m) => m.san == 'e4').leak, isFalse);
+    expect(await openingTree(side: 'black'), isEmpty);
+
+    final drill = (await openingDrill(side: 'white', fen: e5))!;
+    expect(drill.puzzle!.fen, e4, reason: 'the card starts with the opponent\'s move');
+    expect(drill.accepted, ['b1c3']);
+    expect(await openingDrill(side: 'white', fen: e4), isNull);
+    expect(await openingDrill(side: 'black', fen: e5), isNull);
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: true, ms: 8000, hints: 0),
+      clock: _at(now.add(const Duration(minutes: 1))),
+    );
+    expect(fb.nextReviewDays, greaterThan(0));
+
+    // The same mistake in a later game: counted twice, and the card is due again.
+    expect(await recordOpening(game: game('o2'), clock: _at(now.add(const Duration(minutes: 2)))), 1);
+    expect((await openingTree(side: 'white')).firstWhere((m) => m.san == 'Qh5').games, 2);
   }, skip: lib == null ? 'libcoach_api not built' : false);
 }

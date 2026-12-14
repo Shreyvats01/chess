@@ -81,6 +81,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SkillChange dco_decode_box_autoadd_skill_change(dynamic raw);
 
   @protected
+  TbProbe dco_decode_box_autoadd_tb_probe(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -100,6 +103,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DrillResult dco_decode_drill_result(dynamic raw);
+
+  @protected
+  EndgameGoal dco_decode_endgame_goal(dynamic raw);
+
+  @protected
+  EndgameJudge dco_decode_endgame_judge(dynamic raw);
+
+  @protected
+  EndgameView dco_decode_endgame_view(dynamic raw);
+
+  @protected
+  Ending dco_decode_ending(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
@@ -147,7 +162,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Drill> dco_decode_list_drill(dynamic raw);
 
   @protected
+  List<EndgameView> dco_decode_list_endgame_view(dynamic raw);
+
+  @protected
   List<Moment> dco_decode_list_moment(dynamic raw);
+
+  @protected
+  List<OpeningPly> dco_decode_list_opening_ply(dynamic raw);
 
   @protected
   List<OpeningView> dco_decode_list_opening_view(dynamic raw);
@@ -171,16 +192,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
 
   @protected
+  List<RepertoireMove> dco_decode_list_repertoire_move(dynamic raw);
+
+  @protected
   List<SkillChange> dco_decode_list_skill_change(dynamic raw);
 
   @protected
   List<SkillView> dco_decode_list_skill_view(dynamic raw);
 
   @protected
+  List<TbMove> dco_decode_list_tb_move(dynamic raw);
+
+  @protected
   List<ThemeChoice> dco_decode_list_theme_choice(dynamic raw);
 
   @protected
   Moment dco_decode_moment(dynamic raw);
+
+  @protected
+  OpeningPly dco_decode_opening_ply(dynamic raw);
 
   @protected
   OpeningView dco_decode_opening_view(dynamic raw);
@@ -219,6 +249,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SkillChange? dco_decode_opt_box_autoadd_skill_change(dynamic raw);
 
   @protected
+  TbProbe? dco_decode_opt_box_autoadd_tb_probe(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -237,6 +270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
 
   @protected
+  RepertoireMove dco_decode_repertoire_move(dynamic raw);
+
+  @protected
   SessionView dco_decode_session_view(dynamic raw);
 
   @protected
@@ -247,6 +283,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Streak dco_decode_streak(dynamic raw);
+
+  @protected
+  TbMove dco_decode_tb_move(dynamic raw);
+
+  @protected
+  TbOutcome dco_decode_tb_outcome(dynamic raw);
+
+  @protected
+  TbProbe dco_decode_tb_probe(dynamic raw);
 
   @protected
   ThemeChoice dco_decode_theme_choice(dynamic raw);
@@ -329,6 +374,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SkillChange sse_decode_box_autoadd_skill_change(SseDeserializer deserializer);
 
   @protected
+  TbProbe sse_decode_box_autoadd_tb_probe(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -348,6 +396,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DrillResult sse_decode_drill_result(SseDeserializer deserializer);
+
+  @protected
+  EndgameGoal sse_decode_endgame_goal(SseDeserializer deserializer);
+
+  @protected
+  EndgameJudge sse_decode_endgame_judge(SseDeserializer deserializer);
+
+  @protected
+  EndgameView sse_decode_endgame_view(SseDeserializer deserializer);
+
+  @protected
+  Ending sse_decode_ending(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -395,7 +455,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Drill> sse_decode_list_drill(SseDeserializer deserializer);
 
   @protected
+  List<EndgameView> sse_decode_list_endgame_view(SseDeserializer deserializer);
+
+  @protected
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
+
+  @protected
+  List<OpeningPly> sse_decode_list_opening_ply(SseDeserializer deserializer);
 
   @protected
   List<OpeningView> sse_decode_list_opening_view(SseDeserializer deserializer);
@@ -423,16 +489,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RepertoireMove> sse_decode_list_repertoire_move(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SkillChange> sse_decode_list_skill_change(SseDeserializer deserializer);
 
   @protected
   List<SkillView> sse_decode_list_skill_view(SseDeserializer deserializer);
 
   @protected
+  List<TbMove> sse_decode_list_tb_move(SseDeserializer deserializer);
+
+  @protected
   List<ThemeChoice> sse_decode_list_theme_choice(SseDeserializer deserializer);
 
   @protected
   Moment sse_decode_moment(SseDeserializer deserializer);
+
+  @protected
+  OpeningPly sse_decode_opening_ply(SseDeserializer deserializer);
 
   @protected
   OpeningView sse_decode_opening_view(SseDeserializer deserializer);
@@ -479,6 +556,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TbProbe? sse_decode_opt_box_autoadd_tb_probe(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -499,6 +579,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RepertoireMove sse_decode_repertoire_move(SseDeserializer deserializer);
+
+  @protected
   SessionView sse_decode_session_view(SseDeserializer deserializer);
 
   @protected
@@ -509,6 +592,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Streak sse_decode_streak(SseDeserializer deserializer);
+
+  @protected
+  TbMove sse_decode_tb_move(SseDeserializer deserializer);
+
+  @protected
+  TbOutcome sse_decode_tb_outcome(SseDeserializer deserializer);
+
+  @protected
+  TbProbe sse_decode_tb_probe(SseDeserializer deserializer);
 
   @protected
   ThemeChoice sse_decode_theme_choice(SseDeserializer deserializer);
@@ -616,6 +708,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_tb_probe(TbProbe self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -635,6 +730,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_drill_result(DrillResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_endgame_goal(EndgameGoal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_endgame_judge(EndgameJudge self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_endgame_view(EndgameView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ending(Ending self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
@@ -685,7 +792,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_drill(List<Drill> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_endgame_view(
+    List<EndgameView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_opening_ply(
+    List<OpeningPly> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_opening_view(
@@ -724,6 +843,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_repertoire_move(
+    List<RepertoireMove> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_skill_change(
     List<SkillChange> self,
     SseSerializer serializer,
@@ -736,6 +861,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_tb_move(List<TbMove> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_theme_choice(
     List<ThemeChoice> self,
     SseSerializer serializer,
@@ -743,6 +871,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_moment(Moment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opening_ply(OpeningPly self, SseSerializer serializer);
 
   @protected
   void sse_encode_opening_view(OpeningView self, SseSerializer serializer);
@@ -799,6 +930,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_tb_probe(
+    TbProbe? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
@@ -820,6 +957,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_repertoire_move(
+    RepertoireMove self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_session_view(SessionView self, SseSerializer serializer);
 
   @protected
@@ -830,6 +973,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_streak(Streak self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tb_move(TbMove self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tb_outcome(TbOutcome self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tb_probe(TbProbe self, SseSerializer serializer);
 
   @protected
   void sse_encode_theme_choice(ThemeChoice self, SseSerializer serializer);

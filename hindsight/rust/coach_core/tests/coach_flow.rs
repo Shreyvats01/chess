@@ -223,3 +223,20 @@ fn streaks_and_freezes_over_days() {
     assert_eq!(coach.today(c).unwrap().streak.current, 0);
     let _ = DAY_MS;
 }
+
+#[test]
+fn a_caught_blunder_is_evidence_but_not_a_played_mistake() {
+    let mut coach = Coach::in_memory(3).unwrap();
+    let day0 = Clock::new(1_765_000_000_000, 60);
+    let mut g = fork_game();
+    g.id = "played-1".into();
+    g.moments[0].kind = "caught".into();
+    g.moments[0].note = "The blunder check stopped Ke2.".into();
+    let r = coach.ingest_game(&g, day0).unwrap();
+    assert_eq!((r.mistakes, r.found, r.cards_created), (0, 0, 1));
+    assert!(r.skills.iter().any(|c| c.skill == "forks" && c.after < c.before), "{:?}", r.skills);
+    assert!(r.costs.is_empty(), "a caught move cost nothing in the game: {:?}", r.costs);
+    let p = coach.progress(day0).unwrap();
+    assert_eq!(p.games.mistakes_per_game + p.games.blunders_per_game, 0.0);
+    assert_eq!(coach.game_drills("played-1").unwrap().len(), 1);
+}

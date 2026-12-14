@@ -9,6 +9,7 @@ import 'package:stockfish_bridge/stockfish_bridge.dart';
 import '../coach/coach_providers.dart';
 import '../coach/game_learner.dart';
 import '../data/review_store.dart';
+import '../engine/engine_leases.dart';
 import '../engine/position_analysis.dart';
 import '../providers.dart';
 import '../settings/settings.dart';
@@ -67,8 +68,8 @@ class BatchProgress {
 
   double get fraction => total == 0 ? 1 : (done + (positions == 0 ? 0 : position / positions)) / total;
 
-  BatchProgress copyWith({int? done, int? learned, int? position, int? positions, bool? running, String? error}) => BatchProgress(
-    total: total,
+  BatchProgress copyWith({int? total, int? done, int? learned, int? position, int? positions, bool? running, String? error}) => BatchProgress(
+    total: total ?? this.total,
     done: done ?? this.done,
     learned: learned ?? this.learned,
     position: position ?? this.position,
@@ -108,6 +109,9 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
   int _generation = 0;
   EngineSearch? _current;
 
+  /// Games added while a batch was running, done after it.
+  final List<BatchGame> _queued = [];
+
   @override
   BatchProgress? build() => null;
 
@@ -115,6 +119,7 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
 
   void cancel() {
     _generation++;
+    _queued.clear();
     _current?.stop();
     _current = null;
     final s = state;
@@ -125,12 +130,24 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     if (!running) state = null;
   }
 
+  /// Analyses [games]. While a batch is running they join its queue.
   Future<void> run(List<BatchGame> games) async {
-    if (running || games.isEmpty) return;
+    if (games.isEmpty) return;
+    if (running) {
+      _queued.addAll(games);
+      state = state!.copyWith(total: state!.total + games.length);
+      return;
+    }
     final generation = ++_generation;
     bool cancelled() => generation != _generation;
     state = BatchProgress(total: games.length);
-    for (final g in games) {
+    final queue = [...games];
+    while (queue.isNotEmpty || _queued.isNotEmpty) {
+      if (queue.isEmpty) {
+        queue.addAll(_queued);
+        _queued.clear();
+      }
+      final g = queue.removeAt(0);
       if (cancelled()) return;
       try {
         if (await _one(g, cancelled)) state = state!.copyWith(learned: state!.learned + 1);
@@ -187,9 +204,10 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     return true;
   }
 
-  /// Waits while a review on screen is using the engine.
+  /// Waits while a review on screen, or a game, is using the engine.
   Future<void> _waitForEngine(bool Function() cancelled) async {
-    while (!cancelled() && (ref.read(reviewSessionProvider)?.analysing ?? false)) {
+    while (!cancelled() &&
+        ((ref.read(reviewSessionProvider)?.analysing ?? false) || ref.read(engineLeasesProvider).isNotEmpty)) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
   }

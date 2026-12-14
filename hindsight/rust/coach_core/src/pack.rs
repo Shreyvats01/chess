@@ -274,6 +274,10 @@ impl Pack {
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
+        // No mmap: measured with `coach-tools bench-pack` on a 357k-puzzle
+        // pack, it saves about a millisecond a query but adds over 20 MB of
+        // resident memory, and the app's memory budget matters more.
+        conn.execute_batch("PRAGMA query_only = 1;")?;
         let mut theme_bits = HashMap::new();
         let mut bit_keys = HashMap::new();
         let mut theme_counts = HashMap::new();

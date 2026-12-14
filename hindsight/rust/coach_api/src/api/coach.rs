@@ -7,26 +7,36 @@
 
 use std::{
     path::Path,
-    sync::{Mutex, MutexGuard},
+    sync::{
+        Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 
 use anyhow::{Result, anyhow};
 pub use coach_core::{
     coach::{
-        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, Feedback as DrillFeedback, GameDigest, GamesSummary,
-        IngestReport,
-        Level, Moment, OpeningView, PackInfo, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
+        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
+        GamesSummary, IngestReport,
+        Level, Moment, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
+    endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
+    tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
     util::Clock,
 };
 use flutter_rust_bridge::frb;
 
 static COACH: Mutex<Option<Coach>> = Mutex::new(None);
+/// Bumped whenever the coach is opened or closed, so a background job
+/// started for one coach is never applied to another.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Set while an FSRS fit runs; at most one runs at a time.
+static OPTIMISING: AtomicBool = AtomicBool::new(false);
 
 fn lock() -> MutexGuard<'static, Option<Coach>> {
     // A panic inside a call leaves the coach usable: its state is in SQLite.
@@ -49,13 +59,62 @@ pub fn init_app() {
 pub fn open_coach(db_path: String, core_pack: Option<String>, full_pack: Option<String>, seed: i64) -> Result<()> {
     let mut coach = Coach::open(Path::new(&db_path), seed as u64)?;
     coach.set_packs(core_pack.as_deref().map(Path::new), full_pack.as_deref().map(Path::new))?;
-    *lock() = Some(coach);
+    let mut guard = lock();
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    *guard = Some(coach);
     Ok(())
 }
 
 /// Closes the coach (for tests and before replacing a pack file).
 pub fn close_coach() {
-    *lock() = None;
+    let mut guard = lock();
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    *guard = None;
+}
+
+/// Refits FSRS on its own thread when enough new reviews have come in. The
+/// fit takes seconds on a phone, so the coach is locked only to take the
+/// snapshot and to adopt the result, never while fitting.
+fn optimise_in_background() {
+    if OPTIMISING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let job = {
+        let guard = lock();
+        let generation = GENERATION.load(Ordering::SeqCst);
+        guard.as_ref().map(|c| (c.optimise_job(), generation))
+    };
+    let (job, generation) = match job {
+        Some((Ok(Some(job)), generation)) => (job, generation),
+        Some((Err(e), _)) => {
+            log::warn!("FSRS: could not read the review log: {e}");
+            OPTIMISING.store(false, Ordering::SeqCst);
+            return;
+        }
+        _ => {
+            OPTIMISING.store(false, Ordering::SeqCst);
+            return;
+        }
+    };
+    let spawned = std::thread::Builder::new().name("fsrs-fit".into()).spawn(move || {
+        match job.fit() {
+            Ok(fitted) => {
+                let mut guard = lock();
+                // The coach was reopened or closed while fitting: drop it.
+                if GENERATION.load(Ordering::SeqCst) == generation {
+                    if let Some(Err(e)) = guard.as_mut().map(|c| c.adopt_params(fitted)) {
+                        log::warn!("FSRS: could not save the fitted parameters: {e}");
+                    }
+                }
+            }
+            Err(e) => log::info!("FSRS: kept the current parameters: {e}"),
+        }
+        OPTIMISING.store(false, Ordering::SeqCst);
+    });
+    if let Err(e) = spawned {
+        log::warn!("FSRS: could not start the fit: {e}");
+        OPTIMISING.store(false, Ordering::SeqCst);
+    }
 }
 
 pub fn set_packs(core_pack: Option<String>, full_pack: Option<String>) -> Result<()> {
@@ -142,7 +201,9 @@ pub fn next_drill(kind: TrainKind, key: Option<String>, rush_index: u32, clock: 
 /// Records the outcome of a drill served by [`next_drill`],
 /// [`session_next`], [`game_drills`] or [`lesson_concept`].
 pub fn record_drill(drill_id: String, result: DrillResult, clock: Clock) -> Result<DrillFeedback> {
-    with(|c| c.record(&drill_id, result, clock))
+    let feedback = with(|c| c.record(&drill_id, result, clock))?;
+    optimise_in_background();
+    Ok(feedback)
 }
 
 /// Today's session: the open one, or a new plan for `budget_min` minutes.
@@ -174,16 +235,52 @@ pub fn lesson_concept(skill: String) -> Result<Drill> {
 /// Learns from a reviewed game: skills, costs and cards from mistakes.
 /// Ingesting the same game again changes nothing.
 pub fn ingest_game(game: GameDigest, clock: Clock) -> Result<IngestReport> {
-    with(|c| {
-        let report = c.ingest_game(&game, clock)?;
-        c.maybe_optimise()?;
-        Ok(report)
-    })
+    let report = with(|c| c.ingest_game(&game, clock))?;
+    optimise_in_background();
+    Ok(report)
 }
 
 /// The cards made from one game's mistakes, to drill right after a review.
 pub fn game_drills(game_id: String) -> Result<Vec<Drill>> {
     with(|c| c.game_drills(&game_id))
+}
+
+// ------------------------------------------------------------- openings --
+
+/// Every move of your repertoire as `side` ("white" or "black"), by position.
+pub fn opening_tree(side: String) -> Result<Vec<RepertoireMove>> {
+    with(|c| c.opening_tree(&side))
+}
+
+/// The card for a costly move of yours at `fen`, if there is one.
+pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
+    with(|c| c.opening_drill(&side, &fen))
+}
+
+/// Adds a game's opening to the repertoire, once per game (for games
+/// learned before the repertoire existed). Returns the cards made.
+pub fn record_opening(game: GameDigest, clock: Clock) -> Result<u32> {
+    with(|c| c.record_opening(&game, clock))
+}
+
+// ------------------------------------------------------------- endgames --
+
+/// The endgame drills with the player's stars and what is due again.
+pub fn endgames(clock: Clock) -> Result<Vec<EndgameView>> {
+    with(|c| c.endgames(clock))
+}
+
+/// Starts endgame `id`. Record it with [`record_drill`], with `hints` set
+/// to three minus the stars earned (and `success` false when it failed).
+pub fn endgame_drill(id: String, clock: Clock) -> Result<Drill> {
+    with(|c| c.endgame_drill(&id, clock))
+}
+
+/// The tablebase verdict for a king and queen, rook or pawn against king
+/// position, with every move's value; none for other material. The tables
+/// are built on the first call (a fraction of a second).
+pub fn tablebase_probe(fen: String) -> Result<Option<TbProbe>> {
+    Ok(coach_core::tablebase::probe(&fen)?)
 }
 
 // ---------------------------------------------------------------- views --
@@ -232,6 +329,69 @@ pub enum _DrillKind {
     Card,
     Concept,
     Example,
+    Endgame,
+}
+
+#[frb(mirror(EndgameGoal))]
+pub enum _EndgameGoal {
+    Win,
+    Draw,
+}
+
+#[frb(mirror(EndgameJudge))]
+pub enum _EndgameJudge {
+    Tablebase,
+    Engine,
+}
+
+#[frb(mirror(EndgameView))]
+pub struct _EndgameView {
+    pub id: String,
+    pub group: String,
+    pub title: String,
+    pub goal: EndgameGoal,
+    pub fen: String,
+    pub judge: EndgameJudge,
+    pub par: Option<u32>,
+    pub limit: Option<u32>,
+    pub hold: Option<u32>,
+    pub skill: String,
+    pub skill_name: String,
+    pub rating: i32,
+    pub idea: String,
+    pub about: String,
+    pub stars: u32,
+    pub attempts: u32,
+    pub due: bool,
+}
+
+#[frb(mirror(Ending))]
+pub enum _Ending {
+    Kqk,
+    Krk,
+    Kpk,
+}
+
+#[frb(mirror(TbOutcome))]
+pub enum _TbOutcome {
+    Win,
+    Draw,
+    Loss,
+}
+
+#[frb(mirror(TbProbe))]
+pub struct _TbProbe {
+    pub ending: Ending,
+    pub outcome: TbOutcome,
+    pub plies: Option<u32>,
+    pub moves: Vec<TbMove>,
+}
+
+#[frb(mirror(TbMove))]
+pub struct _TbMove {
+    pub uci: String,
+    pub outcome: TbOutcome,
+    pub plies: Option<u32>,
 }
 
 #[frb(mirror(BlockKind))]
@@ -363,6 +523,35 @@ pub struct _GameDigest {
     pub accuracy_endgame: Option<f64>,
     pub base_ms: Option<i64>,
     pub moments: Vec<Moment>,
+    pub opening_plies: Vec<OpeningPly>,
+}
+
+#[frb(mirror(OpeningPly))]
+pub struct _OpeningPly {
+    pub ply: u32,
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    pub book: bool,
+    pub ep_loss: Option<f64>,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+}
+
+#[frb(mirror(RepertoireMove))]
+pub struct _RepertoireMove {
+    pub fen: String,
+    pub uci: String,
+    pub san: String,
+    pub mine: bool,
+    pub games: u32,
+    pub avg_loss: f64,
+    pub book: bool,
+    pub best: Option<String>,
+    pub accepted: Vec<String>,
+    pub leak: bool,
+    pub last_ms: i64,
 }
 
 #[frb(mirror(Cost))]
@@ -378,6 +567,7 @@ pub struct _IngestReport {
     pub mistakes: u32,
     pub found: u32,
     pub cards_created: u32,
+    pub opening_leaks: u32,
     pub costs: Vec<Cost>,
     pub skills: Vec<SkillChange>,
     pub xp: i64,

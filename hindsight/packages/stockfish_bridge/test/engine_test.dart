@@ -31,6 +31,28 @@ void main() {
     expect(parseBestMove('bestmove (none)'), isNull);
   });
 
+  test('strength limits clamp and map to UCI options', () {
+    expect(const StrengthLimit.elo(900).elo, StrengthLimit.minElo);
+    expect(const StrengthLimit.elo(4000).elo, StrengthLimit.maxElo);
+    expect(const StrengthLimit.skill(-3).skill, 0);
+    expect(const StrengthLimit.elo(1500), const StrengthLimit.elo(1500));
+    expect(strengthCommands(elo: 1500), [
+      'setoption name UCI_LimitStrength value true',
+      'setoption name UCI_Elo value 1500',
+      'setoption name Skill Level value 20',
+    ]);
+    expect(strengthCommands(skill: 3), [
+      'setoption name UCI_LimitStrength value false',
+      'setoption name Skill Level value 3',
+    ]);
+    // Full strength resets both.
+    expect(strengthCommands(), [
+      'setoption name UCI_LimitStrength value false',
+      'setoption name Skill Level value 20',
+    ]);
+    expect(const SearchRequest(fen: 'startpos', nodes: 1000).toJson()['nodes'], 1000);
+  });
+
   final lib = Platform.environment['STOCKFISH_BRIDGE_LIBRARY'];
   final nnue = Platform.environment['STOCKFISH_NNUE'];
   final skip = lib == null || nnue == null

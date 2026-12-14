@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 
 import '../data/online_games.dart';
+import '../play/assists.dart';
 import '../providers.dart';
 import '../settings/settings_controller.dart';
 import 'coach_providers.dart';
@@ -39,6 +40,7 @@ class GameLearner {
     required Side side,
   }) async {
     final coach = _ref.read(coachProvider);
+    final prefs = _ref.read(sharedPreferencesProvider);
     final digest = digestGame(
       id: id,
       game: game,
@@ -46,9 +48,11 @@ class GameLearner {
       analysis: analysis,
       side: side,
       config: _ref.read(reviewConfigProvider),
+      assists: GameAssists.load(prefs, id),
     );
     final report = await coach.learn(digest);
     await coach.setProfile('learned.$id', side.name);
+    await GameAssists.clear(prefs, id);
     _ref.invalidate(learnedGameProvider(id));
     _ref.invalidate(gameDrillsProvider(id));
     refreshCoachFrom(_ref);

@@ -11,6 +11,9 @@ import '../../coach/puzzle_controller.dart';
 import '../../design/design.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
+import 'concept_view.dart';
+import 'drill_widgets.dart';
+import 'rush.dart';
 
 /// Where a run of drills comes from.
 sealed class DrillSource {
@@ -42,9 +45,6 @@ class RushDrills extends DrillSource {
   const RushDrills() : super('Puzzle Rush');
 }
 
-const _rushTime = Duration(minutes: 3);
-const _rushLives = 3;
-
 /// Plays drills one after another: puzzles, positions from your games,
 /// lesson cards and worked examples. Each result goes to the coach.
 class DrillScreen extends ConsumerStatefulWidget {
@@ -70,9 +70,9 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   int _xp = 0, _done = 0, _solved = 0;
 
   // Rush.
-  int _lives = _rushLives;
-  Timer? _ticker;
-  Duration _left = _rushTime;
+  int _lives = rushLives;
+  RushClock? _clock;
+  AppLifecycleListener? _lifecycle;
   bool get _rush => widget.source is RushDrills;
 
   CoachService get _coach => ref.read(coachProvider);
@@ -82,18 +82,18 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   void initState() {
     super.initState();
     if (_rush) {
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _finished) return;
-        setState(() => _left -= const Duration(seconds: 1));
-        if (_left <= Duration.zero) _finishRun();
-      });
+      _clock = RushClock(onExpired: () {
+        if (mounted && !_finished) _finishRun();
+      })..start();
+      _lifecycle = AppLifecycleListener(onHide: () => _clock?.pause(), onShow: () => _clock?.start());
     }
     unawaited(_next());
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _lifecycle?.dispose();
+    _clock?.dispose();
     super.dispose();
   }
 
@@ -147,7 +147,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   }
 
   void _finishRun() {
-    _ticker?.cancel();
+    _clock?.stop();
     _watch.stop();
     if (_rush) unawaited(_saveRushBest());
     refreshCoach(ref);
@@ -267,7 +267,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
         title: Text(widget.source.title, style: HType.headline),
         actions: [
-          if (_rush) _RushStatus(left: _left, lives: _lives, score: _solved),
+          if (_clock case final clock?) RushStatus(left: clock.left, lives: _lives, score: _solved),
           if (!_rush && _xp > 0)
             Padding(
               padding: const EdgeInsets.only(right: HSpace.x4),
@@ -287,7 +287,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
 
   Widget _body() {
     if (_finished) {
-      return _RunSummary(
+      return RunSummary(
         rush: _rush,
         solved: _solved,
         done: _done,
@@ -297,12 +297,12 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       );
     }
     if (_error != null) {
-      return _Problem(message: coachErrorText(_error!), onRetry: _next);
+      return DrillProblem(message: coachErrorText(_error!), onRetry: _next);
     }
     final d = _drill;
     if (_loading || d == null) return const Center(child: CircularProgressIndicator());
     return switch (d.kind) {
-      DrillKind.concept => _ConceptView(
+      DrillKind.concept => ConceptView(
         drill: d,
         feedback: _feedback,
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
@@ -331,7 +331,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       onMove: !example && p.awaitingPlayer && _feedback == null ? _onMove : null,
       semanticLabel: 'Puzzle board, ${p.solver == Side.white ? 'White' : 'Black'} to move',
     );
-    final info = _PuzzleInfo(
+    final info = PuzzleInfo(
       drill: d,
       puzzle: p,
       feedback: _feedback,
@@ -348,7 +348,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
             _ => false,
           },
     );
-    final actions = _Actions(
+    final actions = DrillActions(
       example: example,
       puzzle: p,
       feedback: _feedback,
@@ -392,360 +392,6 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       ]);
     });
   }
-}
-
-class _PuzzleInfo extends StatelessWidget {
-  const _PuzzleInfo({
-    required this.drill,
-    required this.puzzle,
-    required this.feedback,
-    required this.example,
-    required this.themes,
-    required this.showSkill,
-  });
-
-  final Drill drill;
-  final bool showSkill;
-  final PuzzleController puzzle;
-  final DrillFeedback? feedback;
-  final bool example;
-  final List<ThemeChoice> themes;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = puzzle;
-    final side = p.solver == Side.white ? 'White' : 'Black';
-    final (title, color) = switch (p.status) {
-      PuzzleStatus.ready => ('Watch your opponent\'s move', HColors.textSecondary),
-      PuzzleStatus.playing when example => ('Worked example', HColors.text),
-      PuzzleStatus.playing when p.missed => ('Not quite. Try another move.', HColors.danger),
-      PuzzleStatus.playing when p.index > 1 => ('Good. Keep going.', HColors.win),
-      PuzzleStatus.playing => ('$side to move: find the best move', HColors.text),
-      PuzzleStatus.solved when p.revealed => ('Here is the solution', HColors.textSecondary),
-      PuzzleStatus.solved when p.clean => ('Solved', HColors.win),
-      PuzzleStatus.solved => ('Solved, with help', HColors.textSecondary),
-    };
-    final fb = feedback;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text(title, style: HType.title2.copyWith(color: color))),
-        if (drill.why.isNotEmpty)
-          HIconButton(HIcons.info, tooltip: 'Why this?', size: 20, color: HColors.textSecondary, onPressed: () => _why(context)),
-      ]),
-      if (showSkill && drill.skillName != null) ...[
-        const SizedBox(height: 2),
-        Text(drill.skillName!, style: HType.caption),
-      ],
-      if (drill.kind == DrillKind.card && drill.note != null) ...[
-        const SizedBox(height: HSpace.x3),
-        _Callout(icon: HIcons.flag, title: 'From your game', text: drill.note!),
-      ],
-      if ((p.hints >= 1 || example) && drill.idea.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x3),
-        _Callout(icon: HIcons.lightbulb, title: example ? 'The idea' : 'Hint', text: drill.idea),
-      ],
-      if (fb != null) ...[
-        const SizedBox(height: HSpace.x4),
-        _FeedbackRow(feedback: fb),
-      ],
-      if (themes.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x4),
-        Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-          for (final t in themes)
-            Tooltip(
-              message: t.about,
-              child: Chip(label: Text(t.name, style: HType.caption.copyWith(color: HColors.text))),
-            ),
-        ]),
-      ],
-    ]);
-  }
-
-  void _why(BuildContext context) {
-    final pz = drill.puzzle;
-    showHSheet<void>(context, title: 'Why this?', builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(drill.why, style: HType.body),
-      if (pz != null) ...[
-        const SizedBox(height: HSpace.x4),
-        Text(
-          [
-            'Puzzle rating ${pz.rating}',
-            if (pz.opening != null) pz.opening!.replaceAll('_', ' '),
-            if (drill.rated) 'Counts toward your rating' else 'Practice only',
-          ].join('  ·  '),
-          style: HType.caption,
-        ),
-      ],
-    ]));
-  }
-}
-
-class _FeedbackRow extends StatelessWidget {
-  const _FeedbackRow({required this.feedback});
-  final DrillFeedback feedback;
-
-  @override
-  Widget build(BuildContext context) {
-    final fb = feedback;
-    final before = fb.ratingBefore, after = fb.ratingAfter;
-    final delta = before != null && after != null ? (after - before).round() : null;
-    final parts = <Widget>[
-      _Pill(text: '+${fb.xp} XP', color: HColors.win),
-      if (delta != null)
-        _Pill(
-          text: 'Rating ${after!.round()} (${delta >= 0 ? '+' : ''}$delta)',
-          color: delta >= 0 ? HColors.win : HColors.danger,
-        ),
-      if (fb.nextReviewDays != null) _Pill(text: 'Back in ${_days(fb.nextReviewDays!)}', color: HColors.textSecondary),
-    ];
-    return Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: parts);
-  }
-
-  static String _days(double d) {
-    if (d < 1 / 24) return 'a few minutes';
-    if (d < 1) return '${(d * 24).round()} h';
-    final n = d.round();
-    return n == 1 ? '1 day' : '$n days';
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: HColors.raised,
-      borderRadius: BorderRadius.circular(HRadius.chip),
-      border: Border.all(color: HColors.hairline),
-    ),
-    child: Text(text, style: HType.callout.copyWith(color: color)),
-  );
-}
-
-class _Callout extends StatelessWidget {
-  const _Callout({required this.icon, required this.title, required this.text});
-  final IconData icon;
-  final String title, text;
-
-  @override
-  Widget build(BuildContext context) => HSurface(
-    padding: const EdgeInsets.all(HSpace.x3),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 18, color: HColors.textSecondary),
-      const SizedBox(width: HSpace.x3),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: HType.caption),
-          const SizedBox(height: 2),
-          Text(text, style: HType.body),
-        ]),
-      ),
-    ]),
-  );
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.example,
-    required this.puzzle,
-    required this.feedback,
-    required this.rush,
-    required this.onHint,
-    required this.onSolution,
-    required this.onRetry,
-    required this.onStep,
-    required this.onNext,
-  });
-
-  final bool example, rush;
-  final PuzzleController puzzle;
-  final DrillFeedback? feedback;
-  final VoidCallback onHint, onSolution, onRetry, onStep, onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = puzzle;
-    final done = p.status == PuzzleStatus.solved;
-    if (rush) return const SizedBox.shrink();
-    if (example) {
-      return done
-          ? HButton('Continue', expand: true, onPressed: onNext)
-          : HButton('Next move', icon: HIcons.forward, expand: true, onPressed: p.status == PuzzleStatus.playing ? onStep : null);
-    }
-    if (done || feedback != null) {
-      return Row(children: [
-        Expanded(child: HButton('Try again', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: onRetry)),
-        const SizedBox(width: HSpace.x3),
-        Expanded(child: HButton('Next', onPressed: onNext)),
-      ]);
-    }
-    final hintLabel = switch (p.hints) {
-      0 => 'Hint',
-      1 => 'Show the piece',
-      2 => 'Show the move',
-      _ => 'Hint',
-    };
-    return Row(children: [
-      Expanded(
-        child: HButton(
-          hintLabel,
-          kind: HButtonKind.ghost,
-          icon: HIcons.lightbulb,
-          onPressed: p.awaitingPlayer && p.hints < 3 ? onHint : null,
-        ),
-      ),
-      const SizedBox(width: HSpace.x3),
-      Expanded(
-        child: HButton('Solution', kind: HButtonKind.ghost, icon: HIcons.eye, onPressed: p.awaitingPlayer ? onSolution : null),
-      ),
-    ]);
-  }
-}
-
-class _ConceptView extends StatelessWidget {
-  const _ConceptView({required this.drill, required this.feedback, required this.onDone});
-  final Drill drill;
-  final DrillFeedback? feedback;
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    final u = drill.unit;
-    final margin = HSpace.margin(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x4, margin, HSpace.x4), children: [
-              const Icon(HIcons.cap, size: 32, color: HColors.textSecondary),
-              const SizedBox(height: HSpace.x3),
-              Text(u?.title ?? drill.skillName ?? 'Lesson', style: HType.title1),
-              if (u != null) ...[
-                const SizedBox(height: HSpace.x2),
-                Text(u.summary, style: HType.body.copyWith(color: HColors.textSecondary)),
-                const SizedBox(height: HSpace.x6),
-                for (final para in u.concept) ...[
-                  Text(para, style: HType.body),
-                  const SizedBox(height: HSpace.x3),
-                ],
-                if (u.checklist.isNotEmpty) ...[
-                  const SizedBox(height: HSpace.x3),
-                  const HOverline('Before every move'),
-                  const SizedBox(height: HSpace.x2),
-                  for (final item in u.checklist)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: HSpace.x2),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 2),
-                          child: Icon(HIcons.check, size: 16, color: HColors.win),
-                        ),
-                        const SizedBox(width: HSpace.x2),
-                        Expanded(child: Text(item, style: HType.body)),
-                      ]),
-                    ),
-                ],
-              ],
-              if (feedback != null) ...[
-                const SizedBox(height: HSpace.x4),
-                _FeedbackRow(feedback: feedback!),
-              ],
-            ]),
-          ),
-        ),
-      ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
-        child: HButton(feedback == null ? 'Got it' : 'Continue', expand: true, onPressed: onDone),
-      ),
-    ]);
-  }
-}
-
-class _RushStatus extends StatelessWidget {
-  const _RushStatus({required this.left, required this.lives, required this.score});
-  final Duration left;
-  final int lives, score;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = left.inSeconds.clamp(0, 9999);
-    return Padding(
-      padding: const EdgeInsets.only(right: HSpace.x4),
-      child: Row(children: [
-        for (var i = 0; i < _rushLives; i++)
-          Icon(i < lives ? HIcons.checkCircleFill : HIcons.close, size: 16, color: i < lives ? HColors.win : HColors.danger),
-        const SizedBox(width: HSpace.x3),
-        Text('$score', style: HType.headline),
-        const SizedBox(width: HSpace.x3),
-        Text('${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}', style: HType.callout.copyWith(color: HColors.textSecondary)),
-      ]),
-    );
-  }
-}
-
-class _RunSummary extends StatelessWidget {
-  const _RunSummary({required this.rush, required this.solved, required this.done, required this.xp, required this.best, required this.onDone});
-  final bool rush;
-  final int solved, done, xp;
-  final int? best;
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    final margin = HSpace.margin(context);
-    final title = rush
-        ? '$solved solved'
-        : switch (done) {
-            0 => 'Nothing to train right now',
-            _ when solved >= done * 0.7 => 'Great work',
-            _ when solved == 0 => 'Done. These will come back.',
-            _ => 'Session done',
-          };
-    final subtitle = rush
-        ? (best != null && solved >= best! && solved > 0 ? 'A new best.' : 'Best: ${best ?? 0}')
-        : (done == 0
-            ? 'Come back later, or try another mode.'
-            : '$solved of $done solved  ·  +$xp XP');
-    return Padding(
-      padding: EdgeInsets.all(margin),
-      child: Column(children: [
-        const Spacer(),
-        Icon(rush ? HIcons.trophy : HIcons.checkCircle, size: 56, color: done == 0 ? HColors.textTertiary : HColors.win),
-        const SizedBox(height: HSpace.x4),
-        Text(title, style: HType.title1, textAlign: TextAlign.center),
-        const SizedBox(height: HSpace.x2),
-        Text(subtitle, style: HType.body.copyWith(color: HColors.textSecondary), textAlign: TextAlign.center),
-        const Spacer(),
-        HButton('Done', expand: true, onPressed: onDone),
-      ]),
-    );
-  }
-}
-
-class _Problem extends StatelessWidget {
-  const _Problem({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(HSpace.x8),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(HIcons.warning, size: 32, color: HColors.danger),
-        const SizedBox(height: HSpace.x3),
-        Text(message, style: HType.body, textAlign: TextAlign.center),
-        const SizedBox(height: HSpace.x4),
-        HButton('Try again', kind: HButtonKind.ghost, onPressed: onRetry),
-      ]),
-    ),
-  );
 }
 
 /// Opens a run of drills, then refreshes what the coach shows.

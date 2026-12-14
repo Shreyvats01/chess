@@ -1,0 +1,42 @@
+# Lints and tests the Rust coach with the newest stable Rust once a week.
+# The main workflows pin the toolchain (setup-hindsight's rust-version), so a
+# lint added in a new release shows up here first, as a failed run, instead
+# of breaking every pull request. Fix what it reports, then raise the pin.
+name: Rust canary
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest-stable:
+    name: Clippy and tests on the latest stable Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hindsight/rust
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the latest stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hindsight/rust
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked

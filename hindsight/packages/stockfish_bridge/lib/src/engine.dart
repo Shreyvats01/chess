@@ -24,6 +24,32 @@ class EngineOptions {
   };
 }
 
+/// Plays weaker than full strength, for games against the engine.
+///
+/// Stockfish's `UCI_Elo` starts at 1320; below that, [StrengthLimit.skill]
+/// sets `Skill Level` (0 to 20), usually with a small depth limit too.
+class StrengthLimit {
+  const StrengthLimit.elo(int elo) : elo = elo < minElo ? minElo : (elo > maxElo ? maxElo : elo), skill = null;
+  const StrengthLimit.skill(int level) : skill = level < 0 ? 0 : (level > 20 ? 20 : level), elo = null;
+
+  static const minElo = 1320;
+  static const maxElo = 3190;
+
+  final int? elo;
+  final int? skill;
+
+  Map<String, Object?> toJson() => {'elo': elo, 'skill': skill};
+
+  @override
+  bool operator ==(Object other) => other is StrengthLimit && other.elo == elo && other.skill == skill;
+
+  @override
+  int get hashCode => Object.hash(elo, skill);
+
+  @override
+  String toString() => elo != null ? 'Elo $elo' : 'Skill $skill';
+}
+
 /// One search: a position (start FEN plus moves, so the engine sees the
 /// game's repetition history) and a limit.
 class SearchRequest {
@@ -32,10 +58,12 @@ class SearchRequest {
     this.moves = const [],
     this.depth,
     this.movetimeMs,
+    this.nodes,
     this.infinite = false,
     this.multiPv = 1,
     this.streamUpdates = false,
-  }) : assert(depth != null || movetimeMs != null || infinite);
+    this.strength,
+  }) : assert(depth != null || movetimeMs != null || nodes != null || infinite);
 
   /// FEN of the start position, or `startpos`.
   final String fen;
@@ -44,8 +72,14 @@ class SearchRequest {
   final List<String> moves;
   final int? depth;
   final int? movetimeMs;
+  final int? nodes;
   final bool infinite;
   final int multiPv;
+
+  /// Plays at this strength. Null is full strength: the engine is reset to
+  /// it for every search that does not ask otherwise, so analysis queued
+  /// after a game is never weakened.
+  final StrengthLimit? strength;
 
   /// Whether to emit intermediate lines on [EngineSearch.updates].
   final bool streamUpdates;
@@ -55,9 +89,11 @@ class SearchRequest {
     'moves': moves,
     'depth': depth,
     'movetime': movetimeMs,
+    'nodes': nodes,
     'infinite': infinite,
     'multipv': multiPv,
     'stream': streamUpdates,
+    'strength': strength?.toJson(),
   };
 }
 
@@ -247,6 +283,9 @@ class _Worker {
   int? _current;
   bool _busy = false;
 
+  /// The strength options last sent: (elo, skill), both null at full.
+  (int?, int?) _strength = (null, null);
+
   void onMessage(Object? message) {
     final m = message! as List<Object?>;
     switch (m[0]) {
@@ -320,6 +359,7 @@ class _Worker {
     final fen = r['fen']! as String;
     final moves = (r['moves']! as List).cast<String>();
 
+    _applyStrength((r['strength'] as Map?)?.cast<String, Object?>());
     _channel.send('setoption name MultiPV value $multiPv');
     final position = StringBuffer(
       fen == 'startpos' ? 'position startpos' : 'position fen $fen',
@@ -333,6 +373,7 @@ class _Worker {
     } else {
       if (r['depth'] != null) go.write(' depth ${r['depth']}');
       if (r['movetime'] != null) go.write(' movetime ${r['movetime']}');
+      if (r['nodes'] != null) go.write(' nodes ${r['nodes']}');
     }
     _current = id;
     _channel.send(go.toString());
@@ -383,6 +424,16 @@ class _Worker {
     ]);
   }
 
+  void _applyStrength(Map<String, Object?>? s) {
+    final wanted = (s?['elo'] as int?, s?['skill'] as int?);
+    if (wanted == _strength) return;
+    final (elo, skill) = wanted;
+    for (final command in strengthCommands(elo: elo, skill: skill)) {
+      _channel.send(command);
+    }
+    _strength = wanted;
+  }
+
   List<Map<String, Object?>> _ordered(Map<int, UciLine> lines) {
     final keys = lines.keys.toList()..sort();
     return [for (final k in keys) lines[k]!.toJson()];
@@ -396,3 +447,11 @@ class _Worker {
     }
   }
 }
+
+/// The `setoption` commands for a strength: an Elo limit, a skill level,
+/// or full strength when both are null.
+List<String> strengthCommands({int? elo, int? skill}) => [
+  'setoption name UCI_LimitStrength value ${elo != null}',
+  if (elo != null) 'setoption name UCI_Elo value $elo',
+  'setoption name Skill Level value ${skill ?? 20}',
+];

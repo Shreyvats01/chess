@@ -1,10 +1,16 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
+import '../play/assists.dart';
+import '../play/game_record.dart';
 import 'coach_service.dart';
 
 /// What the coach learns from one reviewed game, for the player on [side]:
 /// the result and accuracies, and each training moment with its lines.
+///
+/// For a game against a bot, [assists] is the help the player had: a move
+/// found after a hint or a blunder warning earns no credit, and each move
+/// the blunder check stopped is learned as a "caught" mistake.
 GameDigest digestGame({
   required String id,
   required ImportedGame game,
@@ -12,11 +18,19 @@ GameDigest digestGame({
   required GameAnalysis analysis,
   required Side side,
   required ReviewConfig config,
+  GameAssists? assists,
 }) {
   final summary = side == Side.white ? review.white : review.black;
   final opponent = side == Side.white ? game.black : game.white;
   final moments = trainingMoments(game, review, analysis, side, winProbability: config.winProbability);
   double? phase(GamePhase p) => summary.phases[p]?.accuracy;
+  final helped = assists?.helped ?? const <int>{};
+  String phaseAt(int ply) {
+    for (final m in review.moves) {
+      if (m.ply == ply) return m.phase.name;
+    }
+    return review.moves.isEmpty ? GamePhase.middlegame.name : review.moves.last.phase.name;
+  }
   return GameDigest(
     id: id,
     site: game.ratingScale ?? 'pgn',
@@ -33,8 +47,10 @@ GameDigest digestGame({
     accuracyMiddlegame: phase(GamePhase.middlegame),
     accuracyEndgame: phase(GamePhase.endgame),
     baseMs: baseClockMs(game.timeControl),
+    openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
     moments: [
       for (final m in moments)
+        if (m.kind != MomentKind.found || !helped.contains(m.ply))
         Moment(
           ply: m.ply,
           fen: m.fen,
@@ -55,8 +71,71 @@ GameDigest digestGame({
           kind: m.kind.name,
           note: m.note,
         ),
+      for (final c in assists?.caught ?? const <CaughtBlunder>[])
+        Moment(
+          ply: c.ply,
+          fen: c.fen,
+          prevFen: c.prevFen,
+          prevMove: c.prevMove,
+          played: c.played,
+          best: c.best,
+          bestLine: c.bestLine,
+          punishLine: c.punishLine,
+          accepted: c.accepted,
+          epBefore: c.epBefore,
+          epLoss: c.epLoss,
+          onlyMoveGap: c.onlyMoveGap,
+          class_: c.moveClass,
+          phase: phaseAt(c.ply),
+          motif: c.motif,
+          clockMs: c.clockMs,
+          kind: 'caught',
+          note: c.note,
+        ),
     ],
   );
+}
+
+/// Plies of each game kept for the opening repertoire (twelve moves each).
+const openingPlyLimit = 24;
+
+/// The first moves of [game], both sides', for the coach's repertoire. The
+/// player's own moves carry what they cost, the engine's choice, and the
+/// other moves about as good.
+List<OpeningPly> openingPliesOf({
+  required ImportedGame game,
+  required GameReview review,
+  required GameAnalysis analysis,
+  required Side side,
+  required ReviewConfig config,
+  double acceptMargin = 0.03,
+}) {
+  final wp = config.winProbability;
+  double ep(EngineLine l) => l.eval.expectedPoints(side, k: wp.k, cpClamp: wp.cpClamp);
+  final out = <OpeningPly>[];
+  for (final m in review.moves) {
+    if (m.ply > openingPlyLimit || m.ply < 1 || m.ply > game.plies.length) continue;
+    final mine = m.side == side;
+    final before = mine && m.ply - 1 < analysis.length ? analysis.at(m.ply - 1) : null;
+    final best = before?.best;
+    final bestEp = best == null ? null : ep(best);
+    out.add(OpeningPly(
+      ply: m.ply,
+      fen: game.plies[m.ply - 1].before.fen,
+      uci: m.uci,
+      san: m.san,
+      mine: mine,
+      book: m.moveClass == MoveClass.book,
+      epLoss: mine ? m.epLoss : null,
+      best: mine ? (best?.uci ?? m.bestUci) : null,
+      accepted: [
+        if (before != null && bestEp != null)
+          for (final l in before.lines.skip(1))
+            if (ep(l) >= bestEp - acceptMargin) l.uci,
+      ],
+    ));
+  }
+  return out;
 }
 
 /// 1, ½ or 0 for [side], or null for an unfinished game.
@@ -84,6 +163,9 @@ int? _playedMs(String? date) {
 /// Whether [game] is the player's own: the side's name matches one of the
 /// usernames they fetched games for.
 bool isOwnGame(ImportedGame game, Side side, Iterable<String> usernames) {
+  // Games played in the app say which side the user had.
+  final played = hindsightPlayer(game);
+  if (played != null) return played == side;
   final name = (side == Side.white ? game.white : game.black).name.trim().toLowerCase();
   return usernames.any((u) => u.trim().isNotEmpty && u.trim().toLowerCase() == name);
 }

@@ -37,6 +37,9 @@ echo "Building the core pack from $CSV"
 cargo run --quiet --release --manifest-path "$ROOT/rust/Cargo.toml" -p coach_tools -- \
   build-core "$CSV" "$OUT.part" --source "$(basename "$CSV")"
 mv "$OUT.part" "$OUT"
+# The app copies the pack out of its bundle when this stamp changes.
+printf '{"sha256":"%s","bytes":%s}\n' "$(sha256sum "$OUT" | cut -d' ' -f1)" "$(wc -c < "$OUT" | tr -d ' ')" \
+  > "$(dirname "$OUT")/core.json"
 cargo run --quiet --release --manifest-path "$ROOT/rust/Cargo.toml" -p coach_tools -- \
   inspect "$OUT" --sample 1
 echo "OK: $OUT"

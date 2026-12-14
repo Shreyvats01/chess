@@ -12,6 +12,7 @@ import '../../settings/settings_controller.dart';
 import '../debug/debug_screen.dart';
 import '../format.dart';
 import '../review/review_screen.dart';
+import 'learn_card.dart';
 import '../widgets/eval_widgets.dart';
 
 export '../format.dart' show displayDate;
@@ -118,6 +119,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       coach,
       const SizedBox(height: HSpace.x6),
       graph,
+      if (s.stage == SessionStage.done && !s.stale) ...[
+        const SizedBox(height: HSpace.x6),
+        LearnCard(session: s),
+      ],
     ];
 
     final Widget body = wide

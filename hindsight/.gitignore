@@ -51,6 +51,7 @@ app.*.map.json
 /assets/nnue/*.nnue
 # Puzzle pack: built by tool/fetch_puzzles.sh (not committed)
 /assets/puzzles/*.sqlite*
+/assets/puzzles/core.json
 # Python
 __pycache__/
 .venv/

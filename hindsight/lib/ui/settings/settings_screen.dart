@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
@@ -15,6 +16,7 @@ import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
+import 'puzzle_library_screen.dart';
 
 /// Settings: grouped rows; each choice opens a sheet.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -284,6 +286,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (s.polyglotPath != null) HRow(title: 'Choose another file', leading: const Icon(HIcons.file, size: 20), onTap: _pickPolyglot),
   ]));
 
+  // ---- coach --------------------------------------------------------------
+
+  void _coachChoice(String title, String subtitle, List<(int, String, String?)> options, int Function(({int goalXp, int budgetMin})) current, Future<void> Function(int) onPick) {
+    showHSheet<void>(context, title: title, subtitle: subtitle, builder: (_) => Consumer(builder: (context, ref, _) {
+      final prefs = ref.watch(coachPrefsProvider).value;
+      return HGroup(children: [
+        for (final (value, label, hint) in options)
+          HChoiceRow(
+            title: label,
+            subtitle: hint,
+            selected: prefs != null && current(prefs) == value,
+            onTap: () async {
+              HapticFeedback.selectionClick();
+              await onPick(value);
+              ref.invalidate(coachPrefsProvider);
+              refreshCoach(ref);
+            },
+          ),
+      ]);
+    }));
+  }
+
+  List<Widget> _coachRows() {
+    final prefs = ref.watch(coachPrefsProvider);
+    final value = prefs.value;
+    if (prefs.hasError) {
+      return [HRow(title: 'Coach', subtitle: 'The coach could not start on this device.', chevron: false)];
+    }
+    final coach = ref.read(coachProvider);
+    return [
+      HRow(
+        title: 'Daily goal',
+        value: value == null ? '' : '${value.goalXp} XP',
+        onTap: value == null
+            ? null
+            : () => _coachChoice(
+                'Daily goal',
+                'XP to earn each day to keep your streak.',
+                const [(20, 'Casual', '20 XP · about 5 minutes'), (50, 'Regular', '50 XP · about 10 minutes'), (100, 'Serious', '100 XP · about 20 minutes')],
+                (x) => x.goalXp,
+                coach.setGoalXp,
+              ),
+      ),
+      HRow(
+        title: 'Session length',
+        value: value == null ? '' : '${value.budgetMin} min',
+        onTap: value == null
+            ? null
+            : () => _coachChoice(
+                'Session length',
+                'How long the daily session usually runs.',
+                const [(5, '5 minutes', null), (10, '10 minutes', null), (20, '20 minutes', null)],
+                (x) => x.budgetMin,
+                coach.setBudgetMin,
+              ),
+      ),
+      HRow(
+        title: 'Puzzle library',
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
+      ),
+    ];
+  }
+
   // ---- build --------------------------------------------------------------
 
   @override
@@ -302,6 +367,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
             children: [
+              HGroup(label: 'Coach', children: _coachRows()),
+              const SizedBox(height: HSpace.x8),
               HGroup(label: 'Analysis', children: [
                 HRow(title: 'Strength', value: s.strength == EngineStrength.custom ? s.strengthLabel : s.strength.label, onTap: _strengthSheet),
                 HRow(
@@ -424,8 +491,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
               const SizedBox(height: HSpace.x8),
               Text(
-                'Hindsight analyses games on this device with Stockfish (GPLv3). '
-                'Opening names: lichess-org/chess-openings (CC0). Type: Geist (OFL). Icons: Phosphor (MIT).',
+                'Hindsight analyses games and coaches you on this device with Stockfish (GPLv3). '
+                'Puzzles: Lichess puzzle database (CC0). Opening names: lichess-org/chess-openings (CC0). '
+                'Type: Geist (OFL). Icons: Phosphor (MIT).',
                 textAlign: TextAlign.center,
                 style: HType.caption.copyWith(color: HColors.textTertiary),
               ),

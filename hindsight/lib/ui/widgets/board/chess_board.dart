@@ -39,6 +39,7 @@ class ChessBoard extends StatefulWidget {
     this.lastMove,
     this.arrows = const [],
     this.badge,
+    this.marks = const [],
     this.onMove,
     this.animate = true,
     this.semanticLabel,
@@ -55,6 +56,9 @@ class ChessBoard extends StatefulWidget {
   final NormalMove? lastMove;
   final List<BoardArrow> arrows;
   final BoardBadge? badge;
+
+  /// Squares ringed for attention (a hint's piece).
+  final List<Square> marks;
   final void Function(NormalMove move)? onMove;
   final bool animate;
   final String? semanticLabel;
@@ -215,6 +219,7 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
                     ?_dragFrom,
                   ],
                   dots: {...targets.keys, ...dragTargets.keys},
+                  marks: widget.marks,
                   occupied: widget.position.board.occupied,
                   check: widget.position.isCheck ? widget.position.board.kingOf(widget.position.turn) : null,
                 ),
@@ -348,12 +353,14 @@ class _SquaresPainter extends CustomPainter {
     required this.dots,
     required this.occupied,
     required this.check,
+    this.marks = const [],
   });
 
   final BoardTheme theme;
   final bool flipped, coordinates;
   final List<Square> highlights;
   final Set<Square> dots;
+  final List<Square> marks;
   final SquareSet occupied;
   final Square? check;
 
@@ -385,6 +392,13 @@ class _SquaresPainter extends CustomPainter {
         Paint()
           ..shader = const RadialGradient(colors: [Color(0xB3E5605A), Color(0x00E5605A)]).createShader(r),
       );
+    }
+    final ring = Paint()
+      ..color = HColors.arrow
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.09;
+    for (final sq in marks) {
+      canvas.drawRRect(RRect.fromRectAndRadius(_rect(sq, s).deflate(s * 0.045), Radius.circular(s * 0.12)), ring);
     }
     final dot = Paint()..color = const Color(0x33000000);
     for (final sq in dots) {
@@ -436,6 +450,7 @@ class _SquaresPainter extends CustomPainter {
       old.check != check ||
       old.occupied != occupied ||
       !_listEq(old.highlights, highlights) ||
+      !_listEq(old.marks, marks) ||
       !_setEq(old.dots, dots);
 
   static bool _listEq(List<Square> a, List<Square> b) {

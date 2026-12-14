@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'platform/incoming_files.dart';
 import 'session/review_session.dart';
 import 'design/theme.dart';
-import 'ui/home/home_screen.dart';
+import 'ui/onboarding/onboarding_screen.dart';
 import 'ui/import/import_flow.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -64,7 +64,7 @@ class _HindsightAppState extends ConsumerState<HindsightApp> {
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
             child: child!,
           ),
-    home: const HomeScreen(),
+    home: const AppHome(),
   );
 }
 

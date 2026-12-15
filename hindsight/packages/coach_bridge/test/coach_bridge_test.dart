@@ -242,7 +242,7 @@ void main() {
     expect((await mindSavedFingerprint())!.atMs, now + 1000);
     expect((again.style, again.slips), (null, null), reason: 'too few moves for personal models');
     final asYou = await mindPredictAsYou(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lowClock: false, top: 3);
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lowClock: false, lastMoves: const [], top: 3);
     expect([for (final m in asYou.moves) m.uci], [for (final m in p.moves) m.uci], reason: 'no style model: the network as is');
     expect(await mindTraps(fens: const ['k7/8/8/8/8/8/8/K6R b - - 0 1'], phases: const ['endgame'], elo: 1500, lowClock: false), isNull,
         reason: 'no slip model in use');
@@ -259,7 +259,7 @@ void main() {
     expect((rival.moves, rival.games, rival.style), (1, 1, null), reason: 'the unreadable move is left out');
     expect((await mindSavedRival())!.openings.single.uci, 'e2e4');
     final asRival = await mindPredictAsRival(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, top: 3);
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lastMoves: const ['d2d4', 'd7d5'], top: 3);
     expect(asRival.moves.first.uci, 'e2e4');
     await mindUnload();
     expect(await mindLoaded(), isNull);

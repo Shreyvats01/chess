@@ -10,7 +10,9 @@
 //! features again for moves made short of time. The network has no clock
 //! input, and time pressure changes how people play (Otter, 2026; temporal
 //! conditioning, 2026), so the clock terms are tested separately (the plan's
-//! experiment E1). Fitting is penalised maximum likelihood (a Gaussian prior
+//! experiment E1). Three history terms read the last two moves (taking the
+//! piece that just moved, moving the same piece again, answering the threat
+//! the opponent's last move made), also tested separately. Fitting is penalised maximum likelihood (a Gaussian prior
 //! on w, its strength picked on held-out moves), so with few games the
 //! residual stays near zero and the network speaks; this is the Maia4All
 //! lesson: a frozen backbone, few personal parameters, shrinkage to the
@@ -25,15 +27,20 @@
 //! excludes "no effect".
 
 use serde::{Deserialize, Serialize};
-use shakmaty::{Board, Chess, Color, Move, Position, Role};
+use shakmaty::{Board, Chess, Color, File, Move, Position, Role, Square, uci::UciMove};
 
 use crate::Prediction;
 use crate::fingerprint::Phase;
 
 /// Base move features; the style residual has these twice (any time, and
-/// short of time).
+/// short of time), then the history features once.
 pub const MOVE_FEATURES: usize = 16;
-pub const STYLE_WEIGHTS: usize = MOVE_FEATURES * 2;
+pub const HISTORY_FEATURES: usize = 3;
+pub const STYLE_WEIGHTS: usize = MOVE_FEATURES * 2 + HISTORY_FEATURES;
+/// Where the history weights start.
+const HISTORY: usize = MOVE_FEATURES * 2;
+pub const HISTORY_FEATURE_NAMES: [&str; HISTORY_FEATURES] =
+    ["takes the piece that just moved", "moves the same piece again", "answers the last move's threat"];
 pub const MOVE_FEATURE_NAMES: [&str; MOVE_FEATURES] = [
     "capture",
     "captured value",
@@ -108,13 +115,108 @@ pub fn move_features(pos: &Chess, m: Move) -> [f32; MOVE_FEATURES] {
     f
 }
 
-fn style_features(pos: &Chess, m: Move, low_clock: bool) -> [f32; STYLE_WEIGHTS] {
+/// The last two moves before a move, as far as the style residual reads
+/// them: where the opponent's last move went and where the player's own
+/// move before it went (a castling king's square for castling). Unknown
+/// moves are `None`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Recent {
+    pub theirs: Option<Square>,
+    pub ours: Option<Square>,
+}
+
+/// Where `m`'s piece lands (the king's square for castling).
+fn lands(m: Move) -> Square {
+    match m {
+        Move::Castle { king, rook } => {
+            Square::from_coords(if rook.file() > king.file() { File::G } else { File::C }, king.rank())
+        }
+        _ => m.to(),
+    }
+}
+
+impl Recent {
+    /// From the last moves of a game in standard UCI (castling as the king's
+    /// two-square move), oldest first: the last is the opponent's, the one
+    /// before it the player's own.
+    pub fn from_uci(last: &[String]) -> Self {
+        let to = |u: Option<&String>| match u.and_then(|u| u.parse::<UciMove>().ok()) {
+            Some(UciMove::Normal { to, .. }) => Some(to),
+            _ => None,
+        };
+        let n = last.len();
+        Recent { theirs: to(n.checked_sub(1).and_then(|i| last.get(i))), ours: to(n.checked_sub(2).and_then(|i| last.get(i))) }
+    }
+
+    /// From the player's previous recorded move (its position and move) and
+    /// the position now, when exactly one opponent move links them.
+    pub fn between(before: &Chess, ours: Move, now: &Chess) -> Self {
+        if !before.is_legal(ours) {
+            return Recent::default();
+        }
+        let mut after = before.clone();
+        after.play_unchecked(ours);
+        if after.turn() == now.turn() {
+            return Recent::default();
+        }
+        for t in after.legal_moves() {
+            let mut next = after.clone();
+            next.play_unchecked(t);
+            if next.board() == now.board() && next.turn() == now.turn() {
+                return Recent { theirs: Some(lands(t)), ours: Some(lands(ours)) };
+            }
+        }
+        Recent::default()
+    }
+
+    /// For each of `records` (game, position, move played), the history
+    /// read from the same game's record just before it, which may sit on
+    /// either side in the list.
+    pub fn link(records: &[(&str, &Chess, Move)]) -> Vec<Recent> {
+        (0..records.len())
+            .map(|i| {
+                let (game, now, _) = records[i];
+                [i.checked_sub(1), Some(i + 1)]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|j| records.get(j))
+                    .filter(|(g, _, _)| *g == game)
+                    .map(|&(_, before, ours)| Recent::between(before, ours, now))
+                    .find(|r| r.theirs.is_some())
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
+    fn known(&self) -> bool {
+        self.theirs.is_some() || self.ours.is_some()
+    }
+}
+
+/// The history features of `m` in `pos`: it takes the piece that just
+/// moved; it moves the piece the player moved last; it moves a piece the
+/// opponent's last move attacks.
+pub fn history_features(pos: &Chess, m: Move, recent: &Recent) -> [f32; HISTORY_FEATURES] {
+    let mut f = [0.0; HISTORY_FEATURES];
+    let Some(from) = m.from() else { return f };
+    if let Some(theirs) = recent.theirs {
+        f[0] = f32::from(u8::from(m.capture().is_some() && m.to() == theirs));
+        let board = pos.board();
+        let mover = board.color_at(theirs) == Some(!pos.turn());
+        f[2] = f32::from(u8::from(mover && board.attacks_from(theirs).contains(from)));
+    }
+    f[1] = f32::from(u8::from(recent.ours == Some(from)));
+    f
+}
+
+fn style_features(pos: &Chess, m: Move, low_clock: bool, recent: &Recent) -> [f32; STYLE_WEIGHTS] {
     let base = move_features(pos, m);
     let mut f = [0.0; STYLE_WEIGHTS];
     f[..MOVE_FEATURES].copy_from_slice(&base);
     if low_clock {
-        f[MOVE_FEATURES..].copy_from_slice(&base);
+        f[MOVE_FEATURES..HISTORY].copy_from_slice(&base);
     }
+    f[HISTORY..].copy_from_slice(&history_features(pos, m, recent));
     f
 }
 
@@ -127,6 +229,8 @@ pub struct Case {
     pub played: Move,
     pub phase: Phase,
     pub low_clock: bool,
+    /// The moves just before, when known.
+    pub recent: Recent,
     pub prediction: Prediction,
     /// Expected points the move lost.
     pub loss: f32,
@@ -140,15 +244,16 @@ pub struct Style {
 
 impl Style {
     /// Reweights the network's `moves` (all legal moves with probabilities)
-    /// in `pos` towards how you play, most likely first.
-    pub fn apply(&self, pos: &Chess, low_clock: bool, moves: &mut [(Move, f32)]) {
+    /// in `pos` towards how you play, most likely first. A style fitted
+    /// with another feature set is ignored.
+    pub fn apply(&self, pos: &Chess, low_clock: bool, recent: &Recent, moves: &mut [(Move, f32)]) {
         if self.weights.len() != STYLE_WEIGHTS || moves.is_empty() {
             return;
         }
         let w: Vec<f64> = self.weights.iter().map(|&x| f64::from(x)).collect();
         let logits: Vec<f64> = moves
             .iter()
-            .map(|&(m, p)| f64::from(p.max(1e-9)).ln() + dot(&w, &style_features(pos, m, low_clock)))
+            .map(|&(m, p)| f64::from(p.max(1e-9)).ln() + dot(&w, &style_features(pos, m, low_clock, recent)))
             .collect();
         let probs = softmax(&logits);
         for ((_, p), q) in moves.iter_mut().zip(probs) {
@@ -172,7 +277,10 @@ pub struct StyleReport {
     pub lambda: f32,
     /// Experiment E1: held-out moves made short of time, without and with the
     /// clock terms. `None` with fewer than ten such moves.
-    pub clock: Option<ClockTest>,
+    pub clock: Option<TermTest>,
+    /// The same for the history terms, on held-out moves whose previous
+    /// moves are known.
+    pub history: Option<TermTest>,
     /// Beat the network on held-out games: used for your Shadow.
     pub active: bool,
     /// Your clearest differences from players of your rating, strongest
@@ -180,8 +288,10 @@ pub struct StyleReport {
     pub traits: Vec<(String, f32)>,
 }
 
+/// Held-out moves judged without and with a group of terms (refitted
+/// without them).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClockTest {
+pub struct TermTest {
     pub moves: u32,
     pub without_ll: f32,
     pub with_ll: f32,
@@ -195,15 +305,17 @@ struct Prepared {
     phi: Vec<[f32; STYLE_WEIGHTS]>,
     played: usize,
     low_clock: bool,
+    history: bool,
 }
 
 fn prepare(c: &Case) -> Option<Prepared> {
     let played = c.prediction.moves.iter().position(|(m, _)| *m == c.played)?;
     Some(Prepared {
         logp: c.prediction.moves.iter().map(|&(_, p)| f64::from(p.max(1e-9)).ln()).collect(),
-        phi: c.prediction.moves.iter().map(|&(m, _)| style_features(&c.position, m, c.low_clock)).collect(),
+        phi: c.prediction.moves.iter().map(|&(m, _)| style_features(&c.position, m, c.low_clock, &c.recent)).collect(),
         played,
         low_clock: c.low_clock,
+        history: c.recent.known(),
     })
 }
 
@@ -279,11 +391,29 @@ fn style_eval(cases: &[&Prepared], w: &[f64]) -> (f64, f64) {
     (ll / cases.len() as f64, hits as f64 / cases.len() as f64)
 }
 
-/// Penalised maximum likelihood by Newton's method; `clock` false fits the
-/// base weights only (the clock terms stay zero).
-fn style_fit(cases: &[&Prepared], lambda: f64, clock: bool) -> Vec<f64> {
+/// Which weights a fit may use.
+#[derive(Clone, Copy, PartialEq)]
+enum Terms {
+    All,
+    NoClock,
+    NoHistory,
+}
+
+impl Terms {
+    fn uses(self, k: usize) -> bool {
+        match self {
+            Terms::All => true,
+            Terms::NoClock => !(MOVE_FEATURES..HISTORY).contains(&k),
+            Terms::NoHistory => k < HISTORY,
+        }
+    }
+}
+
+/// Penalised maximum likelihood by Newton's method, over the weights
+/// `terms` allows (the others stay zero).
+fn style_fit(cases: &[&Prepared], lambda: f64, terms: Terms) -> Vec<f64> {
     let d = STYLE_WEIGHTS;
-    let used = |k: usize| clock || k < MOVE_FEATURES;
+    let used = |k: usize| terms.uses(k);
     let mut w = vec![0.0; d];
     for _ in 0..25 {
         let mut g: Vec<f64> = w.iter().map(|x| -lambda * x).collect();
@@ -384,7 +514,7 @@ fn pick_lambda(cases: &[&Prepared], games: &[&str]) -> f64 {
             }
             let fit: Vec<&Prepared> = fit.iter().map(|&i| cases[i]).collect();
             let val: Vec<&Prepared> = val.iter().map(|&i| cases[i]).collect();
-            total += style_eval(&val, &style_fit(&fit, lambda, true)).0 * val.len() as f64;
+            total += style_eval(&val, &style_fit(&fit, lambda, Terms::All)).0 * val.len() as f64;
         }
         total
     };
@@ -409,29 +539,33 @@ pub fn fit_style(cases: &[Case]) -> Option<(Style, StyleReport)> {
     // The prior's strength, by five-fold cross-validation over whole games.
     let train_games: Vec<&str> = train_ix.iter().map(|&i| games[i]).collect();
     let lambda = pick_lambda(&train, &train_games);
-    let w = style_fit(&train, lambda, true);
+    let w = style_fit(&train, lambda, Terms::All);
     let zero = vec![0.0; STYLE_WEIGHTS];
     let (base_ll, base_top1) = style_eval(&test, &zero);
     let (ll, top1) = style_eval(&test, &w);
-    let low: Vec<&Prepared> = test.iter().copied().filter(|c| c.low_clock).collect();
-    let clock = (low.len() >= 10).then(|| {
-        let without = style_fit(&train, lambda, false);
-        let (without_ll, without_top1) = style_eval(&low, &without);
-        let (with_ll, with_top1) = style_eval(&low, &w);
-        ClockTest {
-            moves: low.len() as u32,
-            without_ll: without_ll as f32,
-            with_ll: with_ll as f32,
-            without_top1: without_top1 as f32,
-            with_top1: with_top1 as f32,
-        }
-    });
+    let term_test = |judged: Vec<&Prepared>, terms: Terms| {
+        (judged.len() >= 10).then(|| {
+            let without = style_fit(&train, lambda, terms);
+            let (without_ll, without_top1) = style_eval(&judged, &without);
+            let (with_ll, with_top1) = style_eval(&judged, &w);
+            TermTest {
+                moves: judged.len() as u32,
+                without_ll: without_ll as f32,
+                with_ll: with_ll as f32,
+                without_top1: without_top1 as f32,
+                with_top1: with_top1 as f32,
+            }
+        })
+    };
+    let clock = term_test(test.iter().copied().filter(|c| c.low_clock).collect(), Terms::NoClock);
+    let history = term_test(test.iter().copied().filter(|c| c.history).collect(), Terms::NoHistory);
     // Worth using only if it explains your newest games better and picks
     // your move first at least as often.
     let active = ll > base_ll + 0.005 && top1 >= base_top1;
     let mut traits: Vec<(String, f32)> = MOVE_FEATURE_NAMES
         .iter()
         .zip(&w)
+        .chain(HISTORY_FEATURE_NAMES.iter().zip(&w[HISTORY..]))
         .filter(|(_, x)| x.abs() >= 0.15)
         .map(|(n, &x)| ((*n).to_string(), x as f32))
         .collect();
@@ -446,6 +580,7 @@ pub fn fit_style(cases: &[Case]) -> Option<(Style, StyleReport)> {
         top1: top1 as f32,
         lambda: lambda as f32,
         clock,
+        history,
         active,
         traits,
     };
@@ -759,6 +894,7 @@ mod tests {
                         played,
                         phase: Phase::Opening,
                         low_clock: false,
+                        recent: Recent::default(),
                         prediction: pred,
                         loss: 0.0,
                     });
@@ -772,9 +908,89 @@ mod tests {
         assert!(report.test >= 30 && report.train + report.test == 320, "{report:?}");
         let p = pos(FENS[0]);
         let mut moves = uniform(&p).moves;
-        style.apply(&p, false, &mut moves);
+        style.apply(&p, false, &Recent::default(), &mut moves);
         assert!(move_features(&p, moves[0].0)[15] == 1.0);
         assert!((moves.iter().map(|m| m.1).sum::<f32>() - 1.0).abs() < 1e-4);
+    }
+
+    fn play(fen: &str, ucis: &[&str]) -> Chess {
+        let mut p = pos(fen);
+        for u in ucis {
+            let m = mv(&p, u);
+            p.play_unchecked(m);
+        }
+        p
+    }
+
+    const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    #[test]
+    fn history_reads_the_last_two_moves() {
+        let line = ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"];
+        let before = play(START, &line[..4]);
+        let now = play(START, &line);
+        let r = Recent::between(&before, mv(&before, "f1b5"), &now);
+        let sq = |s: &str| s.parse::<Square>().unwrap();
+        assert_eq!(r, Recent { theirs: Some(sq("a6")), ours: Some(sq("b5")) });
+        let ucis: Vec<String> = line.iter().map(|u| (*u).to_string()).collect();
+        assert_eq!(Recent::from_uci(&ucis), r);
+        assert_eq!(Recent::from_uci(&ucis[..1]), Recent { theirs: Some(sq("e4")), ours: None });
+        assert_eq!(history_features(&now, mv(&now, "b5a6"), &r), [1.0, 1.0, 1.0], "Bxa6 takes the pawn that attacked it");
+        assert_eq!(history_features(&now, mv(&now, "b5a4"), &r), [0.0, 1.0, 1.0], "Ba4 answers the threat");
+        assert_eq!(history_features(&now, mv(&now, "d2d3"), &r), [0.0, 0.0, 0.0]);
+        // Not one opponent move apart: nothing known.
+        assert_eq!(Recent::between(&play(START, &line[..2]), mv(&play(START, &line[..2]), "g1f3"), &now), Recent::default());
+        // Castling lands on the king's square.
+        let castled = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f8c5"];
+        let before = play(START, &castled[..6]);
+        let r = Recent::between(&before, mv(&before, "e1g1"), &play(START, &castled));
+        assert_eq!(r.ours, Some(sq("g1")));
+        // Records of a game in either order, other games mixed in.
+        let (a, b, c) = (play(START, &line[..4]), play(START, &line), play(START, &["d2d4", "d7d5"]));
+        let recs = [("g1", &b, mv(&b, "b5c6")), ("g2", &c, mv(&c, "c2c4")), ("g1", &a, mv(&a, "f1b5"))];
+        let linked = Recent::link(&[recs[0], recs[2], recs[1]]);
+        assert_eq!(linked[0].theirs, Some(sq("a6")));
+        assert_eq!(linked[1], Recent::default());
+        assert_eq!(linked[2], Recent::default());
+    }
+
+    #[test]
+    fn style_learns_a_history_habit() {
+        // A player who keeps moving the piece they moved last.
+        let mut cases = Vec::new();
+        let mut seed = 5u64;
+        for g in 0..40 {
+            for (k, fen) in FENS.iter().enumerate() {
+                for r in 0..2 {
+                    let p = pos(fen);
+                    let pred = uniform(&p);
+                    let i = g * 8 + k * 2 + r;
+                    let froms: Vec<Square> = pred.moves.iter().filter_map(|m| m.0.from()).collect();
+                    let last = froms[i % froms.len()];
+                    let recent = Recent { theirs: None, ours: Some(last) };
+                    let again: Vec<Move> = pred.moves.iter().map(|m| m.0).filter(|m| m.from() == Some(last)).collect();
+                    let other: Vec<Move> = pred.moves.iter().map(|m| m.0).filter(|m| m.from() != Some(last)).collect();
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    let played =
+                        if !(seed >> 33).is_multiple_of(3) { again[i % again.len()] } else { other[(seed >> 40) as usize % other.len()] };
+                    cases.push(Case {
+                        game: format!("g{g}"),
+                        position: p,
+                        played,
+                        phase: Phase::Middlegame,
+                        low_clock: false,
+                        recent,
+                        prediction: pred,
+                        loss: 0.0,
+                    });
+                }
+            }
+        }
+        let (_, report) = fit_style(&cases).unwrap();
+        assert!(report.active, "{report:?}");
+        assert_eq!(report.traits[0].0, "moves the same piece again", "{report:?}");
+        let h = report.history.unwrap();
+        assert!(h.with_ll > h.without_ll + 0.3 && h.with_top1 > h.without_top1, "{h:?}");
     }
 
     #[test]
@@ -794,6 +1010,7 @@ mod tests {
                     played,
                     phase: Phase::Opening,
                     low_clock: false,
+                    recent: Recent::default(),
                     prediction: pred,
                     loss: 0.0,
                 });
@@ -823,6 +1040,7 @@ mod tests {
                         position: p,
                         phase: Phase::Middlegame,
                         low_clock: low,
+                        recent: Recent::default(),
                         prediction: pred,
                         loss: if slip { 0.3 } else { 0.0 },
                     });

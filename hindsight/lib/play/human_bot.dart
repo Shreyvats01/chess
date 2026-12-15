@@ -72,6 +72,7 @@ class HumanBot extends Bot {
       asYou: asYou,
       asRival: asRival,
       lowClock: shortOfTime?.call(turn) ?? false,
+      lastMoves: turn.ucis,
     );
     if (id != _turn || p.moves.isEmpty) return null;
     var moves = [for (final m in p.moves) (m.uci, m.prob)];

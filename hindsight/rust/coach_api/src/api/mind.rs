@@ -19,7 +19,7 @@ use mind::{
     HumanModel, Maia, Query,
     fingerprint::{self, ANCHORS, Fingerprint, Group, Phase, Scored, Scores},
     maia::MAX_BATCH,
-    personal::{self, SlipReport, StyleReport},
+    personal::{self, Recent, SlipReport, StyleReport},
     tiers::{self, Tier},
 };
 use serde::{Deserialize, Serialize};
@@ -237,6 +237,14 @@ pub struct MindStyle {
     pub clock_moves: u32,
     pub clock_without_ll: f32,
     pub clock_with_ll: f32,
+    /// The same for the history terms, on held-out moves whose previous
+    /// moves are known.
+    #[serde(default)]
+    pub history_moves: u32,
+    #[serde(default)]
+    pub history_without_ll: f32,
+    #[serde(default)]
+    pub history_with_ll: f32,
 }
 
 impl From<&StyleReport> for MindStyle {
@@ -253,6 +261,9 @@ impl From<&StyleReport> for MindStyle {
             clock_moves: r.clock.as_ref().map_or(0, |c| c.moves),
             clock_without_ll: r.clock.as_ref().map_or(0.0, |c| c.without_ll),
             clock_with_ll: r.clock.as_ref().map_or(0.0, |c| c.with_ll),
+            history_moves: r.history.as_ref().map_or(0, |c| c.moves),
+            history_without_ll: r.history.as_ref().map_or(0.0, |c| c.without_ll),
+            history_with_ll: r.history.as_ref().map_or(0.0, |c| c.with_ll),
         }
     }
 }
@@ -434,14 +445,22 @@ pub fn mind_fingerprint(limit: u32, now_ms: i64) -> Result<MindFingerprint> {
 
 /// Like [`mind_predict`], reweighted towards how the player plays (their
 /// style residual) when one is in use for the loaded network. `low_clock`:
-/// the player is short of time.
-pub fn mind_predict_as_you(fen: String, elo_self: u32, elo_oppo: u32, low_clock: bool, top: u32) -> Result<MindPrediction> {
+/// the player is short of time. `last_moves`: the game's moves so far in
+/// standard UCI (only the last two are read).
+pub fn mind_predict_as_you(
+    fen: String,
+    elo_self: u32,
+    elo_oppo: u32,
+    low_clock: bool,
+    last_moves: Vec<String>,
+    top: u32,
+) -> Result<MindPrediction> {
     let maia = loaded()?;
     let pos = position(&fen)?;
     let q = Query { position: &pos, elo_self: elo_self as f32, elo_oppo: elo_oppo as f32 };
     let mut p = maia.predict(&[q])?.pop().ok_or_else(|| anyhow!("no prediction"))?;
     if let Some(style) = saved_personal(maia.tier().id)?.style {
-        style.apply(&pos, low_clock, &mut p.moves);
+        style.apply(&pos, low_clock, &Recent::from_uci(&last_moves), &mut p.moves);
     }
     let top = if top == 0 { p.moves.len() } else { top as usize };
     Ok(MindPrediction {
@@ -539,22 +558,20 @@ pub fn mind_rival(
     PROGRESS.store(0, Ordering::SeqCst);
     let maia = loaded()?;
     let model = maia.tier().id;
-    let recorded: Vec<Recorded> = moves
+    let samples: Vec<MindSample> = moves
         .iter()
-        .filter_map(|m| {
-            let s = MindSample {
-                game: m.game.clone(),
-                ply: 0,
-                fen: m.fen.clone(),
-                played: m.played.clone(),
-                phase: m.phase.clone(),
-                low_clock: false,
-                loss: 0.0,
-                scores: None,
-            };
-            recorded(std::slice::from_ref(&s)).pop()
+        .map(|m| MindSample {
+            game: m.game.clone(),
+            ply: 0,
+            fen: m.fen.clone(),
+            played: m.played.clone(),
+            phase: m.phase.clone(),
+            low_clock: false,
+            loss: 0.0,
+            scores: None,
         })
         .collect();
+    let recorded: Vec<Recorded> = recorded(&samples);
     let samples: Vec<fingerprint::Sample> = recorded
         .iter()
         .map(|r| fingerprint::Sample { position: r.position.clone(), played: r.played, phase: r.phase, low_clock: false })
@@ -595,8 +612,15 @@ pub fn mind_saved_rival() -> Result<Option<MindRival>> {
 }
 
 /// Like [`mind_predict`], reweighted towards the rival's style when their
-/// style residual passed its test for the loaded network.
-pub fn mind_predict_as_rival(fen: String, elo_self: u32, elo_oppo: u32, top: u32) -> Result<MindPrediction> {
+/// style residual passed its test for the loaded network. `last_moves` as
+/// for [`mind_predict_as_you`].
+pub fn mind_predict_as_rival(
+    fen: String,
+    elo_self: u32,
+    elo_oppo: u32,
+    last_moves: Vec<String>,
+    top: u32,
+) -> Result<MindPrediction> {
     let maia = loaded()?;
     let pos = position(&fen)?;
     let q = Query { position: &pos, elo_self: elo_self as f32, elo_oppo: elo_oppo as f32 };
@@ -606,7 +630,7 @@ pub fn mind_predict_as_rival(fen: String, elo_self: u32, elo_oppo: u32, top: u32
         .filter(|r| r.model == maia.tier().id)
         .and_then(|r| r.style);
     if let Some(style) = style {
-        style.apply(&pos, false, &mut p.moves);
+        style.apply(&pos, false, &Recent::from_uci(&last_moves), &mut p.moves);
     }
     let top = if top == 0 { p.moves.len() } else { top as usize };
     Ok(MindPrediction {

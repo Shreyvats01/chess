@@ -753,6 +753,7 @@ fn wire__crate__api__mind__mind_predict_as_rival_impl(
             let api_fen = <String>::sse_decode(&mut deserializer);
             let api_elo_self = <u32>::sse_decode(&mut deserializer);
             let api_elo_oppo = <u32>::sse_decode(&mut deserializer);
+            let api_last_moves = <Vec<String>>::sse_decode(&mut deserializer);
             let api_top = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -762,6 +763,7 @@ fn wire__crate__api__mind__mind_predict_as_rival_impl(
                             api_fen,
                             api_elo_self,
                             api_elo_oppo,
+                            api_last_moves,
                             api_top,
                         )?;
                         std::result::Result::Ok(output_ok)
@@ -797,6 +799,7 @@ fn wire__crate__api__mind__mind_predict_as_you_impl(
             let api_elo_self = <u32>::sse_decode(&mut deserializer);
             let api_elo_oppo = <u32>::sse_decode(&mut deserializer);
             let api_low_clock = <bool>::sse_decode(&mut deserializer);
+            let api_last_moves = <Vec<String>>::sse_decode(&mut deserializer);
             let api_top = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
@@ -807,6 +810,7 @@ fn wire__crate__api__mind__mind_predict_as_you_impl(
                             api_elo_self,
                             api_elo_oppo,
                             api_low_clock,
+                            api_last_moves,
                             api_top,
                         )?;
                         std::result::Result::Ok(output_ok)
@@ -3268,6 +3272,9 @@ impl SseDecode for crate::api::mind::MindStyle {
         let mut var_clockMoves = <u32>::sse_decode(deserializer);
         let mut var_clockWithoutLl = <f32>::sse_decode(deserializer);
         let mut var_clockWithLl = <f32>::sse_decode(deserializer);
+        let mut var_historyMoves = <u32>::sse_decode(deserializer);
+        let mut var_historyWithoutLl = <f32>::sse_decode(deserializer);
+        let mut var_historyWithLl = <f32>::sse_decode(deserializer);
         return crate::api::mind::MindStyle {
             train: var_train,
             test: var_test,
@@ -3280,6 +3287,9 @@ impl SseDecode for crate::api::mind::MindStyle {
             clock_moves: var_clockMoves,
             clock_without_ll: var_clockWithoutLl,
             clock_with_ll: var_clockWithLl,
+            history_moves: var_historyMoves,
+            history_without_ll: var_historyWithoutLl,
+            history_with_ll: var_historyWithLl,
         };
     }
 }
@@ -4892,6 +4902,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::mind::MindStyle {
             self.clock_moves.into_into_dart().into_dart(),
             self.clock_without_ll.into_into_dart().into_dart(),
             self.clock_with_ll.into_into_dart().into_dart(),
+            self.history_moves.into_into_dart().into_dart(),
+            self.history_without_ll.into_into_dart().into_dart(),
+            self.history_with_ll.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6302,6 +6315,9 @@ impl SseEncode for crate::api::mind::MindStyle {
         <u32>::sse_encode(self.clock_moves, serializer);
         <f32>::sse_encode(self.clock_without_ll, serializer);
         <f32>::sse_encode(self.clock_with_ll, serializer);
+        <u32>::sse_encode(self.history_moves, serializer);
+        <f32>::sse_encode(self.history_without_ll, serializer);
+        <f32>::sse_encode(self.history_with_ll, serializer);
     }
 }
 

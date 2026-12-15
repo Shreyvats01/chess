@@ -43,6 +43,7 @@ class _FakeMind extends MindService {
   Future<MindTier?> installed() async => tier;
   final personal = <bool>[];
   final rivalStyle = <bool>[];
+  final lastMoves = <List<String>>[];
   List<MindTrap>? trapsFor;
   final trapQueries = <(List<String>, List<String>, int)>[];
 
@@ -73,10 +74,12 @@ class _FakeMind extends MindService {
     bool asYou = false,
     bool asRival = false,
     bool lowClock = false,
+    List<String> lastMoves = const [],
   }) async {
     predictions.add((fen, self, opponent));
     personal.add(asYou);
     rivalStyle.add(asRival);
+    this.lastMoves.add(lastMoves);
     final black = fen.split(' ')[1] == 'b';
     return MindPrediction(
       moves: black
@@ -218,6 +221,7 @@ void main() {
       expect(reply!.uci, 'c7c5', reason: 'nine games of c5 outweigh the network');
       expect(mind.predictions.single.$2, 1900);
       expect(mind.personal.single, isTrue, reason: 'plays with your style model');
+      expect(mind.lastMoves.single, ['e2e4'], reason: 'the style model reads the moves before');
     });
 
     test('Next-level you is your Shadow 200 points stronger in every phase', () {
@@ -334,10 +338,14 @@ void main() {
     test('say what was found and how it did on new games', () {
       const style = MindStyle(
         train: 500, test: 60, baseLl: -2.1, ll: -1.9, baseTop1: 0.31, top1: 0.38, active: true,
-        traits: [MindFactor(name: 'capture', size: 0.6), MindFactor(name: 'retreat', size: -0.4)],
-        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+        traits: [
+          MindFactor(name: 'capture', size: 0.6),
+          MindFactor(name: "answers the last move's threat", size: 0.5),
+          MindFactor(name: 'retreat', size: -0.4),
+        ],
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0, historyMoves: 0, historyWithoutLl: 0, historyWithLl: 0,
       );
-      expect(styleText(style), 'More captures, fewer retreats than players of your rating. On your newest 60 moves it '
+      expect(styleText(style), "More captures, answering your opponent's last threat, fewer retreats than players of your rating." ' On your newest 60 moves it '
           'picks your move first 38% of the time, against 31% without it. Your Shadow plays with it.');
       const slips = MindSlips(
         train: 500, test: 60, testSlips: 9, auc: 0.68, ece: 0.04, logLoss: 0.4, baseLogLoss: 0.45, active: true,
@@ -347,7 +355,7 @@ void main() {
           'ranks a slip above a good move 68% of the time. The Nemesis uses it.');
       expect(styleText(const MindStyle(
         train: 500, test: 60, baseLl: -2.1, ll: -2.1, baseTop1: 0.31, top1: 0.3, active: false, traits: [],
-        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0, historyMoves: 0, historyWithoutLl: 0, historyWithLl: 0,
       )), startsWith('Your moves are not yet different enough'));
     });
   });

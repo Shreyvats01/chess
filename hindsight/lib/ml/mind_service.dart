@@ -179,8 +179,10 @@ class MindService {
   }
 
   /// What players of [self] facing [opponent] play here. [asYou]: reweighted
-  /// towards the player's own style, when their style model is in use;
-  /// [lowClock]: the one to move is short of time (style only).
+  /// towards the player's own style, when their style model is in use
+  /// ([asRival]: the rival's); [lowClock]: the one to move is short of time;
+  /// [lastMoves]: the game's moves so far in standard UCI (style only, the
+  /// last two are read).
   Future<cb.MindPrediction> predict({
     required String fen,
     required int self,
@@ -189,11 +191,16 @@ class MindService {
     bool asYou = false,
     bool asRival = false,
     bool lowClock = false,
-  }) => use(() => asYou
-      ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, top: top == 0 ? 512 : top)
-      : asRival
-      ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top)
-      : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+    List<String> lastMoves = const [],
+  }) {
+    final last = lastMoves.length > 2 ? lastMoves.sublist(lastMoves.length - 2) : lastMoves;
+    final n = top == 0 ? 512 : top;
+    return use(() => asYou
+        ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, lastMoves: last, top: n)
+        : asRival
+        ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, lastMoves: last, top: n)
+        : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n));
+  }
 
   /// Studies a rival from their moves and openings (replacing any earlier
   /// one). Progress and cancel as for [fingerprint].

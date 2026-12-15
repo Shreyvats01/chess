@@ -148,6 +148,7 @@ abstract class RustLibApi extends BaseApi {
     required String fen,
     required int eloSelf,
     required int eloOppo,
+    required List<String> lastMoves,
     required int top,
   });
 
@@ -156,6 +157,7 @@ abstract class RustLibApi extends BaseApi {
     required int eloSelf,
     required int eloOppo,
     required bool lowClock,
+    required List<String> lastMoves,
     required int top,
   });
 
@@ -855,6 +857,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String fen,
     required int eloSelf,
     required int eloOppo,
+    required List<String> lastMoves,
     required int top,
   }) {
     return handler.executeNormal(
@@ -864,6 +867,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(fen, serializer);
           sse_encode_u_32(eloSelf, serializer);
           sse_encode_u_32(eloOppo, serializer);
+          sse_encode_list_String(lastMoves, serializer);
           sse_encode_u_32(top, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -877,7 +881,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiMindMindPredictAsRivalConstMeta,
-        argValues: [fen, eloSelf, eloOppo, top],
+        argValues: [fen, eloSelf, eloOppo, lastMoves, top],
         apiImpl: this,
       ),
     );
@@ -886,7 +890,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiMindMindPredictAsRivalConstMeta =>
       const TaskConstMeta(
         debugName: "mind_predict_as_rival",
-        argNames: ["fen", "eloSelf", "eloOppo", "top"],
+        argNames: ["fen", "eloSelf", "eloOppo", "lastMoves", "top"],
       );
 
   @override
@@ -895,6 +899,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int eloSelf,
     required int eloOppo,
     required bool lowClock,
+    required List<String> lastMoves,
     required int top,
   }) {
     return handler.executeNormal(
@@ -905,6 +910,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_32(eloSelf, serializer);
           sse_encode_u_32(eloOppo, serializer);
           sse_encode_bool(lowClock, serializer);
+          sse_encode_list_String(lastMoves, serializer);
           sse_encode_u_32(top, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -918,7 +924,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiMindMindPredictAsYouConstMeta,
-        argValues: [fen, eloSelf, eloOppo, lowClock, top],
+        argValues: [fen, eloSelf, eloOppo, lowClock, lastMoves, top],
         apiImpl: this,
       ),
     );
@@ -927,7 +933,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiMindMindPredictAsYouConstMeta =>
       const TaskConstMeta(
         debugName: "mind_predict_as_you",
-        argNames: ["fen", "eloSelf", "eloOppo", "lowClock", "top"],
+        argNames: ["fen", "eloSelf", "eloOppo", "lowClock", "lastMoves", "top"],
       );
 
   @override
@@ -2621,8 +2627,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MindStyle dco_decode_mind_style(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return MindStyle(
       train: dco_decode_u_32(arr[0]),
       test: dco_decode_u_32(arr[1]),
@@ -2635,6 +2641,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       clockMoves: dco_decode_u_32(arr[8]),
       clockWithoutLl: dco_decode_f_32(arr[9]),
       clockWithLl: dco_decode_f_32(arr[10]),
+      historyMoves: dco_decode_u_32(arr[11]),
+      historyWithoutLl: dco_decode_f_32(arr[12]),
+      historyWithLl: dco_decode_f_32(arr[13]),
     );
   }
 
@@ -4223,6 +4232,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_clockMoves = sse_decode_u_32(deserializer);
     var var_clockWithoutLl = sse_decode_f_32(deserializer);
     var var_clockWithLl = sse_decode_f_32(deserializer);
+    var var_historyMoves = sse_decode_u_32(deserializer);
+    var var_historyWithoutLl = sse_decode_f_32(deserializer);
+    var var_historyWithLl = sse_decode_f_32(deserializer);
     return MindStyle(
       train: var_train,
       test: var_test,
@@ -4235,6 +4247,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       clockMoves: var_clockMoves,
       clockWithoutLl: var_clockWithoutLl,
       clockWithLl: var_clockWithLl,
+      historyMoves: var_historyMoves,
+      historyWithoutLl: var_historyWithoutLl,
+      historyWithLl: var_historyWithLl,
     );
   }
 
@@ -5869,6 +5884,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.clockMoves, serializer);
     sse_encode_f_32(self.clockWithoutLl, serializer);
     sse_encode_f_32(self.clockWithLl, serializer);
+    sse_encode_u_32(self.historyMoves, serializer);
+    sse_encode_f_32(self.historyWithoutLl, serializer);
+    sse_encode_f_32(self.historyWithLl, serializer);
   }
 
   @protected

@@ -55,18 +55,21 @@ Future<MindFingerprint> mindFingerprint({
 
 /// Like [`mind_predict`], reweighted towards how the player plays (their
 /// style residual) when one is in use for the loaded network. `low_clock`:
-/// the player is short of time.
+/// the player is short of time. `last_moves`: the game's moves so far in
+/// standard UCI (only the last two are read).
 Future<MindPrediction> mindPredictAsYou({
   required String fen,
   required int eloSelf,
   required int eloOppo,
   required bool lowClock,
+  required List<String> lastMoves,
   required int top,
 }) => RustLib.instance.api.crateApiMindMindPredictAsYou(
   fen: fen,
   eloSelf: eloSelf,
   eloOppo: eloOppo,
   lowClock: lowClock,
+  lastMoves: lastMoves,
   top: top,
 );
 
@@ -107,16 +110,19 @@ Future<MindRival?> mindSavedRival() =>
     RustLib.instance.api.crateApiMindMindSavedRival();
 
 /// Like [`mind_predict`], reweighted towards the rival's style when their
-/// style residual passed its test for the loaded network.
+/// style residual passed its test for the loaded network. `last_moves` as
+/// for [`mind_predict_as_you`].
 Future<MindPrediction> mindPredictAsRival({
   required String fen,
   required int eloSelf,
   required int eloOppo,
+  required List<String> lastMoves,
   required int top,
 }) => RustLib.instance.api.crateApiMindMindPredictAsRival(
   fen: fen,
   eloSelf: eloSelf,
   eloOppo: eloOppo,
+  lastMoves: lastMoves,
   top: top,
 );
 
@@ -536,6 +542,12 @@ class MindStyle {
   final double clockWithoutLl;
   final double clockWithLl;
 
+  /// The same for the history terms, on held-out moves whose previous
+  /// moves are known.
+  final int historyMoves;
+  final double historyWithoutLl;
+  final double historyWithLl;
+
   const MindStyle({
     required this.train,
     required this.test,
@@ -548,6 +560,9 @@ class MindStyle {
     required this.clockMoves,
     required this.clockWithoutLl,
     required this.clockWithLl,
+    required this.historyMoves,
+    required this.historyWithoutLl,
+    required this.historyWithLl,
   });
 
   @override
@@ -562,7 +577,10 @@ class MindStyle {
       traits.hashCode ^
       clockMoves.hashCode ^
       clockWithoutLl.hashCode ^
-      clockWithLl.hashCode;
+      clockWithLl.hashCode ^
+      historyMoves.hashCode ^
+      historyWithoutLl.hashCode ^
+      historyWithLl.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -579,7 +597,10 @@ class MindStyle {
           traits == other.traits &&
           clockMoves == other.clockMoves &&
           clockWithoutLl == other.clockWithoutLl &&
-          clockWithLl == other.clockWithLl;
+          clockWithLl == other.clockWithLl &&
+          historyMoves == other.historyMoves &&
+          historyWithoutLl == other.historyWithoutLl &&
+          historyWithLl == other.historyWithLl;
 }
 
 /// A published model file the app accepts.

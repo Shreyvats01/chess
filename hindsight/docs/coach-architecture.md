@@ -334,8 +334,12 @@ The bot plays each phase at their rating and blends their opening moves in like 
 
 Each fingerprint fit goes on to run the network once more on each of your recorded moves, at the rating you play that kind of move at (short of time, the phase, overall). Two small models are fitted on those predictions (`mind::personal`). Each is judged on your newest tenth of games, which it never saw, and is used only if it beats the plain network there. Both need 200 moves.
 
-**Style residual (32 weights).**
-- **Form:** Δlogit(move) = w · φ(move), added to the network's log-probabilities. φ has 16 move features (capture and its value, check, castling, promotion, which piece, forward, retreat, escaping an attack, moving onto an attacked square, flank pawn), repeated for moves made short of time. The network has no clock input; the repeat is experiment E1, and the report compares held-out short-of-time moves with and without it.
+**Style residual (35 weights).**
+- **Form:** Δlogit(move) = w · φ(move), added to the network's log-probabilities. φ has:
+  - 16 move features: capture and its value, check, castling, promotion, which piece, forward, retreat, escaping an attack, moving onto an attacked square, flank pawn;
+  - the same 16 again for moves made short of time. The network has no clock input; the repeat is experiment E1, and the report compares held-out short-of-time moves with and without it;
+  - 3 history features read from the last two moves: taking the piece that just moved, moving the same piece again, and moving a piece the opponent's last move attacks. Maia-3 sees only the board, and Otter (2026) found the recent moves help predict people. The report compares held-out moves with and without these terms, the same way as for the clock.
+- **Where the history comes from.** Only your judged moves are recorded, not the opponent's. The opponent's move is recovered when your previous recorded move in the same game and the current position are exactly one legal move apart. Otherwise the history features are zero. In play, the Shadow and Rival bots pass the game's last two moves.
 - **Fit:** penalised maximum likelihood by Newton's method. The penalty (a Gaussian prior on w) is picked by five-fold cross-validation over whole games, so little data keeps the residual near zero (the Maia4All lesson).
 - **Gate:** held-out log-likelihood at least 0.005 nats a move better, and at least as many moves predicted first.
 - **Checked on the real network** (`mind/tests/personal.rs`, the Light model): games where "you" are Maia at 1500 with a planted habit (captures and checks e^1.2 times likelier).
@@ -343,6 +347,7 @@ Each fingerprint fit goes on to run the network once more on each of your record
   - Held-out log-likelihood went from −1.554 to −1.504, against −1.484 for the planted habit itself.
   - With no habit it picked the strongest prior and stayed off.
   - Picking the prior on a single split instead found the habit but failed the gate; cross-validation fixed that.
+  - With the history terms, a planted habit of moving the piece the opponent's last move attacks (e^1.5 times likelier) was found as the top trait (+0.78). On held-out moves with known history, log-likelihood was −1.323 with the history terms against −1.365 without.
 
 **Slip model.**
 - **Form:** Bayesian logistic regression (Gaussian prior, Laplace posterior) on what the network sees in a position at your rating: how spread its prediction is, how sure its first choice is, how many legal moves there are, the clock, the phase, being in check, its expected score, and the material. A slip is losing at least 0.1 expected points. Predictions are moderated by the posterior's spread (MacKay's probit approximation).
@@ -405,6 +410,5 @@ The Mind's runtime, model checks, rating fingerprint, style residual, slip model
 
 - **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form, concept probes and the look-ahead probe can be tried. The déjà-vu test above is a warning: these codes may carry less of the tactical idea than hoped.
 - **The knowledge memory,** and the teaching agent on top of it.
-- **History terms in the residual** (the last moves' types), next to the clock terms.
 - **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

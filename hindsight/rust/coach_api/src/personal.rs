@@ -9,7 +9,7 @@ use mind::{
     HumanModel, Query,
     fingerprint::{Fingerprint, Group, Phase},
     maia::MAX_BATCH,
-    personal::{self, Case, SlipReport, Slips, Style, StyleReport},
+    personal::{self, Case, Recent, SlipReport, Slips, Style, StyleReport},
 };
 use serde::{Deserialize, Serialize};
 use shakmaty::{Chess, Move, uci::UciMove};
@@ -66,10 +66,14 @@ pub(crate) struct Recorded {
     pub phase: Phase,
     pub low_clock: bool,
     pub loss: f32,
+    /// The two moves before it, read from the same game's previous record.
+    pub recent: Recent,
 }
 
+/// The samples that parse, with the moves before each where the record
+/// before it in the same game shows them.
 pub(crate) fn recorded(samples: &[MindSample]) -> Vec<Recorded> {
-    samples
+    let mut out: Vec<Recorded> = samples
         .iter()
         .filter_map(|s| {
             let (position, played) = parse_sample(s)?;
@@ -80,9 +84,16 @@ pub(crate) fn recorded(samples: &[MindSample]) -> Vec<Recorded> {
                 phase: phase(&s.phase),
                 low_clock: s.low_clock,
                 loss: s.loss,
+                recent: Recent::default(),
             })
         })
-        .collect()
+        .collect();
+    let links: Vec<(&str, &Chess, Move)> = out.iter().map(|r| (r.game.as_str(), &r.position, r.played)).collect();
+    let recent = Recent::link(&links);
+    for (r, h) in out.iter_mut().zip(recent) {
+        r.recent = h;
+    }
+    out
 }
 
 /// The network's prediction for each recorded move at the rating the player
@@ -111,6 +122,7 @@ pub(crate) fn learn_personal(maia: &dyn HumanModel, f: &Fingerprint, samples: &[
                 played: s.played,
                 phase: s.phase,
                 low_clock: s.low_clock,
+                recent: s.recent,
                 prediction,
                 loss: s.loss,
             });

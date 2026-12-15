@@ -29,6 +29,9 @@ const _styleNames = {
   'escapes an attack': 'moving attacked pieces',
   'onto an attacked square': 'moves onto attacked squares',
   'flank pawn': 'flank pawn moves',
+  'takes the piece that just moved': 'taking the piece that just moved',
+  'moves the same piece again': 'moving the same piece twice running',
+  "answers the last move's threat": "answering your opponent's last threat",
 };
 
 /// What your style model found and how it did on your newest games.

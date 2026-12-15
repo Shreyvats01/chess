@@ -157,6 +157,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IngestReport dco_decode_ingest_report(dynamic raw);
 
   @protected
+  KnowledgeReport dco_decode_knowledge_report(dynamic raw);
+
+  @protected
   LessonUnit dco_decode_lesson_unit(dynamic raw);
 
   @protected
@@ -567,6 +570,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IngestReport sse_decode_ingest_report(SseDeserializer deserializer);
+
+  @protected
+  KnowledgeReport sse_decode_knowledge_report(SseDeserializer deserializer);
 
   @protected
   LessonUnit sse_decode_lesson_unit(SseDeserializer deserializer);
@@ -1045,6 +1051,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ingest_report(IngestReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_knowledge_report(
+    KnowledgeReport self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_lesson_unit(LessonUnit self, SseSerializer serializer);

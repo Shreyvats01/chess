@@ -89,7 +89,28 @@ All of it is small, explainable models, not a black box. Every number the UI sho
    - Each unit is a short concept card (text written for Hindsight), two worked examples from the puzzle database, three practice puzzles, and stars.
    - Units are ordered by what will help most.
 
+9. **Knowledge memory** (`coach_core::knowledge`). It corrects the skill ratings' chance of solving a puzzle for what Glicko cannot see:
+   - **Form:** logit p = w₀ + w₁·logit p_Glicko + w₂·ln(1 + days since the skill was practised) + w₃·(puzzles today / 10) + w₄·(last result ±1).
+   - **Start:** exactly the ratings' chance (w = [0, 1, 0, 0, 0]).
+   - **Learning:** one Bayesian logistic step after each rated puzzle (an extended Kalman filter update, with a little drift so it keeps adapting).
+   - **Shadow mode:** before each result, both it and the ratings predict, and their log-losses are kept. This is prequential evaluation: each prediction is judged on a result it had not seen.
+   - **Gate:** it is used only after 200 predictions, and only while it beats the ratings by 0.003 nats a puzzle with the gain at least two standard errors above zero.
+   - **Use:** it pitches puzzles so the corrected chance hits the block's target. Progress shows "Your form": what a week away and a long day of puzzles cost you, with a switch to stop it picking puzzles.
+   - **Why not a deep network:** the plan named a DKVMN-style network, but with a few hundred results a month, simple knowledge-tracing models match deep ones (simpleKT, Liu et al., ICLR 2023). This is experiment E6, met on each phone by its own gate.
+
 The `coach-tools simulate-planner` run checks the loop end to end. It generates synthetic learners with hidden weaknesses and has them play 30 days. The planner finds the weakest skill in its bottom three for every learner, and spends about a third of focus time on it.
+
+With `--forget` and `--tire`, the learners also forget skills they leave and tire over a day's puzzles. Each learner then trains twice, with the knowledge memory and without. Results for 24 learners:
+
+| Learners | Memory switched on | Late success rate's distance from the 75% target, with / without |
+| --- | --- | --- |
+| No forgetting or fatigue, 30 days | 0 of 24 | 5.7 / 6.0 points |
+| Moderate (0.6 log-odds per ln day away, 1.2 per ten puzzles), 60 days | 3 of 24 | 6.7 / 6.2 points |
+| Strong (1.0 and 2.0), 60 days | 9 of 24 | 9.7 / 10.0 points |
+
+- **The gate works.** With no habits planted, it never switches on. Without the significance test, one learner in six switched on from noise; the test was added for that. Where it switches on, it predicts clearly better: log-loss 0.47–0.49 against the ratings' 0.49–0.51.
+- **Its effect on difficulty is within noise.** The ratings and the three-misses rule already absorb most fatigue, so pitching with it moves the success rate by less than a point.
+- **What it is for, then:** telling you how your form changes, once that is clear. It stays a gated, switchable aid to picking puzzles, not a claimed improvement.
 
 ## Data
 
@@ -388,7 +409,7 @@ The plan's déjà-vu memory would warn "this looks like the fork you missed in O
 
 ```sh
 cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners
+cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners (add --forget 1 --tire 2 --days 60 --learners 24 for the knowledge memory)
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
@@ -409,6 +430,6 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line with the realistic move are in. These parts of the plan's Phase 5 remain:
 
 - **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form, concept probes and the look-ahead probe can be tried. The déjà-vu test above is a warning: these codes may carry less of the tactical idea than hoped.
-- **The knowledge memory,** and the teaching agent on top of it.
-- **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
+- **The teaching agent** (picking each drill by predicted learning gain, KARL-style) and its experiment E7. The knowledge memory above is the predictor it would use. The simulation shows how little room the current planner leaves on difficulty, so E7 needs learners whose learning depends on what they practise, not just on how hard it is.
+- **Experiments E2–E5, E7 and E8,** each with its gate. E1 (clock and history terms) is measured in every style fit, and E6 is the knowledge memory's own gate. Verdicts on both need players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

@@ -213,6 +213,8 @@ impl Coach {
             costs: self.costs()?,
             games: summary,
             openings,
+            knowledge: self.knowledge()?.report(),
+            knowledge_off: self.knowledge_off()?,
             puzzles: u32::try_from(self.store.attempt_count()?).unwrap_or(u32::MAX),
             puzzles_30d: recent.len() as u32,
             puzzles_solved_30d: recent.iter().filter(|a| a.success).count() as u32,

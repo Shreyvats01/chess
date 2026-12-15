@@ -4,7 +4,7 @@
 //!   coach-tools import <puzzles.csv[.zst]> <out.sqlite> [--quality core|large|complete] [--max N]
 //!   coach-tools inspect <pack.sqlite> [--theme T] [--rating LO-HI] [--sample N]
 //!   coach-tools eval-tagger <puzzles.csv[.zst]> [--limit N]
-//!   coach-tools simulate-planner [--learners N] [--days N] [--seed N]
+//!   coach-tools simulate-planner [--learners N] [--days N] [--seed N] [--forget X] [--tire X]
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
 //!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
 //!   coach-tools probe <fen> [--json]         tablebase verdict and every move's value
@@ -246,13 +246,126 @@ fn eval_tagger(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// One simulated learner's month with the coach.
+struct SimRun {
+    base: f64,
+    weak: &'static str,
+    weak_true: f64,
+    estimated: f64,
+    weak_rank: usize,
+    focus_share: f64,
+    /// Rated puzzles in focus and mixed blocks over the second half, and
+    /// how many were solved.
+    late: u32,
+    late_solved: u32,
+    knowledge: coach_core::knowledge::KnowledgeReport,
+}
+
+/// How a simulated learner's chance of solving departs from their skill:
+/// log-odds lost per ln(1 + days since the skill was practised), and per
+/// ten puzzles already done that day.
+#[derive(Clone, Copy)]
+struct Habits {
+    forget: f64,
+    tire: f64,
+}
+
+fn sim_learner(pack: &Path, seed: u64, l: u64, days: i64, habits: Habits, knowledge: bool) -> Result<SimRun, String> {
+    let tactics: Vec<&'static str> = skills::SKILLS
+        .iter()
+        .filter(|s| s.group == skills::SkillGroup::Tactics && !s.evidence.is_empty())
+        .map(|s| s.id)
+        .collect();
+    let mut rng = Rng::new(seed * 1000 + l);
+    let base = 1000.0 + 800.0 * rng.f64();
+    let weak = tactics[rng.range_i64(0, tactics.len() as i64 - 1) as usize];
+    let truth: HashMap<&str, f64> = tactics
+        .iter()
+        .map(|s| (*s, if *s == weak { base - 350.0 } else { base + 80.0 * rng.normal() }))
+        .collect();
+    let mut coach = Coach::in_memory(seed + l).map_err(|e| e.to_string())?;
+    coach.set_packs(Some(pack), None).map_err(|e| e.to_string())?;
+    coach.set_level(Level::Casual, Clock::new(0, 0)).map_err(|e| e.to_string())?;
+    coach.set_knowledge_enabled(knowledge).map_err(|e| e.to_string())?;
+    let mut focus_weak = 0;
+    let mut focus_total = 0;
+    let (mut late, mut late_solved) = (0u32, 0u32);
+    let mut practised: HashMap<&str, i64> = HashMap::new();
+    for day in 0..days {
+        let clock = Clock::new(1_765_000_000_000 + day * 86_400_000, 0);
+        let s = coach.start_session(Some(15), clock).map_err(|e| e.to_string())?;
+        for b in &s.blocks {
+            if b.kind == coach_core::planner::BlockKind::Focus {
+                focus_total += 1;
+                if b.skill_name.as_deref() == skills::skill(weak).map(|d| d.name) {
+                    focus_weak += 1;
+                }
+            }
+        }
+        let mut today = 0u32;
+        while let Some(d) = coach.session_next(s.id, clock).map_err(|e| e.to_string())? {
+            let success = match (&d.kind, &d.puzzle) {
+                (DrillKind::Puzzle | DrillKind::Card | DrillKind::Example, Some(p)) => {
+                    let defs = skills::skills_for_themes(p.themes.iter().map(String::as_str));
+                    let strength = defs.iter().filter_map(|s| truth.get(s.id)).copied().fold(f64::INFINITY, f64::min);
+                    let strength = if strength.is_finite() { strength } else { base };
+                    let idle = defs.iter().filter_map(|s| practised.get(s.id)).map(|&d| (day - d) as f64).fold(30.0, f64::min);
+                    let p_win = Glicko::new(strength, 50.0).expected(f64::from(p.rating), 50.0).clamp(1e-6, 1.0 - 1e-6);
+                    let logit = (p_win / (1.0 - p_win)).ln()
+                        - habits.forget * (1.0 + idle).ln()
+                        - habits.tire * f64::from(today) / 10.0;
+                    for s in &defs {
+                        practised.insert(s.id, day);
+                    }
+                    today += 1;
+                    let solved = rng.f64() < 1.0 / (1.0 + (-logit).exp());
+                    if day >= days / 2
+                        && d.kind == DrillKind::Puzzle
+                        && matches!(d.block, Some(coach_core::planner::BlockKind::Focus | coach_core::planner::BlockKind::Mix))
+                    {
+                        late += 1;
+                        late_solved += u32::from(solved);
+                    }
+                    solved
+                }
+                _ => true,
+            };
+            coach.record(&d.id, DrillResult { success, ms: 25_000, hints: 0 }, clock).map_err(|e| e.to_string())?;
+        }
+    }
+    let clock = Clock::new(1_765_000_000_000 + days * 86_400_000, 0);
+    let progress = coach.progress(clock).map_err(|e| e.to_string())?;
+    let mut est: Vec<(&str, f64)> = progress
+        .skills
+        .iter()
+        .filter(|s| tactics.contains(&s.id.as_str()))
+        .map(|s| (tactics.iter().copied().find(|t| *t == s.id).unwrap_or(""), s.rating))
+        .collect();
+    est.sort_by(|a, b| a.1.total_cmp(&b.1));
+    Ok(SimRun {
+        base,
+        weak,
+        weak_true: truth[weak],
+        estimated: progress.rating,
+        weak_rank: est.iter().position(|(s, _)| *s == weak).unwrap_or(99),
+        focus_share: if focus_total > 0 { f64::from(focus_weak) / f64::from(focus_total) } else { 0.0 },
+        late,
+        late_solved,
+        knowledge: progress.knowledge,
+    })
+}
+
 /// Synthetic learners with hidden strengths train with the coach for a
 /// number of days. Checks that the coach finds their weak skills, spends
-/// time on them, and that its estimates converge.
+/// time on them, and that its estimates converge. With `--forget` or
+/// `--tire`, the learners also forget skills they leave and tire over a
+/// day's puzzles; each then trains twice, with the knowledge memory and
+/// without, to see whether it keeps puzzles nearer the planner's target.
 fn simulate_planner(args: &Args) -> Result<(), String> {
     let learners: u64 = args.num("learners", 6)?;
     let days: i64 = args.num("days", 30)?;
     let seed: u64 = args.num("seed", 7)?;
+    let habits = Habits { forget: args.num("forget", 0.0)?, tire: args.num("tire", 0.0)? };
     let dir = std::env::temp_dir().join(format!("coach-sim-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let csv = dir.join("synth.csv");
@@ -261,87 +374,60 @@ fn simulate_planner(args: &Args) -> Result<(), String> {
     let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
     builder::build_core(&csv, &pack, &opts, &SourceInfo::default()).map_err(|e| e.to_string())?;
 
-    let tactics: Vec<&str> = skills::SKILLS
-        .iter()
-        .filter(|s| s.group == skills::SkillGroup::Tactics && !s.evidence.is_empty())
-        .map(|s| s.id)
-        .collect();
+    let tactics = skills::SKILLS.iter().filter(|s| s.group == skills::SkillGroup::Tactics && !s.evidence.is_empty()).count();
     let mut found_weak = 0;
     let mut weak_focus_share = 0.0;
     let mut errors = Vec::new();
+    let (mut active, mut gap_with, mut gap_without) = (0, 0.0, 0.0);
+    let target = coach_core::planner::TARGET;
+    let rate = |r: &SimRun| f64::from(r.late_solved) / f64::from(r.late.max(1));
     for l in 0..learners {
-        let mut rng = Rng::new(seed * 1000 + l);
-        let base = 1000.0 + 800.0 * rng.f64();
-        let weak = tactics[rng.range_i64(0, tactics.len() as i64 - 1) as usize];
-        let truth: HashMap<&str, f64> = tactics
-            .iter()
-            .map(|s| (*s, if *s == weak { base - 350.0 } else { base + 80.0 * rng.normal() }))
-            .collect();
-        let mut coach = Coach::in_memory(seed + l).map_err(|e| e.to_string())?;
-        coach.set_packs(Some(&pack), None).map_err(|e| e.to_string())?;
-        coach.set_level(Level::Casual, Clock::new(0, 0)).map_err(|e| e.to_string())?;
-        let mut focus_weak = 0;
-        let mut focus_total = 0;
-        for day in 0..days {
-            let clock = Clock::new(1_765_000_000_000 + day * 86_400_000, 0);
-            let s = coach.start_session(Some(15), clock).map_err(|e| e.to_string())?;
-            for b in &s.blocks {
-                if b.kind == coach_core::planner::BlockKind::Focus {
-                    focus_total += 1;
-                    if b.skill_name.as_deref() == skills::skill(weak).map(|d| d.name) {
-                        focus_weak += 1;
-                    }
-                }
-            }
-            while let Some(d) = coach.session_next(s.id, clock).map_err(|e| e.to_string())? {
-                let success = match (&d.kind, &d.puzzle) {
-                    (DrillKind::Puzzle | DrillKind::Card | DrillKind::Example, Some(p)) => {
-                        let strength = skills::skills_for_themes(p.themes.iter().map(String::as_str))
-                            .iter()
-                            .filter_map(|s| truth.get(s.id))
-                            .copied()
-                            .fold(f64::INFINITY, f64::min);
-                        let strength = if strength.is_finite() { strength } else { base };
-                        let p_win = Glicko::new(strength, 50.0).expected(f64::from(p.rating), 50.0);
-                        rng.f64() < p_win
-                    }
-                    _ => true,
-                };
-                coach
-                    .record(&d.id, DrillResult { success, ms: 25_000, hints: 0 }, clock)
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        let clock = Clock::new(1_765_000_000_000 + days * 86_400_000, 0);
-        let progress = coach.progress(clock).map_err(|e| e.to_string())?;
-        let mut est: Vec<(&str, f64)> = progress
-            .skills
-            .iter()
-            .filter(|s| tactics.contains(&s.id.as_str()))
-            .map(|s| (tactics.iter().copied().find(|t| *t == s.id).unwrap_or(""), s.rating))
-            .collect();
-        est.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let rank = est.iter().position(|(s, _)| *s == weak).unwrap_or(99);
-        if rank < 3 {
+        let run = sim_learner(&pack, seed, l, days, habits, true)?;
+        if run.weak_rank < 3 {
             found_weak += 1;
         }
-        let share = if focus_total > 0 { f64::from(focus_weak) / f64::from(focus_total) } else { 0.0 };
-        weak_focus_share += share;
-        errors.push((progress.rating - base).abs());
+        weak_focus_share += run.focus_share;
+        errors.push((run.estimated - run.base).abs());
         println!(
-            "learner {l}: base {base:.0}, weak {weak} (true {:.0}) · estimated overall {:.0} · weak ranked #{} · focus on it {:.0}%",
-            truth[weak],
-            progress.rating,
-            rank + 1,
-            share * 100.0
+            "learner {l}: base {:.0}, weak {} (true {:.0}) · estimated overall {:.0} · weak ranked #{} · focus on it {:.0}%",
+            run.base,
+            run.weak,
+            run.weak_true,
+            run.estimated,
+            run.weak_rank + 1,
+            run.focus_share * 100.0
+        );
+        let k = &run.knowledge;
+        let without = sim_learner(&pack, seed, l, days, habits, false)?;
+        active += usize::from(k.active);
+        gap_with += (rate(&run) - target).abs();
+        gap_without += (rate(&without) - target).abs();
+        println!(
+            "  knowledge memory: {} predictions, log-loss {:.3} against the ratings' {:.3}, {} · solved {:.0}% of {} late puzzles (without it {:.0}% of {}) · a week away {:+.0} points, 20th puzzle of a day {:+.0}",
+            k.predictions,
+            k.loss,
+            k.base_loss,
+            if k.active { "in use" } else { "off" },
+            rate(&run) * 100.0,
+            run.late,
+            rate(&without) * 100.0,
+            without.late,
+            k.week_away * 100.0,
+            k.twentieth_today * 100.0
         );
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!(
         "\nweak skill in bottom 3: {found_weak}/{learners} · mean focus share {:.0}% (uniform would be {:.0}%) · mean overall error {:.0}",
         100.0 * weak_focus_share / learners as f64,
-        100.0 / tactics.len() as f64,
+        100.0 / tactics as f64,
         errors.iter().sum::<f64>() / errors.len() as f64
+    );
+    println!(
+        "knowledge memory in use for {active}/{learners} · late success rate off the {:.0}% target by {:.1} points with it, {:.1} without",
+        target * 100.0,
+        100.0 * gap_with / learners as f64,
+        100.0 * gap_without / learners as f64
     );
     Ok(())
 }

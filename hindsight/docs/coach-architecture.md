@@ -385,17 +385,52 @@ In Review, a move's explanation adds what players at the mover's rating (the rat
 
 **The best move you could realistically find** (after Matilda, Carlson 2026: a human prior over engine-sound moves). Among the engine's candidate lines in the position (the quick pass's MultiPV), the moves within 0.05 expected points of the best are kept. The one players at that rating are likeliest to play is named when it differs from the best and is clearly likelier: at least 10% and 1.5 times the best move's share. For example: "Realistic at this level: Nf3, which 41% of them find, for only 2% of a point less than the best." The rule is `realisticMove` in `lib/ui/review/at_your_level.dart`.
 
-### Position codes, déjà vu and probes (experiments; nothing ships yet)
+### Position codes, déjà vu and probes (experiments)
 
 The plan's déjà-vu memory would warn "this looks like the fork you missed in October" by finding your past mistakes whose position code is close to the current one. That only works if positions close in the network's code share the idea that matters. Concept probes and the look-ahead probe (E4) ask what the network's states expose. All three are measured before anything is built on them.
 
 - **Codes.** `Maia::load_with_code` reads any node of the graph as each prediction's code: the pooled final representation (the value head's input, 256 values for Light, 512 for Full) or the per-square states (64 × 256 or 64 × 512). The app's runtime does not read them.
 - **`coach-tools probe-codes`.** On positions from the puzzle pack, each tagged with tactical motifs, the 5 nearest neighbours by cosine similarity (rating 1500) are compared against the board itself (one-hot pieces) and random pairs.
 - **`coach-tools probe-concepts`.** Linear probes (L2 logistic regression, penalty picked on a validation slice, judged on a held-out quarter) read exact facts about the position from the pooled code, the mean of the per-square states, and the board. The facts are: in check, a check available, mate in one available, an enemy piece hanging, one of ours hanging, two pawns or more ahead, a passed pawn, the solution captures. A shared linear probe over the per-square states then tries to name the square of the solver's second move (two plies ahead), as Jenner et al. (2024) did in Leela. Its control is the solution's own square, against the network's own first choice.
-- **Correction.** The first runs used the bundled test pack, which in this checkout is built from synthetic puzzles (`source: synth.csv` in its metadata): random positions with random motif labels. Those runs are withdrawn:
-  - the déjà-vu result showed no signal (codes, board and random pairs all near 6%), as it had to with random labels;
-  - the probe numbers came from positions no human plays.
-- **Rerun.** The real Lichess pack is only available in CI, so CI reruns all three on request: Run workflow, `experiments`. The tables go to the run's summary and annotations. Until a run on real puzzles passes, déjà vu, probe-based explanations and the look-ahead line stay off.
+
+**Results on 3,000 real Lichess puzzles** (CI's experiments job, run 49536285029). An earlier local run used the bundled test pack, which in this checkout is synthetic (random positions, random motif labels). It showed no signal and is withdrawn.
+
+Nearest neighbours (`probe-codes`, 5 nearest of each):
+
+| Code | Neighbour shares a motif | Same phase |
+| --- | --- | --- |
+| Light, pooled (256) | 39.8% | 79.2% |
+| Light, per square (16,384) | 41.3% | 75.1% |
+| Full, pooled (512) | 41.7% | 75.4% |
+| Board one-hot | 29.3% | 66.5% |
+| Random pairs | 17.7% | 45.2% |
+
+With the per-square code, how often the nearest neighbour shares a motif rises with similarity: 29% in the least similar fifth, then 39%, 43%, 49%, and 64% in the most similar fifth (cosine ≥ 0.83). The pooled codes show no such trend (40–49% in every fifth).
+
+Concept probes (`probe-concepts`), held-out AUC (in check and two-pawn leads were too rare to test):
+
+| Fact (share of positions) | Light | Full | Board |
+| --- | --- | --- | --- |
+| A check is available (85%) | 0.932 | 0.949 | 0.755 |
+| Mate in one is available (10%) | 0.907 | 0.946 | 0.567 |
+| An enemy piece hangs (32%) | 0.922 | 0.944 | 0.581 |
+| One of ours hangs (44%) | 0.896 | 0.899 | 0.614 |
+| We have a passed pawn (28%) | 0.866 | 0.850 | 0.761 |
+| The solution captures (37%) | 0.896 | 0.892 | 0.640 |
+
+Look-ahead (E4), top-1 square on 697 held-out puzzles with a second solver move:
+
+| | Light | Full |
+| --- | --- | --- |
+| The solution's square: the network's own first choice | 61.0% | 63.8% |
+| The solution's square: probe on per-square states | 68.3% | 75.5% |
+| Two plies ahead: probe on per-square states | 28.3% | 31.6% |
+| Two plies ahead: probe on the pieces on each square | 7.2% | 7.2% |
+
+What follows:
+- **Déjà vu is viable.** The network's codes group positions by tactical idea well above the board and chance. With the per-square code, the most similar pairs share a motif about two times in three. A warning shown only above that similarity is grounded. It is not built yet: per-square codes are 64 KB a position in fp32, or 16 KB in int8.
+- **Concept probes work.** Linear probes read hanging pieces, mates and checks from the network's states far better than from the board. This agrees with Jiao et al. (2026), "Playing Dumb". "You saw it but played elsewhere" explanations are grounded, but not built yet.
+- **Look-ahead misses its gate.** The states carry where the solution goes two plies on: 4 times the board baseline. But 32% is far below the plan's 80%, so "the line you should picture" stays off.
 
 ## Testing
 
@@ -423,7 +458,7 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line with the realistic move are in. These parts of the plan's Phase 5 remain:
 
 - **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form can be tried.
-- **Déjà vu, probe-based explanations and the look-ahead line,** once the experiments above pass on real puzzles.
+- **Déjà vu and probe-based explanations.** Both passed on real puzzles (above) and are the next features to build. The look-ahead line failed its gate.
 - **The teaching agent** (picking each drill by predicted learning gain, KARL-style) and its experiment E7. The knowledge memory above is the predictor it would use. The simulation shows how little room the current planner leaves on difficulty, so E7 needs learners whose learning depends on what they practise, not just on how hard it is.
 - **Experiments E2–E5, E7 and E8,** each with its gate. E1 (clock and history terms) is measured in every style fit, and E6 is the knowledge memory's own gate. Verdicts on both need players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

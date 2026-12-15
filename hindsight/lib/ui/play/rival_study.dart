@@ -50,6 +50,8 @@ class _RivalStudyCardState extends ConsumerState<RivalStudyCard> {
       _progress = 0;
     });
     final mind = ref.read(mindProvider);
+    // Kept for after the study, which can outlive this card.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       final games = await ref.read(onlineGamesClientProvider).recentGames(_site, name, count: rivalGames);
       final study = studyRival(games, name, ref.read(reviewConfigProvider).phases);
@@ -60,6 +62,7 @@ class _RivalStudyCardState extends ConsumerState<RivalStudyCard> {
       }
       if (!mounted) return;
       setState(() => _stage = 'Studying ${study.games} games…');
+      _poll?.cancel();
       _poll = Timer.periodic(const Duration(milliseconds: 400), (_) async {
         final p = await mind.progress();
         if (mounted) setState(() => _progress = p);
@@ -70,7 +73,7 @@ class _RivalStudyCardState extends ConsumerState<RivalStudyCard> {
         moves: study.moves,
         openings: study.openings,
       );
-      ref.invalidate(mindRivalProvider);
+      container.invalidate(mindRivalProvider);
       if (mounted) setState(() => _editing = false);
     } catch (e) {
       if (mounted) setState(() => _error = e is OnlineGamesException ? e.message : coachErrorText(e));

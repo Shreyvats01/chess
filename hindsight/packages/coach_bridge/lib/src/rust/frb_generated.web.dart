@@ -76,6 +76,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindFingerprint dco_decode_box_autoadd_mind_fingerprint(dynamic raw);
 
   @protected
+  MindRival dco_decode_box_autoadd_mind_rival(dynamic raw);
+
+  @protected
   MindSlips dco_decode_box_autoadd_mind_slips(dynamic raw);
 
   @protected
@@ -184,6 +187,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MindFactor> dco_decode_list_mind_factor(dynamic raw);
 
   @protected
+  List<MindGameMove> dco_decode_list_mind_game_move(dynamic raw);
+
+  @protected
+  List<MindHabit> dco_decode_list_mind_habit(dynamic raw);
+
+  @protected
   List<MindMove> dco_decode_list_mind_move(dynamic raw);
 
   @protected
@@ -256,6 +265,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindFingerprint dco_decode_mind_fingerprint(dynamic raw);
 
   @protected
+  MindGameMove dco_decode_mind_game_move(dynamic raw);
+
+  @protected
+  MindHabit dco_decode_mind_habit(dynamic raw);
+
+  @protected
   MindMove dco_decode_mind_move(dynamic raw);
 
   @protected
@@ -263,6 +278,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MindPrediction dco_decode_mind_prediction(dynamic raw);
+
+  @protected
+  MindRival dco_decode_mind_rival(dynamic raw);
 
   @protected
   MindSlips dco_decode_mind_slips(dynamic raw);
@@ -314,6 +332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MindFingerprint? dco_decode_opt_box_autoadd_mind_fingerprint(dynamic raw);
+
+  @protected
+  MindRival? dco_decode_opt_box_autoadd_mind_rival(dynamic raw);
 
   @protected
   MindSlips? dco_decode_opt_box_autoadd_mind_slips(dynamic raw);
@@ -467,6 +488,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MindRival sse_decode_box_autoadd_mind_rival(SseDeserializer deserializer);
+
+  @protected
   MindSlips sse_decode_box_autoadd_mind_slips(SseDeserializer deserializer);
 
   @protected
@@ -577,6 +601,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MindFactor> sse_decode_list_mind_factor(SseDeserializer deserializer);
 
   @protected
+  List<MindGameMove> sse_decode_list_mind_game_move(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MindHabit> sse_decode_list_mind_habit(SseDeserializer deserializer);
+
+  @protected
   List<MindMove> sse_decode_list_mind_move(SseDeserializer deserializer);
 
   @protected
@@ -655,6 +687,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindFingerprint sse_decode_mind_fingerprint(SseDeserializer deserializer);
 
   @protected
+  MindGameMove sse_decode_mind_game_move(SseDeserializer deserializer);
+
+  @protected
+  MindHabit sse_decode_mind_habit(SseDeserializer deserializer);
+
+  @protected
   MindMove sse_decode_mind_move(SseDeserializer deserializer);
 
   @protected
@@ -662,6 +700,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MindPrediction sse_decode_mind_prediction(SseDeserializer deserializer);
+
+  @protected
+  MindRival sse_decode_mind_rival(SseDeserializer deserializer);
 
   @protected
   MindSlips sse_decode_mind_slips(SseDeserializer deserializer);
@@ -717,6 +758,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MindFingerprint? sse_decode_opt_box_autoadd_mind_fingerprint(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MindRival? sse_decode_opt_box_autoadd_mind_rival(
     SseDeserializer deserializer,
   );
 
@@ -902,6 +948,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_mind_rival(
+    MindRival self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_mind_slips(
     MindSlips self,
     SseSerializer serializer,
@@ -1037,6 +1089,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_mind_game_move(
+    List<MindGameMove> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mind_habit(
+    List<MindHabit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_mind_move(List<MindMove> self, SseSerializer serializer);
 
   @protected
@@ -1148,6 +1212,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_mind_game_move(MindGameMove self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mind_habit(MindHabit self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mind_move(MindMove self, SseSerializer serializer);
 
   @protected
@@ -1158,6 +1228,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     MindPrediction self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_mind_rival(MindRival self, SseSerializer serializer);
 
   @protected
   void sse_encode_mind_slips(MindSlips self, SseSerializer serializer);
@@ -1219,6 +1292,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_mind_fingerprint(
     MindFingerprint? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_mind_rival(
+    MindRival? self,
     SseSerializer serializer,
   );
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
@@ -22,6 +24,7 @@ HumanBot shadowBot({
   int? opponentRating,
   int boost = 0,
   String name = 'Your shadow',
+  math.Random? random,
 }) {
   final ratings = {for (final g in fingerprint.groups) if (g.rating != null) g.group: g.rating!};
   final overall = ratings['all'] ?? 1500;
@@ -32,6 +35,7 @@ HumanBot shadowBot({
     name: name,
     opponentRating: opponentRating,
     asYou: true,
+    random: random,
     shortOfTime: (turn) => shortOfTime(turn, control),
     ratingAt: (turn) {
       if (shortOfTime(turn, control)) {

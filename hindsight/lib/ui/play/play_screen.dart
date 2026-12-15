@@ -16,6 +16,7 @@ import '../../play/shadow.dart' show nextLevelBoost;
 import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
 import 'game_screen.dart';
+import 'rival_study.dart';
 
 enum _SideChoice { white, random, black }
 
@@ -65,8 +66,17 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     return ((r / 50).round() * 50).clamp(PlaySetup.minRating, PlaySetup.maxRating);
   }
 
+  int? _rivalRating() =>
+      ref.read(mindRivalProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
+
   int? _shadowRating() =>
       ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
+
+  static String _rivalNote(MindRival r) {
+    final all = r.groups.firstWhere((g) => g.group == 'all').rating;
+    final style = r.style?.active == true ? ', with their style' : '';
+    return 'plays like $all over ${r.moves} moves from ${r.games} games$style.';
+  }
 
   static String _shadowNote(MindFingerprint f, {int boost = 0}) {
     const names = {'opening': 'openings', 'middlegame': 'middlegames', 'endgame': 'endgames', 'low_clock': 'short of time'};
@@ -104,6 +114,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             Opponent.shadow => _shadowRating() ?? rating,
             Opponent.nextLevel => ((_shadowRating() ?? rating) + nextLevelBoost).clamp(HumanBot.minRating, HumanBot.maxRating),
             Opponent.nemesis => rating.clamp(HumanBot.minRating, HumanBot.maxRating),
+            Opponent.rival => _rivalRating() ?? rating,
           },
           side: side,
           control: _control,
@@ -157,8 +168,12 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         ? fingerprint
         : null;
     final traps = shadow != null && shadow.slips?.active == true;
+    final studied = ref.watch(mindRivalProvider).value;
+    final rival = studied != null && studied.model == tier?.id && studied.groups.any((g) => g.group == 'all' && g.rating != null)
+        ? studied
+        : null;
     bool offered(Opponent o) => switch (o) {
-      Opponent.coach || Opponent.human => true,
+      Opponent.coach || Opponent.human || Opponent.rival => true,
       Opponent.shadow || Opponent.nextLevel => shadow != null,
       Opponent.nemesis => traps,
     };
@@ -198,6 +213,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             HOverline('Opponent', trailing: Text(switch (opponent) {
               Opponent.shadow => '${_shadowRating() ?? ''}',
               Opponent.nextLevel => '${(_shadowRating() ?? rating) + nextLevelBoost}',
+              Opponent.rival => '${_rivalRating() ?? ''}',
               _ => '$rating',
             }, style: HType.headline)),
             if (brain) ...[
@@ -216,6 +232,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 switch (opponent) {
                   Opponent.shadow => '${opponent.about} ${_shadowNote(shadow!)}',
                   Opponent.nextLevel => '${opponent.about} ${_shadowNote(shadow!, boost: nextLevelBoost)}',
+                  Opponent.rival when rival != null => '${opponent.about} ${rival.name}: ${_rivalNote(rival)}',
                   Opponent.human when rating < HumanBot.minRating || rating > HumanBot.maxRating =>
                     '${opponent.about} It plays from ${HumanBot.minRating} to ${HumanBot.maxRating}.',
                   _ => opponent.about,
@@ -223,7 +240,11 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 style: HType.caption,
               ),
             ],
-            if (!likeYou) ...[
+            if (opponent == Opponent.rival) ...[
+              const SizedBox(height: HSpace.x4),
+              RivalStudyCard(rival: rival),
+            ],
+            if (!likeYou && opponent != Opponent.rival) ...[
               Slider(
                 value: rating.toDouble(),
                 min: PlaySetup.minRating.toDouble(),
@@ -293,7 +314,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               icon: HIcons.play,
               expand: true,
               loading: _starting,
-              onPressed: inProgress ? null : () => unawaited(_start(rating, opponent)),
+              onPressed: inProgress || (opponent == Opponent.rival && rival == null)
+                  ? null
+                  : () => unawaited(_start(rating, opponent)),
             ),
             if (inProgress) ...[
               const SizedBox(height: HSpace.x2),

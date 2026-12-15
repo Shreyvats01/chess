@@ -17,6 +17,7 @@ class HumanBot extends Bot {
     this.ratingAt,
     this.habits,
     this.asYou = false,
+    this.asRival = false,
     this.shortOfTime,
     math.Random? random,
     this.delays = true,
@@ -53,6 +54,9 @@ class HumanBot extends Bot {
   /// Plays with the player's own style model (the Shadow), told when it is
   /// short of time.
   final bool asYou;
+
+  /// Plays with the studied rival's style model.
+  final bool asRival;
   final bool Function(BotTurn turn)? shortOfTime;
 
   @override
@@ -66,6 +70,7 @@ class HumanBot extends Bot {
       self: self,
       opponent: opponentRating ?? self,
       asYou: asYou,
+      asRival: asRival,
       lowClock: shortOfTime?.call(turn) ?? false,
     );
     if (id != _turn || p.moves.isEmpty) return null;

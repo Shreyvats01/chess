@@ -6,9 +6,9 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `group_name`, `learn_personal`, `loaded`, `mind`, `parse_sample`, `phase`, `position`, `rating_for`, `uci`
+// These functions are ignored because they are not marked as `pub`: `estimates`, `group_name`, `loaded`, `mind`, `phase`, `position`, `uci`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Busy`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `from`, `from`, `from`
 
 Future<List<MindTier>> mindTiers() =>
     RustLib.instance.api.crateApiMindMindTiers();
@@ -83,6 +83,41 @@ Future<List<MindTrap>?> mindTraps({
   phases: phases,
   elo: elo,
   lowClock: lowClock,
+);
+
+/// Studies a rival from their moves (newest game first): fingerprint, style
+/// residual, and the openings given. Replaces any earlier rival. Progress
+/// and cancel as for [`mind_fingerprint`].
+Future<MindRival> mindRival({
+  required String name,
+  required String site,
+  required List<MindGameMove> moves,
+  required List<MindHabit> openings,
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiMindMindRival(
+  name: name,
+  site: site,
+  moves: moves,
+  openings: openings,
+  nowMs: nowMs,
+);
+
+/// The rival last studied, if any.
+Future<MindRival?> mindSavedRival() =>
+    RustLib.instance.api.crateApiMindMindSavedRival();
+
+/// Like [`mind_predict`], reweighted towards the rival's style when their
+/// style residual passed its test for the loaded network.
+Future<MindPrediction> mindPredictAsRival({
+  required String fen,
+  required int eloSelf,
+  required int eloOppo,
+  required int top,
+}) => RustLib.instance.api.crateApiMindMindPredictAsRival(
+  fen: fen,
+  eloSelf: eloSelf,
+  eloOppo: eloOppo,
+  top: top,
 );
 
 /// The last fingerprint measured, if any.
@@ -249,6 +284,57 @@ class MindFingerprint {
           slips == other.slips;
 }
 
+/// One move of a player's game: the position (FEN), the move (UCI) and the
+/// phase (opening, middlegame or endgame).
+class MindGameMove {
+  final String game;
+  final String fen;
+  final String played;
+  final String phase;
+
+  const MindGameMove({
+    required this.game,
+    required this.fen,
+    required this.played,
+    required this.phase,
+  });
+
+  @override
+  int get hashCode =>
+      game.hashCode ^ fen.hashCode ^ played.hashCode ^ phase.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindGameMove &&
+          runtimeType == other.runtimeType &&
+          game == other.game &&
+          fen == other.fen &&
+          played == other.played &&
+          phase == other.phase;
+}
+
+/// How often a player chose a move in a position (EPD) of their openings.
+class MindHabit {
+  final String epd;
+  final String uci;
+  final int games;
+
+  const MindHabit({required this.epd, required this.uci, required this.games});
+
+  @override
+  int get hashCode => epd.hashCode ^ uci.hashCode ^ games.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindHabit &&
+          runtimeType == other.runtimeType &&
+          epd == other.epd &&
+          uci == other.uci &&
+          games == other.games;
+}
+
 class MindMove {
   final String uci;
   final double prob;
@@ -319,6 +405,60 @@ class MindPrediction {
           win == other.win &&
           draw == other.draw &&
           loss == other.loss;
+}
+
+/// A named opponent, studied from their public games: the rating they play
+/// like per phase, their style residual's held-out test (experiment E8) and
+/// their openings.
+class MindRival {
+  final String name;
+  final String site;
+  final String model;
+  final PlatformInt64 atMs;
+  final int games;
+  final int moves;
+  final List<MindEstimate> groups;
+  final MindStyle? style;
+  final List<MindHabit> openings;
+
+  const MindRival({
+    required this.name,
+    required this.site,
+    required this.model,
+    required this.atMs,
+    required this.games,
+    required this.moves,
+    required this.groups,
+    this.style,
+    required this.openings,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      site.hashCode ^
+      model.hashCode ^
+      atMs.hashCode ^
+      games.hashCode ^
+      moves.hashCode ^
+      groups.hashCode ^
+      style.hashCode ^
+      openings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MindRival &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          site == other.site &&
+          model == other.model &&
+          atMs == other.atMs &&
+          games == other.games &&
+          moves == other.moves &&
+          groups == other.groups &&
+          style == other.style &&
+          openings == other.openings;
 }
 
 /// Your slip model on held-out games.

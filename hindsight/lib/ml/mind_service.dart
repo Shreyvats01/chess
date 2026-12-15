@@ -12,9 +12,12 @@ export 'package:coach_bridge/coach_bridge.dart'
         MindEstimate,
         MindFactor,
         MindFingerprint,
+        MindGameMove,
+        MindHabit,
         MindMove,
         MindPoint,
         MindPrediction,
+        MindRival,
         MindSlips,
         MindStyle,
         MindTier,
@@ -175,10 +178,30 @@ class MindService {
     required int opponent,
     int top = 0,
     bool asYou = false,
+    bool asRival = false,
     bool lowClock = false,
   }) => use(() => asYou
       ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, top: top == 0 ? 512 : top)
+      : asRival
+      ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top)
       : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+
+  /// Studies a rival from their moves and openings (replacing any earlier
+  /// one). Progress and cancel as for [fingerprint].
+  Future<cb.MindRival> rival({
+    required String name,
+    required String site,
+    required List<cb.MindGameMove> moves,
+    required List<cb.MindHabit> openings,
+  }) => use(() => cb.mindRival(
+    name: name,
+    site: site,
+    moves: moves,
+    openings: openings,
+    nowMs: DateTime.now().millisecondsSinceEpoch,
+  ));
+
+  Future<cb.MindRival?> savedRival() => cb.mindSavedRival();
 
   /// For each position (with its phase), the player's chance of a slip there
   /// and their expected score with best play; null without a slip model.
@@ -230,6 +253,15 @@ final mindInstalledProvider = FutureProvider<cb.MindTier?>((ref) async {
 });
 
 /// The last fingerprint measured; null before the first.
+/// The rival last studied, or null (none, or no coach).
+final mindRivalProvider = FutureProvider<cb.MindRival?>((ref) async {
+  try {
+    return await ref.watch(mindProvider).savedRival();
+  } catch (_) {
+    return null;
+  }
+});
+
 final mindFingerprintProvider = FutureProvider<cb.MindFingerprint?>((ref) async {
   try {
     return await ref.watch(mindProvider).savedFingerprint();

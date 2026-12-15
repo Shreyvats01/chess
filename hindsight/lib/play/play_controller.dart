@@ -21,6 +21,7 @@ import 'game_coach.dart';
 import 'game_record.dart';
 import 'human_bot.dart';
 import 'nemesis.dart';
+import 'rival.dart';
 import 'shadow.dart';
 import 'play_setup.dart';
 import 'position_judge.dart';
@@ -42,6 +43,10 @@ final botFactoryProvider = Provider<Bot Function(PlaySetup setup)>((ref) {
         name: setup.opponent.label,
       ),
       // No fingerprint yet: the network at the chosen rating.
+      null => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider), name: setup.opponent.label),
+    },
+    Opponent.rival => switch (ref.read(mindRivalProvider).value) {
+      final r? => rivalBot(mind: ref.read(mindProvider), rival: r, phases: ref.read(reviewConfigProvider).phases),
       null => HumanBot(rating: setup.botRating, mind: ref.read(mindProvider), name: setup.opponent.label),
     },
     Opponent.nemesis => NemesisBot(

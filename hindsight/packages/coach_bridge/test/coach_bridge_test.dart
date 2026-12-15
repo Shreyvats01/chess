@@ -246,6 +246,21 @@ void main() {
     expect([for (final m in asYou.moves) m.uci], [for (final m in p.moves) m.uci], reason: 'no style model: the network as is');
     expect(await mindTraps(fens: const ['k7/8/8/8/8/8/8/K6R b - - 0 1'], phases: const ['endgame'], elo: 1500, lowClock: false), isNull,
         reason: 'no slip model in use');
+    final rival = await mindRival(
+      name: 'rival',
+      site: 'Lichess',
+      moves: const [
+        MindGameMove(game: 'g0', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', played: 'e2e4', phase: 'opening'),
+        MindGameMove(game: 'g0', fen: 'not a position', played: 'e2e4', phase: 'opening'),
+      ],
+      openings: const [MindHabit(epd: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', uci: 'e2e4', games: 1)],
+      nowMs: now,
+    );
+    expect((rival.moves, rival.games, rival.style), (1, 1, null), reason: 'the unreadable move is left out');
+    expect((await mindSavedRival())!.openings.single.uci, 'e2e4');
+    final asRival = await mindPredictAsRival(
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, top: 3);
+    expect(asRival.moves.first.uci, 'e2e4');
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);

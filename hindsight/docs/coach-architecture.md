@@ -307,6 +307,14 @@ In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating 
 - for each, it asks your slip model how likely you are to slip in the position that follows, and the network at 2600 what that position is worth;
 - it plays the likeliest trap among those that give you at most 0.15 expected points more than its soundest choice. The plan allowed 0.3; tightened so the traps stay sound.
 
+"Rival" is a named player, studied from their last 30 public games on Lichess or Chess.com (the existing read-only game client; nothing about you is sent):
+- **Their moves:** read with the review's phase divider, newest game first. At least 20 games are needed: Maia4All personalises from about 20.
+- **Their fingerprint:** fitted the same way as yours.
+- **Their style residual:** gated on their newest games, as yours is. This is experiment E8; the plan's bar of +1.5 points of move-matching is reported, not enforced.
+- **Their openings:** their moves in the first 20 plies, counted once a game.
+
+The bot plays each phase at their rating and blends their opening moves in like your Shadow's. One rival is kept at a time (`mind.rival` and `mind.rival.style` in the profile), tied to the network that studied them.
+
 ### Your style and your slips
 
 Each fingerprint fit goes on to run the network once more on each of your recorded moves, at the rating you play that kind of move at (short of time, the phase, overall). Two small models are fitted on those predictions (`mind::personal`). Each is judged on your newest tenth of games, which it never saw, and is used only if it beats the plain network there. Both need 200 moves.
@@ -354,11 +362,10 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level and Nemesis opponents, and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
 
 - **The residual on the network's own square features.** Our exported graph gives only the policy and value heads, so the residual uses hand-made move features. With hidden-state outputs from the export, the plan's (U·z_s)ᵀ(V·z_d) form, position codes, concept probes and the look-ahead probe become possible.
 - **The knowledge memory and the déjà-vu memory of your mistakes,** and the teaching agent on top of them.
-- **Rival:** a named opponent's fingerprint and style from their public games.
 - **History terms in the residual** (the last moves' types), next to the clock terms.
 - **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
 - **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.

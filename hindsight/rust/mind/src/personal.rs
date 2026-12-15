@@ -717,7 +717,7 @@ mod tests {
     fn uniform(p: &Chess) -> Prediction {
         let legal = p.legal_moves();
         let q = 1.0 / legal.len() as f32;
-        Prediction { moves: legal.iter().map(|&m| (m, q)).collect(), value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 } }
+        Prediction { moves: legal.iter().map(|&m| (m, q)).collect(), value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 }, code: Vec::new() }
     }
 
     const FENS: [&str; 4] = [

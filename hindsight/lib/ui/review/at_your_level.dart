@@ -6,17 +6,51 @@ import 'package:review_core/review_core.dart' show parseUciMove;
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 
+/// Expected points a realistic move may give up against the engine's best.
+const realisticSlack = 0.05;
+
+/// The engine candidate a player is likeliest to find ([prob]) among those
+/// within [realisticSlack] expected points of the best, with what it gives
+/// up; null unless it is clearly likelier (1.5 times and at least 10%) than
+/// the best itself (Matilda-style: a human prior over engine-sound moves).
+(String, double)? realisticMove(List<(String, double)> candidates, double Function(String uci) prob) {
+  if (candidates.length < 2) return null;
+  final best = candidates.reduce((a, b) => b.$2 > a.$2 ? b : a);
+  (String, double)? pick;
+  for (final c in candidates) {
+    if (best.$2 - c.$2 > realisticSlack) continue;
+    if (pick == null || prob(c.$1) > prob(pick.$1)) pick = c;
+  }
+  if (pick == null || pick.$1 == best.$1) return null;
+  final p = prob(pick.$1);
+  if (p < 0.1 || p < 1.5 * prob(best.$1)) return null;
+  return (pick.$1, best.$2 - pick.$2);
+}
+
 /// What people of the mover's rating play here, from the coach brain: the
 /// most likely moves, how many would have played the move you did, and how
-/// hard the best move is to find at that level. Nothing without the brain.
+/// hard the best move is to find at that level. With the engine's
+/// [candidates], also the best move a player of that rating could
+/// realistically find. Nothing without the brain.
 class AtYourLevel extends ConsumerStatefulWidget {
-  const AtYourLevel({super.key, required this.before, required this.played, required this.best, required this.rating});
+  const AtYourLevel({
+    super.key,
+    required this.before,
+    required this.played,
+    required this.best,
+    required this.rating,
+    this.candidates = const [],
+  });
 
   /// The position the move was played in.
   final Position before;
   final String played;
   final String? best;
   final int rating;
+
+  /// The engine's candidate moves here with the mover's expected points
+  /// after each (its MultiPV lines).
+  final List<(String, double)> candidates;
 
   @override
   ConsumerState<AtYourLevel> createState() => _AtYourLevelState();
@@ -67,6 +101,12 @@ class _AtYourLevelState extends ConsumerState<AtYourLevel> {
         } else {
           lines.add('${_pct(played)} of them play ${_san(widget.played)}'
               '${played < 0.15 ? ': a hard find at this level' : ''}.');
+        }
+        final realistic = realisticMove(widget.candidates, prob);
+        if (realistic != null && best != null && realistic.$1 != best) {
+          final (uci, cost) = realistic;
+          lines.add('Realistic at this level: ${_san(uci)}, which ${_pct(prob(uci))} of them find, '
+              'for ${cost < 0.005 ? 'no loss' : 'only ${(cost * 100).round()}% of a point less than the best'}.');
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: HSpace.x5),

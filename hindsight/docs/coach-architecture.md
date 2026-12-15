@@ -357,6 +357,28 @@ Progress shows both under the fingerprint. Only the models in use are stored (`m
 
 In Review, a move's explanation adds what players at the mover's rating (the rating the review used, kept to 600–2600) play in that position: the network's three likeliest moves with their shares, the share that would have played your move and the share that finds the best one. A best move under 15% is called "a hard find at this level"; one at 50% or more is one "most of them find". Without the coach brain the section is not shown.
 
+**The best move you could realistically find** (after Matilda, Carlson 2026: a human prior over engine-sound moves). Among the engine's candidate lines in the position (the quick pass's MultiPV), the moves within 0.05 expected points of the best are kept. The one players at that rating are likeliest to play is named when it differs from the best and is clearly likelier: at least 10% and 1.5 times the best move's share. For example: "Realistic at this level: Nf3, which 41% of them find, for only 2% of a point less than the best." The rule is `realisticMove` in `lib/ui/review/at_your_level.dart`.
+
+### Position codes and déjà vu (experiment; does not ship)
+
+The plan's déjà-vu memory would warn "this looks like the fork you missed in October" by finding your past mistakes whose position code is close to the current one. That only works if positions close in the network's code share the idea that matters. We measured that before building anything.
+
+- **Codes.** `Maia::load_with_code` reads any node of the graph as each prediction's code: the pooled final representation (the value head's input, 256 values for Light, 512 for Full) or the per-square states (64 × 256). The app's runtime does not read them.
+- **Test** (`coach-tools probe-codes`). On 1,280 positions from the puzzle pack, each tagged with one tactical motif, the 5 nearest neighbours by cosine similarity, at rating 1500, were compared against:
+  - the board itself (one-hot pieces);
+  - random pairs.
+
+| Code | Neighbour shares a motif | Same phase |
+| --- | --- | --- |
+| Light, pooled (256) | 6.5% | 81.9% |
+| Full, pooled (512) | 5.7% | 80.0% |
+| Light, per-square (16,384) | 6.0% | 80.1% |
+| Board one-hot | 5.4% | 80.2% |
+| Random pairs | 5.7% | 67.8% |
+
+- **Result: negative.** The codes group positions by phase and material about as well as the board does. They do not group them by tactical idea any better than chance: 5.7–6.5% against 5.7% for random pairs. No band of similarity did better.
+- **What ships instead: nothing.** A "this looks like…" warning on these codes would be noise. Linking your mistakes stays with the tagger's motifs, as before.
+
 ## Testing
 
 ```sh
@@ -369,6 +391,7 @@ MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests and
 cargo run --release -p coach_tools -- bench-mind <maia3.onnx>             # latency and memory
 cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --player NAME
 cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
+cargo run --release -p coach_tools -- probe-codes <maia3.onnx> <puzzles.sqlite> [--node NAME]          # do close codes share a motif?
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
@@ -378,11 +401,10 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line with the realistic move are in. These parts of the plan's Phase 5 remain:
 
-- **The residual on the network's own square features.** Our exported graph gives only the policy and value heads, so the residual uses hand-made move features. With hidden-state outputs from the export, the plan's (U·z_s)ᵀ(V·z_d) form, position codes, concept probes and the look-ahead probe become possible.
-- **The knowledge memory and the déjà-vu memory of your mistakes,** and the teaching agent on top of them.
+- **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form, concept probes and the look-ahead probe can be tried. The déjà-vu test above is a warning: these codes may carry less of the tactical idea than hoped.
+- **The knowledge memory,** and the teaching agent on top of it.
 - **History terms in the residual** (the last moves' types), next to the clock terms.
-- **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
 - **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

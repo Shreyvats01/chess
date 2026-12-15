@@ -34,7 +34,7 @@ fn check(tier: &'static mind::Tier, golden: &str) {
         .collect();
     let mut worst = 0.0f32;
     for (chunk, cs) in queries.chunks(mind::maia::MAX_BATCH).zip(cases.chunks(mind::maia::MAX_BATCH)) {
-        let (policy, value) = maia.logits(chunk).unwrap();
+        let (policy, value, _) = maia.logits(chunk).unwrap();
         for (k, c) in cs.iter().enumerate() {
             for e in c["top"].as_array().unwrap() {
                 let (i, want) = (e[0].as_u64().unwrap() as usize, e[1].as_f64().unwrap() as f32);

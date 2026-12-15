@@ -452,6 +452,35 @@ void main() {
       expect(mind.predictions.single.$2, 1500);
     });
 
+    test('the realistic move is the likeliest of the nearly-best ones', () {
+      final probs = {'e2e4': 0.03, 'g1f3': 0.41, 'd2d4': 0.5, 'b1c3': 0.2};
+      double prob(String u) => probs[u] ?? 0;
+      final r = realisticMove(const [('e2e4', 0.62), ('g1f3', 0.60), ('d2d4', 0.50), ('b1c3', 0.61)], prob)!;
+      expect(r.$1, 'g1f3', reason: 'd4 is likelier but gives up 0.12');
+      expect(r.$2, closeTo(0.02, 1e-9));
+      expect(realisticMove(const [('e2e4', 0.62), ('g1f3', 0.61)], (u) => u == 'e2e4' ? 0.3 : 0.35), isNull,
+          reason: 'the best is about as findable');
+      expect(realisticMove(const [('e2e4', 0.62)], prob), isNull);
+    });
+
+    testWidgets('names the realistic move when the best is a hard find', (tester) async {
+      final mind = _FakeMind(tier: _full);
+      await tester.pumpWidget(_app(
+        AtYourLevel(
+          before: Chess.initial,
+          played: 'g2g4',
+          best: 'g2g4',
+          rating: 1500,
+          candidates: const [('g2g4', 0.56), ('e2e4', 0.55), ('d2d4', 0.40)],
+        ),
+        mind,
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Realistic at this level: e4, which 60% of them find, for only 1% of a point less than the best.'),
+          findsOneWidget);
+    });
+
     testWidgets('says nothing without the coach brain', (tester) async {
       final mind = _FakeMind();
       await tester.pumpWidget(_app(AtYourLevel(before: Chess.initial, played: 'e2e4', best: 'e2e4', rating: 1500), mind));

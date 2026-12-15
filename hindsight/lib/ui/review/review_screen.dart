@@ -343,7 +343,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       canRetry: m != null && m.moveClass.canRetry,
       level: switch ((m, review.ratingsUsed[m?.side])) {
         (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book =>
-          AtYourLevel(before: game.positions[_ply - 1], played: m.uci, best: m.bestUci, rating: rating),
+          AtYourLevel(
+            before: game.positions[_ply - 1],
+            played: m.uci,
+            best: m.bestUci,
+            rating: rating,
+            candidates: [
+              for (final l in _session.analysis.quick[_ply - 1]?.lines ?? const <EngineLine>[])
+                (
+                  l.uci,
+                  l.eval.expectedPoints(
+                    m.side,
+                    k: ref.read(reviewConfigProvider).winProbability.k,
+                    cpClamp: ref.read(reviewConfigProvider).winProbability.cpClamp,
+                  ),
+                ),
+            ],
+          ),
         _ => null,
       },
       onBest: () {

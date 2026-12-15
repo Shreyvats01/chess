@@ -260,7 +260,7 @@ mod tests {
                     let g = p_good(q.elo_self);
                     let rest = (1.0 - g) / (legal.len() - 1) as f32;
                     let moves = legal.iter().enumerate().map(|(i, m)| (*m, if i == 0 { g } else { rest })).collect();
-                    Prediction { moves, value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 } }
+                    Prediction { moves, value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 }, code: Vec::new() }
                 })
                 .collect())
         }

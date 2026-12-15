@@ -306,6 +306,150 @@ pub fn compare_mind(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Tactical motifs of the puzzle themes, for judging what similar codes share.
+const MOTIFS: [&str; 22] = [
+    "fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "backRankMate", "doubleCheck", "deflection",
+    "attraction", "trappedPiece", "promotion", "advancedPawn", "kingsideAttack", "queensideAttack", "sacrifice",
+    "exposedKing", "capturingDefender", "interference", "xRayAttack", "quietMove", "intermezzo", "clearance",
+];
+const PHASES: [&str; 3] = ["opening", "middlegame", "endgame"];
+
+/// The board one-hot (12 piece kinds × 64 squares) from the mover's side:
+/// the baseline the network's codes must beat.
+fn board_code(pos: &Chess) -> Vec<f32> {
+    let mut v = vec![0.0f32; 768];
+    let us = pos.turn();
+    for sq in pos.board().occupied() {
+        if let Some(p) = pos.board().piece_at(sq) {
+            let own = usize::from(p.color != us);
+            let sq = if us == Color::White { sq as usize } else { sq as usize ^ 56 };
+            v[(own * 6 + p.role as usize - 1) * 64 + sq] = 1.0;
+        }
+    }
+    v
+}
+
+fn normalised(mut v: Vec<f32>) -> Vec<f32> {
+    let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
+    v.iter_mut().for_each(|x| *x -= mean);
+    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
+    v.iter_mut().for_each(|x| *x /= n);
+    v
+}
+
+/// Experiment for the déjà-vu memory: do positions whose codes are close
+/// share their tactics? On puzzle positions (the solver to move), each
+/// position's nearest neighbours by cosine similarity are compared with it
+/// on motif and phase themes, for the network's codes, for the board itself
+/// and for random pairs; then motif agreement by similarity, to pick the
+/// threshold for "this looks like ...".
+pub fn probe_codes(args: &Args) -> Result<(), String> {
+    use std::collections::HashSet;
+
+    use coach_core::{
+        pack::{Pack, PuzzleFilter},
+        util::Rng,
+    };
+    let model = args.path(1, "model file")?;
+    let pack_path = args.path(2, "puzzle pack")?;
+    let want: usize = args.num("positions", 3000)?;
+    let k: usize = args.num("k", 5)?;
+    let node = args.flags.get("node").map_or(mind::maia::CODE_NODE, String::as_str);
+    let tier = tiers::identify(&model).map_err(|e| e.to_string())?;
+    let maia = Maia::load_with_code(&model, tier, args.num("threads", 2)?, node).map_err(|e| e.to_string())?;
+    if maia.code_width() == 0 {
+        return Err("this model file exposes no position code".into());
+    }
+    let pack = Pack::open(&pack_path).map_err(|e| e.to_string())?;
+    let mut rng = Rng::new(7);
+    let mut seen = HashSet::new();
+    let mut items: Vec<(Chess, HashSet<String>, Option<&str>)> = Vec::new();
+    let mut tries = 0;
+    while items.len() < want && tries < want {
+        tries += 1;
+        let batch = pack.sample(&PuzzleFilter::rating(400, 3200), 40, &seen, &mut rng).map_err(|e| e.to_string())?;
+        for p in batch {
+            if !seen.insert(p.id.clone()) || items.len() >= want {
+                continue;
+            }
+            let Ok(mut pos) = p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
+                f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
+            }) else {
+                continue;
+            };
+            let Some(first) = p.moves.first().and_then(|u| u.parse::<shakmaty::uci::UciMove>().ok()) else { continue };
+            let Ok(m) = first.to_move(&pos) else { continue };
+            pos.play_unchecked(m);
+            let motifs: HashSet<String> = p.themes.iter().filter(|t| MOTIFS.contains(&t.as_str())).cloned().collect();
+            let phase = PHASES.iter().copied().find(|ph| p.themes.iter().any(|t| t == ph));
+            if !motifs.is_empty() {
+                items.push((pos, motifs, phase));
+            }
+        }
+    }
+    let t = Instant::now();
+    let mut codes = Vec::with_capacity(items.len());
+    for chunk in items.chunks(mind::maia::MAX_BATCH) {
+        let qs: Vec<Query<'_>> = chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
+        for pr in maia.predict(&qs).map_err(|e| e.to_string())? {
+            codes.push(normalised(pr.code));
+        }
+    }
+    let boards: Vec<Vec<f32>> = items.iter().map(|(p, _, _)| normalised(board_code(p))).collect();
+    let n = items.len();
+    println!("{n} puzzle positions with a motif, coded in {:.1} s ({} values each)", t.elapsed().as_secs_f64(), maia.code_width());
+    let shares = |i: usize, j: usize| !items[i].1.is_disjoint(&items[j].1);
+    let same_phase = |i: usize, j: usize| items[i].2.is_some() && items[i].2 == items[j].2;
+    let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>();
+    // Nearest neighbours by cosine for one representation.
+    let neighbours = |rep: &[Vec<f32>]| -> Vec<Vec<(usize, f32)>> {
+        (0..n)
+            .map(|i| {
+                let mut sims: Vec<(usize, f32)> = (0..n).filter(|&j| j != i).map(|j| (j, dot(&rep[i], &rep[j]))).collect();
+                sims.sort_by(|a, b| b.1.total_cmp(&a.1));
+                sims.truncate(k);
+                sims
+            })
+            .collect()
+    };
+    let report = |name: &str, nn: &[Vec<(usize, f32)>]| {
+        let (mut m, mut ph, mut c) = (0usize, 0usize, 0usize);
+        for (i, list) in nn.iter().enumerate() {
+            for &(j, _) in list {
+                m += usize::from(shares(i, j));
+                ph += usize::from(same_phase(i, j));
+                c += 1;
+            }
+        }
+        println!("{name:<22} motif shared {:>5.1}% · same phase {:>5.1}%", 100.0 * m as f64 / c as f64, 100.0 * ph as f64 / c as f64);
+    };
+    let code_nn = neighbours(&codes);
+    let board_nn = neighbours(&boards);
+    let mut r = Rng::new(11);
+    let random: Vec<Vec<(usize, f32)>> = (0..n)
+        .map(|i| (0..k).map(|_| ((i + 1 + (r.next_u64() as usize % (n - 1))) % n, 0.0)).collect())
+        .collect();
+    println!("nearest {k} of each, by cosine similarity:");
+    report("network codes", &code_nn);
+    report("board one-hot", &board_nn);
+    report("random pairs", &random);
+    // Motif agreement of the nearest neighbour by its similarity.
+    println!("nearest neighbour by code similarity:");
+    let mut firsts: Vec<(f32, bool)> = code_nn.iter().enumerate().map(|(i, l)| (l[0].1, shares(i, l[0].0))).collect();
+    firsts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for q in 0..5 {
+        let part = &firsts[q * firsts.len() / 5..(q + 1) * firsts.len() / 5];
+        let hit = part.iter().filter(|x| x.1).count() as f64 / part.len().max(1) as f64;
+        println!(
+            "  similarity {:.3}–{:.3}: motif shared {:>5.1}%",
+            part.first().map_or(0.0, |x| x.0),
+            part.last().map_or(0.0, |x| x.0),
+            100.0 * hit
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

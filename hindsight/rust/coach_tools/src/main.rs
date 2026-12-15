@@ -10,6 +10,7 @@
 //!   coach-tools probe <fen> [--json]         tablebase verdict and every move's value
 //!   coach-tools bench-mind <maia3.onnx> [--threads N] [--runs N] [--budget-p50-ms MS] [--budget-batch-ms MS]
 //!   coach-tools probe-codes <maia3.onnx> <puzzles.sqlite> [--positions N] [--k N] [--node NAME]
+//!   coach-tools probe-concepts <maia3.onnx> <puzzles.sqlite> [--positions N]
 //!   coach-tools compare-mind <reference.onnx> <candidate.onnx> [--tier ID] [--positions N] [--min-top1 F] [--max-kl F]
 //!   coach-tools fingerprint <maia3.onnx> <games.pgn>... --player NAME   the rating that best explains their moves
 
@@ -538,7 +539,7 @@ fn peak_rss() -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes|probe-concepts> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -557,6 +558,7 @@ fn main() -> ExitCode {
         Some("fingerprint") => mind_tools::fingerprint(&args),
         Some("compare-mind") => mind_tools::compare_mind(&args),
         Some("probe-codes") => mind_tools::probe_codes(&args),
+        Some("probe-concepts") => mind_tools::probe_concepts(&args),
         _ => Err(usage().to_string()),
     };
     match result {

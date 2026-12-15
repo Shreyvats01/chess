@@ -450,6 +450,308 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Facts about a position the network might represent, computed exactly
+/// from the side to move's view.
+const CONCEPTS: [&str; 8] = [
+    "in check",
+    "a check is available",
+    "mate in one is available",
+    "an enemy piece hangs",
+    "one of ours hangs",
+    "ahead in material (2+)",
+    "we have a passed pawn",
+    "the solution captures",
+];
+
+fn hangs(pos: &Chess, side: Color) -> bool {
+    let b = pos.board();
+    (b.by_color(side) & !b.kings()).into_iter().any(|sq| {
+        b.attacks_to(sq, !side, b.occupied()).any() && !b.attacks_to(sq, side, b.occupied()).any()
+    })
+}
+
+fn passed(pos: &Chess, side: Color) -> bool {
+    let b = pos.board();
+    let theirs = b.pawns() & b.by_color(!side);
+    (b.pawns() & b.by_color(side)).into_iter().any(|sq| {
+        let (f, r) = (sq.file() as i32, sq.rank() as i32);
+        !theirs.into_iter().any(|t| {
+            let (tf, tr) = (t.file() as i32, t.rank() as i32);
+            (tf - f).abs() <= 1 && if side == Color::White { tr > r } else { tr < r }
+        })
+    })
+}
+
+fn concepts(pos: &Chess, solution: shakmaty::Move) -> [bool; 8] {
+    let us = pos.turn();
+    let legal = pos.legal_moves();
+    let after = |m: &shakmaty::Move| {
+        let mut p = pos.clone();
+        p.play_unchecked(*m);
+        p
+    };
+    let material = |c: Color| -> i32 {
+        let b = pos.board();
+        let v = |r: shakmaty::Role| match r {
+            shakmaty::Role::Pawn => 1,
+            shakmaty::Role::Knight | shakmaty::Role::Bishop => 3,
+            shakmaty::Role::Rook => 5,
+            shakmaty::Role::Queen => 9,
+            shakmaty::Role::King => 0,
+        };
+        b.by_color(c).into_iter().filter_map(|sq| b.role_at(sq)).map(v).sum()
+    };
+    [
+        pos.is_check(),
+        legal.iter().any(|m| after(m).is_check()),
+        legal.iter().any(|m| after(m).is_checkmate()),
+        hangs(pos, !us),
+        hangs(pos, us),
+        material(us) - material(!us) >= 2,
+        passed(pos, us),
+        solution.is_capture(),
+    ]
+}
+
+/// Standardises columns in place (by the training rows' mean and spread).
+fn standardise(x: &mut [Vec<f32>], train: &[usize]) {
+    let d = x.first().map_or(0, Vec::len);
+    for j in 0..d {
+        let mean = train.iter().map(|&i| x[i][j]).sum::<f32>() / train.len() as f32;
+        let var = train.iter().map(|&i| (x[i][j] - mean).powi(2)).sum::<f32>() / train.len() as f32;
+        let sd = var.sqrt().max(1e-4);
+        x.iter_mut().for_each(|row| row[j] = (row[j] - mean) / sd);
+    }
+}
+
+/// L2-penalised logistic regression by full-batch gradient descent with
+/// momentum; returns weights (bias last).
+fn logistic(x: &[Vec<f32>], y: &[bool], rows: &[usize], lambda: f32) -> Vec<f32> {
+    let d = x[0].len();
+    let (mut w, mut v) = (vec![0.0f32; d + 1], vec![0.0f32; d + 1]);
+    for _ in 0..400 {
+        let mut g = vec![0.0f32; d + 1];
+        for &i in rows {
+            let z: f32 = x[i].iter().zip(&w).map(|(a, b)| a * b).sum::<f32>() + w[d];
+            let e = 1.0 / (1.0 + (-z).exp()) - f32::from(u8::from(y[i]));
+            x[i].iter().zip(g.iter_mut()).for_each(|(a, gi)| *gi += e * a);
+            g[d] += e;
+        }
+        let n = rows.len() as f32;
+        for j in 0..=d {
+            let reg = if j < d { lambda * w[j] } else { 0.0 };
+            v[j] = 0.9 * v[j] - 0.05 * (g[j] / n + reg);
+            w[j] += v[j];
+        }
+    }
+    w
+}
+
+fn score(x: &[f32], w: &[f32]) -> f32 {
+    x.iter().zip(w).map(|(a, b)| a * b).sum::<f32>() + w[w.len() - 1]
+}
+
+/// Held-out AUC of a logistic probe, its penalty picked on a slice of the
+/// training rows.
+fn probe_auc(x: &[Vec<f32>], y: &[bool], train: &[usize], test: &[usize]) -> f32 {
+    let cut = train.len() * 4 / 5;
+    let (fit, val) = train.split_at(cut);
+    let auc = |w: &[f32], rows: &[usize]| {
+        let scores: Vec<f32> = rows.iter().map(|&i| score(&x[i], w)).collect();
+        let ys: Vec<bool> = rows.iter().map(|&i| y[i]).collect();
+        mind::personal::auc(&scores, &ys)
+    };
+    let lambda = [0.001f32, 0.01, 0.1, 1.0]
+        .into_iter()
+        .map(|l| (l, auc(&logistic(x, y, fit, l), val)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(0.01, |(l, _)| l);
+    auc(&logistic(x, y, train, lambda), test)
+}
+
+/// Softmax over squares: score(sq) = w · h[sq] + b[sq]. Returns held-out
+/// top-1 accuracy. `h` is [n][64][d].
+fn square_probe(h: &[Vec<Vec<f32>>], target: &[usize], train: &[usize], test: &[usize], lambda: f32) -> f32 {
+    let d = h[0][0].len();
+    let (mut w, mut b) = (vec![0.0f32; d], vec![0.0f32; 64]);
+    let (mut vw, mut vb) = (vec![0.0f32; d], vec![0.0f32; 64]);
+    let logits = |w: &[f32], b: &[f32], i: usize| -> Vec<f32> {
+        (0..64).map(|s| h[i][s].iter().zip(w).map(|(a, c)| a * c).sum::<f32>() + b[s]).collect()
+    };
+    for _ in 0..300 {
+        let (mut gw, mut gb) = (vec![0.0f32; d], vec![0.0f32; 64]);
+        for &i in train {
+            let l = logits(&w, &b, i);
+            let m = l.iter().copied().fold(f32::MIN, f32::max);
+            let e: Vec<f32> = l.iter().map(|x| (x - m).exp()).collect();
+            let z: f32 = e.iter().sum();
+            for s in 0..64 {
+                let p = e[s] / z - f32::from(u8::from(s == target[i]));
+                gb[s] += p;
+                h[i][s].iter().zip(gw.iter_mut()).for_each(|(a, g)| *g += p * a);
+            }
+        }
+        let n = train.len() as f32;
+        for j in 0..d {
+            vw[j] = 0.9 * vw[j] - 0.05 * (gw[j] / n + lambda * w[j]);
+            w[j] += vw[j];
+        }
+        for s in 0..64 {
+            vb[s] = 0.9 * vb[s] - 0.05 * gb[s] / n;
+            b[s] += vb[s];
+        }
+    }
+    let hits = test
+        .iter()
+        .filter(|&&i| {
+            let l = logits(&w, &b, i);
+            (0..64).max_by(|&a, &c| l[a].total_cmp(&l[c])) == Some(target[i])
+        })
+        .count();
+    hits as f32 / test.len().max(1) as f32
+}
+
+/// Experiments for concept probes and the look-ahead probe (E4): on puzzle
+/// positions (the solver to move), can a linear probe on the network's
+/// states read exact facts about the position better than one on the
+/// board itself; and can a probe on the per-square states read where the
+/// solver's second move will land (two plies ahead), as Jenner et al. (2024)
+/// found in Leela?
+pub fn probe_concepts(args: &Args) -> Result<(), String> {
+    use std::collections::HashSet;
+
+    use coach_core::{
+        pack::{Pack, PuzzleFilter},
+        util::Rng,
+    };
+    const SQUARES: &str = "/model/transformer/norm/LayerNormalization";
+    let model = args.path(1, "model file")?;
+    let pack_path = args.path(2, "puzzle pack")?;
+    let want: usize = args.num("positions", 3000)?;
+    let threads = args.num("threads", 2)?;
+    let tier = tiers::identify(&model).map_err(|e| e.to_string())?;
+    let pack = Pack::open(&pack_path).map_err(|e| e.to_string())?;
+    let mut rng = Rng::new(7);
+    let mut seen = HashSet::new();
+    // (position, solution, the solver's second move if any)
+    let mut items: Vec<(Chess, shakmaty::Move, Option<shakmaty::Move>)> = Vec::new();
+    let mut tries = 0;
+    while items.len() < want && tries < want {
+        tries += 1;
+        let batch = pack.sample(&PuzzleFilter::rating(400, 3200), 40, &seen, &mut rng).map_err(|e| e.to_string())?;
+        for p in batch {
+            if !seen.insert(p.id.clone()) || items.len() >= want {
+                continue;
+            }
+            let Ok(mut pos) = p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
+                f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
+            }) else {
+                continue;
+            };
+            let mut line = Vec::new();
+            let mut cur = pos.clone();
+            for u in &p.moves {
+                let Some(m) = u.parse::<shakmaty::uci::UciMove>().ok().and_then(|u| u.to_move(&cur).ok()) else { break };
+                line.push(m);
+                cur.play_unchecked(m);
+            }
+            if line.len() < 2 {
+                continue;
+            }
+            pos.play_unchecked(line[0]);
+            items.push((pos, line[1], line.get(3).copied()));
+        }
+    }
+    let n = items.len();
+    let t = Instant::now();
+    // Each position's code from `node`, and the network's first choice.
+    type Read = (Vec<Vec<f32>>, Vec<Option<shakmaty::Move>>);
+    let run = |node: &str| -> Result<Read, String> {
+        let maia = Maia::load_with_code(&model, tier, threads, node).map_err(|e| e.to_string())?;
+        let (mut codes, mut firsts) = (Vec::with_capacity(n), Vec::with_capacity(n));
+        for chunk in items.chunks(mind::maia::MAX_BATCH) {
+            let qs: Vec<Query<'_>> = chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
+            for p in maia.predict(&qs).map_err(|e| e.to_string())? {
+                firsts.push(p.moves.first().map(|m| m.0));
+                codes.push(p.code);
+            }
+        }
+        Ok((codes, firsts))
+    };
+    let (pooled, firsts) = run(mind::maia::CODE_NODE)?;
+    let (squares, _) = run(SQUARES)?;
+    let width = squares[0].len() / 64;
+    println!("{n} puzzle positions, read in {:.1} s ({} pooled, 64 × {width} per square)", t.elapsed().as_secs_f64(), pooled[0].len());
+
+    let mut order: Vec<usize> = (0..n).collect();
+    let mut r = Rng::new(3);
+    for i in (1..n).rev() {
+        order.swap(i, (r.next_u64() as usize) % (i + 1));
+    }
+    let (train, test) = order.split_at(n * 3 / 4);
+    let labels: Vec<[bool; 8]> = items.iter().map(|(p, m, _)| concepts(p, *m)).collect();
+    let mut x_pool = pooled.clone();
+    standardise(&mut x_pool, train);
+    let mut x_mean: Vec<Vec<f32>> =
+        squares.iter().map(|v| (0..width).map(|j| (0..64).map(|s| v[s * width + j]).sum::<f32>() / 64.0).collect()).collect();
+    standardise(&mut x_mean, train);
+    let mut x_board: Vec<Vec<f32>> = items.iter().map(|(p, _, _)| board_code(p)).collect();
+    standardise(&mut x_board, train);
+    println!("concept probes, held-out AUC (rate of the concept in brackets):");
+    println!("{:<28} {:>8} {:>8} {:>8}", "", "pooled", "squares", "board");
+    for (k, name) in CONCEPTS.iter().enumerate() {
+        let y: Vec<bool> = labels.iter().map(|l| l[k]).collect();
+        let rate = y.iter().filter(|&&b| b).count() as f32 / n as f32;
+        if !(0.03..=0.97).contains(&rate) {
+            println!("{name:<28} too rare or too common ({:.0}%)", rate * 100.0);
+            continue;
+        }
+        println!(
+            "{:<28} {:>8.3} {:>8.3} {:>8.3}",
+            format!("{name} ({:.0}%)", rate * 100.0),
+            probe_auc(&x_pool, &y, train, test),
+            probe_auc(&x_mean, &y, train, test),
+            probe_auc(&x_board, &y, train, test)
+        );
+    }
+
+    // E4: where the solver's second move lands, from the per-square states.
+    let frame = |p: &Chess, sq: shakmaty::Square| if p.turn() == Color::White { sq as usize } else { sq as usize ^ 56 };
+    let ahead: Vec<usize> = (0..n).filter(|&i| items[i].2.is_some()).collect();
+    let target: Vec<usize> = (0..n).map(|i| items[i].2.map_or(0, |m| frame(&items[i].0, m.to()))).collect();
+    let now_target: Vec<usize> = (0..n).map(|i| frame(&items[i].0, items[i].1.to())).collect();
+    let tr: Vec<usize> = train.iter().copied().filter(|i| items[*i].2.is_some()).collect();
+    let te: Vec<usize> = test.iter().copied().filter(|i| items[*i].2.is_some()).collect();
+    let per_square = |v: &[f32]| -> Vec<Vec<f32>> { (0..64).map(|s| v[s * width..(s + 1) * width].to_vec()).collect() };
+    let mut h: Vec<Vec<Vec<f32>>> = squares.iter().map(|v| per_square(v)).collect();
+    // Standardise each feature over training squares.
+    for j in 0..width {
+        let vals: Vec<f32> = tr.iter().flat_map(|&i| (0..64).map(move |s| (i, s))).map(|(i, s)| h[i][s][j]).collect();
+        let mean = vals.iter().sum::<f32>() / vals.len().max(1) as f32;
+        let sd = (vals.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / vals.len().max(1) as f32).sqrt().max(1e-4);
+        h.iter_mut().for_each(|pos| pos.iter_mut().for_each(|sq| sq[j] = (sq[j] - mean) / sd));
+    }
+    let board_sq: Vec<Vec<Vec<f32>>> = items
+        .iter()
+        .map(|(p, _, _)| {
+            let b = board_code(p);
+            (0..64).map(|s| (0..12).map(|k| b[k * 64 + s]).collect()).collect()
+        })
+        .collect();
+    println!(
+        "look-ahead (E4), on {} held-out puzzles with a second solver move, top-1 square:",
+        te.len()
+    );
+    let policy = te.iter().filter(|&&i| firsts[i].is_some_and(|m| frame(&items[i].0, m.to()) == now_target[i])).count();
+    println!("  the solution's square, the network's own first choice: {:.1}%", 100.0 * policy as f32 / te.len().max(1) as f32);
+    println!("  the solution's square, per-square states: {:.1}%", 100.0 * square_probe(&h, &now_target, &tr, &te, 0.01));
+    println!("  two plies ahead, per-square states:       {:.1}%", 100.0 * square_probe(&h, &target, &tr, &te, 0.01));
+    println!("  two plies ahead, pieces on squares:        {:.1}%", 100.0 * square_probe(&board_sq, &target, &tr, &te, 0.01));
+    let same = ahead.iter().filter(|&&i| target[i] == now_target[i]).count();
+    println!("  (the second move lands where the first did in {:.1}% of them)", 100.0 * same as f32 / ahead.len().max(1) as f32);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

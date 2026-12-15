@@ -272,6 +272,16 @@ The decision was made on measurements, not guesses:
 - **Accuracy.** On 120 reference cases (30 positions × 4 rating pairs), tract matches ONNX Runtime run on the same widened graph within 0.0022 on every logit and value. Top-1 agrees on all 120. Against ONNX Runtime's own fp16 arithmetic, top-1 differs on 1 to 2 near-ties.
 - **onnxruntime** was the fallback. It needs a native library per platform, and with ORT_ENABLE_ALL it crashed on this graph. With basic optimisation and 2 threads, one position took 17.5 ms (Light) and 74 ms (Full), slower than tract at batch 1.
 
+**fp16 files, not fp32 or int8.** The project's releases also hold the fp32 originals. `coach-tools compare-mind <reference> <candidate>` measures one export against another on 800 positions from self-play at random ratings. The checks below ran on Full; Light's fp32 original is not uploaded yet.
+
+| Full (23M) | File | Peak memory | One position | Batch of 8, a position | Same first move as fp32 | Mean KL from fp32 |
+| --- | --- | --- | --- | --- | --- | --- |
+| fp16, widened at load (shipped) | 45.8 MB | 163 MB | 36 ms | 24 ms | 100% | 0.00000 |
+| int8, dynamic per-channel (`ml/quantize_maia3.py`) | 25.2 MB | 90 MB | 132 ms | 44 ms | 97.0% | 0.0014 |
+
+- **fp16 loses nothing.** The fp16 weights reproduce the fp32 network: the largest probability gap was 0.0008. The app downloads them at half the size.
+- **int8 stays off.** It saves 73 MB of peak memory but fails the plan's gate: the same first move in 97% of positions, where the gate is 99%. It is also 3.7 times slower on one position, because tract's integer matrix kernels are slower than its fp32 ones here. Phones short of memory get Light instead (about 58 MB).
+
 `rust/mind/tests/golden.rs` holds the runtime to the reference numbers. They come from `ml/golden_maia3.py`, using pinned versions in `ml/requirements.txt`. The test also checks the legal-move probabilities against the Python encoding.
 
 ### Encoding (established by experiment)
@@ -353,6 +363,7 @@ cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the b
 MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests and the style residual on the real network (tool/fetch_maia3.sh gets the files)
 cargo run --release -p coach_tools -- bench-mind <maia3.onnx>             # latency and memory
 cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --player NAME
+cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
@@ -369,4 +380,4 @@ The Mind's runtime, model checks, rating fingerprint, style residual, slip model
 - **History terms in the residual** (the last moves' types), next to the clock terms.
 - **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
 - **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
-- **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.
+- **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones. Light's int8 is unmeasured until its fp32 original is uploaded.

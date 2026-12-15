@@ -12,7 +12,19 @@ use shakmaty::{Chess, Color, Position, san::San};
 use crate::{Args, peak_rss};
 
 fn load(path: &Path, threads: usize) -> Result<Maia, String> {
-    let tier = tiers::identify(path).map_err(|e| e.to_string())?;
+    load_as(path, threads, None)
+}
+
+/// Loads a published file, or with `tier` any other export of that network
+/// (an fp32 original, a quantised copy) for comparison.
+fn load_as(path: &Path, threads: usize, tier: Option<&str>) -> Result<Maia, String> {
+    let tier = match tiers::identify(path) {
+        Ok(t) => t,
+        Err(e) => match tier {
+            Some(id) => tiers::by_id(id).ok_or_else(|| format!("unknown tier {id}"))?,
+            None => return Err(format!("{e} (name its network with --tier maia3-5m or maia3-23m)")),
+        },
+    };
     let t = Instant::now();
     let maia = Maia::load(path, tier, threads).map_err(|e| e.to_string())?;
     println!(
@@ -37,7 +49,7 @@ pub fn bench_mind(args: &Args) -> Result<(), String> {
     let runs: usize = args.num("runs", 60)?;
     let budget_single: f64 = args.num("budget-p50-ms", f64::INFINITY)?;
     let budget_batch: f64 = args.num("budget-batch-ms", f64::INFINITY)?;
-    let maia = load(&path, threads)?;
+    let maia = load_as(&path, threads, args.flags.get("tier").map(String::as_str))?;
     let mut positions = vec![Chess::default()];
     let mut p = Chess::default();
     for san in "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7".split(' ') {
@@ -198,6 +210,98 @@ pub fn fingerprint(args: &Args) -> Result<(), String> {
             (Some(r), Some(lo), Some(hi)) => println!("   {r:>5} ({lo}–{hi})   {:>5.0}%", e.top1 * 100.0),
             _ => println!("   too few moves (need {})", fingerprint::MIN_MOVES),
         }
+    }
+    Ok(())
+}
+
+/// How closely `candidate` reproduces `reference` (another export of the same
+/// network): on positions from games the reference plays against itself at
+/// random ratings, the share of positions where both pick the same first
+/// move, the mean KL divergence of the candidate's move probabilities from
+/// the reference's, the largest probability gap and the mean gap in expected
+/// score. With `--min-top1` and `--max-kl` it fails outside those bounds
+/// (the plan's quantisation gate: 0.99 and 0.02).
+pub fn compare_mind(args: &Args) -> Result<(), String> {
+    let reference = args.path(1, "reference model file")?;
+    let candidate = args.path(2, "candidate model file")?;
+    let tier = args.flags.get("tier").map(String::as_str);
+    let threads: usize = args.num("threads", 2)?;
+    let count: usize = args.num("positions", 600)?;
+    let min_top1: f64 = args.num("min-top1", 0.0)?;
+    let max_kl: f64 = args.num("max-kl", f64::INFINITY)?;
+    let a = load_as(&reference, threads, tier)?;
+    let b = load_as(&candidate, threads, tier)?;
+    if a.tier().id != b.tier().id {
+        return Err(format!("{} and {} are different networks", a.tier().id, b.tier().id));
+    }
+    // Positions from self-play, sampled from the reference at random ratings.
+    let mut seed = 0x9e3779b97f4a7c15u64;
+    let mut rand = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 40) as f32) / (1u64 << 24) as f32
+    };
+    let anchors = fingerprint::ANCHORS;
+    let mut cases: Vec<(Chess, f32, f32)> = Vec::new();
+    while cases.len() < count {
+        let mut pos = Chess::default();
+        for _ in 0..160 {
+            if pos.legal_moves().is_empty() || cases.len() >= count {
+                break;
+            }
+            let me = anchors[(rand() * anchors.len() as f32) as usize % anchors.len()] as f32;
+            let them = anchors[(rand() * anchors.len() as f32) as usize % anchors.len()] as f32;
+            let p = a
+                .predict(&[Query { position: &pos, elo_self: me, elo_oppo: them }])
+                .map_err(|e| e.to_string())?
+                .pop()
+                .ok_or("no prediction")?;
+            cases.push((pos.clone(), me, them));
+            let mut x = rand();
+            let mut pick = p.moves[0].0;
+            for &(m, q) in &p.moves {
+                x -= q;
+                if x < 0.0 {
+                    pick = m;
+                    break;
+                }
+            }
+            pos.play_unchecked(pick);
+        }
+    }
+    let t = Instant::now();
+    let (mut same, mut kl_sum, mut kl_max, mut gap_max, mut value_sum) = (0usize, 0.0f64, 0.0f64, 0.0f32, 0.0f64);
+    for chunk in cases.chunks(mind::maia::MAX_BATCH) {
+        let qs: Vec<Query<'_>> =
+            chunk.iter().map(|(p, me, them)| Query { position: p, elo_self: *me, elo_oppo: *them }).collect();
+        let pa = a.predict(&qs).map_err(|e| e.to_string())?;
+        let pb = b.predict(&qs).map_err(|e| e.to_string())?;
+        for (x, y) in pa.iter().zip(&pb) {
+            same += usize::from(x.moves.first().map(|m| m.0) == y.moves.first().map(|m| m.0));
+            let mut kl = 0.0f64;
+            for &(m, p) in &x.moves {
+                let q = y.prob(m);
+                gap_max = gap_max.max((p - q).abs());
+                if p > 0.0 {
+                    kl += f64::from(p) * (f64::from(p) / f64::from(q.max(1e-9))).ln();
+                }
+            }
+            kl_sum += kl;
+            kl_max = kl_max.max(kl);
+            let ex = x.value.win + x.value.draw / 2.0;
+            let ey = y.value.win + y.value.draw / 2.0;
+            value_sum += f64::from((ex - ey).abs());
+        }
+    }
+    let n = cases.len() as f64;
+    let top1 = same as f64 / n;
+    let kl = kl_sum / n;
+    println!("{} positions from self-play, compared in {:.1} s", cases.len(), t.elapsed().as_secs_f64());
+    println!("same first move:          {:.2}%", top1 * 100.0);
+    println!("KL(reference ‖ candidate): mean {kl:.5} nats · worst {kl_max:.4}");
+    println!("largest probability gap:  {gap_max:.4}");
+    println!("expected-score gap:       mean {:.5}", value_sum / n);
+    if top1 < min_top1 || kl > max_kl {
+        return Err(format!("outside the gate: first move {:.2}% (≥ {:.0}%), KL {kl:.4} (≤ {max_kl})", top1 * 100.0, min_top1 * 100.0));
     }
     Ok(())
 }

@@ -195,7 +195,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             else if (saved != null)
               _GameCard(
                 title: 'Unfinished game',
-                subtitle: 'Against the coach bot ${saved.setup.botRating} · move ${(saved.ucis.length + 2) ~/ 2}',
+                subtitle: 'Against ${saved.setup.opponent == Opponent.coach ? 'the coach bot' : saved.setup.opponent.label} '
+                    '${saved.setup.botRating} · move ${(saved.ucis.length + 2) ~/ 2}',
                 action: 'Resume',
                 onAction: () => _resume(saved),
                 secondary: 'Discard',

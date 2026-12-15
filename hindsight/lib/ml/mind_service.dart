@@ -42,9 +42,18 @@ class MindService {
   Future<cb.MindTier>? _loading;
   int _active = 0;
 
-  /// Where "Download" fetches `<file name>` from; empty when this build was
-  /// not given one (`--dart-define=MIND_MODEL_URL=https://…/`).
-  static const downloadBase = String.fromEnvironment('MIND_MODEL_URL');
+  /// Where "Download" fetches `<file name>` from: the project's public
+  /// release unless the build names another
+  /// (`--dart-define=MIND_MODEL_URL=https://…/`, empty for none). Whatever
+  /// the source, a file is kept only if its size and SHA-256 are exactly a
+  /// published model's.
+  static const downloadBase = String.fromEnvironment(
+    'MIND_MODEL_URL',
+    defaultValue: 'https://github.com/Shreyvats01/chess/releases/download/Important-files/',
+  );
+
+  /// The download's host, to show where the file comes from.
+  static String get downloadHost => Uri.tryParse(downloadBase)?.host ?? '';
 
   /// Threads a forward pass may use.
   static const threads = 2;

@@ -45,6 +45,11 @@ pub struct Prediction {
     /// (empty when the game is over).
     pub moves: Vec<(Move, f32)>,
     pub value: Wdl,
+    /// The position as the network sees it, when loaded with
+    /// [`Maia::load_with_code`]: by default its pooled final representation
+    /// (the value head's input, 256 values for Light, 512 for Full). Empty
+    /// otherwise.
+    pub code: Vec<f32>,
 }
 
 impl Prediction {
@@ -70,7 +75,13 @@ pub struct Maia {
     plan: Plan,
     executor: Executor,
     tier: &'static Tier,
+    /// Width of [`Prediction::code`]; 0 when the graph has no such node.
+    code_width: usize,
 }
+
+/// The node whose output is the pooled position code: the layer norm that
+/// feeds Maia-3's value head, after the mean over the 64 squares.
+pub const CODE_NODE: &str = "/model/last_ln/LayerNormalization";
 
 fn model_err(e: impl std::fmt::Display) -> MindError {
     MindError::Model(e.to_string())
@@ -81,12 +92,24 @@ impl Maia {
     /// identified as `tier` (see [`crate::tiers::identify`]). `threads` is the
     /// number of threads a forward pass may use; 1 runs on the caller's thread.
     pub fn load(path: &Path, tier: &'static Tier, threads: usize) -> Result<Self> {
+        Self::load_inner(path, tier, threads, None)
+    }
+
+    /// [`Maia::load`], also reading out the output of `code_node` (any node
+    /// of the graph, flattened) as each prediction's [`Prediction::code`],
+    /// for experiments such as `coach-tools probe-codes`. It costs about a
+    /// tenth more time and memory, so the app does not use it.
+    pub fn load_with_code(path: &Path, tier: &'static Tier, threads: usize, code_node: &str) -> Result<Self> {
+        Self::load_inner(path, tier, threads, Some(code_node))
+    }
+
+    fn load_inner(path: &Path, tier: &'static Tier, threads: usize, code_node: Option<&str>) -> Result<Self> {
         let onnx = tract_onnx::onnx()
             // The file's own shape annotations name the batch `batch_size`;
             // ours is set below.
             .with_ignore_value_info(true)
             .with_ignore_output_shapes(true);
-        let model = onnx.model_for_path(path).map_err(model_err)?;
+        let mut model = onnx.model_for_path(path).map_err(model_err)?;
         let names = |outlets: &[OutletId]| -> Vec<String> {
             outlets.iter().map(|o| model.node(o.node).name.clone()).collect()
         };
@@ -97,6 +120,17 @@ impl Maia {
         if outputs.len() != 2 {
             return Err(MindError::Model(format!("unexpected outputs {outputs:?}")));
         }
+        // The position code, read out next to the two heads.
+        let with_code = match code_node.map(|n| model.node_id_by_name(n)) {
+            Some(Ok(node)) => {
+                let mut outs = model.output_outlets().map_err(model_err)?.to_vec();
+                outs.push(OutletId::new(node, 0));
+                model.select_output_outlets(&outs).map_err(model_err)?;
+                true
+            }
+            Some(Err(e)) => return Err(model_err(e)),
+            None => false,
+        };
         let batch: TDim = model.symbols.sym("B").into();
         let mut typed = model
             .with_input_fact(0, f32::fact(&[batch.clone(), 64.into(), 12.into()]).into())
@@ -104,6 +138,7 @@ impl Maia {
             .and_then(|m| m.with_input_fact(2, f32::fact(&[batch]).into()))
             .and_then(|m| m.with_output_fact(0, InferenceFact::default()))
             .and_then(|m| m.with_output_fact(1, InferenceFact::default()))
+            .and_then(|m| if with_code { m.with_output_fact(2, InferenceFact::default()) } else { Ok(m) })
             .and_then(|m| m.into_typed())
             .map_err(model_err)?;
         let widen = get_transform("f16_to_f32")
@@ -111,6 +146,17 @@ impl Maia {
             .ok_or_else(|| MindError::Model("tract has no f16_to_f32 transform".into()))?;
         widen.transform(&mut typed).map_err(model_err)?;
         let plan = typed.into_optimized().and_then(|m| m.into_runnable()).map_err(model_err)?;
+        let code_width = if with_code {
+            plan.model()
+                .output_fact(2)
+                .ok()
+                .and_then(|f| {
+                    f.shape.iter().skip(1).try_fold(1usize, |w, d| usize::try_from(d.to_i64().ok()?).ok().map(|d| w * d))
+                })
+                .unwrap_or(0)
+        } else {
+            0
+        };
         let executor = if threads > 1 {
             match rayon::ThreadPoolBuilder::new()
                 .num_threads(threads)
@@ -123,16 +169,22 @@ impl Maia {
         } else {
             Executor::SingleThread
         };
-        Ok(Maia { plan, executor, tier })
+        Ok(Maia { plan, executor, tier, code_width })
     }
 
     pub fn tier(&self) -> &'static Tier {
         self.tier
     }
 
+    /// Width of each prediction's position code (0: none).
+    pub fn code_width(&self) -> usize {
+        self.code_width
+    }
+
     /// Raw outputs for up to [`MAX_BATCH`] queries: policy logits
-    /// (`batch × 4352`) and value logits (`batch × 3`, loss, draw, win).
-    pub fn logits(&self, batch: &[Query<'_>]) -> Result<(Vec<f32>, Vec<f32>)> {
+    /// (`batch × 4352`), value logits (`batch × 3`, loss, draw, win) and
+    /// position codes (`batch × code_width`, empty without them).
+    pub fn logits(&self, batch: &[Query<'_>]) -> Result<(Vec<f32>, Vec<f32>, Vec<f32>)> {
         let n = batch.len();
         let mut x = vec![0.0f32; n * TOKENS];
         for (q, chunk) in batch.iter().zip(x.as_chunks_mut::<TOKENS>().0) {
@@ -155,7 +207,8 @@ impl Maia {
             }
             Ok(v.iter().copied().collect())
         };
-        Ok((take(0, MOVES)?, take(1, 3)?))
+        let code = if self.code_width > 0 { take(2, self.code_width)? } else { Vec::new() };
+        Ok((take(0, MOVES)?, take(1, 3)?, code))
     }
 }
 
@@ -163,11 +216,13 @@ impl HumanModel for Maia {
     fn predict(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(MAX_BATCH) {
-            let (policy, value) = self.logits(chunk)?;
+            let (policy, value, code) = self.logits(chunk)?;
+            let w = self.code_width;
             for (k, q) in chunk.iter().enumerate() {
                 out.push(Prediction {
                     moves: legal_softmax(q.position, &policy[k * MOVES..(k + 1) * MOVES]),
                     value: wdl(&value[k * 3..k * 3 + 3]),
+                    code: if w > 0 { code[k * w..(k + 1) * w].to_vec() } else { Vec::new() },
                 });
             }
         }

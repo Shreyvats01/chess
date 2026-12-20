@@ -218,6 +218,12 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
             else ...[
               if (MindService.downloadBase.isNotEmpty && chosen != null && chosen.id != installed?.id) ...[
                 HButton('Download ${chosen.name}', icon: HIcons.database, expand: true, onPressed: () => _download(chosen)),
+                const SizedBox(height: HSpace.x1),
+                Text(
+                  '${_mb(chosen.bytes.toInt())} from ${MindService.downloadHost}, checked against the published file.',
+                  style: HType.caption.copyWith(color: HColors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: HSpace.x2),
               ],
               HButton(
@@ -237,8 +243,9 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
             Text(
               'Maia-3 comes from the Computational Social Science Lab at the University of Toronto '
               '(Monroe et al., 2026). Its weights are not part of Hindsight: their authors have not stated '
-              'a licence for them, so you add the file yourself (maia3-23m.fp16.onnx or maia3-5m.fp16.onnx). '
-              'Hindsight checks it is exactly one of the published files before using it.',
+              'a licence for them, so they are not bundled with the app: you download them or add the file '
+              'yourself (maia3-23m.fp16.onnx or maia3-5m.fp16.onnx). Hindsight checks it is exactly one of the '
+              'published files before using it.',
               style: HType.caption.copyWith(color: HColors.textSecondary),
             ),
           ]),

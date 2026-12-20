@@ -240,3 +240,27 @@ fn a_caught_blunder_is_evidence_but_not_a_played_mistake() {
     assert_eq!(p.games.mistakes_per_game + p.games.blunders_per_game, 0.0);
     assert_eq!(coach.game_drills("played-1").unwrap().len(), 1);
 }
+
+#[test]
+fn the_knowledge_memory_learns_from_rated_puzzles_in_shadow() {
+    let mut coach = Coach::in_memory(4).unwrap();
+    coach.set_packs(Some(&pack("knowledge")), None).unwrap();
+    let clock = Clock::new(1_765_000_000_000, 0);
+    coach.set_level(Level::Casual, clock).unwrap();
+    for i in 0..12 {
+        let d = coach.next(&TrainMode::Adaptive, clock).unwrap().unwrap();
+        coach.record(&d.id, DrillResult { success: i % 3 != 0, ms: 20_000, hints: 0 }, clock).unwrap();
+    }
+    // A run's puzzles are not rated, so they teach it nothing.
+    let d = coach.next(&TrainMode::Rush(0), clock).unwrap().unwrap();
+    coach.record(&d.id, DrillResult { success: false, ms: 5_000, hints: 0 }, clock).unwrap();
+    let k = coach.progress(clock).unwrap().knowledge;
+    assert_eq!((k.predictions, k.needed, k.active), (12, 200, false), "{k:?}");
+    assert!(k.base_loss > 0.0 && k.loss > 0.0);
+    // Switching it off keeps what it learned; resetting forgets it.
+    coach.set_knowledge_enabled(false).unwrap();
+    let p = coach.progress(clock).unwrap();
+    assert!(p.knowledge_off && p.knowledge.predictions == 12);
+    coach.reset_knowledge().unwrap();
+    assert_eq!(coach.progress(clock).unwrap().knowledge.predictions, 0);
+}

@@ -164,6 +164,16 @@ void main() {
       cards: 18,
       dueCards: 3,
       reviews: 64,
+      knowledge: const KnowledgeReport(
+        predictions: 320,
+        needed: 200,
+        baseLoss: 0.52,
+        loss: 0.49,
+        active: true,
+        weekAway: -0.12,
+        twentiethToday: -0.2,
+      ),
+      knowledgeOff: false,
       slips: const SlipReport(
         moves: 640,
         needed: 300,
@@ -181,12 +191,25 @@ void main() {
         ],
       ),
     );
-    await tester.pumpWidget(_app(ProgressView(progress: progress, onSkill: (id, _) => picked = id)));
+    bool? knowledge;
+    await tester.pumpWidget(_app(ProgressView(
+      progress: progress,
+      onSkill: (id, _) => picked = id,
+      onKnowledge: (on) => knowledge = on,
+    )));
     expect(find.text('1512'), findsOneWidget);
     expect(find.text('What\'s costing you points'.toUpperCase()), findsOneWidget);
     expect(find.text('Hanging pieces'), findsOneWidget);
     await tester.tap(find.text('Forks').first);
     expect(picked, 'forks');
+    await tester.scrollUntilVisible(find.text('How your form changes'), 300);
+    expect(
+      find.text('On a puzzle you solve 75% of the time when fresh: after a week away from a skill, 63%; '
+          'by your 20th puzzle of a day, 55%.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Pick puzzles with it'));
+    expect(knowledge, isFalse);
     await tester.scrollUntilVisible(find.text('When you are winning'), 300);
     expect(find.text('A mistake every 5 moves, against every 20 otherwise. Check their checks.'), findsOneWidget);
     await tester.tap(find.text('When you are winning'));
@@ -195,5 +218,16 @@ void main() {
     expect(find.text('Italian Game'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Positions in review'), 300);
     expect(find.text('18  ·  3 due'), findsOneWidget);
+  });
+
+  test('your form says nothing until the knowledge memory has earned it', () {
+    KnowledgeReport report({int n = 320, bool active = false, double week = 0, double day = 0}) => KnowledgeReport(
+      predictions: n, needed: 200, baseLoss: 0.5, loss: 0.5, active: active, weekAway: week, twentiethToday: day,
+    );
+    expect(formText(report(n: 57)), ('Still learning your form', '57 of 200 rated puzzles'));
+    expect(formText(report()).$1, 'Your results follow your ratings');
+    expect(formText(report(active: true, week: -0.01, day: 0.02)).$2, startsWith('Your results differ'));
+    expect(formText(report(active: true, day: -0.1)).$2,
+        'On a puzzle you solve 75% of the time when fresh: by your 20th puzzle of a day, 65%.');
   });
 }

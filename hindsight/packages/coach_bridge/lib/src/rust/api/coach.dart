@@ -56,6 +56,15 @@ Future<void> setProfileValue({required String key, required String value}) =>
 Future<void> setLevel({required Level level, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachSetLevel(level: level, clock: clock);
 
+/// Lets the knowledge memory pitch puzzles once it has passed its test (it
+/// keeps learning either way).
+Future<void> setKnowledgeEnabled({required bool enabled}) =>
+    RustLib.instance.api.crateApiCoachSetKnowledgeEnabled(enabled: enabled);
+
+/// Forgets what the knowledge memory learned, and its test record.
+Future<void> resetKnowledge() =>
+    RustLib.instance.api.crateApiCoachResetKnowledge();
+
 Future<bool> placementDone() =>
     RustLib.instance.api.crateApiCoachPlacementDone();
 
@@ -671,6 +680,49 @@ class IngestReport {
           xp == other.xp;
 }
 
+class KnowledgeReport {
+  final int predictions;
+  final int needed;
+  final double baseLoss;
+  final double loss;
+  final bool active;
+  final double weekAway;
+  final double twentiethToday;
+
+  const KnowledgeReport({
+    required this.predictions,
+    required this.needed,
+    required this.baseLoss,
+    required this.loss,
+    required this.active,
+    required this.weekAway,
+    required this.twentiethToday,
+  });
+
+  @override
+  int get hashCode =>
+      predictions.hashCode ^
+      needed.hashCode ^
+      baseLoss.hashCode ^
+      loss.hashCode ^
+      active.hashCode ^
+      weekAway.hashCode ^
+      twentiethToday.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KnowledgeReport &&
+          runtimeType == other.runtimeType &&
+          predictions == other.predictions &&
+          needed == other.needed &&
+          baseLoss == other.baseLoss &&
+          loss == other.loss &&
+          active == other.active &&
+          weekAway == other.weekAway &&
+          twentiethToday == other.twentiethToday;
+}
+
 class LessonUnit {
   final String skill;
   final int tier;
@@ -1022,6 +1074,8 @@ class Progress {
   final int dueCards;
   final int reviews;
   final SlipReport slips;
+  final KnowledgeReport knowledge;
+  final bool knowledgeOff;
 
   const Progress({
     required this.rating,
@@ -1038,6 +1092,8 @@ class Progress {
     required this.dueCards,
     required this.reviews,
     required this.slips,
+    required this.knowledge,
+    required this.knowledgeOff,
   });
 
   @override
@@ -1055,7 +1111,9 @@ class Progress {
       cards.hashCode ^
       dueCards.hashCode ^
       reviews.hashCode ^
-      slips.hashCode;
+      slips.hashCode ^
+      knowledge.hashCode ^
+      knowledgeOff.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1075,7 +1133,9 @@ class Progress {
           cards == other.cards &&
           dueCards == other.dueCards &&
           reviews == other.reviews &&
-          slips == other.slips;
+          slips == other.slips &&
+          knowledge == other.knowledge &&
+          knowledgeOff == other.knowledgeOff;
 }
 
 class Puzzle {

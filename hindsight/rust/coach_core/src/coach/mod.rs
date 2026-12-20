@@ -15,6 +15,7 @@ use crate::{
     Error, Result, chess,
     glicko::Glicko,
     habits::{self, Streak},
+    knowledge::{Context, Knowledge, KnowledgeReport},
     lessons::{self, Unit},
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
@@ -382,6 +383,11 @@ pub struct Progress {
     pub reviews: u32,
     /// Where the player's mistakes cluster, from their own moves.
     pub slips: SlipReport,
+    /// How forgetting, fatigue and form change their results, and whether
+    /// the coach uses it (its shadow test).
+    pub knowledge: KnowledgeReport,
+    /// The player switched the knowledge memory off.
+    pub knowledge_off: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

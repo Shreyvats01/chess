@@ -89,7 +89,28 @@ All of it is small, explainable models, not a black box. Every number the UI sho
    - Each unit is a short concept card (text written for Hindsight), two worked examples from the puzzle database, three practice puzzles, and stars.
    - Units are ordered by what will help most.
 
+9. **Knowledge memory** (`coach_core::knowledge`). It corrects the skill ratings' chance of solving a puzzle for what Glicko cannot see:
+   - **Form:** logit p = w₀ + w₁·logit p_Glicko + w₂·ln(1 + days since the skill was practised) + w₃·(puzzles today / 10) + w₄·(last result ±1).
+   - **Start:** exactly the ratings' chance (w = [0, 1, 0, 0, 0]).
+   - **Learning:** one Bayesian logistic step after each rated puzzle (an extended Kalman filter update, with a little drift so it keeps adapting).
+   - **Shadow mode:** before each result, both it and the ratings predict, and their log-losses are kept. This is prequential evaluation: each prediction is judged on a result it had not seen.
+   - **Gate:** it is used only after 200 predictions, and only while it beats the ratings by 0.003 nats a puzzle with the gain at least two standard errors above zero.
+   - **Use:** it pitches puzzles so the corrected chance hits the block's target. Progress shows "Your form": what a week away and a long day of puzzles cost you, with a switch to stop it picking puzzles.
+   - **Why not a deep network:** the plan named a DKVMN-style network, but with a few hundred results a month, simple knowledge-tracing models match deep ones (simpleKT, Liu et al., ICLR 2023). This is experiment E6, met on each phone by its own gate.
+
 The `coach-tools simulate-planner` run checks the loop end to end. It generates synthetic learners with hidden weaknesses and has them play 30 days. The planner finds the weakest skill in its bottom three for every learner, and spends about a third of focus time on it.
+
+With `--forget` and `--tire`, the learners also forget skills they leave and tire over a day's puzzles. Each learner then trains twice, with the knowledge memory and without. Results for 24 learners:
+
+| Learners | Memory switched on | Late success rate's distance from the 75% target, with / without |
+| --- | --- | --- |
+| No forgetting or fatigue, 30 days | 0 of 24 | 5.7 / 6.0 points |
+| Moderate (0.6 log-odds per ln day away, 1.2 per ten puzzles), 60 days | 3 of 24 | 6.7 / 6.2 points |
+| Strong (1.0 and 2.0), 60 days | 9 of 24 | 9.7 / 10.0 points |
+
+- **The gate works.** With no habits planted, it never switches on. Without the significance test, one learner in six switched on from noise; the test was added for that. Where it switches on, it predicts clearly better: log-loss 0.47–0.49 against the ratings' 0.49–0.51.
+- **Its effect on difficulty is within noise.** The ratings and the three-misses rule already absorb most fatigue, so pitching with it moves the success rate by less than a point.
+- **What it is for, then:** telling you how your form changes, once that is clear. It stays a gated, switchable aid to picking puzzles, not a claimed improvement.
 
 ## Data
 
@@ -261,7 +282,7 @@ The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human ga
 
 The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use and unloads it after three idle minutes.
 
-**Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it from a URL the build was given (`--dart-define=MIND_MODEL_URL=…/`). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
+**Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it. Downloads come from this repository's public "Important-files" release unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
 
 ### Runtime: tract, fp16 widened to fp32
 
@@ -271,6 +292,21 @@ The decision was made on measurements, not guesses:
 - **Widen to fp32 at load.** The published graph computes in fp16. Most CPUs have no fast fp16 arithmetic, so tract emulated it at 444 ms a position for Light. Widening to fp32 (tract's `f16_to_f32` transform) brings it to 15 ms and is closer to the exact network.
 - **Accuracy.** On 120 reference cases (30 positions × 4 rating pairs), tract matches ONNX Runtime run on the same widened graph within 0.0022 on every logit and value. Top-1 agrees on all 120. Against ONNX Runtime's own fp16 arithmetic, top-1 differs on 1 to 2 near-ties.
 - **onnxruntime** was the fallback. It needs a native library per platform, and with ORT_ENABLE_ALL it crashed on this graph. With basic optimisation and 2 threads, one position took 17.5 ms (Light) and 74 ms (Full), slower than tract at batch 1.
+
+**fp16 files, not fp32 or int8.** The fp32 originals are in the project's "Maia-models" release. `coach-tools compare-mind <reference> <candidate>` measures one export against another on 800 positions from self-play at random ratings.
+
+| Export | File | Peak memory | One position | Batch of 8, a position | Same first move as fp32 | Mean KL from fp32 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Full, fp16 widened at load (shipped) | 45.8 MB | 163 MB | 36 ms | 24 ms | 100% | 0.00000 |
+| Full, int8 dynamic per-channel (`ml/quantize_maia3.py`) | 25.2 MB | 90 MB | 132 ms | 44 ms | 97.0% | 0.0014 |
+| Light, fp16 widened at load (shipped) | 10.8 MB | 60 MB | 15 ms | 10 ms | 100% | 0.00000 |
+| Light, int8 dynamic per-channel | 6.6 MB | 53 MB | 42 ms | 19 ms | 97.25% | 0.0011 |
+
+- **fp16 loses nothing.** The fp16 weights reproduce the fp32 networks: the largest probability gap was 0.0008 (Full) and 0.0009 (Light). The app downloads them at half the size.
+- **int8 stays off.** Both sizes fail the plan's gate: the same first move in 97% of positions, where the gate is 99%. They are also 3 to 4 times slower on one position, because tract's integer matrix kernels are slower than its fp32 ones here.
+  - Full: saves 73 MB of peak memory.
+  - Light: saves only 7 MB, because most of its memory is the runtime, not the weights.
+  - Phones short of memory get Light instead (about 60 MB).
 
 `rust/mind/tests/golden.rs` holds the runtime to the reference numbers. They come from `ml/golden_maia3.py`, using pinned versions in `ml/requirements.txt`. The test also checks the legal-move probabilities against the Python encoding.
 
@@ -307,12 +343,24 @@ In Play, "Human" is Maia-3 at the chosen rating (600 to 2600), with your rating 
 - for each, it asks your slip model how likely you are to slip in the position that follows, and the network at 2600 what that position is worth;
 - it plays the likeliest trap among those that give you at most 0.15 expected points more than its soundest choice. The plan allowed 0.3; tightened so the traps stay sound.
 
+"Rival" is a named player, studied from their last 30 public games on Lichess or Chess.com (the existing read-only game client; nothing about you is sent):
+- **Their moves:** read with the review's phase divider, newest game first. At least 20 games are needed: Maia4All personalises from about 20.
+- **Their fingerprint:** fitted the same way as yours.
+- **Their style residual:** gated on their newest games, as yours is. This is experiment E8; the plan's bar of +1.5 points of move-matching is reported, not enforced.
+- **Their openings:** their moves in the first 20 plies, counted once a game.
+
+The bot plays each phase at their rating and blends their opening moves in like your Shadow's. One rival is kept at a time (`mind.rival` and `mind.rival.style` in the profile), tied to the network that studied them.
+
 ### Your style and your slips
 
 Each fingerprint fit goes on to run the network once more on each of your recorded moves, at the rating you play that kind of move at (short of time, the phase, overall). Two small models are fitted on those predictions (`mind::personal`). Each is judged on your newest tenth of games, which it never saw, and is used only if it beats the plain network there. Both need 200 moves.
 
-**Style residual (32 weights).**
-- **Form:** Δlogit(move) = w · φ(move), added to the network's log-probabilities. φ has 16 move features (capture and its value, check, castling, promotion, which piece, forward, retreat, escaping an attack, moving onto an attacked square, flank pawn), repeated for moves made short of time. The network has no clock input; the repeat is experiment E1, and the report compares held-out short-of-time moves with and without it.
+**Style residual (35 weights).**
+- **Form:** Δlogit(move) = w · φ(move), added to the network's log-probabilities. φ has:
+  - 16 move features: capture and its value, check, castling, promotion, which piece, forward, retreat, escaping an attack, moving onto an attacked square, flank pawn;
+  - the same 16 again for moves made short of time. The network has no clock input; the repeat is experiment E1, and the report compares held-out short-of-time moves with and without it;
+  - 3 history features read from the last two moves: taking the piece that just moved, moving the same piece again, and moving a piece the opponent's last move attacks. Maia-3 sees only the board, and Otter (2026) found the recent moves help predict people. The report compares held-out moves with and without these terms, the same way as for the clock.
+- **Where the history comes from.** Only your judged moves are recorded, not the opponent's. The opponent's move is recovered when your previous recorded move in the same game and the current position are exactly one legal move apart. Otherwise the history features are zero. In play, the Shadow and Rival bots pass the game's last two moves.
 - **Fit:** penalised maximum likelihood by Newton's method. The penalty (a Gaussian prior on w) is picked by five-fold cross-validation over whole games, so little data keeps the residual near zero (the Maia4All lesson).
 - **Gate:** held-out log-likelihood at least 0.005 nats a move better, and at least as many moves predicted first.
 - **Checked on the real network** (`mind/tests/personal.rs`, the Light model): games where "you" are Maia at 1500 with a planted habit (captures and checks e^1.2 times likelier).
@@ -320,6 +368,7 @@ Each fingerprint fit goes on to run the network once more on each of your record
   - Held-out log-likelihood went from −1.554 to −1.504, against −1.484 for the planted habit itself.
   - With no habit it picked the strongest prior and stayed off.
   - Picking the prior on a single split instead found the habit but failed the gate; cross-validation fixed that.
+  - With the history terms, a planted habit of moving the piece the opponent's last move attacks (e^1.5 times likelier) was found as the top trait (+0.78). On held-out moves with known history, log-likelihood was −1.323 with the history terms against −1.365 without.
 
 **Slip model.**
 - **Form:** Bayesian logistic regression (Gaussian prior, Laplace posterior) on what the network sees in a position at your rating: how spread its prediction is, how sure its first choice is, how many legal moves there are, the clock, the phase, being in check, its expected score, and the material. A slip is losing at least 0.1 expected points. Predictions are moderated by the posterior's spread (MacKay's probit approximation).
@@ -334,17 +383,69 @@ Progress shows both under the fingerprint. Only the models in use are stored (`m
 
 In Review, a move's explanation adds what players at the mover's rating (the rating the review used, kept to 600–2600) play in that position: the network's three likeliest moves with their shares, the share that would have played your move and the share that finds the best one. A best move under 15% is called "a hard find at this level"; one at 50% or more is one "most of them find". Without the coach brain the section is not shown.
 
+**The best move you could realistically find** (after Matilda, Carlson 2026: a human prior over engine-sound moves). Among the engine's candidate lines in the position (the quick pass's MultiPV), the moves within 0.05 expected points of the best are kept. The one players at that rating are likeliest to play is named when it differs from the best and is clearly likelier: at least 10% and 1.5 times the best move's share. For example: "Realistic at this level: Nf3, which 41% of them find, for only 2% of a point less than the best." The rule is `realisticMove` in `lib/ui/review/at_your_level.dart`.
+
+### Position codes, déjà vu and probes (experiments)
+
+The plan's déjà-vu memory would warn "this looks like the fork you missed in October" by finding your past mistakes whose position code is close to the current one. That only works if positions close in the network's code share the idea that matters. Concept probes and the look-ahead probe (E4) ask what the network's states expose. All three are measured before anything is built on them.
+
+- **Codes.** `Maia::load_with_code` reads any node of the graph as each prediction's code: the pooled final representation (the value head's input, 256 values for Light, 512 for Full) or the per-square states (64 × 256 or 64 × 512). The app's runtime does not read them.
+- **`coach-tools probe-codes`.** On positions from the puzzle pack, each tagged with tactical motifs, the 5 nearest neighbours by cosine similarity (rating 1500) are compared against the board itself (one-hot pieces) and random pairs.
+- **`coach-tools probe-concepts`.** Linear probes (L2 logistic regression, penalty picked on a validation slice, judged on a held-out quarter) read exact facts about the position from the pooled code, the mean of the per-square states, and the board. The facts are: in check, a check available, mate in one available, an enemy piece hanging, one of ours hanging, two pawns or more ahead, a passed pawn, the solution captures. A shared linear probe over the per-square states then tries to name the square of the solver's second move (two plies ahead), as Jenner et al. (2024) did in Leela. Its control is the solution's own square, against the network's own first choice.
+
+**Results on 3,000 real Lichess puzzles** (CI's experiments job, run 49536285029). An earlier local run used the bundled test pack, which in this checkout is synthetic (random positions, random motif labels). It showed no signal and is withdrawn.
+
+Nearest neighbours (`probe-codes`, 5 nearest of each):
+
+| Code | Neighbour shares a motif | Same phase |
+| --- | --- | --- |
+| Light, pooled (256) | 39.8% | 79.2% |
+| Light, per square (16,384) | 41.3% | 75.1% |
+| Full, pooled (512) | 41.7% | 75.4% |
+| Board one-hot | 29.3% | 66.5% |
+| Random pairs | 17.7% | 45.2% |
+
+With the per-square code, how often the nearest neighbour shares a motif rises with similarity: 29% in the least similar fifth, then 39%, 43%, 49%, and 64% in the most similar fifth (cosine ≥ 0.83). The pooled codes show no such trend (40–49% in every fifth).
+
+Concept probes (`probe-concepts`), held-out AUC (in check and two-pawn leads were too rare to test):
+
+| Fact (share of positions) | Light | Full | Board |
+| --- | --- | --- | --- |
+| A check is available (85%) | 0.932 | 0.949 | 0.755 |
+| Mate in one is available (10%) | 0.907 | 0.946 | 0.567 |
+| An enemy piece hangs (32%) | 0.922 | 0.944 | 0.581 |
+| One of ours hangs (44%) | 0.896 | 0.899 | 0.614 |
+| We have a passed pawn (28%) | 0.866 | 0.850 | 0.761 |
+| The solution captures (37%) | 0.896 | 0.892 | 0.640 |
+
+Look-ahead (E4), top-1 square on 697 held-out puzzles with a second solver move:
+
+| | Light | Full |
+| --- | --- | --- |
+| The solution's square: the network's own first choice | 61.0% | 63.8% |
+| The solution's square: probe on per-square states | 68.3% | 75.5% |
+| Two plies ahead: probe on per-square states | 28.3% | 31.6% |
+| Two plies ahead: probe on the pieces on each square | 7.2% | 7.2% |
+
+What follows:
+- **Déjà vu is viable.** The network's codes group positions by tactical idea well above the board and chance. With the per-square code, the most similar pairs share a motif about two times in three. A warning shown only above that similarity is grounded. It is not built yet: per-square codes are 64 KB a position in fp32, or 16 KB in int8.
+- **Concept probes work.** Linear probes read hanging pieces, mates and checks from the network's states far better than from the board. This agrees with Jiao et al. (2026), "Playing Dumb". "You saw it but played elsewhere" explanations are grounded, but not built yet.
+- **Look-ahead misses its gate.** The states carry where the solution goes two plies on: 4 times the board baseline. But 32% is far below the plan's 80%, so "the line you should picture" stays off.
+
 ## Testing
 
 ```sh
 cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners
+cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners (add --forget 1 --tire 2 --days 60 --learners 24 for the knowledge memory)
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
 MAIA3_DIR=~/.cache/hindsight/maia3 cargo test -p mind    # Mind golden tests and the style residual on the real network (tool/fetch_maia3.sh gets the files)
 cargo run --release -p coach_tools -- bench-mind <maia3.onnx>             # latency and memory
 cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --player NAME
+cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
+cargo run --release -p coach_tools -- probe-codes <maia3.onnx> <puzzles.sqlite> [--node NAME]          # do close codes share a motif?
+cargo run --release -p coach_tools -- probe-concepts <maia3.onnx> <puzzles.sqlite>                    # concept and look-ahead probes
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
@@ -354,12 +455,10 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 
 ## Next round
 
-The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level and Nemesis opponents, and the 'At your level' line in Review are in. These parts of the plan's Phase 5 remain:
+The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line with the realistic move are in. These parts of the plan's Phase 5 remain:
 
-- **The residual on the network's own square features.** Our exported graph gives only the policy and value heads, so the residual uses hand-made move features. With hidden-state outputs from the export, the plan's (U·z_s)ᵀ(V·z_d) form, position codes, concept probes and the look-ahead probe become possible.
-- **The knowledge memory and the déjà-vu memory of your mistakes,** and the teaching agent on top of them.
-- **Rival:** a named opponent's fingerprint and style from their public games.
-- **History terms in the residual** (the last moves' types), next to the clock terms.
-- **"The best move you could realistically find"**: blending the network at your rating with Stockfish's scores (Matilda-style). How rare each move is at your level is already shown in Review.
-- **Experiments E2–E8,** each with its gate. E1 (clock terms) is measured in every style fit; a verdict needs players' real games.
-- **int8 quantisation of the weights,** to bring Full's memory toward the plan's 70 MB budget. It ships only if it passes the quantisation gate.
+- **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form can be tried.
+- **Déjà vu and probe-based explanations.** Both passed on real puzzles (above) and are the next features to build. The look-ahead line failed its gate.
+- **The teaching agent** (picking each drill by predicted learning gain, KARL-style) and its experiment E7. The knowledge memory above is the predictor it would use. The simulation shows how little room the current planner leaves on difficulty, so E7 needs learners whose learning depends on what they practise, not just on how hard it is.
+- **Experiments E2–E5, E7 and E8,** each with its gate. E1 (clock and history terms) is measured in every style fit, and E6 is the knowledge memory's own gate. Verdicts on both need players' real games.
+- **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

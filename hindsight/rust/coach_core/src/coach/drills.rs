@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Where the knowledge memory and its switch are kept.
+const KNOWLEDGE_KEY: &str = "knowledge";
+const KNOWLEDGE_OFF_KEY: &str = "knowledge.off";
+
 impl Coach {
     pub(super) fn query(&mut self, filter: &PuzzleFilter, exclude: &HashSet<String>) -> Result<Option<Puzzle>> {
         for pack in [&self.full, &self.core].into_iter().flatten() {
@@ -50,6 +54,57 @@ impl Coach {
             Some(s) => model::skill_or_new(&rows, s.id, &overall, clock.now_ms).glicko,
             None => overall,
         })
+    }
+
+    /// The knowledge memory: its record, or a fresh one.
+    pub(super) fn knowledge(&self) -> Result<Knowledge> {
+        Ok(self.store.get_json(KNOWLEDGE_KEY)?.unwrap_or_default())
+    }
+
+    /// Whether the player switched the knowledge memory off.
+    pub(super) fn knowledge_off(&self) -> Result<bool> {
+        Ok(self.store.get_json(KNOWLEDGE_OFF_KEY)?.unwrap_or(false))
+    }
+
+    /// Lets the knowledge memory pitch puzzles (once it passes its test),
+    /// or not. It keeps learning either way.
+    pub fn set_knowledge_enabled(&mut self, on: bool) -> Result<()> {
+        self.store.set_json(KNOWLEDGE_OFF_KEY, &!on)
+    }
+
+    /// Forgets what the knowledge memory learned and its test record.
+    pub fn reset_knowledge(&mut self) -> Result<()> {
+        self.store.set_json(KNOWLEDGE_KEY, &Knowledge::default())
+    }
+
+    /// What the knowledge memory reads when a puzzle for `skill` (or any)
+    /// is served now: days since the skill was practised, rated puzzles
+    /// today, and how the last one went.
+    pub(super) fn knowledge_context(&self, skill: Option<&SkillDef>, base: f64, clock: Clock) -> Result<Context> {
+        let rows = self.store.skills()?;
+        let updated = rows.get(skill.map_or(OVERALL, |s| s.id)).map(|r| r.updated_ms);
+        let day_start = clock.local_day() * DAY_MS - i64::from(clock.utc_offset_min) * 60_000;
+        let today: Vec<AttemptRow> = self.store.attempts_since(day_start)?.into_iter().filter(|a| a.mode != "rush").collect();
+        Ok(Context {
+            base,
+            idle_days: updated.map_or(0.0, |u| ((clock.now_ms - u).max(0) as f64) / DAY_MS as f64),
+            today: today.len() as u32,
+            last: today.iter().max_by_key(|a| a.at_ms).map(|a| a.success && a.hints == 0),
+        })
+    }
+
+    /// The puzzle rating to aim for, for expected score `target` against
+    /// rating `g`: corrected by the knowledge memory when it is in use.
+    pub(super) fn pitch_for(&self, g: &Glicko, skill: Option<&SkillDef>, target: f64, offset: f64, clock: Clock) -> Result<f64> {
+        if !self.knowledge_off()? {
+            let k = self.knowledge()?;
+            if k.active()
+                && let Some(base) = k.base_for(&self.knowledge_context(skill, 0.0, clock)?, target)
+            {
+                return Ok(planner::pitch(g, base, offset));
+            }
+        }
+        Ok(planner::pitch(g, target, offset))
     }
 
     pub(super) fn puzzle_drill(&self, p: Puzzle, skill: Option<&SkillDef>, why: String, rated: bool) -> Drill {
@@ -124,20 +179,23 @@ impl Coach {
             }
             TrainMode::Adaptive => {
                 let g = self.skill_rating(None, clock)?;
-                let p = self.find_puzzle(planner::pitch(&g, planner::TARGET, 0.0), None, None, &[])?;
+                let r = self.pitch_for(&g, None, planner::TARGET, 0.0, clock)?;
+                let p = self.find_puzzle(r, None, None, &[])?;
                 p.map(|p| self.puzzle_drill(p, None, "At your level.".into(), true))
             }
             TrainMode::Skill(id) => {
                 let def = skills::skill(id).ok_or_else(|| Error::NotFound(id.clone()))?;
                 let g = self.skill_rating(Some(def), clock)?;
-                let p = self.find_puzzle(planner::pitch(&g, planner::TARGET, 0.0), Some(def), None, &[])?;
+                let r = self.pitch_for(&g, Some(def), planner::TARGET, 0.0, clock)?;
+                let p = self.find_puzzle(r, Some(def), None, &[])?;
                 p.map(|p| self.puzzle_drill(p, Some(def), format!("{}: at your level.", def.name), true))
             }
             TrainMode::Theme(key) => {
                 let def = skills::SKILLS.iter().find(|s| s.evidence.contains(&key.as_str()));
                 let g = self.skill_rating(def, clock)?;
                 let name = themes::text(key).map_or(key.as_str(), |t| t.name);
-                let p = self.find_puzzle(planner::pitch(&g, planner::TARGET, 0.0), None, Some(key), &[])?;
+                let r = self.pitch_for(&g, def, planner::TARGET, 0.0, clock)?;
+                let p = self.find_puzzle(r, None, Some(key), &[])?;
                 p.map(|p| self.puzzle_drill(p, def, format!("{name}: at your level."), true))
             }
         };
@@ -225,6 +283,16 @@ impl Coach {
             DrillKind::Puzzle => {
                 let p = d.puzzle.as_ref().expect("puzzle drill");
                 self.seen.insert(p.id.clone());
+                if d.rated {
+                    // The knowledge memory predicts first (judged in shadow
+                    // against the ratings), then learns.
+                    let skill = d.skill.as_deref().and_then(skills::skill);
+                    let base = self.skill_rating(skill, clock)?.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
+                    let ctx = self.knowledge_context(skill, base, clock)?;
+                    let mut k = self.knowledge()?;
+                    k.observe(&ctx, r.success && r.hints == 0);
+                    self.store.set_json(KNOWLEDGE_KEY, &k)?;
+                }
                 let mut overall = self.overall(clock)?;
                 let before = overall.glicko.rating;
                 let score = model::puzzle_score(r.success, r.hints);

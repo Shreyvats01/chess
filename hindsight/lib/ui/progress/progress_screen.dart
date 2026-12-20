@@ -28,6 +28,10 @@ class ProgressScreen extends ConsumerWidget {
             progress: p,
             onSkill: (id, name) => openDrills(context, ref, TrainDrills(TrainKind.skill, name, key: id)),
             mind: const FingerprintGroup(),
+            onKnowledge: (on) async {
+              await ref.read(coachProvider).setKnowledgeEnabled(on);
+              ref.invalidate(progressProvider);
+            },
           ),
         ),
       ),
@@ -35,10 +39,40 @@ class ProgressScreen extends ConsumerWidget {
   }
 }
 
+/// What the knowledge memory shows about the player's form: a title and a
+/// line. [KnowledgeReport.weekAway] and [KnowledgeReport.twentiethToday] are
+/// changes in the chance of solving a puzzle they solve 75% of the time
+/// when fresh.
+(String, String) formText(KnowledgeReport k) {
+  if (k.predictions < k.needed) {
+    return ('Still learning your form', '${k.predictions} of ${k.needed} rated puzzles');
+  }
+  if (!k.active) {
+    return (
+      'Your results follow your ratings',
+      'Over ${k.predictions} puzzles, time away and long sessions changed your results no more than your ratings predict.',
+    );
+  }
+  String pct(double change) => '${((0.75 + change) * 100).round()}%';
+  final parts = [
+    if (k.weekAway.abs() >= 0.03) 'after a week away from a skill, ${pct(k.weekAway)}',
+    if (k.twentiethToday.abs() >= 0.03) 'by your 20th puzzle of a day, ${pct(k.twentiethToday)}',
+  ];
+  return (
+    'How your form changes',
+    parts.isEmpty
+        ? 'Your results differ from what your ratings predict, and the coach accounts for it when it picks puzzles.'
+        : 'On a puzzle you solve 75% of the time when fresh: ${parts.join('; ')}.',
+  );
+}
+
 class ProgressView extends StatelessWidget {
-  const ProgressView({super.key, required this.progress, required this.onSkill, this.mind});
+  const ProgressView({super.key, required this.progress, required this.onSkill, this.mind, this.onKnowledge});
   final Progress progress;
   final void Function(String id, String name) onSkill;
+
+  /// Lets the knowledge memory pitch puzzles, or not.
+  final void Function(bool on)? onKnowledge;
 
   /// The coach brain's fingerprint group, under the slips (left out in tests
   /// that have no coach brain).
@@ -79,6 +113,10 @@ class ProgressView extends StatelessWidget {
                 for (final s in entry.value) _SkillRow(skill: s, overall: p.rating, onTap: () => onSkill(s.id, s.name)),
               ],
             ),
+            const SizedBox(height: HSpace.x8),
+          ],
+          if (p.puzzles > 0) ...[
+            _FormGroup(report: p.knowledge, off: p.knowledgeOff, onChanged: onKnowledge),
             const SizedBox(height: HSpace.x8),
           ],
           if (g.games > 0) ...[
@@ -202,6 +240,33 @@ class _SkillRow extends StatelessWidget {
   }
 
   static Color _tone(double gap) => gap < -100 ? HColors.danger : (gap > 100 ? HColors.win : HColors.text);
+}
+
+/// How time away and long sessions change your results, once the knowledge
+/// memory has shown it predicts them better than your ratings.
+class _FormGroup extends StatelessWidget {
+  const _FormGroup({required this.report, required this.off, required this.onChanged});
+  final KnowledgeReport report;
+  final bool off;
+  final void Function(bool on)? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, subtitle) = formText(report);
+    return HGroup(
+      label: 'Your form',
+      footer: report.active
+          ? 'Judged on each puzzle before its result: over ${report.predictions} puzzles it predicted yours better '
+              'than your ratings alone (log-loss ${report.loss.toStringAsFixed(3)} against '
+              '${report.baseLoss.toStringAsFixed(3)}).'
+          : 'Used only once it predicts your results better than your ratings alone.',
+      children: [
+        HRow(title: title, subtitle: subtitle),
+        if (report.active && onChanged != null)
+          HSwitchRow(title: 'Pick puzzles with it', value: !off, onChanged: onChanged!),
+      ],
+    );
+  }
 }
 
 /// Where your mistakes cluster, from your own moves: shown only once the

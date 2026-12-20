@@ -12,9 +12,12 @@ export 'package:coach_bridge/coach_bridge.dart'
         MindEstimate,
         MindFactor,
         MindFingerprint,
+        MindGameMove,
+        MindHabit,
         MindMove,
         MindPoint,
         MindPrediction,
+        MindRival,
         MindSlips,
         MindStyle,
         MindTier,
@@ -39,9 +42,18 @@ class MindService {
   Future<cb.MindTier>? _loading;
   int _active = 0;
 
-  /// Where "Download" fetches `<file name>` from; empty when this build was
-  /// not given one (`--dart-define=MIND_MODEL_URL=https://…/`).
-  static const downloadBase = String.fromEnvironment('MIND_MODEL_URL');
+  /// Where "Download" fetches `<file name>` from: the project's public
+  /// release unless the build names another
+  /// (`--dart-define=MIND_MODEL_URL=https://…/`, empty for none). Whatever
+  /// the source, a file is kept only if its size and SHA-256 are exactly a
+  /// published model's.
+  static const downloadBase = String.fromEnvironment(
+    'MIND_MODEL_URL',
+    defaultValue: 'https://github.com/Shreyvats01/chess/releases/download/Important-files/',
+  );
+
+  /// The download's host, to show where the file comes from.
+  static String get downloadHost => Uri.tryParse(downloadBase)?.host ?? '';
 
   /// Threads a forward pass may use.
   static const threads = 2;
@@ -167,18 +179,45 @@ class MindService {
   }
 
   /// What players of [self] facing [opponent] play here. [asYou]: reweighted
-  /// towards the player's own style, when their style model is in use;
-  /// [lowClock]: the one to move is short of time (style only).
+  /// towards the player's own style, when their style model is in use
+  /// ([asRival]: the rival's); [lowClock]: the one to move is short of time;
+  /// [lastMoves]: the game's moves so far in standard UCI (style only, the
+  /// last two are read).
   Future<cb.MindPrediction> predict({
     required String fen,
     required int self,
     required int opponent,
     int top = 0,
     bool asYou = false,
+    bool asRival = false,
     bool lowClock = false,
-  }) => use(() => asYou
-      ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, top: top == 0 ? 512 : top)
-      : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: top == 0 ? 512 : top));
+    List<String> lastMoves = const [],
+  }) {
+    final last = lastMoves.length > 2 ? lastMoves.sublist(lastMoves.length - 2) : lastMoves;
+    final n = top == 0 ? 512 : top;
+    return use(() => asYou
+        ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, lastMoves: last, top: n)
+        : asRival
+        ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, lastMoves: last, top: n)
+        : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n));
+  }
+
+  /// Studies a rival from their moves and openings (replacing any earlier
+  /// one). Progress and cancel as for [fingerprint].
+  Future<cb.MindRival> rival({
+    required String name,
+    required String site,
+    required List<cb.MindGameMove> moves,
+    required List<cb.MindHabit> openings,
+  }) => use(() => cb.mindRival(
+    name: name,
+    site: site,
+    moves: moves,
+    openings: openings,
+    nowMs: DateTime.now().millisecondsSinceEpoch,
+  ));
+
+  Future<cb.MindRival?> savedRival() => cb.mindSavedRival();
 
   /// For each position (with its phase), the player's chance of a slip there
   /// and their expected score with best play; null without a slip model.
@@ -230,6 +269,15 @@ final mindInstalledProvider = FutureProvider<cb.MindTier?>((ref) async {
 });
 
 /// The last fingerprint measured; null before the first.
+/// The rival last studied, or null (none, or no coach).
+final mindRivalProvider = FutureProvider<cb.MindRival?>((ref) async {
+  try {
+    return await ref.watch(mindProvider).savedRival();
+  } catch (_) {
+    return null;
+  }
+});
+
 final mindFingerprintProvider = FutureProvider<cb.MindFingerprint?>((ref) async {
   try {
     return await ref.watch(mindProvider).savedFingerprint();

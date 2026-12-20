@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1413869276;
+  int get rustContentHash => -1842651518;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -144,17 +144,36 @@ abstract class RustLibApi extends BaseApi {
     required int top,
   });
 
+  Future<MindPrediction> crateApiMindMindPredictAsRival({
+    required String fen,
+    required int eloSelf,
+    required int eloOppo,
+    required List<String> lastMoves,
+    required int top,
+  });
+
   Future<MindPrediction> crateApiMindMindPredictAsYou({
     required String fen,
     required int eloSelf,
     required int eloOppo,
     required bool lowClock,
+    required List<String> lastMoves,
     required int top,
   });
 
   Future<double> crateApiMindMindProgress();
 
+  Future<MindRival> crateApiMindMindRival({
+    required String name,
+    required String site,
+    required List<MindGameMove> moves,
+    required List<MindHabit> openings,
+    required PlatformInt64 nowMs,
+  });
+
   Future<MindFingerprint?> crateApiMindMindSavedFingerprint();
+
+  Future<MindRival?> crateApiMindMindSavedRival();
 
   Future<List<MindTier>> crateApiMindMindTiers();
 
@@ -204,6 +223,8 @@ abstract class RustLibApi extends BaseApi {
     required Clock clock,
   });
 
+  Future<void> crateApiCoachResetKnowledge();
+
   Future<SessionView> crateApiCoachSession({required PlatformInt64 id});
 
   Future<Drill?> crateApiCoachSessionNext({
@@ -214,6 +235,8 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiCoachSetBudgetMin({required int minutes});
 
   Future<void> crateApiCoachSetGoalXp({required PlatformInt64 xp});
+
+  Future<void> crateApiCoachSetKnowledgeEnabled({required bool enabled});
 
   Future<void> crateApiCoachSetLevel({
     required Level level,
@@ -834,11 +857,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<MindPrediction> crateApiMindMindPredictAsYou({
+  Future<MindPrediction> crateApiMindMindPredictAsRival({
     required String fen,
     required int eloSelf,
     required int eloOppo,
-    required bool lowClock,
+    required List<String> lastMoves,
     required int top,
   }) {
     return handler.executeNormal(
@@ -848,7 +871,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(fen, serializer);
           sse_encode_u_32(eloSelf, serializer);
           sse_encode_u_32(eloOppo, serializer);
-          sse_encode_bool(lowClock, serializer);
+          sse_encode_list_String(lastMoves, serializer);
           sse_encode_u_32(top, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -861,8 +884,51 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_mind_prediction,
           decodeErrorData: sse_decode_AnyhowException,
         ),
+        constMeta: kCrateApiMindMindPredictAsRivalConstMeta,
+        argValues: [fen, eloSelf, eloOppo, lastMoves, top],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMindMindPredictAsRivalConstMeta =>
+      const TaskConstMeta(
+        debugName: "mind_predict_as_rival",
+        argNames: ["fen", "eloSelf", "eloOppo", "lastMoves", "top"],
+      );
+
+  @override
+  Future<MindPrediction> crateApiMindMindPredictAsYou({
+    required String fen,
+    required int eloSelf,
+    required int eloOppo,
+    required bool lowClock,
+    required List<String> lastMoves,
+    required int top,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(fen, serializer);
+          sse_encode_u_32(eloSelf, serializer);
+          sse_encode_u_32(eloOppo, serializer);
+          sse_encode_bool(lowClock, serializer);
+          sse_encode_list_String(lastMoves, serializer);
+          sse_encode_u_32(top, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mind_prediction,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
         constMeta: kCrateApiMindMindPredictAsYouConstMeta,
-        argValues: [fen, eloSelf, eloOppo, lowClock, top],
+        argValues: [fen, eloSelf, eloOppo, lowClock, lastMoves, top],
         apiImpl: this,
       ),
     );
@@ -871,7 +937,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiMindMindPredictAsYouConstMeta =>
       const TaskConstMeta(
         debugName: "mind_predict_as_you",
-        argNames: ["fen", "eloSelf", "eloOppo", "lowClock", "top"],
+        argNames: ["fen", "eloSelf", "eloOppo", "lowClock", "lastMoves", "top"],
       );
 
   @override
@@ -883,7 +949,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -902,6 +968,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "mind_progress", argNames: []);
 
   @override
+  Future<MindRival> crateApiMindMindRival({
+    required String name,
+    required String site,
+    required List<MindGameMove> moves,
+    required List<MindHabit> openings,
+    required PlatformInt64 nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(name, serializer);
+          sse_encode_String(site, serializer);
+          sse_encode_list_mind_game_move(moves, serializer);
+          sse_encode_list_mind_habit(openings, serializer);
+          sse_encode_i_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_mind_rival,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiMindMindRivalConstMeta,
+        argValues: [name, site, moves, openings, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMindMindRivalConstMeta => const TaskConstMeta(
+    debugName: "mind_rival",
+    argNames: ["name", "site", "moves", "openings", "nowMs"],
+  );
+
+  @override
   Future<MindFingerprint?> crateApiMindMindSavedFingerprint() {
     return handler.executeNormal(
       NormalTask(
@@ -910,7 +1016,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 24,
             port: port_,
           );
         },
@@ -929,6 +1035,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "mind_saved_fingerprint", argNames: []);
 
   @override
+  Future<MindRival?> crateApiMindMindSavedRival() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 25,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_mind_rival,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiMindMindSavedRivalConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiMindMindSavedRivalConstMeta =>
+      const TaskConstMeta(debugName: "mind_saved_rival", argNames: []);
+
+  @override
   Future<List<MindTier>> crateApiMindMindTiers() {
     return handler.executeNormal(
       NormalTask(
@@ -937,7 +1070,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 26,
             port: port_,
           );
         },
@@ -973,7 +1106,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1002,7 +1135,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1038,7 +1171,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1076,7 +1209,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1110,7 +1243,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1142,7 +1275,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1169,7 +1302,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1197,7 +1330,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1224,7 +1357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1252,7 +1385,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1280,7 +1413,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1314,7 +1447,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1335,6 +1468,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiCoachResetKnowledge() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 39,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiCoachResetKnowledgeConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCoachResetKnowledgeConstMeta =>
+      const TaskConstMeta(debugName: "reset_knowledge", argNames: []);
+
+  @override
   Future<SessionView> crateApiCoachSession({required PlatformInt64 id}) {
     return handler.executeNormal(
       NormalTask(
@@ -1344,7 +1504,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1376,7 +1536,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1404,7 +1564,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1432,7 +1592,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 43,
             port: port_,
           );
         },
@@ -1451,6 +1611,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "set_goal_xp", argNames: ["xp"]);
 
   @override
+  Future<void> crateApiCoachSetKnowledgeEnabled({required bool enabled}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(enabled, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 44,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiCoachSetKnowledgeEnabledConstMeta,
+        argValues: [enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCoachSetKnowledgeEnabledConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_knowledge_enabled",
+        argNames: ["enabled"],
+      );
+
+  @override
   Future<void> crateApiCoachSetLevel({
     required Level level,
     required Clock clock,
@@ -1464,7 +1655,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1493,7 +1684,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 41,
+            funcId: 46,
             port: port_,
           );
         },
@@ -1527,7 +1718,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 47,
             port: port_,
           );
         },
@@ -1562,7 +1753,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 48,
             port: port_,
           );
         },
@@ -1596,7 +1787,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 44,
+            funcId: 49,
             port: port_,
           );
         },
@@ -1626,7 +1817,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 45,
+            funcId: 50,
             port: port_,
           );
         },
@@ -1651,7 +1842,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_String(keys, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_theme_choice,
@@ -1677,7 +1868,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 47,
+            funcId: 52,
             port: port_,
           );
         },
@@ -1704,7 +1895,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 48,
+            funcId: 53,
             port: port_,
           );
         },
@@ -1835,6 +2026,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MindFingerprint dco_decode_box_autoadd_mind_fingerprint(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_mind_fingerprint(raw);
+  }
+
+  @protected
+  MindRival dco_decode_box_autoadd_mind_rival(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_mind_rival(raw);
   }
 
   @protected
@@ -2122,6 +2319,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  KnowledgeReport dco_decode_knowledge_report(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return KnowledgeReport(
+      predictions: dco_decode_u_32(arr[0]),
+      needed: dco_decode_u_32(arr[1]),
+      baseLoss: dco_decode_f_64(arr[2]),
+      loss: dco_decode_f_64(arr[3]),
+      active: dco_decode_bool(arr[4]),
+      weekAway: dco_decode_f_64(arr[5]),
+      twentiethToday: dco_decode_f_64(arr[6]),
+    );
+  }
+
+  @protected
   LessonUnit dco_decode_lesson_unit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2189,6 +2403,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<MindFactor> dco_decode_list_mind_factor(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_mind_factor).toList();
+  }
+
+  @protected
+  List<MindGameMove> dco_decode_list_mind_game_move(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mind_game_move).toList();
+  }
+
+  @protected
+  List<MindHabit> dco_decode_list_mind_habit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mind_habit).toList();
   }
 
   @protected
@@ -2373,6 +2599,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindGameMove dco_decode_mind_game_move(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return MindGameMove(
+      game: dco_decode_String(arr[0]),
+      fen: dco_decode_String(arr[1]),
+      played: dco_decode_String(arr[2]),
+      phase: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  MindHabit dco_decode_mind_habit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return MindHabit(
+      epd: dco_decode_String(arr[0]),
+      uci: dco_decode_String(arr[1]),
+      games: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
   MindMove dco_decode_mind_move(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2412,6 +2665,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindRival dco_decode_mind_rival(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return MindRival(
+      name: dco_decode_String(arr[0]),
+      site: dco_decode_String(arr[1]),
+      model: dco_decode_String(arr[2]),
+      atMs: dco_decode_i_64(arr[3]),
+      games: dco_decode_u_32(arr[4]),
+      moves: dco_decode_u_32(arr[5]),
+      groups: dco_decode_list_mind_estimate(arr[6]),
+      style: dco_decode_opt_box_autoadd_mind_style(arr[7]),
+      openings: dco_decode_list_mind_habit(arr[8]),
+    );
+  }
+
+  @protected
   MindSlips dco_decode_mind_slips(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2434,8 +2706,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MindStyle dco_decode_mind_style(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return MindStyle(
       train: dco_decode_u_32(arr[0]),
       test: dco_decode_u_32(arr[1]),
@@ -2448,6 +2720,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       clockMoves: dco_decode_u_32(arr[8]),
       clockWithoutLl: dco_decode_f_32(arr[9]),
       clockWithLl: dco_decode_f_32(arr[10]),
+      historyMoves: dco_decode_u_32(arr[11]),
+      historyWithoutLl: dco_decode_f_32(arr[12]),
+      historyWithLl: dco_decode_f_32(arr[13]),
     );
   }
 
@@ -2614,6 +2889,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindRival? dco_decode_opt_box_autoadd_mind_rival(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_mind_rival(raw);
+  }
+
+  @protected
   MindSlips? dco_decode_opt_box_autoadd_mind_slips(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_mind_slips(raw);
@@ -2703,8 +2984,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Progress dco_decode_progress(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
     return Progress(
       rating: dco_decode_f_64(arr[0]),
       ratingRd: dco_decode_f_64(arr[1]),
@@ -2720,6 +3001,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       dueCards: dco_decode_u_32(arr[11]),
       reviews: dco_decode_u_32(arr[12]),
       slips: dco_decode_slip_report(arr[13]),
+      knowledge: dco_decode_knowledge_report(arr[14]),
+      knowledgeOff: dco_decode_bool(arr[15]),
     );
   }
 
@@ -3119,6 +3402,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindRival sse_decode_box_autoadd_mind_rival(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_mind_rival(deserializer));
+  }
+
+  @protected
   MindSlips sse_decode_box_autoadd_mind_slips(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_mind_slips(deserializer));
@@ -3460,6 +3749,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  KnowledgeReport sse_decode_knowledge_report(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_predictions = sse_decode_u_32(deserializer);
+    var var_needed = sse_decode_u_32(deserializer);
+    var var_baseLoss = sse_decode_f_64(deserializer);
+    var var_loss = sse_decode_f_64(deserializer);
+    var var_active = sse_decode_bool(deserializer);
+    var var_weekAway = sse_decode_f_64(deserializer);
+    var var_twentiethToday = sse_decode_f_64(deserializer);
+    return KnowledgeReport(
+      predictions: var_predictions,
+      needed: var_needed,
+      baseLoss: var_baseLoss,
+      loss: var_loss,
+      active: var_active,
+      weekAway: var_weekAway,
+      twentiethToday: var_twentiethToday,
+    );
+  }
+
+  @protected
   LessonUnit sse_decode_lesson_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_skill = sse_decode_String(deserializer);
@@ -3574,6 +3884,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <MindFactor>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_mind_factor(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MindGameMove> sse_decode_list_mind_game_move(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MindGameMove>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mind_game_move(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MindHabit> sse_decode_list_mind_habit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MindHabit>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mind_habit(deserializer));
     }
     return ans_;
   }
@@ -3879,6 +4215,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindGameMove sse_decode_mind_game_move(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_game = sse_decode_String(deserializer);
+    var var_fen = sse_decode_String(deserializer);
+    var var_played = sse_decode_String(deserializer);
+    var var_phase = sse_decode_String(deserializer);
+    return MindGameMove(
+      game: var_game,
+      fen: var_fen,
+      played: var_played,
+      phase: var_phase,
+    );
+  }
+
+  @protected
+  MindHabit sse_decode_mind_habit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_epd = sse_decode_String(deserializer);
+    var var_uci = sse_decode_String(deserializer);
+    var var_games = sse_decode_u_32(deserializer);
+    return MindHabit(epd: var_epd, uci: var_uci, games: var_games);
+  }
+
+  @protected
   MindMove sse_decode_mind_move(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_uci = sse_decode_String(deserializer);
@@ -3907,6 +4267,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       win: var_win,
       draw: var_draw,
       loss: var_loss,
+    );
+  }
+
+  @protected
+  MindRival sse_decode_mind_rival(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_site = sse_decode_String(deserializer);
+    var var_model = sse_decode_String(deserializer);
+    var var_atMs = sse_decode_i_64(deserializer);
+    var var_games = sse_decode_u_32(deserializer);
+    var var_moves = sse_decode_u_32(deserializer);
+    var var_groups = sse_decode_list_mind_estimate(deserializer);
+    var var_style = sse_decode_opt_box_autoadd_mind_style(deserializer);
+    var var_openings = sse_decode_list_mind_habit(deserializer);
+    return MindRival(
+      name: var_name,
+      site: var_site,
+      model: var_model,
+      atMs: var_atMs,
+      games: var_games,
+      moves: var_moves,
+      groups: var_groups,
+      style: var_style,
+      openings: var_openings,
     );
   }
 
@@ -3949,6 +4334,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_clockMoves = sse_decode_u_32(deserializer);
     var var_clockWithoutLl = sse_decode_f_32(deserializer);
     var var_clockWithLl = sse_decode_f_32(deserializer);
+    var var_historyMoves = sse_decode_u_32(deserializer);
+    var var_historyWithoutLl = sse_decode_f_32(deserializer);
+    var var_historyWithLl = sse_decode_f_32(deserializer);
     return MindStyle(
       train: var_train,
       test: var_test,
@@ -3961,6 +4349,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       clockMoves: var_clockMoves,
       clockWithoutLl: var_clockWithoutLl,
       clockWithLl: var_clockWithLl,
+      historyMoves: var_historyMoves,
+      historyWithoutLl: var_historyWithoutLl,
+      historyWithLl: var_historyWithLl,
     );
   }
 
@@ -4205,6 +4596,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MindRival? sse_decode_opt_box_autoadd_mind_rival(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_mind_rival(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   MindSlips? sse_decode_opt_box_autoadd_mind_slips(
     SseDeserializer deserializer,
   ) {
@@ -4366,6 +4770,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_dueCards = sse_decode_u_32(deserializer);
     var var_reviews = sse_decode_u_32(deserializer);
     var var_slips = sse_decode_slip_report(deserializer);
+    var var_knowledge = sse_decode_knowledge_report(deserializer);
+    var var_knowledgeOff = sse_decode_bool(deserializer);
     return Progress(
       rating: var_rating,
       ratingRd: var_ratingRd,
@@ -4381,6 +4787,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       dueCards: var_dueCards,
       reviews: var_reviews,
       slips: var_slips,
+      knowledge: var_knowledge,
+      knowledgeOff: var_knowledgeOff,
     );
   }
 
@@ -4843,6 +5251,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_mind_rival(
+    MindRival self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_mind_rival(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_mind_slips(
     MindSlips self,
     SseSerializer serializer,
@@ -5092,6 +5509,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_knowledge_report(
+    KnowledgeReport self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.predictions, serializer);
+    sse_encode_u_32(self.needed, serializer);
+    sse_encode_f_64(self.baseLoss, serializer);
+    sse_encode_f_64(self.loss, serializer);
+    sse_encode_bool(self.active, serializer);
+    sse_encode_f_64(self.weekAway, serializer);
+    sse_encode_f_64(self.twentiethToday, serializer);
+  }
+
+  @protected
   void sse_encode_lesson_unit(LessonUnit self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.skill, serializer);
@@ -5186,6 +5618,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_mind_factor(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mind_game_move(
+    List<MindGameMove> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mind_game_move(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mind_habit(
+    List<MindHabit> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mind_habit(item, serializer);
     }
   }
 
@@ -5464,6 +5920,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_mind_game_move(MindGameMove self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.game, serializer);
+    sse_encode_String(self.fen, serializer);
+    sse_encode_String(self.played, serializer);
+    sse_encode_String(self.phase, serializer);
+  }
+
+  @protected
+  void sse_encode_mind_habit(MindHabit self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.epd, serializer);
+    sse_encode_String(self.uci, serializer);
+    sse_encode_u_32(self.games, serializer);
+  }
+
+  @protected
   void sse_encode_mind_move(MindMove self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.uci, serializer);
@@ -5488,6 +5961,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_32(self.win, serializer);
     sse_encode_f_32(self.draw, serializer);
     sse_encode_f_32(self.loss, serializer);
+  }
+
+  @protected
+  void sse_encode_mind_rival(MindRival self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.site, serializer);
+    sse_encode_String(self.model, serializer);
+    sse_encode_i_64(self.atMs, serializer);
+    sse_encode_u_32(self.games, serializer);
+    sse_encode_u_32(self.moves, serializer);
+    sse_encode_list_mind_estimate(self.groups, serializer);
+    sse_encode_opt_box_autoadd_mind_style(self.style, serializer);
+    sse_encode_list_mind_habit(self.openings, serializer);
   }
 
   @protected
@@ -5518,6 +6005,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.clockMoves, serializer);
     sse_encode_f_32(self.clockWithoutLl, serializer);
     sse_encode_f_32(self.clockWithLl, serializer);
+    sse_encode_u_32(self.historyMoves, serializer);
+    sse_encode_f_32(self.historyWithoutLl, serializer);
+    sse_encode_f_32(self.historyWithLl, serializer);
   }
 
   @protected
@@ -5701,6 +6191,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_mind_rival(
+    MindRival? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_mind_rival(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_mind_slips(
     MindSlips? self,
     SseSerializer serializer,
@@ -5853,6 +6356,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.dueCards, serializer);
     sse_encode_u_32(self.reviews, serializer);
     sse_encode_slip_report(self.slips, serializer);
+    sse_encode_knowledge_report(self.knowledge, serializer);
+    sse_encode_bool(self.knowledgeOff, serializer);
   }
 
   @protected

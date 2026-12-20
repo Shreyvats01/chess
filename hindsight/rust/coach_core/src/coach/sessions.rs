@@ -178,7 +178,7 @@ impl Coach {
                         return Ok(Some(d));
                     }
                 }
-                let r = planner::pitch(&g, block.target, plan.offset);
+                let r = self.pitch_for(&g, Some(def), block.target, plan.offset, clock)?;
                 Ok(self.find_puzzle(r, Some(def), None, &served)?.map(|p| {
                     let mut d = self.puzzle_drill(p, Some(def), String::new(), true);
                     d.unit = Some(unit);
@@ -197,12 +197,12 @@ impl Coach {
             }
             BlockKind::Warmup => {
                 let g = self.skill_rating(None, clock)?;
-                let r = planner::pitch(&g, block.target, 0.0);
+                let r = self.pitch_for(&g, None, block.target, 0.0, clock)?;
                 Ok(self.find_puzzle(r, None, None, &served)?.map(|p| self.puzzle_drill(p, None, String::new(), true)))
             }
             BlockKind::Focus => {
                 let g = self.skill_rating(skill, clock)?;
-                let r = planner::pitch(&g, block.target, plan.offset);
+                let r = self.pitch_for(&g, skill, block.target, plan.offset, clock)?;
                 Ok(self.find_puzzle(r, skill, None, &served)?.map(|p| self.puzzle_drill(p, skill, String::new(), true)))
             }
             BlockKind::Mix => {
@@ -212,7 +212,7 @@ impl Coach {
                     skills::skill(&block.mix[block.done as usize % block.mix.len()])
                 };
                 let g = self.skill_rating(pick, clock)?;
-                let r = planner::pitch(&g, block.target, plan.offset);
+                let r = self.pitch_for(&g, pick, block.target, plan.offset, clock)?;
                 Ok(self.find_puzzle(r, pick, None, &served)?.map(|p| self.puzzle_drill(p, pick, String::new(), true)))
             }
         }

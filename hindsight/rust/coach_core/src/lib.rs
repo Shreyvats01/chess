@@ -19,6 +19,7 @@ pub mod endgames;
 pub mod error;
 pub mod glicko;
 pub mod habits;
+pub mod knowledge;
 pub mod lessons;
 pub mod lichess;
 pub mod memory;

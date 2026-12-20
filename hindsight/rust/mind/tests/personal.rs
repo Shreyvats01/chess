@@ -7,9 +7,9 @@
 use std::path::PathBuf;
 
 use mind::fingerprint::Phase;
-use mind::personal::{Case, fit_style, move_features};
+use mind::personal::{Case, Recent, fit_style, history_features, move_features};
 use mind::{HumanModel, Maia, Query, tiers};
-use shakmaty::{Chess, Color, Move, Position};
+use shakmaty::{CastlingMode, Chess, Color, Move, Position};
 
 fn model() -> Option<Maia> {
     let dir = PathBuf::from(std::env::var_os("MAIA3_DIR")?);
@@ -38,13 +38,15 @@ fn sample(moves: &[(Move, f32)], r: f32) -> Move {
 }
 
 /// Your moves (White) in `games` games of `plies` plies, newest game first,
-/// each scored by the network at 1500; `habit` tilts which move you play.
-fn play(maia: &Maia, games: usize, plies: usize, habit: f32, seed: u64) -> Vec<Case> {
+/// each scored by the network at 1500; `habit` tilts which move you play
+/// (a log-odds change for each move).
+fn play(maia: &Maia, games: usize, plies: usize, habit: &dyn Fn(&Chess, Move, &Recent) -> f32, seed: u64) -> Vec<Case> {
     let mut rng = Lcg(seed);
     let mut cases = Vec::new();
     for g in 0..games {
         let mut pos = Chess::default();
         let mut mine = Vec::new();
+        let mut ucis: Vec<String> = Vec::new();
         for _ in 0..plies {
             if pos.legal_moves().is_empty() {
                 break;
@@ -52,14 +54,9 @@ fn play(maia: &Maia, games: usize, plies: usize, habit: f32, seed: u64) -> Vec<C
             let q = Query { position: &pos, elo_self: 1500.0, elo_oppo: 1500.0 };
             let prediction = maia.predict(&[q]).unwrap().pop().unwrap();
             let m = if pos.turn() == Color::White {
-                let tilted: Vec<(Move, f32)> = prediction
-                    .moves
-                    .iter()
-                    .map(|&(m, p)| {
-                        let f = move_features(&pos, m);
-                        (m, p * (habit * (f[0] + f[2])).exp())
-                    })
-                    .collect();
+                let recent = Recent::from_uci(&ucis);
+                let tilted: Vec<(Move, f32)> =
+                    prediction.moves.iter().map(|&(m, p)| (m, p * habit(&pos, m, &recent).exp())).collect();
                 let m = sample(&tilted, rng.next());
                 mine.push(Case {
                     game: format!("g{g}"),
@@ -67,6 +64,7 @@ fn play(maia: &Maia, games: usize, plies: usize, habit: f32, seed: u64) -> Vec<C
                     played: m,
                     phase: Phase::Opening,
                     low_clock: false,
+                    recent,
                     prediction,
                     loss: 0.0,
                 });
@@ -74,6 +72,7 @@ fn play(maia: &Maia, games: usize, plies: usize, habit: f32, seed: u64) -> Vec<C
             } else {
                 sample(&prediction.moves, rng.next())
             };
+            ucis.push(m.to_uci(CastlingMode::Standard).to_string());
             pos.play_unchecked(m);
         }
         cases.push(mine);
@@ -84,7 +83,17 @@ fn play(maia: &Maia, games: usize, plies: usize, habit: f32, seed: u64) -> Vec<C
 #[test]
 fn the_style_residual_finds_a_planted_habit_on_the_real_network() {
     let Some(maia) = model() else { return };
-    let cases = play(&maia, 40, 30, 1.2, 1);
+    // Captures and checks e^1.2 times likelier than at 1500.
+    let cases = play(
+        &maia,
+        40,
+        30,
+        &|p, m, _| {
+            let f = move_features(p, m);
+            1.2 * (f[0] + f[2])
+        },
+        1,
+    );
     let (style, report) = fit_style(&cases).expect("enough moves");
     eprintln!("habit: {report:?}");
     // What knowing the habit exactly would gain on the same held-out moves.
@@ -98,7 +107,7 @@ fn the_style_residual_finds_a_planted_habit_on_the_real_network() {
             .map(|c| {
                 let mut m = c.prediction.moves.clone();
                 if let Some(s) = s {
-                    s.apply(&c.position, false, &mut m);
+                    s.apply(&c.position, false, &c.recent, &mut m);
                 }
                 m.iter().find(|x| x.0 == c.played).map_or(-20.0, |x| x.1.ln())
             })
@@ -111,8 +120,21 @@ fn the_style_residual_finds_a_planted_habit_on_the_real_network() {
     assert!(names.contains(&"capture") || names.contains(&"check"), "{report:?}");
     assert_eq!(style.weights.len(), mind::personal::STYLE_WEIGHTS);
 
-    let plain = play(&maia, 40, 30, 0.0, 2);
+    let plain = play(&maia, 40, 30, &|_, _, _| 0.0, 2);
     let (_, report) = fit_style(&plain).expect("enough moves");
     eprintln!("no habit: {report:?}");
     assert!(!report.active, "nothing personal to learn, yet it switched on: {report:?}");
+}
+
+#[test]
+fn the_history_terms_find_a_planted_habit_on_the_real_network() {
+    let Some(maia) = model() else { return };
+    // Moves the piece the opponent's last move attacks e^1.5 times likelier.
+    let cases = play(&maia, 40, 30, &|p, m, r| 1.5 * history_features(p, m, r)[2], 3);
+    let (_, report) = fit_style(&cases).expect("enough moves");
+    eprintln!("history habit: {report:?}");
+    assert!(report.active, "{report:?}");
+    assert!(report.traits.iter().any(|t| t.0 == "answers the last move's threat" && t.1 > 0.5), "{report:?}");
+    let h = report.history.expect("held-out moves with known history");
+    assert!(h.with_ll > h.without_ll, "{h:?}");
 }

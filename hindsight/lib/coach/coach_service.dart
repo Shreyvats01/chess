@@ -25,6 +25,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         GamesSummary,
         ImportUpdate,
         IngestReport,
+        KnowledgeReport,
         LessonUnit,
         Level,
         LibrarySize,
@@ -127,6 +128,8 @@ class CoachService {
   Future<String?> profile(String key) => cb.profileValue(key: key);
   Future<void> setProfile(String key, String value) => cb.setProfileValue(key: key, value: value);
   Future<void> setLevel(cb.Level level) => cb.setLevel(level: level, clock: clock);
+  Future<void> setKnowledgeEnabled(bool enabled) => cb.setKnowledgeEnabled(enabled: enabled);
+  Future<void> resetKnowledge() => cb.resetKnowledge();
 
   // ------------------------------------------------------------- training
 

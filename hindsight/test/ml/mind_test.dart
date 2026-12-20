@@ -8,7 +8,10 @@ import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/ml/mind_service.dart';
 import 'package:hindsight/play/bot.dart';
 import 'package:hindsight/play/human_bot.dart';
+import 'package:hindsight/data/online_games.dart';
 import 'package:hindsight/play/nemesis.dart';
+import 'package:hindsight/play/rival.dart';
+import 'package:hindsight/ui/play/rival_study.dart';
 import 'package:hindsight/coach/repertoire.dart';
 import 'package:hindsight/play/play_setup.dart';
 import 'package:hindsight/play/shadow.dart';
@@ -39,6 +42,8 @@ class _FakeMind extends MindService {
   @override
   Future<MindTier?> installed() async => tier;
   final personal = <bool>[];
+  final rivalStyle = <bool>[];
+  final lastMoves = <List<String>>[];
   List<MindTrap>? trapsFor;
   final trapQueries = <(List<String>, List<String>, int)>[];
 
@@ -67,10 +72,14 @@ class _FakeMind extends MindService {
     required int opponent,
     int top = 0,
     bool asYou = false,
+    bool asRival = false,
     bool lowClock = false,
+    List<String> lastMoves = const [],
   }) async {
     predictions.add((fen, self, opponent));
     personal.add(asYou);
+    rivalStyle.add(asRival);
+    this.lastMoves.add(lastMoves);
     final black = fen.split(' ')[1] == 'b';
     return MindPrediction(
       moves: black
@@ -183,6 +192,7 @@ void main() {
         phases: phases,
         control: const TimeControl(Duration(minutes: 10), Duration.zero),
         repertoire: () async => rep,
+        random: math.Random(3),
       );
       expect((bot.name, bot.rating), ('Your shadow', 1650));
       final afterE4 = Chess.initial.play(Move.parse('e2e4')!);
@@ -211,6 +221,7 @@ void main() {
       expect(reply!.uci, 'c7c5', reason: 'nine games of c5 outweigh the network');
       expect(mind.predictions.single.$2, 1900);
       expect(mind.personal.single, isTrue, reason: 'plays with your style model');
+      expect(mind.lastMoves.single, ['e2e4'], reason: 'the style model reads the moves before');
     });
 
     test('Next-level you is your Shadow 200 points stronger in every phase', () {
@@ -258,14 +269,83 @@ void main() {
     });
   });
 
+  group('the Rival', () {
+    final phases = ReviewConfig.parse(File('assets/config/review_config.json').readAsStringSync()).phases;
+    OnlineGame game(String white, String black, String moves) => OnlineGame(
+      pgn: '[White "$white"]\n[Black "$black"]\n\n$moves *',
+      white: white,
+      black: black,
+      whiteRating: null,
+      blackRating: null,
+      endedAt: null,
+      result: '*',
+      timeControl: 'Blitz',
+    );
+
+    test('reads only their moves, with phases, and counts their openings once a game', () {
+      final study = studyRival([
+        game('Rival', 'Someone', '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. O-O'),
+        game('Other', 'RIVAL', '1. e4 c5 2. Nf3 d6'),
+        game('Rival', 'Someone', '1. e4 e6 2. d4 d5'),
+        game('A', 'B', '1. d4 d5'),
+      ], 'rival', phases);
+      expect(study.games, 3, reason: 'the game without them is skipped');
+      expect([for (final m in study.moves.where((m) => m.game == 'g0')) m.played], ['e2e4', 'g1f3', 'f1c4', 'e1g1'],
+          reason: 'castling as the king\'s two-square move');
+      expect(study.moves.where((m) => m.game == 'g1').map((m) => m.played), ['c7c5', 'd7d6']);
+      expect(study.moves.every((m) => m.phase == 'opening'), isTrue);
+      final e4 = study.openings.where((h) => h.uci == 'e2e4').single;
+      expect(e4.games, 2);
+    });
+
+    test('plays each phase at their rating, with their style and openings', () async {
+      final mind = _FakeMind(tier: _full);
+      const rival = MindRival(
+        name: 'rival', site: 'Lichess', model: 'maia3-23m', atMs: 0, games: 25, moves: 700,
+        groups: [
+          MindEstimate(group: 'all', moves: 700, rating: 2100, low: 2000, high: 2200, top1: 0.5),
+          MindEstimate(group: 'opening', moves: 200, rating: 2400, low: 2200, high: 2600, top1: 0.6),
+        ],
+        openings: [MindHabit(epd: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', uci: 'd2d4', games: 20)],
+      );
+      final bot = rivalBot(mind: mind, rival: rival, phases: phases);
+      expect((bot.name, bot.rating), ('rival', 2100));
+      const start = BotTurn(startFen: kInitialFEN, ucis: [], position: Chess.initial);
+      expect(bot.ratingAt!(start), 2400);
+      final m = await HumanBot(
+        rating: bot.rating, mind: mind, ratingAt: bot.ratingAt, habits: bot.habits, asRival: true, delays: false,
+        random: math.Random(1),
+      ).choose(start);
+      expect(m!.uci, 'd2d4', reason: 'twenty games of d4 outweigh the network');
+      expect(mind.rivalStyle.single, isTrue);
+    });
+
+    testWidgets('asks who to study, or shows the rival studied', (tester) async {
+      final mind = _FakeMind(tier: _full);
+      await tester.pumpWidget(_app(const RivalStudyCard(rival: null), mind));
+      expect(find.text('Who is your rival?'), findsOneWidget);
+      expect(find.text('Study their games'), findsOneWidget);
+      const rival = MindRival(
+        name: 'magnus', site: 'Lichess', model: 'maia3-23m', atMs: 0, games: 30, moves: 900, groups: [], openings: [],
+      );
+      await tester.pumpWidget(_app(const RivalStudyCard(rival: rival), mind));
+      expect(find.text('magnus'), findsOneWidget);
+      expect(find.text('Lichess · 30 games studied'), findsOneWidget);
+    });
+  });
+
   group('your style and slips in Progress', () {
     test('say what was found and how it did on new games', () {
       const style = MindStyle(
         train: 500, test: 60, baseLl: -2.1, ll: -1.9, baseTop1: 0.31, top1: 0.38, active: true,
-        traits: [MindFactor(name: 'capture', size: 0.6), MindFactor(name: 'retreat', size: -0.4)],
-        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+        traits: [
+          MindFactor(name: 'capture', size: 0.6),
+          MindFactor(name: "answers the last move's threat", size: 0.5),
+          MindFactor(name: 'retreat', size: -0.4),
+        ],
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0, historyMoves: 0, historyWithoutLl: 0, historyWithLl: 0,
       );
-      expect(styleText(style), 'More captures, fewer retreats than players of your rating. On your newest 60 moves it '
+      expect(styleText(style), "More captures, answering your opponent's last threat, fewer retreats than players of your rating." ' On your newest 60 moves it '
           'picks your move first 38% of the time, against 31% without it. Your Shadow plays with it.');
       const slips = MindSlips(
         train: 500, test: 60, testSlips: 9, auc: 0.68, ece: 0.04, logLoss: 0.4, baseLogLoss: 0.45, active: true,
@@ -275,7 +355,7 @@ void main() {
           'ranks a slip above a good move 68% of the time. The Nemesis uses it.');
       expect(styleText(const MindStyle(
         train: 500, test: 60, baseLl: -2.1, ll: -2.1, baseTop1: 0.31, top1: 0.3, active: false, traits: [],
-        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0,
+        clockMoves: 0, clockWithoutLl: 0, clockWithLl: 0, historyMoves: 0, historyWithoutLl: 0, historyWithLl: 0,
       )), startsWith('Your moves are not yet different enough'));
     });
   });
@@ -299,6 +379,8 @@ void main() {
       expect(find.text('Light · recommended'), findsOneWidget, reason: 'under 4 GB of memory');
       expect(find.textContaining('This phone has 2.9 GB of memory'), findsOneWidget);
       expect(find.text('Use a model file I have'), findsOneWidget);
+      expect(find.text('Download Light'), findsOneWidget, reason: 'the public release is the default source');
+      expect(find.text('10.8 MB from github.com, checked against the published file.'), findsOneWidget);
       expect(find.text('Remove the coach brain'), findsNothing);
       expect(find.textContaining('have not stated a licence'), findsOneWidget);
     });
@@ -376,6 +458,35 @@ void main() {
         findsOneWidget,
       );
       expect(mind.predictions.single.$2, 1500);
+    });
+
+    test('the realistic move is the likeliest of the nearly-best ones', () {
+      final probs = {'e2e4': 0.03, 'g1f3': 0.41, 'd2d4': 0.5, 'b1c3': 0.2};
+      double prob(String u) => probs[u] ?? 0;
+      final r = realisticMove(const [('e2e4', 0.62), ('g1f3', 0.60), ('d2d4', 0.50), ('b1c3', 0.61)], prob)!;
+      expect(r.$1, 'g1f3', reason: 'd4 is likelier but gives up 0.12');
+      expect(r.$2, closeTo(0.02, 1e-9));
+      expect(realisticMove(const [('e2e4', 0.62), ('g1f3', 0.61)], (u) => u == 'e2e4' ? 0.3 : 0.35), isNull,
+          reason: 'the best is about as findable');
+      expect(realisticMove(const [('e2e4', 0.62)], prob), isNull);
+    });
+
+    testWidgets('names the realistic move when the best is a hard find', (tester) async {
+      final mind = _FakeMind(tier: _full);
+      await tester.pumpWidget(_app(
+        AtYourLevel(
+          before: Chess.initial,
+          played: 'g2g4',
+          best: 'g2g4',
+          rating: 1500,
+          candidates: const [('g2g4', 0.56), ('e2e4', 0.55), ('d2d4', 0.40)],
+        ),
+        mind,
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Realistic at this level: e4, which 60% of them find, for only 1% of a point less than the best.'),
+          findsOneWidget);
     });
 
     testWidgets('says nothing without the coach brain', (tester) async {

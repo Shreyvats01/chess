@@ -22,6 +22,7 @@ pub use coach_core::{
         Today, TrainMode, Weekly,
     },
     habits::Streak,
+    knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
     endgames::{EndgameGoal, EndgameJudge},
@@ -158,6 +159,17 @@ pub fn set_profile_value(key: String, value: String) -> Result<()> {
 
 pub fn set_level(level: Level, clock: Clock) -> Result<()> {
     with(|c| c.set_level(level, clock))
+}
+
+/// Lets the knowledge memory pitch puzzles once it has passed its test (it
+/// keeps learning either way).
+pub fn set_knowledge_enabled(enabled: bool) -> Result<()> {
+    with(|c| c.set_knowledge_enabled(enabled))
+}
+
+/// Forgets what the knowledge memory learned, and its test record.
+pub fn reset_knowledge() -> Result<()> {
+    with(|c| c.reset_knowledge())
 }
 
 pub fn placement_done() -> Result<bool> {
@@ -713,6 +725,19 @@ pub struct _Progress {
     pub due_cards: u32,
     pub reviews: u32,
     pub slips: SlipReport,
+    pub knowledge: KnowledgeReport,
+    pub knowledge_off: bool,
+}
+
+#[frb(mirror(KnowledgeReport))]
+pub struct _KnowledgeReport {
+    pub predictions: u32,
+    pub needed: u32,
+    pub base_loss: f64,
+    pub loss: f64,
+    pub active: bool,
+    pub week_away: f64,
+    pub twentieth_today: f64,
 }
 
 #[frb(mirror(PathUnit))]

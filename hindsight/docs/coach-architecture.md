@@ -462,3 +462,8 @@ The Mind's runtime, model checks, rating fingerprint, style residual, slip model
 - **The teaching agent** (picking each drill by predicted learning gain, KARL-style) and its experiment E7. The knowledge memory above is the predictor it would use. The simulation shows how little room the current planner leaves on difficulty, so E7 needs learners whose learning depends on what they practise, not just on how hard it is.
 - **Experiments E2–E5, E7 and E8,** each with its gate. E1 (clock and history terms) is measured in every style fit, and E6 is the knowledge memory's own gate. Verdicts on both need players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.
+
+The next piece is planned in [memory-manager-plan.md](memory-manager-plan.md). It covers:
+
+- **A mistake memory.** It names your repeated mistakes as habits, trains each one, and checks in your later games that it has stopped.
+- **A device memory governor.** It keeps Stockfish and the coach brain within the phone's memory.

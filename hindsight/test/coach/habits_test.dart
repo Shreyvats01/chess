@@ -42,6 +42,7 @@ Habit habit(
   bool dormant = false,
   int? needed = 5,
   List<HabitMoment> moments = const [],
+  List<HabitTaken> taken = const [],
   int misses = 6,
 }) => Habit(
   key: '${kind.name}:$motif',
@@ -72,6 +73,7 @@ Habit habit(
   lastMs: 0,
   curve: Float64List.fromList([0.75, 0.7, 0.6]),
   moments: moments,
+  taken: taken,
 );
 
 Habits habitList(List<Habit> list, {double? now, double? before, int games = 12}) => Habits(
@@ -346,6 +348,18 @@ void main() {
     // The blunder check stopped the other habit's move: it was not played.
     expect(habitsAt(habits, 'g2', 8).map((n) => (n.key, n.before)), [('missed:fork', 1)]);
     expect(habitsAt(habits, 'g2', 9), isEmpty);
+  });
+
+  test('a chance taken in review says how many in a row', () {
+    final habits = habitList([
+      habit('fork', 'You miss forks', taken: const [
+        HabitTaken(game: 'g3', ply: 20, streak: 5),
+        HabitTaken(game: 'g1', ply: 8, streak: 1),
+      ]),
+    ]);
+    expect(habitHeldAt(habits, 'g3', 20), (key: 'missed:fork', title: 'You took this chance', subtitle: 'Forks: 5 chances in a row.'));
+    expect(habitHeldAt(habits, 'g1', 8)?.subtitle, 'Forks: the first since you last missed one.');
+    expect(habitHeldAt(habits, 'g3', 8), isNull);
   });
 
   test('the blunder check watches what is still being allowed', () {

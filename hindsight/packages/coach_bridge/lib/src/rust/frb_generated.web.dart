@@ -178,6 +178,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HabitStatus dco_decode_habit_status(dynamic raw);
 
   @protected
+  HabitTaken dco_decode_habit_taken(dynamic raw);
+
+  @protected
   Habits dco_decode_habits(dynamic raw);
 
   @protected
@@ -230,6 +233,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HabitMoment> dco_decode_list_habit_moment(dynamic raw);
+
+  @protected
+  List<HabitTaken> dco_decode_list_habit_taken(dynamic raw);
 
   @protected
   List<Lookalike> dco_decode_list_lookalike(dynamic raw);
@@ -659,6 +665,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HabitStatus sse_decode_habit_status(SseDeserializer deserializer);
 
   @protected
+  HabitTaken sse_decode_habit_taken(SseDeserializer deserializer);
+
+  @protected
   Habits sse_decode_habits(SseDeserializer deserializer);
 
   @protected
@@ -711,6 +720,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HabitMoment> sse_decode_list_habit_moment(SseDeserializer deserializer);
+
+  @protected
+  List<HabitTaken> sse_decode_list_habit_taken(SseDeserializer deserializer);
 
   @protected
   List<Lookalike> sse_decode_list_lookalike(SseDeserializer deserializer);
@@ -1214,6 +1226,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_habit_status(HabitStatus self, SseSerializer serializer);
 
   @protected
+  void sse_encode_habit_taken(HabitTaken self, SseSerializer serializer);
+
+  @protected
   void sse_encode_habits(Habits self, SseSerializer serializer);
 
   @protected
@@ -1282,6 +1297,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_habit_moment(
     List<HabitMoment> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_habit_taken(
+    List<HabitTaken> self,
     SseSerializer serializer,
   );
 

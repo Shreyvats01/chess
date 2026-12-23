@@ -12,7 +12,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 | MM2 Diagnosis and habits | Built, except two causes (see below) |
 | MM3 Chances and state | Built; both gates pass, one after it was lowered (see below) |
 | MM4 Training loop | Built; ME5 passes in simulation, ME4 was not run (see below) |
-| MM5 In the app | Built, except the "5 in a row" note on a found move |
+| MM5 In the app | Built |
 | MM6 Device memory | Built; the soak test passes. Not checked on a phone or on iOS (see below) |
 | MM7 Déjà vu and variations | Built; ME3 passes on real puzzles (see below) |
 | MM8 Report and final checks | Not yet |
@@ -27,7 +27,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Evidence ages by chances, not days:** half after 25 chances (missed) or 30 games (allowed). A break from chess does not make the coach forget.
 - **"Fixed" is judged from the chances after the habit formed,** starting from the belief that it is still there at the rate it formed at.
 - **The headline is points lost per game to all mistakes,** not to known habits. A habit is noticed when it is at its worst, so its own cost tends to fall afterwards even when nothing was learned.
-- **Causes:** time trouble, rushed and blind spot, and, with the coach brain, "most at your level see it" (below your level). "Beyond your level" is not a cause of its own: such a mistake says little about a habit, so the habit page shows how often players at your level miss the same chances instead.
+- **Causes:** time trouble, rushed and blind spot, and, with the coach brain, "most at your level see it" (below your level). "Beyond your level" is not a cause: a chance that fewer than 15% of players at your level take is not counted for or against a habit at all. The habit page also shows how often players at your level miss the same chances.
 - **Backfill** comes from the stored reviews, because `game_event` lacks what a chance needs. For games played in the app whose record of help is gone, only the finds credited at the time count.
 - **What you see is counts, not estimates.** The careful estimate behind "fixed" lags on purpose, so it can still say 40% when you missed 1 of your last 10. The app shows the 1 of 10, and uses the estimate only for the status.
 - **The blunder check** stays at its strictest for ideas you keep allowing, and names the habit when it stops a move. It relaxes for them once they are fixed. Seven ideas have a pattern it can recognise: pieces left hanging, forks, pins, skewers, the back rank, mate in one and longer mates.

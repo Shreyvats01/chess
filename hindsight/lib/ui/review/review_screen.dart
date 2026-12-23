@@ -918,6 +918,24 @@ List<({String key, String label, int before})> habitsAt(Habits habits, String ga
       (key: h.key, label: h.kind == HabitKind.missed ? h.label : '${h.label} (what this move allowed)', before: h.misses - 1 - i),
 ];
 
+/// The habit a move worked against, by taking a chance the player tends to
+/// miss.
+@visibleForTesting
+({String key, String title, String subtitle})? habitHeldAt(Habits habits, String game, int ply) {
+  for (final h in habits.habits) {
+    for (final t in h.taken) {
+      if (t.game != game || t.ply != ply) continue;
+      final noun = h.noun.replaceRange(0, 1, h.noun[0].toUpperCase());
+      return (
+        key: h.key,
+        title: 'You took this chance',
+        subtitle: t.streak == 1 ? '$noun: the first since you last missed one.' : '$noun: ${t.streak} chances in a row.',
+      );
+    }
+  }
+  return null;
+}
+
 class _HabitNotes extends ConsumerWidget {
   const _HabitNotes({required this.game, required this.ply, required this.onHabit, required this.onAlike});
   final String game;
@@ -929,12 +947,20 @@ class _HabitNotes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final habits = ref.watch(habitsProvider).value;
     final notes = habits == null ? const <({String key, String label, int before})>[] : habitsAt(habits, game, ply);
-    if (notes.isEmpty) return const SizedBox.shrink();
+    final held = habits == null ? null : habitHeldAt(habits, game, ply);
+    if (notes.isEmpty && held == null) return const SizedBox.shrink();
     final settings = ref.watch(settingsProvider);
     final alike = {for (final l in ref.watch(lookalikesProvider((game: game, ply: ply))).value ?? const <Lookalike>[]) l.key: l};
     return Padding(
       padding: const EdgeInsets.only(top: HSpace.x5),
       child: HGroup(label: 'One of your habits', children: [
+        if (held != null)
+          HRow(
+            leading: const Icon(HIcons.check, size: 20, color: HColors.textSecondary),
+            title: held.title,
+            subtitle: held.subtitle,
+            onTap: () => onHabit(held.key),
+          ),
         for (final n in notes) ...[
           HRow(
             leading: const Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),

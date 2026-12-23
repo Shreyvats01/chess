@@ -2565,6 +2565,7 @@ const _: fn() = || {
         let _: i64 = Habit.last_ms;
         let _: Vec<f64> = Habit.curve;
         let _: Vec<crate::api::coach::HabitMoment> = Habit.moments;
+        let _: Vec<crate::api::coach::HabitTaken> = Habit.taken;
     }
     {
         let HabitCheck = None::<crate::api::coach::HabitCheck>.unwrap();
@@ -2582,6 +2583,12 @@ const _: fn() = || {
         let _: String = HabitMoment.best;
         let _: bool = HabitMoment.caught;
         let _: crate::api::coach::Cause = HabitMoment.cause;
+    }
+    {
+        let HabitTaken = None::<crate::api::coach::HabitTaken>.unwrap();
+        let _: String = HabitTaken.game;
+        let _: u32 = HabitTaken.ply;
+        let _: u32 = HabitTaken.streak;
     }
     {
         let Habits = None::<crate::api::coach::Habits>.unwrap();
@@ -3311,6 +3318,7 @@ impl SseDecode for crate::api::coach::Habit {
         let mut var_lastMs = <i64>::sse_decode(deserializer);
         let mut var_curve = <Vec<f64>>::sse_decode(deserializer);
         let mut var_moments = <Vec<crate::api::coach::HabitMoment>>::sse_decode(deserializer);
+        let mut var_taken = <Vec<crate::api::coach::HabitTaken>>::sse_decode(deserializer);
         return crate::api::coach::Habit {
             key: var_key,
             kind: var_kind,
@@ -3340,6 +3348,7 @@ impl SseDecode for crate::api::coach::Habit {
             last_ms: var_lastMs,
             curve: var_curve,
             moments: var_moments,
+            taken: var_taken,
         };
     }
 }
@@ -3405,6 +3414,20 @@ impl SseDecode for crate::api::coach::HabitStatus {
             3 => crate::api::coach::HabitStatus::Fixed,
             4 => crate::api::coach::HabitStatus::Returned,
             _ => unreachable!("Invalid variant for HabitStatus: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::HabitTaken {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_game = <String>::sse_decode(deserializer);
+        let mut var_ply = <u32>::sse_decode(deserializer);
+        let mut var_streak = <u32>::sse_decode(deserializer);
+        return crate::api::coach::HabitTaken {
+            game: var_game,
+            ply: var_ply,
+            streak: var_streak,
         };
     }
 }
@@ -3656,6 +3679,18 @@ impl SseDecode for Vec<crate::api::coach::HabitMoment> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::coach::HabitMoment>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::coach::HabitTaken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::HabitTaken>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -5637,6 +5672,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Habit> {
             self.0.last_ms.into_into_dart().into_dart(),
             self.0.curve.into_into_dart().into_dart(),
             self.0.moments.into_into_dart().into_dart(),
+            self.0.taken.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5743,6 +5779,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::HabitStatus
     for crate::api::coach::HabitStatus
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::coach::HabitStatus> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::HabitTaken> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.game.into_into_dart().into_dart(),
+            self.0.ply.into_into_dart().into_dart(),
+            self.0.streak.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::HabitTaken>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::HabitTaken>>
+    for crate::api::coach::HabitTaken
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::HabitTaken> {
         self.into()
     }
 }
@@ -7208,6 +7266,7 @@ impl SseEncode for crate::api::coach::Habit {
         <i64>::sse_encode(self.last_ms, serializer);
         <Vec<f64>>::sse_encode(self.curve, serializer);
         <Vec<crate::api::coach::HabitMoment>>::sse_encode(self.moments, serializer);
+        <Vec<crate::api::coach::HabitTaken>>::sse_encode(self.taken, serializer);
     }
 }
 
@@ -7266,6 +7325,15 @@ impl SseEncode for crate::api::coach::HabitStatus {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::coach::HabitTaken {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.game, serializer);
+        <u32>::sse_encode(self.ply, serializer);
+        <u32>::sse_encode(self.streak, serializer);
     }
 }
 
@@ -7465,6 +7533,16 @@ impl SseEncode for Vec<crate::api::coach::HabitMoment> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::coach::HabitMoment>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::coach::HabitTaken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::HabitTaken>::sse_encode(item, serializer);
         }
     }
 }

@@ -797,6 +797,7 @@ class Habit {
   final PlatformInt64 lastMs;
   final Float64List curve;
   final List<HabitMoment> moments;
+  final List<HabitTaken> taken;
 
   const Habit({
     required this.key,
@@ -827,6 +828,7 @@ class Habit {
     required this.lastMs,
     required this.curve,
     required this.moments,
+    required this.taken,
   });
 
   @override
@@ -858,7 +860,8 @@ class Habit {
       statusMs.hashCode ^
       lastMs.hashCode ^
       curve.hashCode ^
-      moments.hashCode;
+      moments.hashCode ^
+      taken.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -892,7 +895,8 @@ class Habit {
           statusMs == other.statusMs &&
           lastMs == other.lastMs &&
           curve == other.curve &&
-          moments == other.moments;
+          moments == other.moments &&
+          taken == other.taken;
 }
 
 class HabitCheck {
@@ -969,6 +973,30 @@ class HabitMoment {
 }
 
 enum HabitStatus { new_, active, improving, fixed, returned }
+
+class HabitTaken {
+  final String game;
+  final int ply;
+  final int streak;
+
+  const HabitTaken({
+    required this.game,
+    required this.ply,
+    required this.streak,
+  });
+
+  @override
+  int get hashCode => game.hashCode ^ ply.hashCode ^ streak.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HabitTaken &&
+          runtimeType == other.runtimeType &&
+          game == other.game &&
+          ply == other.ply &&
+          streak == other.streak;
+}
 
 class Habits {
   final List<Habit> habits;

@@ -420,6 +420,18 @@ pub struct Habit {
     pub curve: Vec<f64>,
     /// Its mistakes, the latest first.
     pub moments: Vec<HabitMoment>,
+    /// For something missed: the chances taken since it formed, the latest
+    /// first.
+    pub taken: Vec<HabitTaken>,
+}
+
+/// A chance the player took, of a kind they tend to miss.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HabitTaken {
+    pub game: String,
+    pub ply: u32,
+    /// How many in a row that made.
+    pub streak: u32,
 }
 
 impl Habit {
@@ -495,6 +507,9 @@ struct Course {
     /// the coach brain has read.
     peers: Vec<f64>,
     moments: Vec<HabitMoment>,
+    taken: Vec<HabitTaken>,
+    /// Chances in a row, up to now, that did not go wrong.
+    streak: u32,
     cost: f64,
     pieces: Vec<Option<String>>,
     phases: Vec<String>,
@@ -630,12 +645,15 @@ fn replay(
         weight += w;
         let rows = by_game.get(g.game.as_str()).map(Vec::as_slice).unwrap_or_default();
         let forgotten = |kind, id| since.get(&key(kind, id)).is_some_and(|&t| g.at_ms <= t);
-        let mut chance = |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow], peers: Option<f64>| {
+        // `at` is the ply of a chance to take.
+        let mut chance = |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow], peers: Option<f64>, at: Option<u32>| {
             let c = courses.entry((kind, m.id)).or_insert_with(|| Course {
                 tracker: Tracker::new(Rules::of(kind)),
                 chances: Vec::new(),
                 peers: Vec::new(),
                 moments: Vec::new(),
+                taken: Vec::new(),
+                streak: 0,
                 cost: 0.0,
                 pieces: Vec::new(),
                 phases: Vec::new(),
@@ -671,6 +689,10 @@ fn replay(
                 }
             }
             c.chances.push((g.at_ms, missed));
+            c.streak = if missed { 0 } else { c.streak + 1 };
+            if let Some(ply) = at.filter(|_| !missed && c.tracker.formed().is_some()) {
+                c.taken.push(HabitTaken { game: g.game.clone(), ply, streak: c.streak });
+            }
             c.peers.extend(peers);
             for b in bad {
                 let caught = b.kind == "caught";
@@ -710,14 +732,14 @@ fn replay(
             }
             let bad: Vec<&MomentRow> =
                 here.iter().filter(|m| m.kind != "found").max_by_key(|m| m.kind == "mistake").copied().into_iter().collect();
-            chance(HabitKind::Missed, m, &bad, here[0].p_best);
+            chance(HabitKind::Missed, m, &bad, here[0].p_best, Some(ply));
         }
         // Games in which something could be allowed.
         for m in MOTIFS.iter().filter(|m| !m.allowed.is_empty()) {
             let enough = if is_endgame(m) { g.moves[2] >= ENDGAME_MOVES } else { g.moves.iter().sum::<u32>() >= GAME_MOVES };
             let bad: Vec<&MomentRow> = rows.iter().filter(|r| r.reading.allowed.as_deref() == Some(m.id)).copied().collect();
             if (enough || !bad.is_empty()) && !forgotten(HabitKind::Allowed, m.id) {
-                chance(HabitKind::Allowed, m, &bad, None);
+                chance(HabitKind::Allowed, m, &bad, None, None);
             }
         }
     }
@@ -750,6 +772,8 @@ fn replay(
         let misses = c.moments.len() as u32;
         c.moments.reverse();
         c.moments.truncate(LISTED);
+        c.taken.reverse();
+        c.taken.truncate(LISTED);
         out.habits.push(Habit {
             key: key(kind, id),
             kind,
@@ -779,6 +803,7 @@ fn replay(
             last_ms,
             curve,
             moments: c.moments,
+            taken: c.taken,
         });
     }
     let rank = |h: &Habit| (h.dormant, h.status == HabitStatus::Fixed);
@@ -931,6 +956,16 @@ mod tests {
         let since = |n: i64| HashMap::from([("missed:fork".to_string(), n * DAY)]);
         assert_eq!(derive(&games, &rows, &since(4)).habits[0].chances, 5);
         assert!(derive(&games, &rows, &since(8)).habits.is_empty());
+    }
+
+    #[test]
+    fn chances_taken_are_counted_in_a_row() {
+        let mut rows = vec![fork(0, 11, "found")];
+        rows.extend((1..5).map(|n| fork(n, 11, "mistake")));
+        rows.extend([fork(5, 11, "found"), fork(5, 21, "found"), fork(6, 11, "mistake"), fork(7, 11, "found")]);
+        let taken: Vec<_> = of(8, &rows).habits.remove(0).taken.into_iter().map(|t| (t.game, t.ply, t.streak)).collect();
+        // The latest first; the one from before it was a habit is not listed.
+        assert_eq!(taken, [("g7".to_string(), 11, 1), ("g5".to_string(), 21, 2), ("g5".to_string(), 11, 1)]);
     }
 
     #[test]

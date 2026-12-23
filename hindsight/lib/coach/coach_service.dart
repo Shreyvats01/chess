@@ -31,6 +31,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         HabitKind,
         HabitMoment,
         HabitStatus,
+        HabitTaken,
         Habits,
         ImportUpdate,
         IngestReport,

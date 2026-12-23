@@ -22,7 +22,7 @@ pub use coach_core::{
         Today, TrainMode, Weekly,
     },
     habits::Streak,
-    mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, Habits},
+    mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
@@ -459,6 +459,13 @@ pub struct _CauseCount {
     pub count: u32,
 }
 
+#[frb(mirror(HabitTaken))]
+pub struct _HabitTaken {
+    pub game: String,
+    pub ply: u32,
+    pub streak: u32,
+}
+
 #[frb(mirror(HabitMoment))]
 pub struct _HabitMoment {
     pub game: String,
@@ -508,6 +515,7 @@ pub struct _Habit {
     pub last_ms: i64,
     pub curve: Vec<f64>,
     pub moments: Vec<HabitMoment>,
+    pub taken: Vec<HabitTaken>,
 }
 
 #[frb(mirror(Habits))]

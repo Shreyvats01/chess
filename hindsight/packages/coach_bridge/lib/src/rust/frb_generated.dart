@@ -2755,8 +2755,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Habit dco_decode_habit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 28)
-      throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
+    if (arr.length != 29)
+      throw Exception('unexpected arr length: expect 29 but see ${arr.length}');
     return Habit(
       key: dco_decode_String(arr[0]),
       kind: dco_decode_habit_kind(arr[1]),
@@ -2786,6 +2786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastMs: dco_decode_i_64(arr[25]),
       curve: dco_decode_list_prim_f_64_strict(arr[26]),
       moments: dco_decode_list_habit_moment(arr[27]),
+      taken: dco_decode_list_habit_taken(arr[28]),
     );
   }
 
@@ -2830,6 +2831,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   HabitStatus dco_decode_habit_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return HabitStatus.values[raw as int];
+  }
+
+  @protected
+  HabitTaken dco_decode_habit_taken(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return HabitTaken(
+      game: dco_decode_String(arr[0]),
+      ply: dco_decode_u_32(arr[1]),
+      streak: dco_decode_u_32(arr[2]),
+    );
   }
 
   @protected
@@ -2990,6 +3004,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<HabitMoment> dco_decode_list_habit_moment(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_habit_moment).toList();
+  }
+
+  @protected
+  List<HabitTaken> dco_decode_list_habit_taken(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_habit_taken).toList();
   }
 
   @protected
@@ -4449,6 +4469,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_lastMs = sse_decode_i_64(deserializer);
     var var_curve = sse_decode_list_prim_f_64_strict(deserializer);
     var var_moments = sse_decode_list_habit_moment(deserializer);
+    var var_taken = sse_decode_list_habit_taken(deserializer);
     return Habit(
       key: var_key,
       kind: var_kind,
@@ -4478,6 +4499,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastMs: var_lastMs,
       curve: var_curve,
       moments: var_moments,
+      taken: var_taken,
     );
   }
 
@@ -4529,6 +4551,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return HabitStatus.values[inner];
+  }
+
+  @protected
+  HabitTaken sse_decode_habit_taken(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_game = sse_decode_String(deserializer);
+    var var_ply = sse_decode_u_32(deserializer);
+    var var_streak = sse_decode_u_32(deserializer);
+    return HabitTaken(game: var_game, ply: var_ply, streak: var_streak);
   }
 
   @protected
@@ -4760,6 +4791,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <HabitMoment>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_habit_moment(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<HabitTaken> sse_decode_list_habit_taken(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HabitTaken>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_habit_taken(deserializer));
     }
     return ans_;
   }
@@ -6555,6 +6598,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.lastMs, serializer);
     sse_encode_list_prim_f_64_strict(self.curve, serializer);
     sse_encode_list_habit_moment(self.moments, serializer);
+    sse_encode_list_habit_taken(self.taken, serializer);
   }
 
   @protected
@@ -6588,6 +6632,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_habit_status(HabitStatus self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_habit_taken(HabitTaken self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.game, serializer);
+    sse_encode_u_32(self.ply, serializer);
+    sse_encode_u_32(self.streak, serializer);
   }
 
   @protected
@@ -6767,6 +6819,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_habit_moment(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_habit_taken(
+    List<HabitTaken> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_habit_taken(item, serializer);
     }
   }
 

@@ -292,8 +292,7 @@ jobs:
           }
           report "eval-motifs" $tools eval-motifs "$pack"
           report "simulate-training real puzzles" $tools simulate-training --pack "$pack"
-          report "probe-codes Light pooled" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000
-          report "probe-codes Light per square" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000 --node /model/transformer/norm/LayerNormalization
-          report "probe-codes Full pooled" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 3000
+          report "probe-codes Light" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 4000
+          report "probe-codes Full" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 4000
           report "probe-concepts Light" $tools probe-concepts "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000
           report "probe-concepts Full" $tools probe-concepts "$models/maia3-23m.fp16.onnx" "$pack" --positions 3000

@@ -312,6 +312,10 @@ const MOTIFS: [&str; 22] = [
     "attraction", "trappedPiece", "promotion", "advancedPawn", "kingsideAttack", "queensideAttack", "sacrifice",
     "exposedKing", "capturingDefender", "interference", "xRayAttack", "quietMove", "intermezzo", "clearance",
 ];
+/// Themes that say nothing of what a position is like.
+const UNLIKE: [&str; 11] = [
+    "oneMove", "short", "long", "veryLong", "advantage", "crushing", "equality", "master", "masterVsMaster", "superGM", "mate",
+];
 const PHASES: [&str; 3] = ["opening", "middlegame", "endgame"];
 
 /// The board one-hot (12 piece kinds × 64 squares) from the mover's side:
@@ -348,6 +352,7 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
 
     use coach_core::{
         pack::{Pack, PuzzleFilter},
+        recall::Code,
         util::Rng,
     };
     let model = args.path(1, "model file")?;
@@ -363,7 +368,14 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     let pack = Pack::open(&pack_path).map_err(|e| e.to_string())?;
     let mut rng = Rng::new(7);
     let mut seen = HashSet::new();
-    let mut items: Vec<(Chess, HashSet<String>, Option<&str>)> = Vec::new();
+    struct Item {
+        pos: Chess,
+        motifs: HashSet<String>,
+        phase: Option<&'static str>,
+        /// Every theme that says what the position is like.
+        tags: HashSet<String>,
+    }
+    let mut items: Vec<Item> = Vec::new();
     let mut tries = 0;
     while items.len() < want && tries < want {
         tries += 1;
@@ -383,23 +395,33 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
             let motifs: HashSet<String> = p.themes.iter().filter(|t| MOTIFS.contains(&t.as_str())).cloned().collect();
             let phase = PHASES.iter().copied().find(|ph| p.themes.iter().any(|t| t == ph));
             if !motifs.is_empty() {
-                items.push((pos, motifs, phase));
+                let tags = p.themes.iter().filter(|t| !UNLIKE.contains(&t.as_str())).cloned().collect();
+                items.push(Item { pos, motifs, phase, tags });
             }
         }
     }
     let t = Instant::now();
     let mut codes = Vec::with_capacity(items.len());
     for chunk in items.chunks(mind::maia::MAX_BATCH) {
-        let qs: Vec<Query<'_>> = chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
+        let qs: Vec<Query<'_>> = chunk.iter().map(|i| Query { position: &i.pos, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
         for pr in maia.predict(&qs).map_err(|e| e.to_string())? {
             codes.push(normalised(pr.code));
         }
     }
-    let boards: Vec<Vec<f32>> = items.iter().map(|(p, _, _)| normalised(board_code(p))).collect();
+    let boards: Vec<Vec<f32>> = items.iter().map(|i| normalised(board_code(&i.pos))).collect();
     let n = items.len();
+    // What the app keeps of each code.
+    let folded: Vec<Vec<f32>> =
+        codes.iter().map(|c| normalised(Code::fold(c).to_bytes().iter().map(|b| f32::from(*b as i8)).collect())).collect();
+    // The same from the average position: what is particular to each.
+    let centred: Vec<Vec<f32>> = {
+        let w = folded.first().map_or(0, Vec::len);
+        let mean: Vec<f32> = (0..w).map(|d| folded.iter().map(|c| c[d]).sum::<f32>() / n as f32).collect();
+        folded.iter().map(|c| normalised(c.iter().zip(&mean).map(|(x, m)| x - m).collect())).collect()
+    };
     println!("{n} puzzle positions with a motif, coded in {:.1} s ({} values each)", t.elapsed().as_secs_f64(), maia.code_width());
-    let shares = |i: usize, j: usize| !items[i].1.is_disjoint(&items[j].1);
-    let same_phase = |i: usize, j: usize| items[i].2.is_some() && items[i].2 == items[j].2;
+    let shares = |i: usize, j: usize| !items[i].motifs.is_disjoint(&items[j].motifs);
+    let same_phase = |i: usize, j: usize| items[i].phase.is_some() && items[i].phase == items[j].phase;
     let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>();
     // Nearest neighbours by cosine for one representation.
     let neighbours = |rep: &[Vec<f32>]| -> Vec<Vec<(usize, f32)>> {
@@ -424,6 +446,8 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
         println!("{name:<22} motif shared {:>5.1}% · same phase {:>5.1}%", 100.0 * m as f64 / c as f64, 100.0 * ph as f64 / c as f64);
     };
     let code_nn = neighbours(&codes);
+    let folded_nn = neighbours(&folded);
+    let centred_nn = neighbours(&centred);
     let board_nn = neighbours(&boards);
     let mut r = Rng::new(11);
     let random: Vec<Vec<(usize, f32)>> = (0..n)
@@ -431,21 +455,63 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
         .collect();
     println!("nearest {k} of each, by cosine similarity:");
     report("network codes", &code_nn);
+    report("  folded for the app", &folded_nn);
+    report("  and centred", &centred_nn);
     report("board one-hot", &board_nn);
     report("random pairs", &random);
+    // What folding costs: the change in similarity.
+    let mut off: Vec<f32> = (0..n).map(|i| (dot(&codes[i], &codes[(i + 1) % n]) - dot(&folded[i], &folded[(i + 1) % n])).abs()).collect();
+    off.sort_by(f32::total_cmp);
+    println!("folding moves a similarity by {:.3} (median), {:.3} (95%)", off[n / 2], off[n * 95 / 100]);
     // Motif agreement of the nearest neighbour by its similarity.
-    println!("nearest neighbour by code similarity:");
-    let mut firsts: Vec<(f32, bool)> = code_nn.iter().enumerate().map(|(i, l)| (l[0].1, shares(i, l[0].0))).collect();
-    firsts.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for q in 0..5 {
-        let part = &firsts[q * firsts.len() / 5..(q + 1) * firsts.len() / 5];
-        let hit = part.iter().filter(|x| x.1).count() as f64 / part.len().max(1) as f64;
-        println!(
-            "  similarity {:.3}–{:.3}: motif shared {:>5.1}%",
-            part.first().map_or(0.0, |x| x.0),
-            part.last().map_or(0.0, |x| x.0),
-            100.0 * hit
-        );
+    for (name, nn) in [("network codes", &code_nn), ("folded", &folded_nn), ("folded and centred", &centred_nn)] {
+        println!("nearest neighbour by similarity, {name}:");
+        let mut firsts: Vec<(f32, bool)> = nn.iter().enumerate().map(|(i, l)| (l[0].1, shares(i, l[0].0))).collect();
+        firsts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for q in 0..5 {
+            let part = &firsts[q * firsts.len() / 5..(q + 1) * firsts.len() / 5];
+            let hit = part.iter().filter(|x| x.1).count() as f64 / part.len().max(1) as f64;
+            println!(
+                "  {:.3}–{:.3}: motif shared {:>5.1}%",
+                part.first().map_or(0.0, |x| x.0),
+                part.last().map_or(0.0, |x| x.0),
+                100.0 * hit
+            );
+        }
+    }
+    // Choosing practice as the app does: of 24 puzzles that share a motif
+    // with a position, are the closest three more like it than any three?
+    // Judged on everything the puzzles are tagged with but length and rating.
+    let alike = |i: usize, j: usize| {
+        let (a, b) = (&items[i].tags, &items[j].tags);
+        a.intersection(b).count() as f64 / a.union(b).count().max(1) as f64
+    };
+    let mut gain = [(0.0f64, 0.0f64); 3];
+    let (mut any, mut asked) = (0.0f64, 0usize);
+    for i in 0..n {
+        let mut pool: Vec<usize> = (0..n).filter(|&j| j != i && shares(i, j)).collect();
+        r.shuffle(&mut pool);
+        pool.truncate(24);
+        if pool.len() < 24 {
+            continue;
+        }
+        asked += 1;
+        let mean = pool.iter().map(|&j| alike(i, j)).sum::<f64>() / 24.0;
+        any += mean;
+        for (g, rep) in gain.iter_mut().zip([&boards, &folded, &centred]) {
+            let mut by: Vec<(f32, usize)> = pool.iter().map(|&j| (dot(&rep[i], &rep[j]), j)).collect();
+            by.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let v = by[..3].iter().map(|&(_, j)| alike(i, j)).sum::<f64>() / 3.0 - mean;
+            g.0 += v;
+            g.1 += v * v;
+        }
+    }
+    let m = asked.max(1) as f64;
+    println!("of 24 that share a motif, tags in common with ({asked} positions):");
+    println!("  any of them         {:.3}", any / m);
+    for ((sum, sq), name) in gain.iter().zip(["board one-hot", "folded", "folded and centred"]) {
+        let mean = sum / m;
+        println!("  the closest 3 by {name}: {:.3} ({mean:+.3} ± {:.3})", any / m + mean, ((sq / m - mean * mean).max(0.0) / m).sqrt());
     }
     Ok(())
 }
@@ -624,7 +690,6 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
         pack::{Pack, PuzzleFilter},
         util::Rng,
     };
-    const SQUARES: &str = "/model/transformer/norm/LayerNormalization";
     let model = args.path(1, "model file")?;
     let pack_path = args.path(2, "puzzle pack")?;
     let want: usize = args.num("positions", 3000)?;
@@ -678,8 +743,8 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
         }
         Ok((codes, firsts))
     };
-    let (pooled, firsts) = run(mind::maia::CODE_NODE)?;
-    let (squares, _) = run(SQUARES)?;
+    let (pooled, firsts) = run("/model/last_ln/LayerNormalization")?;
+    let (squares, _) = run(mind::maia::CODE_NODE)?;
     let width = squares[0].len() / 64;
     println!("{n} puzzle positions, read in {:.1} s ({} pooled, 64 × {width} per square)", t.elapsed().as_secs_f64(), pooled[0].len());
 

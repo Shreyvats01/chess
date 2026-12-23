@@ -46,9 +46,8 @@ pub struct Prediction {
     pub moves: Vec<(Move, f32)>,
     pub value: Wdl,
     /// The position as the network sees it, when loaded with
-    /// [`Maia::load_with_code`]: by default its pooled final representation
-    /// (the value head's input, 256 values for Light, 512 for Full). Empty
-    /// otherwise.
+    /// [`Maia::load_with_code`]: by default the final state of every
+    /// square (64 × 256 values for Light, 64 × 512 for Full). Empty otherwise.
     pub code: Vec<f32>,
 }
 
@@ -79,9 +78,11 @@ pub struct Maia {
     code_width: usize,
 }
 
-/// The node whose output is the pooled position code: the layer norm that
-/// feeds Maia-3's value head, after the mean over the 64 squares.
-pub const CODE_NODE: &str = "/model/last_ln/LayerNormalization";
+/// The node whose output is the position code: the transformer's last state
+/// of each of the 64 squares, which both heads read. Their mean, the value
+/// head's input (`/model/last_ln/LayerNormalization`), says much less about
+/// a position's tactics.
+pub const CODE_NODE: &str = "/model/transformer/norm/LayerNormalization";
 
 fn model_err(e: impl std::fmt::Display) -> MindError {
     MindError::Model(e.to_string())

@@ -28,6 +28,7 @@ pub mod mistakes;
 pub mod model;
 pub mod pack;
 pub mod planner;
+pub mod recall;
 pub mod skills;
 pub mod store;
 pub mod synth;

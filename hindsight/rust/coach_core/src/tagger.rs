@@ -456,49 +456,55 @@ pub fn is_endgame(b: &Board) -> bool {
     non_pawn_material(b) <= 13
 }
 
-fn shield_pawns(b: &Board, king: Square, color: Color) -> usize {
-    let dir = if color == Color::White { 8 } else { -8 };
-    let mut n = 0;
-    for step in 1..=2 {
-        for df in -1..=1 {
-            let Some(sq) = king.offset(dir * step + df) else { continue };
-            if sq.file().distance(king.file()) <= 1 && b.piece_at(sq) == Some(shakmaty::Piece { color, role: Role::Pawn }) {
-                n += 1;
-            }
-        }
-    }
-    n
-}
-
+/// Attacks on a king, as Lichess tells them apart. A side attack is a
+/// castled king in a full middlegame, with the solver's checks and captures
+/// landing around its corner. An exposed king has no pawn in front of it or
+/// beside it, and is chased.
 fn king_attack(l: &Line<'_>, tags: &mut Vec<&'static str>) {
     let b = l.pos[0].board();
     let them = l.them();
     let Some(k) = b.king_of(them) else { return };
-    if is_endgame(b) || (checks(l) == 0 && !l.ends_in_mate()) {
-        return;
-    }
-    if (checks(l) >= 2 || l.ends_in_mate())
-        && shield_pawns(b, k, them) <= 1 && (b.by_color(l.us) & b.queens()).any() {
+    let checks_at = |i: usize| l.after(i).is_check();
+    let rank = relative_rank(k, them);
+
+    let middle: Vec<usize> = l.solver().skip(1).collect();
+    let chased = middle.split_last().is_some_and(|(_, between)| between.iter().any(|&i| checks_at(i)));
+    if rank <= 2 && chased {
+        let forward = if them == Color::White { 8 } else { -8 };
+        let bare = [-1, 1, forward - 1, forward, forward + 1]
+            .into_iter()
+            .filter_map(|d| k.offset(d).filter(|sq| sq.file().distance(k.file()) <= 1))
+            .all(|sq| b.piece_at(sq) != Some(them.pawn()));
+        if bare {
             tags.push("exposedKing");
         }
-    if relative_rank(k, them) > 1 {
+    }
+
+    if rank != 0 {
         return;
     }
-    let file = u32::from(k.file());
-    let side_of = |sq: Square| u32::from(sq.file()) >= 4;
-    let kingside = file >= 5;
-    let queenside = file <= 2;
-    let on_side = l.solver().filter(|&i| side_of(l.moves[i].to()) == kingside).count();
-    if on_side * 2 >= l.solver_moves() {
-        if kingside {
-            tags.push("kingsideAttack");
-        } else if queenside {
-            tags.push("queensideAttack");
-        }
+    let back = u32::from(k.rank()) * 8;
+    let (tag, corner, pieces) = match u32::from(k.file()) {
+        6 | 7 => ("kingsideAttack", back + 7, 20),
+        0..=2 => ("queensideAttack", back, 18),
+        _ => return,
+    };
+    if b.occupied().count() < pieces || checks(l) == 0 {
+        return;
+    }
+    let corner = Square::new(corner);
+    let score: i32 = l
+        .solver()
+        .map(|i| {
+            let m = l.moves[i];
+            let far = corner.distance(m.to());
+            i32::from(checks_at(i)) + if m.is_capture() && far <= 3 { 1 } else { -i32::from(far >= 5) }
+        })
+        .sum();
+    if score >= 2 {
+        tags.push(tag);
     }
 }
-
-// ------------------------------------------------------------- mates ----
 
 fn neighbours(k: Square) -> Bitboard {
     attacks::king_attacks(k)
@@ -530,8 +536,9 @@ fn mate_patterns(l: &Line<'_>, tags: &mut Vec<&'static str>) {
             .into_iter()
             .filter_map(|df| k.offset(dir + df).filter(|sq| sq.file().distance(k.file()) <= 1))
             .collect();
-        let blocked = front.iter().filter(|&&sq| own.contains(sq)).count();
-        if blocked >= 1 && blocked + 1 >= front.len() {
+        // Its own pieces shut it in on every side. With one of the squares
+        // merely covered by us, it is another kind of mate.
+        if front.iter().all(|&sq| own.contains(sq)) {
             tags.push("backRankMate");
         }
     }
@@ -801,8 +808,22 @@ mod tests {
             &["clearance", "quietMove", "mate", "mateIn2", "backRankMate"],
             &["sacrifice"],
         );
+        // The bishop covers h7: a mate on the back rank, not a back-rank mate.
+        has("6k1/5pp1/8/8/8/3B4/8/R5K1 w - - 0 1", "a1a8", &["mateIn1"], &["backRankMate"]);
         has("8/5P2/8/8/8/8/k7/4K3 w - - 0 1", "f7f8n", &["promotion", "underPromotion", "pawnEndgame"], &[]);
         has("8/8/4k3/8/3R4/8/4K3/r7 w - - 0 1", "d4d8", &["rookEndgame", "oneMove"], &[]);
+    }
+
+    #[test]
+    fn attacks_on_the_king() {
+        let castled = "r1bq1rk1/pppn1ppp/4p3/3pN2Q/3P4/2NBP3/PPP2PPP/R3K2R w KQ - 0 1";
+        has(castled, "h5h7", &["kingsideAttack", "mateIn1"], &["exposedKing", "queensideAttack"]);
+        // The same mate with few pieces left is no attack on a castled king.
+        has("5rk1/5ppp/8/7Q/8/3B4/8/4K3 w - - 0 1", "h5h7", &["mateIn1"], &["kingsideAttack"]);
+        // A king in the open, chased; the same with a pawn beside it.
+        let chase = "b2b4 d6d5 b4b5 d5d6 b5b6";
+        has("8/8/3k4/8/8/8/1Q6/6K1 w - - 0 1", chase, &["exposedKing"], &["kingsideAttack"]);
+        has("8/8/3kp3/8/8/8/1Q6/6K1 w - - 0 1", chase, &[], &["exposedKing"]);
     }
 
     #[test]

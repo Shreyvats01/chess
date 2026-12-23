@@ -27,7 +27,6 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **The headline is points lost per game to all mistakes,** not to known habits. A habit is noticed when it is at its worst, so its own cost tends to fall afterwards even when nothing was learned.
 - **Causes:** time trouble, rushed and blind spot. "Below your level" and "beyond your level" need the coach brain's estimate of who finds the move; they belong with MM7.
 - **Backfill** comes from the stored reviews, because `game_event` lacks what a chance needs. For games played in the app whose record of help is gone, only the finds credited at the time count.
-
 - **What you see is counts, not estimates.** The careful estimate behind "fixed" lags on purpose, so it can still say 40% when you missed 1 of your last 10. The app shows the 1 of 10, and uses the estimate only for the status.
 - **The blunder check** stays at its strictest for ideas you keep allowing, and names the habit when it stops a move. It relaxes for them once they are fixed. Seven ideas have a pattern it can recognise: pieces left hanging, forks, pins, skewers, the back rank, mate in one and longer mates.
 - **`coach-tools habits <pgns>` was not built.** A PGN carries no engine verdicts, so it would have to run the engine over every game first; the app already does that. `coach-tools eval-motifs` checks the habits' names instead, against Lichess's own puzzle tags.
@@ -41,7 +40,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | A habit that has not changed is rarely called fixed | 2.0% (missed), 7.2% (allowed) |
 | A habit that fades is called fixed | 91% (missed; after 26 chances in the middle case), 77% (allowed; after 47 games). **The gate for allowed habits was lowered from 80% to 70%:** one yes or no a game is too little to be both quick and right, and being right came first |
 | A habit that comes back is noticed | 98% (missed), 92% (allowed) |
-| ME5: at least 10% fewer points lost than the same coach without habits, after 60 days | Passes. 55% fewer; between 31% and 74% over ten settings of how fast the learner learns, forgets and carries over, and how long the sessions are |
+| ME5: at least 10% fewer points lost than the same coach without habits, after 60 days | Passes. 55% fewer; between 31% and 74% over ten settings of how fast the learner learns, forgets and carries over, and how long the sessions are. **With real Lichess puzzles: 20% fewer** (0.020 against 0.024 a game; 18 of 24 learners better off). There, sixteen ideas have positions, and a quarter of an hour a day teaches the learner without habits nearly everything too, so less is left to gain |
+| The habits' names match Lichess's own tags (no gate; 20,000 real puzzles) | First measured: 82% of puzzles are read as an idea, and Lichess agrees with 70% of those. Mates 100%, forks 95%, discovered attacks 91%, skewers 86%; but free pieces and pins 53%, and back-rank mates and attacks on the king only 33%. The rules for those last two were then tightened (a back-rank mate needs every square in front of the king blocked by its own pieces); the new figures are in MM8's report |
 
 **How to read ME5.** The simulated learner gets better at an idea by practising that idea. Under that assumption the result says the coach finds the right habits and spends the time on them. It does not say how much a person will improve, and the sizes above should not be quoted as if it did.
 

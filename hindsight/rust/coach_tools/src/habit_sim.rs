@@ -395,6 +395,12 @@ pub fn idea_of(fen: &str, moves: &[String]) -> Option<&'static coach_core::mista
     mistakes::motif(&read.ok()?.chance?)
 }
 
+/// Lichess tags about a puzzle's length, phase or source, not its idea.
+const SAYS_NOTHING: &[&str] = &[
+    "short", "long", "veryLong", "oneMove", "crushing", "advantage", "equality", "opening", "middlegame", "endgame",
+    "master", "masterVsMaster", "superGM",
+];
+
 /// How often the one idea a puzzle is read as is also among Lichess's own
 /// tags for it. A habit's name is only as good as this.
 pub fn eval_motifs(args: &Args) -> Result<(), String> {
@@ -409,6 +415,8 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
     // By idea: how often it was read, how often Lichess agrees, and how many
     // puzzles Lichess gives it.
     let mut rows: Vec<(&str, u32, u32, u32)> = MOTIFS.iter().map(|m| (m.id, 0, 0, 0)).collect();
+    // What Lichess calls the ones it does not agree with.
+    let mut instead: std::collections::HashMap<&str, std::collections::BTreeMap<String, u32>> = Default::default();
     for p in &puzzles {
         for (m, r) in MOTIFS.iter().zip(&mut rows) {
             r.3 += u32::from(shows(p, m));
@@ -417,18 +425,28 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
             && let Some(r) = rows.iter_mut().find(|r| r.0 == m.id)
         {
             r.1 += 1;
-            r.2 += u32::from(shows(p, m));
+            if shows(p, m) {
+                r.2 += 1;
+            } else {
+                let tags = instead.entry(m.id).or_default();
+                for t in p.themes.iter().filter(|t| !SAYS_NOTHING.contains(&t.as_str())) {
+                    *tags.entry(t.clone()).or_default() += 1;
+                }
+            }
         }
     }
     let total = puzzles.len().max(1) as f64;
     let read: u32 = rows.iter().map(|r| r.1).sum();
     let agreed: u32 = rows.iter().map(|r| r.2).sum();
     println!("{} puzzles; {:.0}% are read as an idea, and Lichess's tags agree with {:.0}% of those.", puzzles.len(), 100.0 * f64::from(read) / total, 100.0 * f64::from(agreed) / f64::from(read.max(1)));
-    println!("{:<16} {:>6} {:>7} {:>15}", "idea", "read", "agrees", "tagged at all");
+    println!("{:<16} {:>6} {:>7} {:>15}  where it differs, Lichess has", "idea", "read", "agrees", "tagged at all");
     rows.sort_by_key(|r| std::cmp::Reverse(r.1));
     for (id, k, ok, tagged) in rows {
         let agrees = if k == 0 { "-".into() } else { format!("{:.0}%", 100.0 * f64::from(ok) / f64::from(k)) };
-        println!("{id:<16} {k:>6} {agrees:>7} {:>14.1}%", 100.0 * f64::from(tagged) / total);
+        let mut tags: Vec<_> = instead.remove(id).unwrap_or_default().into_iter().collect();
+        tags.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        let tags: Vec<String> = tags.iter().take(4).map(|(t, n)| format!("{t} {:.0}%", 100.0 * f64::from(*n) / f64::from((k - ok).max(1)))).collect();
+        println!("{id:<16} {k:>6} {agrees:>7} {:>14.1}%  {}", 100.0 * f64::from(tagged) / total, tags.join(", "));
     }
     Ok(())
 }

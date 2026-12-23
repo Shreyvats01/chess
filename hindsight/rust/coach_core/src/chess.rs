@@ -38,6 +38,11 @@ pub fn uci_of(m: Move) -> String {
     m.to_uci(CastlingMode::Standard).to_string()
 }
 
+/// Every legal move, in standard UCI.
+pub fn legal_ucis(pos: &Chess) -> Vec<String> {
+    pos.legal_moves().iter().map(|m| uci_of(*m)).collect()
+}
+
 /// Plays `ucis` from `start`. Returns every position, `start` first, and the
 /// moves played; fails on the first illegal move.
 pub fn play_line(start: &Chess, ucis: &[String]) -> Result<(Vec<Chess>, Vec<Move>)> {

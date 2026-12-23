@@ -18,10 +18,11 @@ pub use coach_core::{
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         GamesSummary, IngestReport,
-        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
+        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
+    mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, Habits},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
@@ -170,6 +171,40 @@ pub fn set_knowledge_enabled(enabled: bool) -> Result<()> {
 /// Forgets what the knowledge memory learned, and its test record.
 pub fn reset_knowledge() -> Result<()> {
     with(|c| c.reset_knowledge())
+}
+
+/// The player's repeated mistakes, the most costly first.
+pub fn habits() -> Result<Habits> {
+    with(|c| c.habits())
+}
+
+/// What one learned game did to the player's habits.
+pub fn game_habits(game: String) -> Result<Vec<GameHabit>> {
+    with(|c| c.game_habits(&game))
+}
+
+/// Starts a short session on one habit; continue with [`session_next`].
+pub fn start_habit(key: String, clock: Clock) -> Result<SessionView> {
+    with(|c| c.start_habit(&key, clock))
+}
+
+/// Drops a habit and its past mistakes; new ones can bring it back.
+pub fn forget_habit(key: String, clock: Clock) -> Result<()> {
+    with(|c| c.forget_habit(&key, clock))
+}
+
+/// Whether habits are trained in the daily session and by review.
+pub fn habits_enabled() -> Result<bool> {
+    with(|c| c.habits_enabled())
+}
+
+pub fn set_habits_enabled(enabled: bool) -> Result<()> {
+    with(|c| c.set_habits_enabled(enabled))
+}
+
+/// Forgets every recorded moment and habit.
+pub fn reset_habits() -> Result<()> {
+    with(|c| c.reset_habits())
 }
 
 pub fn placement_done() -> Result<bool> {
@@ -342,6 +377,116 @@ pub enum _DrillKind {
     Concept,
     Example,
     Endgame,
+    Moment,
+    Question,
+}
+
+#[frb(mirror(Question))]
+pub struct _Question {
+    pub prompt: String,
+    pub options: Vec<String>,
+    pub answer: u32,
+    pub explain: String,
+}
+
+#[frb(mirror(HabitKind))]
+pub enum _HabitKind {
+    Missed,
+    Allowed,
+}
+
+#[frb(mirror(HabitStatus))]
+pub enum _HabitStatus {
+    New,
+    Active,
+    Improving,
+    Fixed,
+    Returned,
+}
+
+#[frb(mirror(Cause))]
+pub enum _Cause {
+    TimeTrouble,
+    Rushed,
+    BlindSpot,
+}
+
+#[frb(mirror(CauseCount))]
+pub struct _CauseCount {
+    pub cause: Cause,
+    pub count: u32,
+}
+
+#[frb(mirror(HabitMoment))]
+pub struct _HabitMoment {
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub caught: bool,
+    pub cause: Cause,
+}
+
+#[frb(mirror(HabitCheck))]
+pub struct _HabitCheck {
+    pub chances: u32,
+    pub loss: f64,
+    pub base_loss: f64,
+}
+
+#[frb(mirror(Habit))]
+pub struct _Habit {
+    pub key: String,
+    pub kind: HabitKind,
+    pub motif: String,
+    pub label: String,
+    pub detail: String,
+    pub summary: String,
+    pub advice: String,
+    pub noun: String,
+    pub skill: String,
+    pub status: HabitStatus,
+    pub dormant: bool,
+    pub rate: f64,
+    pub formed_rate: f64,
+    pub target: f64,
+    pub recent_chances: u32,
+    pub recent_misses: u32,
+    pub chances: u32,
+    pub misses: u32,
+    pub cost: f64,
+    pub active_p: f64,
+    pub needed: Option<u32>,
+    pub causes: Vec<CauseCount>,
+    pub formed_ms: i64,
+    pub status_ms: i64,
+    pub last_ms: i64,
+    pub curve: Vec<f64>,
+    pub moments: Vec<HabitMoment>,
+}
+
+#[frb(mirror(Habits))]
+pub struct _Habits {
+    pub habits: Vec<Habit>,
+    pub games: u32,
+    pub lost_now: Option<f64>,
+    pub lost_before: Option<f64>,
+    pub window: u32,
+    pub check_missed: HabitCheck,
+    pub check_allowed: HabitCheck,
+}
+
+#[frb(mirror(GameHabit))]
+pub struct _GameHabit {
+    pub key: String,
+    pub kind: HabitKind,
+    pub label: String,
+    pub noun: String,
+    pub chances: u32,
+    pub misses: u32,
+    pub became: Option<HabitStatus>,
 }
 
 #[frb(mirror(EndgameGoal))]
@@ -415,6 +560,7 @@ pub enum _BlockKind {
     Lesson,
     Focus,
     Mix,
+    Habit,
 }
 
 #[frb(mirror(Puzzle))]
@@ -449,6 +595,7 @@ pub struct _Drill {
     pub accepted: Vec<String>,
     pub note: Option<String>,
     pub unit: Option<LessonUnit>,
+    pub question: Option<Question>,
     pub skill: Option<String>,
     pub skill_name: Option<String>,
     pub idea: String,
@@ -489,6 +636,7 @@ pub struct _DrillFeedback {
     pub rating_after: Option<f64>,
     pub skills: Vec<SkillChange>,
     pub next_review_days: Option<f32>,
+    pub retired: bool,
     pub goal_met_now: bool,
     pub streak: Streak,
     pub session_done: bool,

@@ -17,6 +17,7 @@ impl Coach {
         let mut touched: HashMap<&'static str, (SkillRow, f64)> = HashMap::new();
         let mut events = Vec::new();
         let mut cards = Vec::new();
+        let mut card_positions: Vec<String> = Vec::new();
 
         for m in g.moments.iter().filter(|m| !m.extra) {
             let Ok(start) = chess::parse_fen(&m.fen) else { continue };
@@ -101,6 +102,8 @@ impl Coach {
                         && card_themes.is_empty() {
                             card_themes.push(skill_theme.to_string());
                         }
+                    // The position without its move counters.
+                    card_positions.push(m.fen.split(' ').take(4).collect::<Vec<_>>().join(" "));
                     cards.push(CardRow {
                         id: 0,
                         kind: CardKind::Mistake,
@@ -142,6 +145,18 @@ impl Coach {
             ep_lost: g.moments.iter().filter(|m| m.kind == "mistake").map(|m| m.ep_loss).sum(),
             accuracy_by_phase: [g.accuracy_opening, g.accuracy_middlegame, g.accuracy_endgame],
         };
+        // The same mistake as in another game: that card comes back now,
+        // rather than a second one for the same position.
+        let mut fresh = Vec::new();
+        for (c, position) in cards.into_iter().zip(&card_positions) {
+            match self.store.same_mistake(position, c.moves.get(1).map_or("", String::as_str))? {
+                Some(known) => {
+                    self.store.bring_due(&known, clock.now_ms)?;
+                }
+                None => fresh.push(c),
+            }
+        }
+        let cards = fresh;
         self.store.tx(|s| {
             s.add_game(&game_row)?;
             for e in &events {
@@ -187,7 +202,9 @@ impl Coach {
         report.costs = costs;
         report.opening_leaks = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
-        self.record_moments(g, clock)?;
+        if self.record_moments(g, clock)? {
+            self.habits_after_game(&g.id, clock)?;
+        }
 
         let mut daily = self.store.daily(day)?;
         daily.xp += habits::XP_GAME_LEARNED;

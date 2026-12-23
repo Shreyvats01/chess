@@ -18,6 +18,8 @@
 //! The loss splits the same way: up to the gap for the missed chance, the
 //! rest for what was allowed.
 
+pub mod habit;
+
 use serde::{Deserialize, Serialize};
 use shakmaty::{Chess, Position, Role};
 
@@ -51,10 +53,19 @@ pub struct Motif {
     pub allowed: &'static str,
     /// What to do about allowing it.
     pub guard: &'static str,
+    /// What gives it away on the board, for telling ideas apart.
+    pub cue: &'static str,
     /// The skill it belongs to.
     pub skill: &'static str,
     /// Ideas easily confused with it, for mixed practice.
     pub near: &'static [&'static str],
+}
+
+impl Motif {
+    /// The habit's name: "You miss forks" or "You walk into forks".
+    pub fn label(&self, kind: habit::HabitKind) -> &'static str {
+        if kind == habit::HabitKind::Missed { self.missed } else { self.allowed }
+    }
 }
 
 /// Every motif, the most telling first: a moment is read as the first one
@@ -67,6 +78,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss back-rank mates",
         allowed: "You leave your back rank open",
         guard: "Give your king an escape square before your rooks leave the back rank.",
+        cue: "The king had no escape square on its back rank.",
         skill: "back_rank",
         near: &["mate_in_one", "mate"],
     },
@@ -77,6 +89,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss mates in one",
         allowed: "You allow mate in one",
         guard: "Before each move, look at every check your opponent would have.",
+        cue: "Every square around the king was covered, so one check was enough.",
         skill: "mates",
         near: &["back_rank", "mate"],
     },
@@ -87,6 +100,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss forced mates",
         allowed: "You walk into forced mates",
         guard: "When their pieces gather near your king, follow each check to its end.",
+        cue: "The king was short of safe squares, and each check left it fewer.",
         skill: "mates",
         near: &["king_attack", "back_rank"],
     },
@@ -97,6 +111,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss free pieces",
         allowed: "You leave pieces hanging",
         guard: "Before each move, check that every piece of yours is defended.",
+        cue: "A piece had no defender.",
         skill: "loose_pieces",
         near: &["trapped", "defender"],
     },
@@ -107,6 +122,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss forks",
         allowed: "You walk into forks",
         guard: "Look for squares where one of their pieces would hit two of yours.",
+        cue: "Two pieces stood where a single piece could hit both.",
         skill: "forks",
         near: &["discovered", "skewer"],
     },
@@ -117,6 +133,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss discovered attacks",
         allowed: "You walk into discovered attacks",
         guard: "Watch the lines behind their pieces: what opens if one moves away?",
+        cue: "One piece was blocking the line of another behind it.",
         skill: "discovered",
         near: &["fork", "pin"],
     },
@@ -127,6 +144,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss skewers",
         allowed: "You walk into skewers",
         guard: "Avoid lining your king or queen up with another piece on an open line.",
+        cue: "Two pieces stood on one line, the more valuable one in front.",
         skill: "pins",
         near: &["pin", "fork"],
     },
@@ -137,6 +155,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss pins",
         allowed: "You get pinned",
         guard: "Break a pin before they can pile up on the pinned piece.",
+        cue: "A piece could not move without exposing a better one behind it.",
         skill: "pins",
         near: &["skewer", "discovered"],
     },
@@ -147,6 +166,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss chances to trap a piece",
         allowed: "You get your pieces trapped",
         guard: "Before a piece goes deep into their half, check that it can come back.",
+        cue: "A piece had almost no safe squares left.",
         skill: "loose_pieces",
         near: &["loose", "fork"],
     },
@@ -157,6 +177,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss ways to remove a defender",
         allowed: "You rely on defenders that can be removed",
         guard: "Ask what each defender holds. One that holds two things can be overloaded.",
+        cue: "One piece was holding something together by itself.",
         skill: "defenders",
         near: &["loose", "discovered"],
     },
@@ -167,6 +188,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss in-between moves",
         allowed: "You get surprised by in-between moves",
         guard: "Before you start an exchange, look for a check or threat they can slip in.",
+        cue: "There was a stronger threat than taking back at once.",
         skill: "quiet_moves",
         near: &["quiet", "discovered"],
     },
@@ -177,6 +199,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss chances to push a passed pawn",
         allowed: "You let passed pawns run",
         guard: "Stop a passed pawn early, with a piece in front of it.",
+        cue: "A pawn was close to queening, with little in its way.",
         skill: "pawns",
         near: &["pawn_endgame", "quiet"],
     },
@@ -187,6 +210,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss chances to attack the king",
         allowed: "You let attacks on your king build up",
         guard: "Count attackers and defenders around your king, and trade off an attacker.",
+        cue: "The king's shelter was open, with few defenders near it.",
         skill: "king_attack",
         near: &["mate", "quiet"],
     },
@@ -197,6 +221,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss the only defence",
         allowed: "",
         guard: "",
+        cue: "There was a threat to answer, and only one good way to do it.",
         skill: "defence",
         near: &["loose", "quiet"],
     },
@@ -207,6 +232,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss the key move in pawn endgames",
         allowed: "You go wrong in pawn endgames",
         guard: "Count the race and look for the opposition before you push.",
+        cue: "With only kings and pawns left, a single tempo decided it.",
         skill: "pawn_endgames",
         near: &["passed_pawn"],
     },
@@ -217,6 +243,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss the key move in rook endgames",
         allowed: "You go wrong in rook endgames",
         guard: "Keep your rook active: behind passed pawns, cutting off their king.",
+        cue: "With rooks and pawns left, the more active rook decided it.",
         skill: "rook_endgames",
         near: &["passed_pawn", "pawn_endgame"],
     },
@@ -227,6 +254,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss the key move in bishop and knight endgames",
         allowed: "You go wrong in bishop and knight endgames",
         guard: "Put your pawns where their minor piece cannot attack them.",
+        cue: "With minor pieces and pawns left, the better-placed piece decided it.",
         skill: "minor_endgames",
         near: &["passed_pawn", "pawn_endgame"],
     },
@@ -237,6 +265,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss the key move in queen endgames",
         allowed: "You go wrong in queen endgames",
         guard: "Keep your king sheltered from checks before you push a pawn.",
+        cue: "With queens and pawns left, king safety decided it.",
         skill: "queen_endgames",
         near: &["passed_pawn"],
     },
@@ -247,6 +276,7 @@ pub const MOTIFS: &[Motif] = &[
         missed: "You miss strong quiet moves",
         allowed: "",
         guard: "",
+        cue: "Nothing forcing worked, but one calm move created a threat with no answer.",
         skill: "quiet_moves",
         near: &["defence", "defender"],
     },
@@ -379,6 +409,16 @@ pub fn read(f: &Facts<'_>) -> Result<Reading> {
     Ok(out)
 }
 
+/// Whether a move was played short of time: with less than a tenth of the
+/// base time left, or less than 30 seconds, whichever is more. `None` when
+/// the clock is unknown.
+pub fn low_clock(clock_ms: Option<i64>, base_ms: Option<i64>) -> Option<bool> {
+    match (clock_ms, base_ms) {
+        (Some(c), Some(b)) if b > 0 => Some(c < (b / 10).max(30_000)),
+        _ => None,
+    }
+}
+
 /// How a moment's loss divides: the part for the missed chance, and the
 /// part for what the move allowed.
 pub fn split_loss(ep_loss: f64, gap: f64) -> (f64, f64) {
@@ -422,6 +462,7 @@ mod tests {
             assert!(seen.insert(m.id), "{} twice", m.id);
             assert!(skills::skill(m.skill).is_some(), "{}: skill {}", m.id, m.skill);
             assert!(!m.missed.is_empty() && !m.noun.is_empty());
+            assert!(m.cue.ends_with('.') && MOTIFS.iter().filter(|o| o.cue == m.cue).count() == 1, "{}", m.id);
             assert_eq!(m.allowed.is_empty(), m.guard.is_empty(), "{}", m.id);
             for t in m.themes {
                 assert!(themes::text(t).is_some(), "{}: theme {t}", m.id);

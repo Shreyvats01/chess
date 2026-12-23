@@ -39,6 +39,32 @@ pub enum BlockKind {
     Lesson,
     Focus,
     Mix,
+    /// One habit from the mistake memory (see [`HabitStep`]).
+    Habit,
+}
+
+/// One drill of a habit block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HabitStep {
+    /// A position from the player's own games.
+    Own,
+    /// What gave it away?
+    Why,
+    /// A new position with the same idea.
+    Near,
+    /// One with an idea that is easy to confuse with it.
+    Other,
+}
+
+/// The habit chosen for today.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HabitPick {
+    /// "missed:fork"
+    pub key: String,
+    pub skill: String,
+    /// "You miss forks"
+    pub label: String,
+    pub why: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,11 +81,16 @@ pub struct Block {
     pub why: String,
     /// The skill's rating when the block started (bandit reward).
     pub rating_before: Option<f64>,
+    /// For a habit: its key, and what each drill is.
+    #[serde(default)]
+    pub habit: Option<String>,
+    #[serde(default)]
+    pub steps: Vec<HabitStep>,
 }
 
 impl Block {
     fn new(kind: BlockKind, count: u32, target: f64, why: String) -> Self {
-        Self { kind, skill: None, mix: Vec::new(), count, done: 0, solved: 0, ms: 0, target, why, rating_before: None }
+        Self { kind, skill: None, mix: Vec::new(), count, done: 0, solved: 0, ms: 0, target, why, rating_before: None, habit: None, steps: Vec::new() }
     }
 
     pub fn finished(&self) -> bool {
@@ -85,6 +116,21 @@ pub struct Plan {
 }
 
 impl Plan {
+    fn new(budget_min: u32, now_ms: i64) -> Self {
+        Self {
+            budget_min,
+            blocks: Vec::new(),
+            offset: 0.0,
+            miss_run: 0,
+            win_run: 0,
+            served: Vec::new(),
+            started_ms: now_ms,
+            xp: 0,
+            focus: None,
+            activity: None,
+        }
+    }
+
     pub fn total(&self) -> u32 {
         self.blocks.iter().map(|b| b.count).sum()
     }
@@ -135,6 +181,31 @@ pub struct Inputs<'a> {
     pub has_puzzles: bool,
     pub placement_done: bool,
     pub games: u32,
+    /// The habit most worth training, if there is one.
+    pub habit: Option<HabitPick>,
+}
+
+/// A block on one habit in about `minutes`: the player's own moment and what
+/// gave it away, then new positions with the same idea and one that is easy
+/// to confuse with it, then another of their own.
+fn habit_block(h: &HabitPick, minutes: f64, has_puzzles: bool) -> Block {
+    use HabitStep::{Near, Other, Own, Why};
+    let steps: Vec<HabitStep> = match (has_puzzles, minutes) {
+        (false, _) => vec![Own, Why, Own, Own],
+        (true, m) if m >= 7.0 => vec![Own, Why, Near, Near, Other, Near, Own],
+        (true, m) if m >= 5.0 => vec![Own, Why, Near, Other, Near],
+        (true, _) => vec![Own, Why, Near],
+    };
+    let mut b = Block::new(BlockKind::Habit, steps.len() as u32, TARGET, h.why.clone());
+    b.skill = Some(h.skill.clone());
+    b.habit = Some(h.key.clone());
+    b.steps = steps;
+    b
+}
+
+/// A plan with one habit, for "Train" on the habit's card.
+pub fn habit_plan(h: &HabitPick, has_puzzles: bool, now_ms: i64) -> Plan {
+    Plan { blocks: vec![habit_block(h, 8.0, has_puzzles)], ..Plan::new(8, now_ms) }
 }
 
 /// A plan with one lesson: the concept card, worked examples, then
@@ -149,18 +220,7 @@ pub fn lesson_plan(skill: &str, rating_before: f64, now_ms: i64) -> Option<Plan>
     );
     b.skill = Some(skill.to_string());
     b.rating_before = Some(rating_before);
-    Some(Plan {
-        budget_min: 5,
-        blocks: vec![b],
-        offset: 0.0,
-        miss_run: 0,
-        win_run: 0,
-        served: Vec::new(),
-        started_ms: now_ms,
-        xp: 0,
-        focus: None,
-        activity: None,
-    })
+    Some(Plan { blocks: vec![b], ..Plan::new(5, now_ms) })
 }
 
 /// The rating to pitch a puzzle at for expected score `p`.
@@ -250,18 +310,7 @@ fn mix_skills(inputs: &Inputs<'_>, focus: Option<&str>) -> Vec<String> {
 
 /// Builds today's plan.
 pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
-    let mut p = Plan {
-        budget_min: inputs.budget_min,
-        blocks: Vec::new(),
-        offset: 0.0,
-        miss_run: 0,
-        win_run: 0,
-        served: Vec::new(),
-        started_ms: inputs.now_ms,
-        xp: 0,
-        focus: None,
-        activity: None,
-    };
+    let mut p = Plan::new(inputs.budget_min, inputs.now_ms);
     if inputs.has_puzzles && !inputs.placement_done {
         p.blocks.push(Block::new(
             BlockKind::Placement,
@@ -293,7 +342,9 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
         left -= f64::from(n) * MIN_PER_REVIEW;
     }
 
-    if inputs.new_mistakes > 0 {
+    // A habit starts with the player's own mistakes; a short session has no
+    // time for both.
+    if inputs.new_mistakes > 0 && (inputs.habit.is_none() || budget >= 10.0) {
         let n = inputs.new_mistakes.min(((budget * 0.15) as u32).max(1));
         p.blocks.push(Block::new(
             BlockKind::OwnMistakes,
@@ -304,7 +355,16 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
         left -= f64::from(n) * MIN_PER_PUZZLE;
     }
 
-    if !inputs.has_puzzles {
+    if let Some(h) = &inputs.habit
+        && left >= 3.0
+    {
+        let b = habit_block(h, left * 0.6, inputs.has_puzzles);
+        left -= f64::from(b.count) * MIN_PER_PUZZLE;
+        p.blocks.push(b);
+    }
+
+    // A short session that has a habit to fix needs no second subject.
+    if !inputs.has_puzzles || (inputs.habit.is_some() && left < 3.0) {
         return p;
     }
 
@@ -377,6 +437,7 @@ mod tests {
             has_puzzles: true,
             placement_done: true,
             games: 10,
+            habit: None,
         }
     }
 
@@ -452,5 +513,33 @@ mod tests {
         let me = Glicko::new(1500.0, 60.0);
         assert!(pitch(&me, TARGET, 0.0) < 1350.0);
         assert!(pitch(&me, 0.5, 0.0) == 1500.0);
+    }
+
+    #[test]
+    fn a_habit_gets_its_block_within_the_budget() {
+        let (s, l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let mut i = inputs(&s, &l, &a);
+        i.habit = Some(HabitPick { key: "missed:fork".into(), skill: "forks".into(), label: "You miss forks".into(), why: "Why.".into() });
+        for budget in [3, 5, 10, 15, 30] {
+            i.budget_min = budget;
+            for seed in 0..20 {
+                let p = plan(&i, &mut Rng::new(seed));
+                let Some(b) = p.blocks.iter().find(|b| b.kind == BlockKind::Habit) else {
+                    assert!(budget < 5, "no habit block in {budget} minutes");
+                    continue;
+                };
+                assert_eq!((b.count as usize, b.steps[0], b.steps[1]), (b.steps.len(), HabitStep::Own, HabitStep::Why));
+                assert!(p.total() <= budget + 4, "{} drills in {budget} minutes", p.total());
+                if budget >= 15 {
+                    assert!(p.blocks.iter().any(|b| matches!(b.kind, BlockKind::Focus | BlockKind::Lesson)));
+                }
+            }
+        }
+        // Without the puzzle library, the player's own positions do.
+        let p = habit_plan(i.habit.as_ref().unwrap(), false, 0);
+        assert!(p.blocks[0].steps.iter().all(|s| matches!(s, HabitStep::Own | HabitStep::Why)));
+        // A plan stored before habits existed still loads.
+        let old = r#"{"kind":"Focus","skill":"forks","mix":[],"count":3,"done":1,"solved":1,"ms":5,"target":0.75,"why":"w","rating_before":1500.0}"#;
+        assert_eq!(serde_json::from_str::<Block>(old).unwrap().steps, Vec::new());
     }
 }

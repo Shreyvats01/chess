@@ -208,6 +208,9 @@ pub enum CardKind {
     /// An opening move that keeps costing points
     /// ("opening:<side>:<position>").
     Opening,
+    /// A habit from the mistake memory ("habit:missed:fork"): each review
+    /// draws a different position.
+    Habit,
 }
 
 impl CardKind {
@@ -217,6 +220,7 @@ impl CardKind {
             CardKind::Puzzle => "puzzle",
             CardKind::Endgame => "endgame",
             CardKind::Opening => "opening",
+            CardKind::Habit => "habit",
         }
     }
 
@@ -225,6 +229,7 @@ impl CardKind {
             "mistake" => CardKind::Mistake,
             "endgame" => CardKind::Endgame,
             "opening" => CardKind::Opening,
+            "habit" => CardKind::Habit,
             _ => CardKind::Puzzle,
         }
     }
@@ -939,9 +944,8 @@ impl Store {
         Ok(true)
     }
 
-    /// Forgets every moment, for tests of filling them in again.
-    #[cfg(test)]
-    pub fn forget_moments(&self) -> Result<()> {
+    /// Forgets every moment.
+    pub fn clear_moments(&self) -> Result<()> {
         self.conn.execute_batch("DELETE FROM moment; DELETE FROM moment_game;")?;
         Ok(())
     }
@@ -1175,6 +1179,35 @@ impl Store {
                 c.lapses
             ])?;
         Ok(())
+    }
+
+    /// The card for `reference`, unless it was suspended.
+    pub fn active_card(&self, reference: &str) -> Result<Option<CardRow>> {
+        let mut s =
+            self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE ref = ?1 AND suspended = 0"))?;
+        Ok(s.query_row([reference], card_from_row).optional()?)
+    }
+
+    /// Takes every habit card out of review, or puts them back.
+    pub fn suspend_habits(&self, off: bool) -> Result<()> {
+        self.conn.execute("UPDATE card SET suspended = ?1 WHERE kind = 'habit'", [off])?;
+        Ok(())
+    }
+
+    /// Deletes a card and its review history.
+    pub fn remove_card(&self, reference: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM review_log WHERE card IN (SELECT id FROM card WHERE ref = ?1)", [reference])?;
+        self.conn.execute("DELETE FROM card WHERE ref = ?1", [reference])?;
+        Ok(())
+    }
+
+    /// A mistake card for the same position and answer, from another game.
+    pub fn same_mistake(&self, position: &str, best: &str) -> Result<Option<String>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT c.ref FROM card c JOIN moment m ON c.ref = 'game:' || m.game || ':' || m.ply
+             WHERE c.kind = 'mistake' AND c.suspended = 0 AND m.best = ?2 AND substr(m.fen, 1, length(?1)) = ?1 LIMIT 1",
+        )?;
+        Ok(s.query_row([position, best], |r| r.get(0)).optional()?)
     }
 
     pub fn suspend_card(&self, id: i64) -> Result<()> {

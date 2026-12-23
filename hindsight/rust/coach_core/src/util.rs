@@ -78,6 +78,67 @@ impl Rng {
     }
 }
 
+/// ln Γ(x) for x > 0 (Lanczos, g = 7).
+fn ln_gamma(x: f64) -> f64 {
+    const C: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    if x < 0.5 {
+        return (std::f64::consts::PI / (std::f64::consts::PI * x).sin()).ln() - ln_gamma(1.0 - x);
+    }
+    let x = x - 1.0;
+    let t = x + 7.5;
+    let sum = C[1..].iter().enumerate().fold(C[0], |s, (i, c)| s + c / (x + i as f64 + 1.0));
+    0.5 * std::f64::consts::TAU.ln() + (x + 0.5) * t.ln() - t + sum.ln()
+}
+
+/// P(X <= x) for X ~ Beta(a, b): the regularised incomplete beta function,
+/// by its continued fraction (Lentz's method).
+pub fn beta_cdf(a: f64, b: f64, x: f64) -> f64 {
+    if x <= 0.0 || a <= 0.0 && b <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 || a <= 0.0 {
+        return 1.0;
+    }
+    if b <= 0.0 {
+        return 0.0;
+    }
+    // The fraction converges fast on this side of the mean.
+    if x > (a + 1.0) / (a + b + 2.0) {
+        return 1.0 - beta_cdf(b, a, 1.0 - x);
+    }
+    const TINY: f64 = 1e-300;
+    let front = (ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln()).exp() / a;
+    let guard = |v: f64| if v.abs() < TINY { TINY } else { v };
+    let mut c = 1.0;
+    let mut d = 1.0 / guard(1.0 - (a + b) * x / (a + 1.0));
+    let mut f = d;
+    for m in 1..300 {
+        let m = f64::from(m);
+        for num in [
+            m * (b - m) * x / ((a + 2.0 * m - 1.0) * (a + 2.0 * m)),
+            -(a + m) * (a + b + m) * x / ((a + 2.0 * m) * (a + 2.0 * m + 1.0)),
+        ] {
+            d = 1.0 / guard(1.0 + num * d);
+            c = guard(1.0 + num / c);
+            f *= c * d;
+        }
+        if (c * d - 1.0).abs() < 1e-12 {
+            break;
+        }
+    }
+    (front * f).clamp(0.0, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +165,28 @@ mod tests {
         for _ in 0..1000 {
             let x = r.range_i64(3, 5);
             assert!((3..=5).contains(&x));
+        }
+    }
+
+    #[test]
+    fn the_beta_distribution_is_right() {
+        let near = |a: f64, b: f64, x: f64, want: f64| {
+            let got = beta_cdf(a, b, x);
+            assert!((got - want).abs() < 1e-9, "Beta({a}, {b}) at {x}: {got}, not {want}");
+        };
+        // Closed forms: uniform, x^a, 1 - (1 - x)^b, and the arcsine law.
+        near(1.0, 1.0, 0.3, 0.3);
+        near(3.0, 1.0, 0.5, 0.125);
+        near(1.0, 8.0, 0.2, 1.0 - 0.8f64.powi(8));
+        near(0.5, 0.5, 0.25, 2.0 / std::f64::consts::PI * 0.25f64.sqrt().asin());
+        // Beta(2, 3): 6x² - 8x³ + 3x⁴.
+        near(2.0, 3.0, 0.4, 6.0 * 0.16 - 8.0 * 0.064 + 3.0 * 0.0256);
+        near(2.0, 3.0, 0.9, 6.0 * 0.81 - 8.0 * 0.729 + 3.0 * 0.6561);
+        assert_eq!((beta_cdf(2.0, 3.0, 0.0), beta_cdf(2.0, 3.0, 1.0)), (0.0, 1.0));
+        for i in 1..50 {
+            let x = f64::from(i) / 50.0;
+            assert!(beta_cdf(4.4, 20.0, x) >= beta_cdf(4.4, 20.0, x - 0.02));
+            near(4.4, 20.0, x, 1.0 - beta_cdf(20.0, 4.4, 1.0 - x));
         }
     }
 }

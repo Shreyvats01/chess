@@ -340,6 +340,7 @@ class BlockRow extends StatelessWidget {
     BlockKind.lesson => HIcons.cap,
     BlockKind.focus => HIcons.target,
     BlockKind.mix => HIcons.sparkle,
+    BlockKind.habit => HIcons.repeat,
   };
 }
 

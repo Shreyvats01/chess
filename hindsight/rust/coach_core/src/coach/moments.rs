@@ -68,6 +68,7 @@ impl Coach {
                 row
             })
             .collect();
+        self.habits = None;
         self.store.tx(|s| s.add_moments(&game, &rows, KEEP_MOMENTS))
     }
 
@@ -176,7 +177,7 @@ mod tests {
         let mut g = GameDigest { played_ms: None, ..digest() };
         g.moments.remove(2);
         c.ingest_game(&g, learned).unwrap();
-        c.store.forget_moments().unwrap();
+        c.store.clear_moments().unwrap();
         let helped = Moment { ply: 51, extra: false, ..g.moments[1].clone() };
         g.moments.push(helped);
         g.moments.push(Moment { ply: 53, extra: true, ..g.moments[1].clone() });

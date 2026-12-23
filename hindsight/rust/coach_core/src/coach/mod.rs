@@ -18,9 +18,10 @@ use crate::{
     knowledge::{Context, Knowledge, KnowledgeReport},
     lessons::{self, Unit},
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
+    mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
     pack::{Pack, Puzzle, PuzzleFilter},
-    planner::{self, Block, BlockKind, Plan},
+    planner::{self, Block, BlockKind, HabitStep, Plan},
     skills::{self, OVERALL, SkillDef, SkillGroup},
     store::{AttemptRow, CardKind, CardRow, DailyRow, EventRow, GameRow, LessonRow, SkillRow, Store},
     tagger, themes,
@@ -32,13 +33,15 @@ mod endgames;
 mod facts;
 mod fit;
 mod games;
+mod habit_memory;
 mod moments;
 mod openings;
 mod sessions;
 mod views;
 
 pub use endgames::EndgameView;
-pub use facts::{MIN_FACTS, SlipPattern, SlipReport, low_clock};
+pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
+pub use crate::mistakes::low_clock;
 pub use openings::RepertoireMove;
 pub use fit::{FittedParams, OptimiseJob};
 
@@ -50,6 +53,8 @@ const QUICK_MS: u64 = 20_000;
 const CARD_MIN_LOSS: f64 = 0.1;
 /// Best and second best this far apart: the move is an only move.
 const ONLY_MOVE_GAP: f64 = 0.15;
+/// A card failed this often is taken out of review.
+const LEECH_LAPSES: u32 = 8;
 
 // ---------------------------------------------------------------- types --
 
@@ -77,8 +82,9 @@ impl TrainMode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DrillKind {
+    #[default]
     Puzzle,
     /// A card: a failed puzzle or a position from the player's game.
     Card,
@@ -88,9 +94,25 @@ pub enum DrillKind {
     Example,
     /// An endgame to play out (see [`Coach::endgame_drill`]).
     Endgame,
+    /// A moment from the player's game that belongs to a habit: solved like
+    /// a puzzle, sometimes from the opponent's side.
+    Moment,
+    /// A question about the position just solved ([`Drill::question`]).
+    Question,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A question with one right answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    pub prompt: String,
+    pub options: Vec<String>,
+    /// Index of the right one.
+    pub answer: u32,
+    /// Shown once answered.
+    pub explain: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Drill {
     /// Pass back to [`Coach::record`].
     pub id: String,
@@ -102,6 +124,7 @@ pub struct Drill {
     /// What happened in the game, for cards from games.
     pub note: Option<String>,
     pub unit: Option<Unit>,
+    pub question: Option<Question>,
     pub skill: Option<String>,
     pub skill_name: Option<String>,
     /// First-level hint: the idea.
@@ -139,6 +162,9 @@ pub struct Feedback {
     pub skills: Vec<SkillChange>,
     /// For cards: days until it comes back.
     pub next_review_days: Option<f32>,
+    /// The card was missed so often that it is not worth repeating: it is
+    /// out of review, and other positions will teach the idea.
+    pub retired: bool,
     pub goal_met_now: bool,
     pub streak: Streak,
     pub session_done: bool,
@@ -461,6 +487,10 @@ pub struct Coach {
     /// Drills served and not yet recorded, and the mode each was served in.
     pending: HashMap<String, Drill>,
     modes: HashMap<String, String>,
+    /// The player's habits, until a new game changes them.
+    habits: Option<mistakes::habit::Habits>,
+    /// The position of the habit step just served, for the question on it.
+    last_puzzle: Option<Puzzle>,
 }
 
 fn group_name(g: SkillGroup) -> &'static str {
@@ -481,6 +511,10 @@ fn block_title(b: &Block) -> String {
         BlockKind::Lesson => format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str())),
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
+        BlockKind::Habit => {
+            let habit = b.habit.as_deref().and_then(mistakes::habit::parse_key);
+            format!("Fix a habit: {}", habit.map_or("practice", |(_, m)| m.noun))
+        }
     }
 }
 
@@ -553,6 +587,8 @@ impl Coach {
             seen: HashSet::new(),
             pending: HashMap::new(),
             modes: HashMap::new(),
+            habits: None,
+            last_puzzle: None,
         })
     }
 

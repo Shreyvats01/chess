@@ -99,6 +99,22 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Simulate the mistake memory
+        working-directory: hindsight/rust
+        # Planted habits: is "fixed" true, are relapses noticed, and do
+        # sessions with habits beat the same coach without them? Fails when a
+        # gate in docs/memory-manager-plan.md is missed.
+        run: |
+          tools="cargo run --quiet --release --locked -p coach_tools --"
+          {
+            echo '### Mistake memory'
+            echo '```'
+            $tools simulate-habits
+            echo
+            $tools simulate-training
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Benchmark the puzzle queries
         working-directory: hindsight/rust
         # A synthetic pack the size of the bundled one. Fails when the 95th
@@ -256,6 +272,8 @@ jobs:
             out=${out//$'\r'/'%0D'}
             echo "::notice title=$title::${out//$'\n'/'%0A'}"
           }
+          report "eval-motifs" $tools eval-motifs "$pack"
+          report "simulate-training real puzzles" $tools simulate-training --pack "$pack"
           report "probe-codes Light pooled" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000
           report "probe-codes Light per square" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000 --node /model/transformer/norm/LayerNormalization
           report "probe-codes Full pooled" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 3000

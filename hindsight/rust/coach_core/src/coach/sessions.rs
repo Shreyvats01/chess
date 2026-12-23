@@ -8,6 +8,7 @@ impl Coach {
         let overall = skills.get(OVERALL).map(|r| r.glicko).unwrap_or_default();
         let lessons = self.store.lessons()?;
         let arms = self.store.arms()?;
+        let habit = self.pick_habit(clock)?;
         let inputs = planner::Inputs {
             budget_min: budget,
             now_ms: clock.now_ms,
@@ -20,6 +21,7 @@ impl Coach {
             has_puzzles: self.has_puzzles(),
             placement_done: self.placement_done()?,
             games: self.store.games(10_000)?.len() as u32,
+            habit,
         };
         Ok(planner::plan(&inputs, &mut self.rng))
     }
@@ -122,11 +124,14 @@ impl Coach {
         let skill = block.skill.as_deref().and_then(skills::skill);
         match block.kind {
             BlockKind::Review => {
-                let cards = self.store.due_cards(clock.now_ms, 50)?;
-                Ok(cards
-                    .iter()
-                    .find(|c| !served.contains(&format!("card:{}", c.id)))
-                    .map(|c| self.card_drill(c, String::new())))
+                for c in self.store.due_cards(clock.now_ms, 50)? {
+                    if !served.contains(&format!("card:{}", c.id))
+                        && let Some(d) = self.serve_card(&c, String::new(), &served, clock)?
+                    {
+                        return Ok(Some(d));
+                    }
+                }
+                Ok(None)
             }
             BlockKind::OwnMistakes => {
                 let cards = self.store.new_mistake_cards(50)?;
@@ -142,20 +147,10 @@ impl Coach {
                     return Ok(Some(Drill {
                         id: format!("concept:{}", def.id),
                         kind: DrillKind::Concept,
-                        puzzle: None,
-                        card_id: None,
-                        accepted: Vec::new(),
-                        note: None,
                         unit: Some(unit),
                         skill: Some(def.id.to_string()),
                         skill_name: Some(def.name.to_string()),
-                        idea: String::new(),
-                        why: String::new(),
-                        session: None,
-                        block: None,
-                        rated: false,
-                        step: 0,
-                        steps: 0,
+                        ..Drill::default()
                     }));
                 }
                 let g = self.skill_rating(Some(def), clock)?;
@@ -185,6 +180,7 @@ impl Coach {
                     d
                 }))
             }
+            BlockKind::Habit => self.habit_drill(plan, bi, clock),
             BlockKind::Placement => {
                 const SPREAD: [&str; 10] = [
                     "forks", "mates", "loose_pieces", "pins", "back_rank", "discovered", "defenders", "pawns",
@@ -231,7 +227,7 @@ impl Coach {
             let b = &mut plan.blocks[bi];
             b.done += 1;
             b.ms += i64::from(r.ms);
-            if r.success && rated {
+            if r.success && (rated || d.kind == DrillKind::Moment) {
                 b.solved += 1;
             }
         }
@@ -252,6 +248,9 @@ impl Coach {
                     self.lesson_step(skill, lessons::STEP_EXAMPLES, 0, clock.now_ms)?;
                 }
             }
+        if b.kind == BlockKind::Habit && b.finished() {
+            self.finish_habit_block(&b, clock)?;
+        }
         if b.kind == BlockKind::Placement && b.finished() {
             self.store.set_json("placement_done", &true)?;
         }

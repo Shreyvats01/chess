@@ -113,18 +113,13 @@ impl Coach {
                 opening: None,
             }),
             card_id: Some(card.id),
-            accepted: Vec::new(),
             note: Some(def.about.clone()),
-            unit: None,
             skill: skill.map(|s| s.id.to_string()),
             skill_name: skill.map(|s| s.name.to_string()),
             idea: def.idea.clone(),
             why: def.title.clone(),
-            session: None,
-            block: None,
             rated: true,
-            step: 0,
-            steps: 0,
+            ..Drill::default()
         };
         self.pending.insert(d.id.clone(), d.clone());
         self.modes.insert(d.id.clone(), "endgame".into());

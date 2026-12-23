@@ -5,6 +5,9 @@
 //!   coach-tools inspect <pack.sqlite> [--theme T] [--rating LO-HI] [--sample N]
 //!   coach-tools eval-tagger <puzzles.csv[.zst]> [--limit N]
 //!   coach-tools simulate-planner [--learners N] [--days N] [--seed N] [--forget X] [--tire X]
+//!   coach-tools simulate-habits [--habits N] [--players N] [--games N] [--seed N]   are "fixed" and "came back" true?
+//!   coach-tools eval-motifs <core.sqlite> [--positions N]   the mistake memory's ideas against Lichess's own tags
+//!   coach-tools simulate-training [--learners N] [--days N] [--minutes N] [--pack P]   sessions with habits against without
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
 //!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
 //!   coach-tools probe <fen> [--json]         tablebase verdict and every move's value
@@ -14,6 +17,7 @@
 //!   coach-tools compare-mind <reference.onnx> <candidate.onnx> [--tier ID] [--positions N] [--min-top1 F] [--max-kl F]
 //!   coach-tools fingerprint <maia3.onnx> <games.pgn>... --player NAME   the rating that best explains their moves
 
+mod habit_sim;
 mod mind_tools;
 
 use std::{
@@ -539,7 +543,7 @@ fn peak_rss() -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes|probe-concepts> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|simulate-habits|simulate-training|eval-motifs|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes|probe-concepts> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -551,6 +555,9 @@ fn main() -> ExitCode {
         Some("inspect") => inspect(&args),
         Some("eval-tagger") => eval_tagger(&args),
         Some("simulate-planner") => simulate_planner(&args),
+        Some("simulate-habits") => habit_sim::simulate_habits(&args),
+        Some("eval-motifs") => habit_sim::eval_motifs(&args),
+        Some("simulate-training") => habit_sim::simulate_training(&args),
         Some("synth") => synth_csv(&args),
         Some("bench-pack") => bench_pack(&args),
         Some("probe") => probe(&args),

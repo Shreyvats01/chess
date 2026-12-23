@@ -23,7 +23,7 @@ pub const FORMAT_VERSION: &str = "1";
 
 /// A puzzle as the app sees it. `fen` is before the opponent's set-up move
 /// (`moves[0]`); the solver plays `moves[1]`, `moves[3]`, …
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Puzzle {
     pub id: String,
     pub fen: String,

@@ -64,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GameDigest dco_decode_box_autoadd_game_digest(dynamic raw);
 
   @protected
+  HabitStatus dco_decode_box_autoadd_habit_status(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
@@ -91,6 +94,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle dco_decode_box_autoadd_puzzle(dynamic raw);
 
   @protected
+  Question dco_decode_box_autoadd_question(dynamic raw);
+
+  @protected
   SessionView dco_decode_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -101,6 +107,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  Cause dco_decode_cause(dynamic raw);
+
+  @protected
+  CauseCount dco_decode_cause_count(dynamic raw);
 
   @protected
   Clock dco_decode_clock(dynamic raw);
@@ -142,7 +154,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GameDigest dco_decode_game_digest(dynamic raw);
 
   @protected
+  GameHabit dco_decode_game_habit(dynamic raw);
+
+  @protected
   GamesSummary dco_decode_games_summary(dynamic raw);
+
+  @protected
+  Habit dco_decode_habit(dynamic raw);
+
+  @protected
+  HabitCheck dco_decode_habit_check(dynamic raw);
+
+  @protected
+  HabitKind dco_decode_habit_kind(dynamic raw);
+
+  @protected
+  HabitMoment dco_decode_habit_moment(dynamic raw);
+
+  @protected
+  HabitStatus dco_decode_habit_status(dynamic raw);
+
+  @protected
+  Habits dco_decode_habits(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -175,6 +208,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockView> dco_decode_list_block_view(dynamic raw);
 
   @protected
+  List<CauseCount> dco_decode_list_cause_count(dynamic raw);
+
+  @protected
   List<Cost> dco_decode_list_cost(dynamic raw);
 
   @protected
@@ -182,6 +218,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EndgameView> dco_decode_list_endgame_view(dynamic raw);
+
+  @protected
+  List<GameHabit> dco_decode_list_game_habit(dynamic raw);
+
+  @protected
+  List<Habit> dco_decode_list_habit(dynamic raw);
+
+  @protected
+  List<HabitMoment> dco_decode_list_habit_moment(dynamic raw);
 
   @protected
   List<MindEstimate> dco_decode_list_mind_estimate(dynamic raw);
@@ -325,6 +370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
+  HabitStatus? dco_decode_opt_box_autoadd_habit_status(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
 
   @protected
@@ -352,6 +400,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle? dco_decode_opt_box_autoadd_puzzle(dynamic raw);
 
   @protected
+  Question? dco_decode_opt_box_autoadd_question(dynamic raw);
+
+  @protected
   SessionView? dco_decode_opt_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -377,6 +428,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Puzzle dco_decode_puzzle(dynamic raw);
+
+  @protected
+  Question dco_decode_question(dynamic raw);
 
   @protected
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
@@ -477,6 +531,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GameDigest sse_decode_box_autoadd_game_digest(SseDeserializer deserializer);
 
   @protected
+  HabitStatus sse_decode_box_autoadd_habit_status(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
@@ -506,6 +563,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle sse_decode_box_autoadd_puzzle(SseDeserializer deserializer);
 
   @protected
+  Question sse_decode_box_autoadd_question(SseDeserializer deserializer);
+
+  @protected
   SessionView sse_decode_box_autoadd_session_view(SseDeserializer deserializer);
 
   @protected
@@ -516,6 +576,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  Cause sse_decode_cause(SseDeserializer deserializer);
+
+  @protected
+  CauseCount sse_decode_cause_count(SseDeserializer deserializer);
 
   @protected
   Clock sse_decode_clock(SseDeserializer deserializer);
@@ -557,7 +623,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GameDigest sse_decode_game_digest(SseDeserializer deserializer);
 
   @protected
+  GameHabit sse_decode_game_habit(SseDeserializer deserializer);
+
+  @protected
   GamesSummary sse_decode_games_summary(SseDeserializer deserializer);
+
+  @protected
+  Habit sse_decode_habit(SseDeserializer deserializer);
+
+  @protected
+  HabitCheck sse_decode_habit_check(SseDeserializer deserializer);
+
+  @protected
+  HabitKind sse_decode_habit_kind(SseDeserializer deserializer);
+
+  @protected
+  HabitMoment sse_decode_habit_moment(SseDeserializer deserializer);
+
+  @protected
+  HabitStatus sse_decode_habit_status(SseDeserializer deserializer);
+
+  @protected
+  Habits sse_decode_habits(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -590,6 +677,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BlockView> sse_decode_list_block_view(SseDeserializer deserializer);
 
   @protected
+  List<CauseCount> sse_decode_list_cause_count(SseDeserializer deserializer);
+
+  @protected
   List<Cost> sse_decode_list_cost(SseDeserializer deserializer);
 
   @protected
@@ -597,6 +687,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EndgameView> sse_decode_list_endgame_view(SseDeserializer deserializer);
+
+  @protected
+  List<GameHabit> sse_decode_list_game_habit(SseDeserializer deserializer);
+
+  @protected
+  List<Habit> sse_decode_list_habit(SseDeserializer deserializer);
+
+  @protected
+  List<HabitMoment> sse_decode_list_habit_moment(SseDeserializer deserializer);
 
   @protected
   List<MindEstimate> sse_decode_list_mind_estimate(
@@ -752,6 +851,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
+  HabitStatus? sse_decode_opt_box_autoadd_habit_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
@@ -789,6 +893,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle? sse_decode_opt_box_autoadd_puzzle(SseDeserializer deserializer);
 
   @protected
+  Question? sse_decode_opt_box_autoadd_question(SseDeserializer deserializer);
+
+  @protected
   SessionView? sse_decode_opt_box_autoadd_session_view(
     SseDeserializer deserializer,
   );
@@ -818,6 +925,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Puzzle sse_decode_puzzle(SseDeserializer deserializer);
+
+  @protected
+  Question sse_decode_question(SseDeserializer deserializer);
 
   @protected
   (PlatformInt64, double) sse_decode_record_i_64_f_64(
@@ -933,6 +1043,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_habit_status(
+    HabitStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -981,6 +1097,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_puzzle(Puzzle self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_question(Question self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_session_view(
     SessionView self,
     SseSerializer serializer,
@@ -997,6 +1116,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cause(Cause self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cause_count(CauseCount self, SseSerializer serializer);
 
   @protected
   void sse_encode_clock(Clock self, SseSerializer serializer);
@@ -1038,7 +1163,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_game_digest(GameDigest self, SseSerializer serializer);
 
   @protected
+  void sse_encode_game_habit(GameHabit self, SseSerializer serializer);
+
+  @protected
   void sse_encode_games_summary(GamesSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habit(Habit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habit_check(HabitCheck self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habit_kind(HabitKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habit_moment(HabitMoment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habit_status(HabitStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_habits(Habits self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
@@ -1077,6 +1223,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_cause_count(
+    List<CauseCount> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_cost(List<Cost> self, SseSerializer serializer);
 
   @protected
@@ -1085,6 +1237,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_endgame_view(
     List<EndgameView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_game_habit(
+    List<GameHabit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_habit(List<Habit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_habit_moment(
+    List<HabitMoment> self,
     SseSerializer serializer,
   );
 
@@ -1287,6 +1454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_habit_status(
+    HabitStatus? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
@@ -1338,6 +1511,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_question(
+    Question? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_session_view(
     SessionView? self,
     SseSerializer serializer,
@@ -1375,6 +1554,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_puzzle(Puzzle self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_question(Question self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_i_64_f_64(

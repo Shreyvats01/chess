@@ -270,20 +270,11 @@ impl Coach {
         let d = Drill {
             id: format!("concept:{skill}"),
             kind: DrillKind::Concept,
-            puzzle: None,
-            card_id: None,
-            accepted: Vec::new(),
-            note: None,
             unit: Some(unit),
             skill: Some(def.id.into()),
             skill_name: Some(def.name.into()),
-            idea: String::new(),
             why: def.blurb.into(),
-            session: None,
-            block: None,
-            rated: false,
-            step: 0,
-            steps: 0,
+            ..Drill::default()
         };
         self.pending.insert(d.id.clone(), d.clone());
         Ok(d)

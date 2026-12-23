@@ -13,7 +13,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | MM3 Chances and state | Built; both gates pass, one after it was lowered (see below) |
 | MM4 Training loop | Built; ME5 passes in simulation, ME4 was not run (see below) |
 | MM5 In the app | Built, except the "5 in a row" note on a found move and the in-game "looks like a position where…" nudge (the nudge needs MM7) |
-| MM6 to MM8 | Not yet |
+| MM6 Device memory | Built; the soak test passes. Not checked on a phone or on iOS (see below) |
+| MM7 and MM8 | Not yet |
 
 **What changed, and why**
 
@@ -42,6 +43,40 @@ The rest of this document is the plan as approved. This section is kept up to da
 | A habit that comes back is noticed | 98% (missed), 92% (allowed) |
 | ME5: at least 10% fewer points lost than the same coach without habits, after 60 days | Passes. 55% fewer; between 31% and 74% over ten settings of how fast the learner learns, forgets and carries over, and how long the sessions are. **With real Lichess puzzles: 20% fewer** (0.020 against 0.024 a game; 18 of 24 learners better off). There, sixteen ideas have positions, and a quarter of an hour a day teaches the learner without habits nearly everything too, so less is left to gain |
 | The habits' names match Lichess's own tags (no gate; 20,000 real puzzles) | First measured: 82% of puzzles are read as an idea, and Lichess agrees with 70% of those. Mates 100%, forks 95%, discovered attacks 91%, skewers 86%; but free pieces and pins 53%, and back-rank mates and attacks on the king only 33%. The rules for those last two were then tightened (a back-rank mate needs every square in front of the king blocked by its own pieces); the new figures are in MM8's report |
+
+**Device memory (MM6)**
+
+*The engine is larger than this plan assumed.* Measured on Linux, built as for phones:
+
+| Part | Planned | Measured |
+| --- | --- | --- |
+| Stockfish, 4 threads, 64 MB hash | about 163 MB | 283 MB: 110 network, 109 tables of the threads, 64 hash |
+| Stockfish, 1 thread, 16 MB hash (its smallest) | | 163 MB |
+| Stockfish while it loads | | 110 MB more, for a second copy of the network |
+| Coach brain, Light | 60 MB | 40 to 55 MB |
+| Coach brain, Full | 120 MB, 165 while loading | 92 to 114 MB, 153 while loading |
+
+So the budgets for the heavy parts are 260, 400 and 600 MB (200, 350 and 500 were planned), and when memory is short the engine gives up hash first, then threads.
+
+| Soak test: the engine reviewing with 4 threads and the brain answering, at once | Most the process took for both |
+| --- | --- |
+| Light brain, budget 260 MB (phones under 3 GB) | 270 MB |
+| Full brain, budget 400 MB (3 to 6 GB) | 384 MB |
+| Full brain, budget 600 MB (6 GB or more) | 434 MB |
+| After leaving the app | 4 to 17 MB |
+
+*What it does:* the engine and the brain ask before they load. When both do not fit, one that is idle is freed, then the one in use shrinks; work nobody waits for waits. A game or an open screen always goes ahead. Both are freed after a few idle minutes, and three seconds after the app goes out of sight. The network is copied out of the APK a megabyte at a time (on iOS it is used where it is, which saves the 98 MB copy). Settings › Memory use shows all of this.
+
+*Where it differs from section 9:*
+
+- **Leaving the app ends the engine, not only its hash.** The network is most of it, and starting again takes under a second here. A review picks up at the position it was at.
+- **Work the player started is not cut off when they leave the app.** A rating measurement or a rival study finishes if the system lets it, and the brain is freed right after. Batch analysis pauses.
+- **A kill counts only if the app was in front.** Being ended in the background is ordinary on Android and says nothing about the budget.
+- **There is no switch from Full to Light on the fly,** because only one model file is kept. After a kill, Settings › Coach brain recommends Light and says why.
+- **Freed is not returned.** After unloading, 60 to 110 MB of the brain stayed with the allocator. It is now asked to give that back.
+- **Memory pressure:** Flutter forwards Android's warnings from `TRIM_MEMORY_RUNNING_LOW` up (checked in the engine's source). It stays a backstop.
+
+*Not checked:* the numbers are from Linux. Android's allocator and iOS's limits may differ, reading how the last run ended needs a real kill, and the iOS code has not been built, as there is no iOS CI.
 
 **How to read ME5.** The simulated learner gets better at an idea by practising that idea. Under that assumption the result says the coach finds the right habits and spends the time on them. It does not say how much a person will improve, and the sizes above should not be quoted as if it did.
 

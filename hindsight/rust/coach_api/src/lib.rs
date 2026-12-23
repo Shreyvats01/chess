@@ -6,3 +6,4 @@
 pub mod api;
 mod frb_generated;
 mod personal;
+mod release;

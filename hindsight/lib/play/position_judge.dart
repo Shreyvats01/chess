@@ -8,6 +8,7 @@ import 'package:stockfish_bridge/stockfish_bridge.dart';
 import '../coach/coach_providers.dart';
 import '../coach/coach_service.dart' show HabitKind, HabitStatus, Habits;
 import '../engine/position_analysis.dart';
+import '../memory/memory_governor.dart';
 import '../providers.dart';
 import '../settings/settings_controller.dart';
 import 'game_coach.dart';
@@ -79,7 +80,7 @@ class EngineJudge implements PositionJudge {
 /// The engine for games: the shared Stockfish with the user's settings.
 Future<StockfishEngine> playEngine(Ref ref) {
   final s = ref.read(settingsProvider);
-  return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb);
+  return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb, priority: MemoryPriority.game);
 }
 
 /// Makes the judge for a game. Tests replace it.

@@ -52,6 +52,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   late final ExploreEngine _engine = ExploreEngine(ref)..onUpdate = (a) {
     if (mounted) setState(() => _live = a);
   };
+  // Out of sight, the live search would go on for nobody.
+  late final AppLifecycleListener _lifecycle;
   final _moveList = ScrollController();
   final _focus = FocusNode();
 
@@ -62,12 +64,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _engine.stop, onShow: () {
+      if (_mode == _Mode.explore) _analyseLine();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollMoveList(animate: false));
   }
 
   @override
   void dispose() {
     _bestTimer?.cancel();
+    _lifecycle.dispose();
     _engine.stop();
     _moveList.dispose();
     _focus.dispose();

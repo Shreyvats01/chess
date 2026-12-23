@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import '../memory/memory_governor.dart';
 import '../ml/mind_service.dart';
 import 'bot.dart';
 
@@ -73,6 +74,7 @@ class HumanBot extends Bot {
       asRival: asRival,
       lowClock: shortOfTime?.call(turn) ?? false,
       lastMoves: turn.ucis,
+      priority: MemoryPriority.game,
     );
     if (id != _turn || p.moves.isEmpty) return null;
     var moves = [for (final m in p.moves) (m.uci, m.prob)];

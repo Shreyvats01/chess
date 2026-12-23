@@ -245,6 +245,7 @@ dependencies = [
  "anyhow",
  "coach_core",
  "flutter_rust_bridge",
+ "libc",
  "log",
  "mind",
  "serde",

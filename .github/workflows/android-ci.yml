@@ -87,6 +87,24 @@ jobs:
           cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
           MAIA3_DIR="$HOME/.cache/hindsight/maia3" flutter test
 
+      - name: Test the engine and the memory budgets
+        # The real engine and coach brain at work together, under the budget
+        # of each class of phone; fails when the process takes more. Built as
+        # on phones: without memory shared between processes.
+        run: |
+          set -o pipefail
+          cmake -S packages/stockfish_bridge/src -B "$RUNNER_TEMP/stockfish" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-DSF_NO_SHM
+          cmake --build "$RUNNER_TEMP/stockfish" -j "$(nproc)"
+          export STOCKFISH_BRIDGE_LIBRARY="$RUNNER_TEMP/stockfish/libstockfish_bridge.so"
+          export STOCKFISH_NNUE="$(ls "$PWD"/assets/nnue/*.nnue)"
+          export COACH_API_LIB="$PWD/rust/target/debug/libcoach_api.so"
+          export MAIA3_DIR="$HOME/.cache/hindsight/maia3"
+          (cd packages/stockfish_bridge && flutter test)
+          SOAK_SECONDS=60 flutter test test/memory/soak_test.dart | tee "$RUNNER_TEMP/soak.txt"
+          out=$(grep ' within ' "$RUNNER_TEMP/soak.txt")
+          printf '### Memory\n```\n%s\n```\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=memory soak::${out//$'\n'/'%0A'}"
+
       - name: Simulate the planner
         working-directory: hindsight/rust
         # Synthetic learners with one hidden weak skill: the coach should find

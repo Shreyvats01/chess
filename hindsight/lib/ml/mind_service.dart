@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../memory/memory_governor.dart';
+
 export 'package:coach_bridge/coach_bridge.dart'
     show
         MindBench,
@@ -24,23 +26,31 @@ export 'package:coach_bridge/coach_bridge.dart'
         MindTrap;
 
 /// The coach brain: a Maia-3 model file kept on the phone, loaded when
-/// something needs it and unloaded after a few idle minutes, since it holds
-/// 50 to 160 MB while loaded.
+/// something needs it and unloaded after a few idle minutes, or sooner when
+/// the memory is needed.
 ///
 /// The weights are never bundled with the app: their authors have not stated
 /// a licence for them. The player imports the file, or downloads it from a
 /// URL the build was given ([downloadBase]). Every file is checked against
 /// the two published files' size and SHA-256 before it is kept, and again
 /// each time it is loaded.
-class MindService {
-  MindService(this.dir, {this.idle = const Duration(minutes: 3)});
+class MindService implements HeavyPart {
+  MindService(this.dir, {MemoryGovernor? memory, this.keep = const Duration(minutes: 3)}) : _memory = memory ?? MemoryGovernor();
 
   /// Where the model file lives (`<app support>/mind`).
   final Directory dir;
-  final Duration idle;
-  Timer? _unload;
+  final MemoryGovernor _memory;
   Future<cb.MindTier>? _loading;
-  int _active = 0;
+
+  @override
+  String get label => 'coach brain';
+  @override
+  final Duration keep;
+
+  /// What each model takes in memory, in MB, once loaded and at its highest
+  /// while it loads. Measured on Linux.
+  static ({int loaded, int loading}) cost(String tier) =>
+      tier == 'maia3-5m' ? (loaded: 60, loading: 75) : (loaded: 120, loading: 165);
 
   /// Where "Download" fetches `<file name>` from: the project's public
   /// release unless the build names another
@@ -137,8 +147,15 @@ class MindService {
   }
 
   Future<void> unload() async {
-    _unload?.cancel();
-    _unload = null;
+    await free();
+    _memory.settle(this, 0);
+  }
+
+  @override
+  Future<void> shrinkTo(int mb) async {} // All or nothing.
+
+  @override
+  Future<void> free() async {
     final loading = _loading;
     if (loading != null) {
       try {
@@ -150,31 +167,37 @@ class MindService {
     await cb.mindUnload();
   }
 
-  /// Runs [f] with the model loaded, loading it first if needed. The model
-  /// is unloaded once nothing has used it for [idle].
-  Future<T> use<T>(Future<T> Function() f) async {
-    _unload?.cancel();
-    _active++;
+  /// Runs [f] with the model loaded, loading it first if needed, for which
+  /// work that nobody is looking at may have to wait. The model is unloaded
+  /// once nothing has used it for [keep], or sooner if its memory is needed.
+  Future<T> use<T>(Future<T> Function() f, {MemoryPriority priority = MemoryPriority.screen}) async {
+    final kept = _memory.begin(this, priority: priority);
     try {
-      if (await cb.mindLoaded() == null) {
-        _loading ??= () async {
-          final tier = await installed();
-          if (tier == null) throw StateError('Add the coach brain first: Settings › Coach brain');
-          return cb.mindLoad(path: _fileOf(tier).path, threads: threads);
-        }();
-        try {
-          await _loading;
-        } finally {
-          _loading = null;
-        }
-      }
+      await kept;
+      if (await cb.mindLoaded() == null) await _load(priority);
       return await f();
     } finally {
-      _active--;
-      if (_active == 0) {
-        _unload?.cancel();
-        _unload = Timer(idle, () => unawaited(cb.mindUnload()));
+      _memory.end(this);
+    }
+  }
+
+  Future<void> _load(MemoryPriority priority) async {
+    final tier = await installed();
+    if (tier == null) throw StateError('Add the coach brain first: Settings › Coach brain');
+    final needs = cost(tier.id);
+    // Everyone waits for their own turn: a bot's move must not wait behind a
+    // measurement that is waiting for room.
+    await _memory.reserve(this, want: needs.loading, priority: priority);
+    try {
+      if (await cb.mindLoaded() == null) {
+        await (_loading ??= cb.mindLoad(path: _fileOf(tier).path, threads: threads));
       }
+      _memory.settle(this, needs.loaded);
+    } catch (_) {
+      _memory.settle(this, 0);
+      rethrow;
+    } finally {
+      _loading = null;
     }
   }
 
@@ -192,6 +215,7 @@ class MindService {
     bool asRival = false,
     bool lowClock = false,
     List<String> lastMoves = const [],
+    MemoryPriority priority = MemoryPriority.screen,
   }) {
     final last = lastMoves.length > 2 ? lastMoves.sublist(lastMoves.length - 2) : lastMoves;
     final n = top == 0 ? 512 : top;
@@ -199,7 +223,7 @@ class MindService {
         ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, lastMoves: last, top: n)
         : asRival
         ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, lastMoves: last, top: n)
-        : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n));
+        : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n), priority: priority);
   }
 
   /// Studies a rival from their moves and openings (replacing any earlier
@@ -215,7 +239,7 @@ class MindService {
     moves: moves,
     openings: openings,
     nowMs: DateTime.now().millisecondsSinceEpoch,
-  ));
+  ), priority: MemoryPriority.task);
 
   Future<cb.MindRival?> savedRival() => cb.mindSavedRival();
 
@@ -226,32 +250,18 @@ class MindService {
     required List<String> phases,
     required int elo,
     bool lowClock = false,
-  }) => use(() => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock));
+  }) => use(() => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock), priority: MemoryPriority.game);
 
   Future<cb.MindBench> bench() => use(() => cb.mindBench(runs: 12));
 
   /// Measures the rating the player's recent moves fit best. Minutes for a
   /// first fit on a slow phone; later fits only score new games.
   Future<cb.MindFingerprint> fingerprint({int limit = 600}) =>
-      use(() => cb.mindFingerprint(limit: limit, nowMs: DateTime.now().millisecondsSinceEpoch));
+      use(() => cb.mindFingerprint(limit: limit, nowMs: DateTime.now().millisecondsSinceEpoch), priority: MemoryPriority.task);
 
   Future<cb.MindFingerprint?> savedFingerprint() => cb.mindSavedFingerprint();
   Future<double> progress() => cb.mindProgress();
   Future<void> cancel() => cb.mindCancel();
-
-  /// Total memory of this device in MB, where the platform tells (Android, Linux).
-  static int? memoryMb() {
-    try {
-      final line = File('/proc/meminfo').readAsLinesSync().firstWhere((l) => l.startsWith('MemTotal:'));
-      return int.parse(line.split(RegExp(r'\s+'))[1]) ~/ 1024;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Light below 4 GB of memory (the kernel reports a little less than the
-  /// phone's nominal size), Full otherwise.
-  static String recommendedTier(int? memoryMb) => memoryMb != null && memoryMb < 3500 ? 'maia3-5m' : 'maia3-23m';
 
   /// A Full model this slow (one position, in ms) is better replaced by Light.
   static const slowFullMs = 150.0;
@@ -268,7 +278,6 @@ final mindInstalledProvider = FutureProvider<cb.MindTier?>((ref) async {
   }
 });
 
-/// The last fingerprint measured; null before the first.
 /// The rival last studied, or null (none, or no coach).
 final mindRivalProvider = FutureProvider<cb.MindRival?>((ref) async {
   try {
@@ -278,6 +287,7 @@ final mindRivalProvider = FutureProvider<cb.MindRival?>((ref) async {
   }
 });
 
+/// The last fingerprint measured; null before the first.
 final mindFingerprintProvider = FutureProvider<cb.MindFingerprint?>((ref) async {
   try {
     return await ref.watch(mindProvider).savedFingerprint();

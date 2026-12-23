@@ -19,6 +19,7 @@ import '../../settings/settings_controller.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
 import 'coach_brain_screen.dart';
+import 'memory_screen.dart';
 import 'puzzle_library_screen.dart';
 
 /// Settings: grouped rows; each choice opens a sheet.
@@ -439,11 +440,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                 ),
                 HRow(
-                  title: 'Memory',
+                  title: 'Engine memory',
                   value: '${s.hashMb} MB',
                   onTap: () => _slider(
-                    title: 'Memory',
-                    subtitle: 'Engine hash table size.',
+                    title: 'Engine memory',
+                    subtitle: 'For positions it has seen. It takes less when the phone is short of memory.',
                     value: (x) => x.hashMb.toDouble(),
                     min: 16,
                     max: AppSettings.maxHashMb.toDouble(),
@@ -529,6 +530,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
               const SizedBox(height: HSpace.x8),
               HGroup(label: 'Data', children: [
+                HRow(
+                  title: 'Memory use',
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MemoryScreen())),
+                ),
                 HRow(title: 'Clear saved reviews', destructive: true, chevron: false, onTap: _clearCache),
                 HRow(title: 'Reset the mistake memory', destructive: true, chevron: false, onTap: _resetHabits),
                 HRow(

@@ -243,9 +243,13 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
 
   Future<void> _analyse(int generation) async {
     final settings = _settings;
-    final engine = await ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
+    // Asked for before every search: the engine may have been closed while
+    // the review was paused.
+    Future<StockfishEngine> engine() =>
+        ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
+    final first = await engine();
     if (generation != _generation) return;
-    await engine.newGame();
+    await first.newGame();
     final game = state!.game;
     final n = game.plies.length;
     final startFen = game.isStandardStart ? 'startpos' : game.startFen;
@@ -263,8 +267,11 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
         while (true) {
           await _waitWhilePaused();
           if (generation != _generation) return false;
+          final searcher = await engine();
+          if (generation != _generation) return false;
+          if (_resume != null) continue;
           final (eval, stopped) = await analysePosition(
-            engine,
+            searcher,
             game.positions[i],
             startFen: startFen,
             moves: ucis.sublist(0, i),

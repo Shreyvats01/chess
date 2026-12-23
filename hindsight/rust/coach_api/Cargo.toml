@@ -19,6 +19,7 @@ serde_json.workspace = true
 flutter_rust_bridge = "=2.13.0"
 anyhow = "1"
 log = "0.4"
+libc = "0.2"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

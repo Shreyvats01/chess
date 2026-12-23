@@ -5,6 +5,8 @@ import 'package:dartchess/dartchess.dart' hide File;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/memory/device_memory.dart';
+import 'package:hindsight/memory/memory_governor.dart';
 import 'package:hindsight/ml/mind_service.dart';
 import 'package:hindsight/play/bot.dart';
 import 'package:hindsight/play/human_bot.dart';
@@ -75,6 +77,7 @@ class _FakeMind extends MindService {
     bool asRival = false,
     bool lowClock = false,
     List<String> lastMoves = const [],
+    MemoryPriority priority = MemoryPriority.screen,
   }) async {
     predictions.add((fen, self, opponent));
     personal.add(asYou);
@@ -371,8 +374,11 @@ void main() {
       tall(tester);
       final mind = _FakeMind();
       await tester.pumpWidget(ProviderScope(
-        overrides: [mindProvider.overrideWithValue(mind)],
-        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen(memoryMb: 3000)),
+        overrides: [
+          mindProvider.overrideWithValue(mind),
+          deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(const DeviceMemory(totalMb: 3000))),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen()),
       ));
       await tester.pump();
       expect(find.text('No coach brain yet'), findsOneWidget);
@@ -389,8 +395,11 @@ void main() {
       tall(tester);
       final mind = _FakeMind(tier: _full, bench0: const MindBench(singleMs: 210, batchMs: 120));
       await tester.pumpWidget(ProviderScope(
-        overrides: [mindProvider.overrideWithValue(mind)],
-        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen(memoryMb: 8000)),
+        overrides: [
+          mindProvider.overrideWithValue(mind),
+          deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(const DeviceMemory(totalMb: 8000))),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const CoachBrainScreen()),
       ));
       await tester.pump();
       expect(find.text('Full model'), findsOneWidget);

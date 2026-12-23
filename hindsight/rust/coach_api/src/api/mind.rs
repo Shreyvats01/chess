@@ -27,6 +27,7 @@ use coach_core::store::MindSample;
 use shakmaty::{CastlingMode, Chess, Move, Position, fen::Fen, uci::UciMove};
 
 use super::coach::{GENERATION, with};
+use crate::release;
 use crate::personal::{PERSONAL_KEY, Personal, RIVAL_KEY, RIVAL_STYLE_KEY, Recorded, learn_personal, parse_sample, recorded, saved_personal};
 
 static MIND: Mutex<Option<Arc<Maia>>> = Mutex::new(None);
@@ -87,12 +88,15 @@ pub fn mind_load(path: String, threads: u32) -> Result<MindTier> {
     let tier = tiers::identify(path)?;
     let maia = Maia::load(path, tier, threads.clamp(1, 4) as usize)?;
     *mind() = Some(Arc::new(maia));
+    release::unused_memory();
     Ok(tier.into())
 }
 
 /// Frees the model's memory (it is reloaded on the next use).
 pub fn mind_unload() {
-    *mind() = None;
+    if mind().take().is_some() {
+        release::unused_memory();
+    }
 }
 
 pub fn mind_loaded() -> Option<MindTier> {

@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'memory/memory_governor.dart';
 import 'platform/incoming_files.dart';
+import 'session/batch_analyzer.dart';
 import 'session/review_session.dart';
 import 'design/theme.dart';
 import 'ui/onboarding/onboarding_screen.dart';
@@ -19,18 +21,27 @@ class HindsightApp extends ConsumerStatefulWidget {
   ConsumerState<HindsightApp> createState() => _HindsightAppState();
 }
 
-class _HindsightAppState extends ConsumerState<HindsightApp> {
+class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBindingObserver {
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<String>? _incoming;
 
   @override
   void initState() {
     super.initState();
-    // iOS suspends background CPU work: pause the engine while hidden.
+    // Out of sight, phones suspend an app's work and end the largest apps
+    // first: pause the analysis, then let go of the engine and the brain.
     _lifecycle = AppLifecycleListener(
-      onHide: () => ref.read(reviewSessionProvider.notifier).pause('background'),
-      onShow: () => ref.read(reviewSessionProvider.notifier).resume('background'),
+      onHide: () {
+        ref.read(reviewSessionProvider.notifier).pause('background');
+        ref.read(memoryProvider).hide();
+        ref.read(batchAnalyzerProvider.notifier).stepAside();
+      },
+      onShow: () {
+        ref.read(memoryProvider).show();
+        ref.read(reviewSessionProvider.notifier).resume('background');
+      },
     );
+    WidgetsBinding.instance.addObserver(this);
     _incoming = IncomingFiles.instance.pgnTexts.listen(_openIncoming);
     unawaited(IncomingFiles.instance.initialPgn().then((pgn) {
       if (pgn != null) _openIncoming(pgn);
@@ -43,8 +54,14 @@ class _HindsightAppState extends ConsumerState<HindsightApp> {
     unawaited(openPgnText(context, ref, pgn));
   }
 
+  /// The system is short of memory. A backstop only: Android 14 and later
+  /// no longer say so to an app in front.
+  @override
+  void didHaveMemoryPressure() => unawaited(ref.read(memoryProvider).freeAll());
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _lifecycle.dispose();
     _incoming?.cancel();
     super.dispose();

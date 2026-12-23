@@ -7,12 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
 import '../../audio/sounds.dart';
+import '../../coach/coach_providers.dart';
+import '../../coach/coach_service.dart' show HabitKind, Habits;
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../format.dart';
+import '../progress/habit_screen.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/board/chess_board.dart';
 import '../widgets/board/pieces.dart';
@@ -341,6 +344,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       evalText: (e) => evalLabel(e, settings.evalFormat, config),
       canBest: _canBest(_session),
       canRetry: m != null && m.moveClass.canRetry,
+      habits: m == null || _mode != _Mode.game ? null : _HabitNotes(game: _session.id, ply: _ply),
       level: switch ((m, review.ratingsUsed[m?.side])) {
         (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book =>
           AtYourLevel(
@@ -787,7 +791,11 @@ class _CoachSheet extends StatelessWidget {
     required this.onBest,
     required this.onRetry,
     this.level,
+    this.habits,
   });
+
+  /// The player's habits this move belongs to.
+  final Widget? habits;
 
   final _Mode mode;
   final MoveReview? move;
@@ -846,6 +854,7 @@ class _CoachSheet extends StatelessWidget {
         const SizedBox(height: HSpace.x2),
         Text(m.bestLine, style: HType.body.copyWith(color: HColors.textSecondary)),
       ],
+      ?habits,
       ?level,
       const SizedBox(height: HSpace.x6),
       Row(children: [
@@ -854,6 +863,45 @@ class _CoachSheet extends StatelessWidget {
         if (canRetry) Expanded(child: HButton('Retry', icon: HIcons.retry, onPressed: onRetry)),
       ]),
     ]);
+  }
+}
+
+/// The habits a move belongs to, and how many mistakes like it came before.
+@visibleForTesting
+List<({String key, String label, int before})> habitsAt(Habits habits, String game, int ply) => [
+  for (final h in habits.habits)
+    // Their mistakes are listed the latest first; one the blunder check
+    // stopped is not the move that was played.
+    if (h.moments.indexWhere((m) => m.game == game && m.ply == ply && !m.caught) case final i when i >= 0)
+      (key: h.key, label: h.kind == HabitKind.missed ? h.label : '${h.label} (what this move allowed)', before: h.misses - 1 - i),
+];
+
+class _HabitNotes extends ConsumerWidget {
+  const _HabitNotes({required this.game, required this.ply});
+  final String game;
+  final int ply;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final habits = ref.watch(habitsProvider).value;
+    final notes = habits == null ? const <({String key, String label, int before})>[] : habitsAt(habits, game, ply);
+    if (notes.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: HSpace.x5),
+      child: HGroup(label: 'One of your habits', children: [
+        for (final n in notes)
+          HRow(
+            leading: const Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
+            title: n.label,
+            subtitle: switch (n.before) {
+              0 => 'This was the first time.',
+              1 => 'You had done this once before.',
+              final k => 'You had done this $k times before.',
+            },
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HabitScreen(habitKey: n.key))),
+          ),
+      ]),
+    );
   }
 }
 

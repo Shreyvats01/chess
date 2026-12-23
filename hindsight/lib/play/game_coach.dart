@@ -9,13 +9,25 @@ import 'package:review_core/review_core.dart';
 /// With fading on, it relaxes as the coach's "Blunder check" skill rises
 /// past the player's overall rating. Big blunders are still caught.
 class TrainingWheels {
-  const TrainingWheels({this.skill, this.overall, this.provisional = true});
+  const TrainingWheels({this.skill, this.overall, this.provisional = true, this.habits = const {}});
 
   /// The coach's ratings: the Blunder check skill, and overall.
   final double? skill, overall;
 
   /// The skill has too little evidence to go by.
   final bool provisional;
+
+  /// What the player keeps allowing, by the pattern that punishes it, and
+  /// its name ("You walk into forks"). These stay at [strictest] until the
+  /// habit is fixed.
+  final Map<Motif, String> habits;
+
+  /// The habit [verdict]'s move would repeat, if any.
+  String? habitIn(MoveVerdict verdict) => habits[verdict.motif];
+
+  /// How strict to be with [verdict].
+  double thresholdFor(MoveVerdict verdict, {required bool fade}) =>
+      habitIn(verdict) == null ? threshold(fade: fade) : strictest;
 
   static const strictest = 0.15;
   static const loosest = 0.35;
@@ -34,8 +46,9 @@ class TrainingWheels {
   String describe({required bool fade}) {
     final t = threshold(fade: fade);
     if (t <= strictest) return 'Stops any move that throws away much of your position.';
-    if (t >= loosest) return 'Your blunder checking is strong: it now stops only big blunders.';
-    return 'Eased as your blunder checking improved: it stops clear mistakes only.';
+    final still = habits.isEmpty ? '' : ' It stays strict on your habits.';
+    if (t >= loosest) return 'Your blunder checking is strong: it now stops only big blunders.$still';
+    return 'Eased as your blunder checking improved: it stops clear mistakes only.$still';
   }
 }
 

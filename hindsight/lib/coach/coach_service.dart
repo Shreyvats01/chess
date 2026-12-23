@@ -11,6 +11,8 @@ export 'package:coach_bridge/coach_bridge.dart'
     show
         BlockKind,
         BlockView,
+        Cause,
+        CauseCount,
         Clock,
         Cost,
         Drill,
@@ -22,7 +24,14 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameJudge,
         EndgameView,
         GameDigest,
+        GameHabit,
         GamesSummary,
+        Habit,
+        HabitCheck,
+        HabitKind,
+        HabitMoment,
+        HabitStatus,
+        Habits,
         ImportUpdate,
         IngestReport,
         KnowledgeReport,
@@ -38,6 +47,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         Progress,
         RepertoireMove,
         Puzzle,
+        Question,
         SessionView,
         SkillChange,
         SkillView,
@@ -130,6 +140,23 @@ class CoachService {
   Future<void> setLevel(cb.Level level) => cb.setLevel(level: level, clock: clock);
   Future<void> setKnowledgeEnabled(bool enabled) => cb.setKnowledgeEnabled(enabled: enabled);
   Future<void> resetKnowledge() => cb.resetKnowledge();
+
+  // --------------------------------------------------------------- habits
+
+  /// The player's repeated mistakes, the most costly first.
+  Future<cb.Habits> habits() => cb.habits();
+
+  /// What one learned game did to them.
+  Future<List<cb.GameHabit>> gameHabits(String gameId) => cb.gameHabits(game: gameId);
+
+  /// A short session on one habit.
+  Future<cb.SessionView> startHabit(String key) => cb.startHabit(key: key, clock: clock);
+  Future<void> forgetHabit(String key) => cb.forgetHabit(key: key, clock: clock);
+
+  /// Whether habits are trained; they are followed either way.
+  Future<bool> habitsEnabled() => cb.habitsEnabled();
+  Future<void> setHabitsEnabled(bool enabled) => cb.setHabitsEnabled(enabled: enabled);
+  Future<void> resetHabits() => cb.resetHabits();
 
   // ------------------------------------------------------------- training
 

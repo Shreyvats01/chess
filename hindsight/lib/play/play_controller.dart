@@ -166,10 +166,13 @@ class PlayState {
 /// it has stopped it.
 @immutable
 class PendingMove {
-  const PendingMove(this.move, this.after, {this.verdict});
+  const PendingMove(this.move, this.after, {this.verdict, this.habit});
   final NormalMove move;
   final Position after;
   final MoveVerdict? verdict;
+
+  /// The habit it would repeat: "You walk into forks".
+  final String? habit;
 }
 
 /// One line of coach commentary.
@@ -253,7 +256,7 @@ class PlayController extends Notifier<PlayState?> {
 
   // The coach's help.
   PositionJudge? _judge;
-  double _threshold = TrainingWheels.strictest;
+  TrainingWheels _wheels = const TrainingWheels();
   int _rating = 1500;
   Future<PositionEval?>? _prefetch;
   String? _prefetchKey;
@@ -329,7 +332,7 @@ class PlayController extends Notifier<PlayState?> {
     _clock = clock;
     _bot = ref.read(botFactoryProvider)(setup);
     _judge = setup.guidance.checksMoves ? ref.read(positionJudgeProvider)() : null;
-    _threshold = TrainingWheels.strictest;
+    _wheels = const TrainingWheels();
     _lastBotMove = null;
     _startedAt = saved?.startedAt ?? DateTime.now();
     ref.read(engineLeasesProvider.notifier).acquire(_lease);
@@ -360,7 +363,7 @@ class PlayController extends Notifier<PlayState?> {
     try {
       final wheels = await ref.read(trainingWheelsProvider.future);
       if (generation != _generation) return;
-      _threshold = wheels.threshold(fade: setup.fade);
+      _wheels = wheels;
       final overall = wheels.overall;
       if (overall != null) _rating = overall.round();
     } catch (_) {
@@ -391,9 +394,9 @@ class PlayController extends Notifier<PlayState?> {
     final verdict = await _judgeMove(record, before, normal, after);
     if (generation != _generation || state == null || state!.over) return;
     _startClock();
-    if (verdict != null && verdict.stops(_threshold)) {
+    if (verdict != null && verdict.stops(_wheels.thresholdFor(verdict, fade: s.setup.fade))) {
       _helped.add(record.length + 1);
-      state = _copy(pending: PendingMove(normal, after, verdict: verdict));
+      state = _copy(pending: PendingMove(normal, after, verdict: verdict, habit: _wheels.habitIn(verdict)));
       unawaited(_persist());
       return;
     }

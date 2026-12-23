@@ -13,6 +13,7 @@ import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
 import 'concept_view.dart';
 import 'drill_widgets.dart';
+import 'question_view.dart';
 import 'rush.dart';
 
 /// Where a run of drills comes from.
@@ -130,7 +131,10 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       _watch
         ..reset()
         ..start();
-      if (_puzzle != null) {
+      if (d.kind == DrillKind.question) {
+        // The position they just solved, as it stood.
+        setState(() => _puzzle?.begin());
+      } else if (_puzzle != null) {
         await Future<void>.delayed(const Duration(milliseconds: 450));
         if (!mounted) return;
         setState(() => _puzzle?.begin());
@@ -307,8 +311,37 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         feedback: _feedback,
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
       ),
+      DrillKind.question when d.question != null => _questionView(d, d.question!),
       _ => _puzzleView(d),
     };
+  }
+
+  Widget _questionView(Drill d, Question q) {
+    final p = _puzzle;
+    final settings = ref.watch(settingsProvider);
+    return _BoardLayout(
+      board: p == null
+          ? null
+          : ChessBoard(
+              position: p.position,
+              orientation: p.solver,
+              theme: settings.boardTheme,
+              pieceSet: settings.pieceSet,
+              coordinates: settings.coordinates,
+              lastMove: p.lastMove,
+              semanticLabel: 'The position you just played',
+            ),
+      info: QuestionView(
+        key: ValueKey(d.id),
+        question: q,
+        onAnswer: (right) {
+          right ? Haptics.step() : Haptics.error();
+          if (_sound) right ? Sounds.instance.correct() : Sounds.instance.wrong();
+          unawaited(_record(success: right, hints: 0));
+        },
+      ),
+      actions: HButton('Next', expand: true, onPressed: _feedback == null ? null : _next),
+    );
   }
 
   Widget _puzzleView(Drill d) {
@@ -362,36 +395,52 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         await _next();
       },
     );
-    return LayoutBuilder(builder: (context, c) {
-      final wide = c.maxWidth > c.maxHeight * 1.1 && c.maxWidth >= 720;
-      final margin = HSpace.margin(context);
-      if (wide) {
-        return Padding(
-          padding: EdgeInsets.all(margin),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return _BoardLayout(board: board, info: info, actions: actions);
+  }
+}
+
+/// A drill's board with its text and buttons: beside it on wide screens,
+/// below it on tall ones.
+class _BoardLayout extends StatelessWidget {
+  const _BoardLayout({required this.board, required this.info, required this.actions});
+  final Widget? board;
+  final Widget info, actions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+    final wide = c.maxWidth > c.maxHeight * 1.1 && c.maxWidth >= 720;
+    final margin = HSpace.margin(context);
+    final board = this.board;
+    if (wide) {
+      return Padding(
+        padding: EdgeInsets.all(margin),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (board != null) ...[
             ConstrainedBox(constraints: BoxConstraints(maxWidth: c.maxHeight - 2 * margin), child: board),
             const SizedBox(width: HSpace.x6),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: SingleChildScrollView(child: info)),
-                actions,
-              ]),
-            ),
-          ]),
-        );
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
+          ],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: SingleChildScrollView(child: info)),
+              actions,
+            ]),
+          ),
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
+          if (board != null) ...[
             Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: board)),
             const SizedBox(height: HSpace.x4),
-            info,
-          ]),
-        ),
-        Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
-      ]);
-    });
-  }
+          ],
+          info,
+        ]),
+      ),
+      Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
+    ]);
+  });
 }
 
 /// Opens a run of drills, then refreshes what the coach shows.

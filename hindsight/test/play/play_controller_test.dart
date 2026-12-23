@@ -395,6 +395,32 @@ void main() {
       expect(c.read(playControllerProvider)!.moves.length, 4);
     });
 
+    test('the check stays strict on a habit, and names it', () async {
+      final c = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewStoreProvider.overrideWithValue(store),
+        reviewConfigProvider.overrideWithValue(config),
+        botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
+        positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
+        trainingWheelsProvider.overrideWith(
+          (ref) async => const TrainingWheels(
+            skill: 1900,
+            overall: 1500,
+            provisional: false,
+            habits: {Motif.hanging: 'You leave pieces hanging'},
+          ),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      final s = c.read(playControllerProvider)!;
+      expect(s.moves.length, 2);
+      expect(s.pending!.habit, 'You leave pieces hanging');
+    });
+
     test('without the engine, the quick check still warns', () async {
       final judge = _FakeJudge()..fail = true;
       final c = container(_ScriptBot(['e7e5']), judge: judge);

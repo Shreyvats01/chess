@@ -55,6 +55,8 @@ class GameLearner {
     await GameAssists.clear(prefs, id);
     _ref.invalidate(learnedGameProvider(id));
     _ref.invalidate(gameDrillsProvider(id));
+    // An older game can change what every later one did.
+    _ref.invalidate(gameHabitsProvider);
     refreshCoachFrom(_ref);
     return report;
   }

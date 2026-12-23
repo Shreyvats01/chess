@@ -31,6 +31,15 @@ final openingLeakCountProvider = FutureProvider<int>((ref) async {
 /// Drills made from one game's mistakes (by review id).
 final gameDrillsProvider = FutureProvider.family<List<Drill>, String>((ref, id) => ref.watch(coachProvider).gameDrills(id));
 
+/// The player's repeated mistakes.
+final habitsProvider = FutureProvider<Habits>((ref) => ref.watch(coachProvider).habits());
+
+/// What one learned game did to them (by review id).
+final gameHabitsProvider = FutureProvider.family<List<GameHabit>, String>((ref, id) => ref.watch(coachProvider).gameHabits(id));
+
+/// Whether habits are trained in the daily session and by review.
+final habitsEnabledProvider = FutureProvider<bool>((ref) => ref.watch(coachProvider).habitsEnabled());
+
 /// The daily XP goal and the usual session length.
 final coachPrefsProvider = FutureProvider<({int goalXp, int budgetMin})>((ref) async {
   final coach = ref.watch(coachProvider);
@@ -49,6 +58,7 @@ void refreshCoach(WidgetRef ref) {
   ref.invalidate(endgamesProvider);
   ref.invalidate(repertoireProvider);
   ref.invalidate(progressProvider);
+  ref.invalidate(habitsProvider);
   ref.invalidate(pathProvider);
 }
 
@@ -57,5 +67,6 @@ void refreshCoachFrom(Ref ref) {
   ref.invalidate(endgamesProvider);
   ref.invalidate(repertoireProvider);
   ref.invalidate(progressProvider);
+  ref.invalidate(habitsProvider);
   ref.invalidate(pathProvider);
 }

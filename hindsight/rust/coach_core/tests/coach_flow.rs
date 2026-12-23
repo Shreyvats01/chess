@@ -364,6 +364,10 @@ fn a_repeated_mistake_becomes_a_habit_is_trained_and_gets_fixed() {
     let news = coach.game_habits(&format!("n{}", 2 + needed)).unwrap();
     assert_eq!((news[0].became, news[0].misses), (Some(HabitStatus::Fixed), 0));
     assert_eq!(coach.habits().unwrap().habits[0].status, HabitStatus::Fixed);
+    coach.set_packs(None, None).unwrap(); // Or Today asks for the placement first.
+    let line = |c: &mut Coach, n: i64| c.today(day(n)).unwrap().coach_line;
+    assert_eq!(line(&mut coach, 3 + needed), "Well done: you no longer miss forks.");
+    assert!(!line(&mut coach, 20 + needed).contains("forks"), "old news");
 
     // Forgotten, it is gone, with its card; old mistakes do not revive it.
     coach.forget_habit("missed:fork", day(500)).unwrap();
@@ -410,12 +414,15 @@ fn something_allowed_is_drilled_from_the_other_side() {
     let q = coach.session_next(plan.id, day(4)).unwrap().unwrap();
     assert_eq!(q.question.unwrap().explain, "Before each move, check that every piece of yours is defended.");
 
-    // The daily session has the habit in it, and not when switched off.
+    // Today names it, and the daily session has it, unless switched off.
+    let line = coach.today(day(5)).unwrap().coach_line;
+    assert_eq!(line, "You leave pieces hanging. It happened in 4 of your last 4 games. Let's work on it.");
     let titles = |c: &mut Coach| {
         let s = c.start_session(Some(15), day(9)).unwrap();
         s.blocks.into_iter().map(|b| b.title).collect::<Vec<_>>()
     };
-    assert!(titles(&mut coach).contains(&"Fix a habit: free pieces".to_string()));
+    assert!(titles(&mut coach).contains(&"Fix a habit: you leave pieces hanging".to_string()));
     coach.set_habits_enabled(false).unwrap();
     assert!(!titles(&mut coach).iter().any(|t| t.starts_with("Fix a habit")));
+    assert!(!coach.today(day(5)).unwrap().coach_line.contains("hanging"));
 }

@@ -12,7 +12,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | MM2 Diagnosis and habits | Built, except two causes (see below) |
 | MM3 Chances and state | Built; both gates pass, one after it was lowered (see below) |
 | MM4 Training loop | Built; ME5 passes in simulation, ME4 was not run (see below) |
-| MM5 to MM8 | Not yet |
+| MM5 In the app | Built, except the "5 in a row" note on a found move and the in-game "looks like a position where…" nudge (the nudge needs MM7) |
+| MM6 to MM8 | Not yet |
 
 **What changed, and why**
 
@@ -27,6 +28,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Causes:** time trouble, rushed and blind spot. "Below your level" and "beyond your level" need the coach brain's estimate of who finds the move; they belong with MM7.
 - **Backfill** comes from the stored reviews, because `game_event` lacks what a chance needs. For games played in the app whose record of help is gone, only the finds credited at the time count.
 
+- **What you see is counts, not estimates.** The careful estimate behind "fixed" lags on purpose, so it can still say 40% when you missed 1 of your last 10. The app shows the 1 of 10, and uses the estimate only for the status.
+- **The blunder check** stays at its strictest for ideas you keep allowing, and names the habit when it stops a move. It relaxes for them once they are fixed. Seven ideas have a pattern it can recognise: pieces left hanging, forks, pins, skewers, the back rank, mate in one and longer mates.
 - **`coach-tools habits <pgns>` was not built.** A PGN carries no engine verdicts, so it would have to run the engine over every game first; the app already does that. `coach-tools eval-motifs` checks the habits' names instead, against Lichess's own puzzle tags.
 
 **Results** (`coach-tools simulate-habits` and `simulate-training`; both run in CI and fail on a missed gate)

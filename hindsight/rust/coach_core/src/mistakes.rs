@@ -282,6 +282,12 @@ pub const MOTIFS: &[Motif] = &[
     },
 ];
 
+/// "You miss forks" inside a sentence: "you miss forks".
+pub fn uncapital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or_else(String::new, |f| f.to_lowercase().chain(c).collect())
+}
+
 pub fn motif(id: &str) -> Option<&'static Motif> {
     MOTIFS.iter().find(|m| m.id == id)
 }

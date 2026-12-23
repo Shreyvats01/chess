@@ -148,7 +148,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       _MoveStrip(moves: s.moves, controller: _moves),
       if (s.pending?.verdict case final verdict?) ...[
         const SizedBox(height: HSpace.x3),
-        _Warning(verdict: verdict, onKeep: () => unawaited(_play.keepMove()), onTakeBack: _play.retractMove),
+        _Warning(verdict: verdict, habit: s.pending?.habit, onKeep: () => unawaited(_play.keepMove()), onTakeBack: _play.retractMove),
       ] else if (s.checking) ...[
         const SizedBox(height: HSpace.x3),
         Text('Checking your move…', style: HType.caption),
@@ -391,9 +391,12 @@ String? _help(PlayState s) {
 
 /// The blunder check stopped your move: why, and what to do about it.
 class _Warning extends StatelessWidget {
-  const _Warning({required this.verdict, required this.onKeep, required this.onTakeBack});
+  const _Warning({required this.verdict, required this.onKeep, required this.onTakeBack, this.habit});
 
   final MoveVerdict verdict;
+
+  /// The habit the move would repeat.
+  final String? habit;
   final VoidCallback onKeep, onTakeBack;
 
   @override
@@ -401,7 +404,7 @@ class _Warning extends StatelessWidget {
     final reason = verdict.reason.isEmpty ? '${verdict.san} gives away much of your position.' : verdict.reason;
     return Semantics(
       liveRegion: true,
-      label: 'Blunder check. $reason',
+      label: ['Blunder check.', reason, if (habit != null) 'One of your habits: $habit.'].join(' '),
       child: HSurface(
         padding: const EdgeInsets.all(HSpace.x4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -414,6 +417,16 @@ class _Warning extends StatelessWidget {
           ),
           const SizedBox(height: HSpace.x2),
           ExcludeSemantics(child: Text(reason, style: HType.body)),
+          if (habit case final habit?) ...[
+            const SizedBox(height: HSpace.x2),
+            ExcludeSemantics(
+              child: Row(children: [
+                const Icon(HIcons.repeat, size: 16, color: HColors.textSecondary),
+                const SizedBox(width: HSpace.x2),
+                Expanded(child: Text('One of your habits: $habit.', style: HType.callout.copyWith(color: HColors.textSecondary))),
+              ]),
+            ),
+          ],
           const SizedBox(height: HSpace.x4),
           Row(children: [
             Expanded(child: HButton('Play ${verdict.san}', kind: HButtonKind.ghost, onPressed: onKeep)),

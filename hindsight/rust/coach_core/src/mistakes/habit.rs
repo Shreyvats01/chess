@@ -165,6 +165,8 @@ pub struct Tracker {
     pub status: HabitStatus,
     /// Every status it had, and since when.
     pub changes: Vec<(i64, HabitStatus)>,
+    /// Chances since it formed.
+    since: u32,
     /// Chances and games since it formed, or came back.
     chances: u32,
     games: u32,
@@ -172,8 +174,6 @@ pub struct Tracker {
     misses_since_fixed: u32,
     /// The first misses, for forming.
     early: Vec<(i64, u32)>,
-    /// The rate after each chance since it formed.
-    pub curve: Vec<f64>,
 }
 
 impl Tracker {
@@ -186,12 +186,12 @@ impl Tracker {
             formed: None,
             status: HabitStatus::New,
             changes: Vec::new(),
+            since: 0,
             chances: 0,
             games: 0,
             last_game: u32::MAX,
             misses_since_fixed: 0,
             early: Vec::new(),
-            curve: Vec::new(),
         }
     }
 
@@ -246,18 +246,17 @@ impl Tracker {
                     self.formed = Some((at_ms, rate));
                     self.prior = rate;
                     (self.missed, self.held) = (0.0, 0.0);
-                    self.curve.push(rate);
                     self.set(at_ms, HabitStatus::New);
                 }
             }
             return;
         };
+        self.since += 1;
         self.chances += 1;
         if game != self.last_game {
             self.games += 1;
             self.last_game = game;
         }
-        self.curve.push(self.rate());
         let p_fixed = self.p_below(self.target());
         if self.status == HabitStatus::Fixed {
             self.misses_since_fixed += u32::from(missed);
@@ -361,7 +360,8 @@ pub struct Habit {
     pub detail: String,
     /// "You missed 4 of your last 6 chances."
     pub summary: String,
-    /// What to do about it in a game.
+    /// What to do about it in a game, or for something missed, what gave
+    /// it away.
     pub advice: String,
     /// "forks".
     pub noun: String,
@@ -390,7 +390,10 @@ pub struct Habit {
     /// Since when it has its status.
     pub status_ms: i64,
     pub last_ms: i64,
-    /// The rate after each chance since it formed (the latest).
+    /// The share of the last few chances that went wrong, at each chance
+    /// since it formed (the latest). Plain counts, so that it agrees with
+    /// what the player remembers; `rate` is the more careful estimate the
+    /// status goes by.
     pub curve: Vec<f64>,
     /// Its mistakes, the latest first.
     pub moments: Vec<HabitMoment>,
@@ -438,8 +441,14 @@ pub struct Habits {
     pub check_allowed: HabitCheck,
 }
 
-/// Recent chances told in numbers ("2 of your last 10").
-const RECENT: usize = 10;
+/// Recent chances told in numbers ("2 of your last 10"). A game says less
+/// than a chance to take, so more of them are told.
+fn recent(kind: HabitKind) -> usize {
+    match kind {
+        HabitKind::Missed => 10,
+        HabitKind::Allowed => 20,
+    }
+}
 /// Days without a chance after which a habit is dormant.
 const DORMANT_DAYS: i64 = 180;
 /// Judged moves for a game to count as one where something could be allowed.
@@ -691,7 +700,12 @@ fn replay(
     for ((kind, id), mut c) in courses {
         let (Some((formed_ms, formed_rate)), Some(m)) = (c.tracker.formed(), super::motif(id)) else { continue };
         let detail = detail(kind, m, &c);
-        let recent = &c.chances[c.chances.len().saturating_sub(RECENT)..];
+        let window = |end: usize| &c.chances[end.saturating_sub(recent(kind))..end];
+        let share = |w: &[(i64, bool)]| w.iter().filter(|(_, bad)| *bad).count() as f64 / w.len().max(1) as f64;
+        let recent = window(c.chances.len());
+        // Its first chances since it formed: at least the one that made it.
+        let formed_at = c.chances.len() - c.tracker.since as usize;
+        let curve = (formed_at.max((c.chances.len() + 1).saturating_sub(CURVE))..=c.chances.len()).map(|n| share(window(n))).collect();
         let recent_misses = recent.iter().filter(|(_, bad)| *bad).count() as u32;
         let last_ms = c.chances.last().map_or(formed_ms, |(t, _)| *t);
         let mut causes: BTreeMap<Cause, u32> = BTreeMap::new();
@@ -718,7 +732,7 @@ fn replay(
             recent_chances: recent.len() as u32,
             recent_misses,
             summary: summary(kind, recent_misses, recent.len() as u32),
-            advice: if kind == HabitKind::Allowed { m.guard.to_string() } else { format!("The sign to look for: {}", m.cue) },
+            advice: if kind == HabitKind::Allowed { m.guard } else { m.cue }.to_string(),
             chances: c.chances.len() as u32,
             misses,
             cost: c.cost / weight,
@@ -728,7 +742,7 @@ fn replay(
             formed_ms,
             status_ms: t.changes.last().map_or(formed_ms, |(at, _)| *at),
             last_ms,
-            curve: t.curve[t.curve.len().saturating_sub(CURVE)..].to_vec(),
+            curve,
             moments: c.moments,
         });
     }
@@ -862,8 +876,12 @@ mod tests {
         let h = of(12, &rows).habits.remove(0);
         assert_eq!((h.key.as_str(), h.kind), ("allowed:loose", HabitKind::Allowed));
         assert_eq!((h.chances, h.misses), (12, 12), "a game is one chance, however often it happens in it");
-        assert_eq!((h.recent_chances, h.recent_misses), (10, 5));
-        assert_eq!(h.summary, "It happened in 5 of your last 10 games.");
+        assert_eq!((h.recent_chances, h.recent_misses), (12, 6));
+        assert_eq!(h.summary, "It happened in 6 of your last 12 games.");
+        // The curve ends where the summary says, and starts at the third miss.
+        assert_eq!(h.curve.last(), Some(&0.5));
+        let third = h.curve.len();
+        assert_eq!(h.curve[0], 3.0 / (12 - third + 1) as f64);
         assert_eq!(h.detail, "Mostly your bishops, in the middlegame, when you move fast.");
         assert_eq!(h.causes, vec![CauseCount { cause: Cause::Rushed, count: 12 }]);
         assert!((h.cost - 0.4).abs() < 0.1, "two at 0.4 every other game: {}", h.cost);

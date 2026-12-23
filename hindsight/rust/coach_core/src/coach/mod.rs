@@ -512,8 +512,12 @@ fn block_title(b: &Block) -> String {
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
         BlockKind::Habit => {
-            let habit = b.habit.as_deref().and_then(mistakes::habit::parse_key);
-            format!("Fix a habit: {}", habit.map_or("practice", |(_, m)| m.noun))
+            use mistakes::habit::{HabitKind, parse_key};
+            match b.habit.as_deref().and_then(parse_key) {
+                Some((HabitKind::Missed, m)) => format!("Fix a habit: {}", m.noun),
+                Some((k, m)) => format!("Fix a habit: {}", mistakes::uncapital(m.label(k))),
+                None => "Fix a habit".into(),
+            }
         }
     }
 }

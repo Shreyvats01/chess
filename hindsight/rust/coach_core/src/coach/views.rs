@@ -58,7 +58,7 @@ impl Coach {
         Ok(w)
     }
 
-    pub(super) fn coach_line(&self, t: &Today, costs: &[Cost], clock: Clock) -> Result<String> {
+    pub(super) fn coach_line(&mut self, t: &Today, costs: &[Cost], clock: Clock) -> Result<String> {
         if !t.has_puzzles && t.games == 0 {
             return Ok("Analyse a game or get the puzzle library to start training.".into());
         }
@@ -67,6 +67,9 @@ impl Coach {
         }
         if t.goal_met {
             return Ok("Goal done for today. Anything more is a bonus.".into());
+        }
+        if let Some(line) = self.habit_news(clock)? {
+            return Ok(line);
         }
         if let Some(c) = costs.first().filter(|c| c.points >= 0.02) {
             return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", c.name, c.points));
@@ -78,7 +81,6 @@ impl Coach {
         if t.due_cards > 0 {
             return Ok(format!("{} positions are ready for review.", t.due_cards));
         }
-        let _ = clock;
         Ok("A few minutes a day adds up. Let's train.".into())
     }
 

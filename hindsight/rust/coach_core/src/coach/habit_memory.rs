@@ -14,6 +14,8 @@ const OFF_KEY: &str = "habits.off";
 const TRAINED_KEY: &str = "habits.trained";
 /// A habit trained this recently rests: spacing works better than cramming.
 const REST_MS: i64 = 20 * 3_600_000;
+/// How long a fixed habit is news.
+const NEWS_MS: i64 = 3 * DAY_MS;
 /// Every third review of a habit goes back to the player's own positions.
 const OWN_EVERY: u32 = 3;
 
@@ -51,6 +53,25 @@ impl Coach {
         let Some(n) = games.iter().position(|g| g.game == game) else { return Ok(Vec::new()) };
         games.truncate(n + 1);
         Ok(habit::derive_game(&games, &self.store.moments(None)?, &forgotten, game))
+    }
+
+    /// What to say about the habits today: one just fixed, or the one that
+    /// costs the most.
+    pub(super) fn habit_news(&mut self, clock: Clock) -> Result<Option<String>> {
+        if !self.habits_enabled()? {
+            return Ok(None);
+        }
+        let habits = self.habits()?.habits;
+        // Habit labels all start with "You ".
+        let does = |h: &Habit| h.label.trim_start_matches("You ").to_string();
+        if let Some(h) = habits.iter().find(|h| h.status == HabitStatus::Fixed && clock.now_ms - h.status_ms < NEWS_MS) {
+            return Ok(Some(format!("Well done: you no longer {}.", does(h))));
+        }
+        let Some(h) = habits.first().filter(|h| h.priority() >= 0.02) else { return Ok(None) };
+        Ok(Some(match h.status {
+            HabitStatus::Returned => format!("An old habit is back: you {}. Let's work on it.", does(h)),
+            _ => format!("{}. {} Let's work on it.", h.label, h.summary),
+        }))
     }
 
     /// Whether habits are trained in the daily session and by review. They
@@ -304,7 +325,7 @@ impl Coach {
     /// back is the idea, not the board.
     pub(super) fn habit_card_drill(&mut self, c: &CardRow, served: &[String], clock: Clock) -> Result<Option<Drill>> {
         let key = c.reference.trim_start_matches("habit:").to_string();
-        let Some((_, motif)) = habit::parse_key(&key) else { return Ok(None) };
+        let Some((kind, motif)) = habit::parse_key(&key) else { return Ok(None) };
         let own_turn = c.reps % OWN_EVERY == OWN_EVERY - 1;
         let mut drill = if own_turn { self.own_moment(&key, served)? } else { None };
         if drill.is_none() {
@@ -317,7 +338,7 @@ impl Coach {
             id: format!("card:{}", c.id),
             kind: DrillKind::Card,
             card_id: Some(c.id),
-            note: d.note.or_else(|| Some(format!("An old habit: {}. A new position each time.", motif.noun))),
+            note: d.note.or_else(|| Some(format!("An old habit: {}. A new position each time.", mistakes::uncapital(motif.label(kind))))),
             ..d
         }))
     }

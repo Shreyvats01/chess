@@ -8,6 +8,7 @@ import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../train/drill_screen.dart';
 import 'fingerprint_group.dart';
+import 'habits_group.dart';
 
 /// Progress: how you are doing over time, and what to work on.
 class ProgressScreen extends ConsumerWidget {
@@ -28,6 +29,7 @@ class ProgressScreen extends ConsumerWidget {
             progress: p,
             onSkill: (id, name) => openDrills(context, ref, TrainDrills(TrainKind.skill, name, key: id)),
             mind: const FingerprintGroup(),
+            habits: const HabitsSection(),
             onKnowledge: (on) async {
               await ref.read(coachProvider).setKnowledgeEnabled(on);
               ref.invalidate(progressProvider);
@@ -67,7 +69,7 @@ class ProgressScreen extends ConsumerWidget {
 }
 
 class ProgressView extends StatelessWidget {
-  const ProgressView({super.key, required this.progress, required this.onSkill, this.mind, this.onKnowledge});
+  const ProgressView({super.key, required this.progress, required this.onSkill, this.mind, this.habits, this.onKnowledge});
   final Progress progress;
   final void Function(String id, String name) onSkill;
 
@@ -77,6 +79,9 @@ class ProgressView extends StatelessWidget {
   /// The coach brain's fingerprint group, under the slips (left out in tests
   /// that have no coach brain).
   final Widget? mind;
+
+  /// Repeated mistakes, first among what to work on.
+  final Widget? habits;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +100,7 @@ class ProgressView extends StatelessWidget {
         child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
           _RatingCard(progress: p),
           const SizedBox(height: HSpace.x8),
+          if (habits != null && g.games > 0) habits!,
           if (p.costs.isNotEmpty) ...[
             HGroup(
               label: 'What\'s costing you points',
@@ -377,31 +383,45 @@ class _GamesCard extends StatelessWidget {
 
 /// A small line chart of [values], oldest first.
 class Sparkline extends StatelessWidget {
-  const Sparkline({super.key, required this.values, this.height = 56});
+  const Sparkline({super.key, required this.values, this.height = 56, this.range, this.target});
   final List<double> values;
   final double height;
+
+  /// The values at the bottom and the top; the line's own when null.
+  final (double, double)? range;
+
+  /// A dashed line to get to.
+  final double? target;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
     width: double.infinity,
-    child: CustomPaint(painter: _SparkPainter(values)),
+    child: CustomPaint(painter: _SparkPainter(values, range, target)),
   );
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.values);
+  _SparkPainter(this.values, this.range, this.target);
   final List<double> values;
+  final (double, double)? range;
+  final double? target;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.length < 2) return;
-    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final (lo, hi) = range ?? (values.reduce(math.min), values.reduce(math.max));
     final span = math.max(hi - lo, 1e-6);
-    Offset at(int i) => Offset(
-      size.width * i / (values.length - 1),
-      size.height - 3 - (size.height - 6) * (values[i] - lo) / span,
-    );
+    double y(double v) => size.height - 3 - (size.height - 6) * ((v - lo) / span).clamp(0.0, 1.0);
+    Offset at(int i) => Offset(size.width * i / (values.length - 1), y(values[i]));
+    if (target case final t?) {
+      final dash = Paint()
+        ..color = HColors.textTertiary
+        ..strokeWidth = 1;
+      for (var x = 0.0; x < size.width; x += 8) {
+        canvas.drawLine(Offset(x, y(t)), Offset(math.min(x + 4, size.width), y(t)), dash);
+      }
+    }
     final path = Path()..moveTo(at(0).dx, at(0).dy);
     for (var i = 1; i < values.length; i++) {
       path.lineTo(at(i).dx, at(i).dy);
@@ -423,5 +443,5 @@ class _SparkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SparkPainter old) => old.values != values;
+  bool shouldRepaint(_SparkPainter old) => old.values != values || old.range != range || old.target != target;
 }

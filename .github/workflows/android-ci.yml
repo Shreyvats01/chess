@@ -290,7 +290,7 @@ jobs:
             out=${out//$'\r'/'%0D'}
             echo "::notice title=$title::${out//$'\n'/'%0A'}"
           }
-          report "eval-motifs" $tools eval-motifs "$pack"
+          report "eval-motifs" $tools eval-motifs "$pack" --examples 8
           report "simulate-training real puzzles" $tools simulate-training --pack "$pack"
           report "probe-codes Light" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 4000
           report "probe-codes Full" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 4000

@@ -407,6 +407,8 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
     use coach_core::pack::{Pack, PuzzleFilter};
     let pack = Pack::open(&args.path(1, "pack")?).map_err(|e| e.to_string())?;
     let n: usize = args.num("positions", 20_000)?;
+    // How many of the puzzles it does not agree with to print, by idea.
+    let show: usize = args.num("examples", 0)?;
     let mut rng = Rng::new(args.num("seed", 1)?);
     let puzzles = pack
         .sample(&PuzzleFilter::rating(400, 3000), n, &std::collections::HashSet::new(), &mut rng)
@@ -415,6 +417,7 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
     // By idea: how often it was read, how often Lichess agrees, and how many
     // puzzles Lichess gives it.
     let mut rows: Vec<(&str, u32, u32, u32)> = MOTIFS.iter().map(|m| (m.id, 0, 0, 0)).collect();
+    let mut examples: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
     // What Lichess calls the ones it does not agree with.
     let mut instead: std::collections::HashMap<&str, std::collections::BTreeMap<String, u32>> = Default::default();
     for p in &puzzles {
@@ -428,6 +431,10 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
             if shows(p, m) {
                 r.2 += 1;
             } else {
+                let shown = examples.entry(m.id).or_default();
+                if shown.len() < show {
+                    shown.push(format!("{} {} [{}]", p.fen, p.moves.join(" "), p.themes.join(" ")));
+                }
                 let tags = instead.entry(m.id).or_default();
                 for t in p.themes.iter().filter(|t| !SAYS_NOTHING.contains(&t.as_str())) {
                     *tags.entry(t.clone()).or_default() += 1;
@@ -447,6 +454,12 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
         tags.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
         let tags: Vec<String> = tags.iter().take(4).map(|(t, n)| format!("{t} {:.0}%", 100.0 * f64::from(*n) / f64::from((k - ok).max(1)))).collect();
         println!("{id:<16} {k:>6} {agrees:>7} {:>14.1}%  {}", 100.0 * f64::from(tagged) / total, tags.join(", "));
+    }
+    for (id, list) in examples {
+        println!("{id}:");
+        for x in list {
+            println!("  {x}");
+        }
     }
     Ok(())
 }

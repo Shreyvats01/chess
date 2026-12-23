@@ -142,15 +142,17 @@ fn pin(l: &Line<'_>) -> bool {
         let p = l.after(i);
         let b = p.board();
         let moved_to = l.moves[i].to();
-        pins(b, l.us).into_iter().any(|(q, _s, r)| {
+        pins(b, l.us).into_iter().any(|(q, s, r)| {
             let absolute = b.role_at(r) == Some(Role::King);
             // The pinned piece cannot get away from an attack and is taken.
             let escape = threat(b, q, l.us) > 0
                 && l.solver().filter(|&j| j > i).any(|j| {
                     l.moves[j].is_capture() && l.moves[j].to() == q && l.pos[j].board().role_at(q) == b.role_at(q)
                 });
-            // The pinned piece cannot take the piece that just moved.
+            // The pinned piece cannot take the piece that just moved, which
+            // is not the one that pins it: along the line it may move.
             let attack = absolute
+                && moved_to != s
                 && b.attacks_from(q).contains(moved_to)
                 && b.role_at(moved_to).is_some_and(|mr| {
                     value(mr) > value(b.role_at(q).unwrap_or(Role::King)) || undefended(b, moved_to)
@@ -778,6 +780,8 @@ mod tests {
     fn pins_skewers_and_discoveries() {
         has("4k3/8/3p4/4n3/8/8/5P2/4RK2 w - - 0 1", "f2f4 e8d7 f4e5", &["pin"], &["fork", "skewer", "quietMove"]);
         has("4q3/8/8/4k3/8/8/8/K6R w - - 0 1", "h1e1 e5d5 e1e8", &["skewer"], &["pin", "fork"]);
+        // Pinned to its king, the rook may still take the one that pins it.
+        has("3k4/8/8/3r4/8/8/8/4R2K w - - 0 1", "e1d1 d5d1", &[], &["pin"]);
         has(
             "3k3q/8/8/8/3N4/8/8/B5K1 w - - 0 1",
             "d4e6 d8e7 a1h8",

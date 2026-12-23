@@ -1,6 +1,6 @@
 # Plan: the memory manager
 
-Status: approved and being built. Written 2026-12-20 against `main` at 36fabf1.
+Status: built (December 2026). Written 2026-12-20 against `main` at 36fabf1.
 
 ## What was built, and where it differs from this plan
 
@@ -15,7 +15,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 | MM5 In the app | Built |
 | MM6 Device memory | Built; the soak test passes. Not checked on a phone or on iOS (see below) |
 | MM7 Déjà vu and variations | Built; ME3 passes on real puzzles (see below) |
-| MM8 Report and final checks | Not yet |
+| MM8 Report and final checks | Done: the results below, [coach-architecture.md](coach-architecture.md) brought up to date |
 
 **What changed, and why**
 
@@ -42,8 +42,21 @@ The rest of this document is the plan as approved. This section is kept up to da
 | A habit that has not changed is rarely called fixed | 2.0% (missed), 7.2% (allowed) |
 | A habit that fades is called fixed | 91% (missed; after 26 chances in the middle case), 77% (allowed; after 47 games). **The gate for allowed habits was lowered from 80% to 70%:** one yes or no a game is too little to be both quick and right, and being right came first |
 | A habit that comes back is noticed | 98% (missed), 92% (allowed) |
-| ME5: at least 10% fewer points lost than the same coach without habits, after 60 days | Passes. 55% fewer; between 31% and 74% over ten settings of how fast the learner learns, forgets and carries over, and how long the sessions are. **With real Lichess puzzles: 20% fewer** (0.020 against 0.024 a game; 18 of 24 learners better off). There, sixteen ideas have positions, and a quarter of an hour a day teaches the learner without habits nearly everything too, so less is left to gain |
-| The habits' names match Lichess's own tags (no gate; 20,000 real puzzles) | First measured: 82% of puzzles are read as an idea, and Lichess agrees with 70% of those. Mates 100%, forks 95%, discovered attacks 91%, skewers 86%; but free pieces and pins 53%, and back-rank mates and attacks on the king only 33%. The rules for those last two were then tightened (a back-rank mate needs every square in front of the king blocked by its own pieces); the new figures are in MM8's report |
+| ME5: at least 10% fewer points lost than the same coach without habits, after 60 days | Passes. 55% fewer; between 31% and 74% over ten settings of how fast the learner learns, forgets and carries over, and how long the sessions are. **With real Lichess puzzles: 24% fewer** (0.020 against 0.026 a game; 20 of 24 learners better off; z = 4.3). There, sixteen ideas have positions, and a quarter of an hour a day teaches the learner without habits nearly everything too, so less is left to gain |
+| The habits' names match Lichess's own tags (no gate; 20,000 real puzzles) | 71% of puzzles are read as an idea, and Lichess agrees with 91% of those (see below) |
+
+**Do the habits' names say the right thing?** `coach-tools eval-motifs` reads 20,000 real puzzles and compares each name with Lichess's tags. The first version agreed in 70% of cases, the current one in 91% (CI run 51248432019):
+
+| Agreement | Ideas |
+| --- | --- |
+| 98 to 100% | mates, mates in one, passed pawns, quiet moves, all four kinds of endgame |
+| 83 to 95% | forks 95%, discovered attacks 91%, skewers 86%, removing a defender 83% |
+| 73 to 77% | pins 77%, attacks on the king 74%, trapped pieces 73% |
+| 53 to 64% | in-between moves 64%, back-rank mates 57%, free pieces 53% |
+
+Eight puzzles that differed were looked at for each idea, and the rules changed where the name was wrong: a pawn with something behind it is not pinned, a rook endgame does not have a queen each, a pawn counts as a passed pawn's push from the seventh rank, and a move that attacks something is not quiet. Fewer puzzles are named than before (82% at first), because some names were wrong.
+
+Two rules were left as they are, because the name was right in the examples read. In all eight back-rank examples the king is mated on its back rank behind its own pieces; Lichess leaves them out when one of those pieces is attacked. In the eight free-piece examples the piece had no defender (six) or only ones that could not take back (two); Lichess leaves most of these out because the opponent then wins something back.
 
 **Device memory (MM6)**
 
@@ -110,6 +123,8 @@ ME3 asked for 10 points over the board, and both models clear it. It was measure
 **How to read ME5.** The simulated learner gets better at an idea by practising that idea. Under that assumption the result says the coach finds the right habits and spends the time on them. It does not say how much a person will improve, and the sizes above should not be quoted as if it did.
 
 **ME4** (scheduling the idea or the position) was not run. In a simulator the answer follows directly from how much practice on one position is assumed to help on another, so it would only repeat the assumption. Both kinds of card are kept, and each habit card uses a new position each time.
+
+**ME6** (do mistakes "below your level" fix faster) was not run either, for the same reason: a simulated learner would only show what it was told to do. The cause is recorded with every mistake, so players' own games can answer it later.
 
 ## In one paragraph
 

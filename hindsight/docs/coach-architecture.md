@@ -274,7 +274,7 @@ Each pattern names the skill that trains it, and tapping it starts practice. Unt
 A mistake you make again and again is a **habit**: "You miss forks", "You leave your back rank open". The mistake memory names it, trains it, and then watches your later games until it has stopped. The design, its sources and every result are in [memory-manager-plan.md](memory-manager-plan.md).
 
 1. **Record.** Each learned game leaves its moments (`coach::moments`). A moment is a *chance* when the best move is at least 0.15 expected points ahead of the next one, whatever you then played, so chances taken and missed are counted alike.
-2. **Diagnose** (`mistakes`). Each moment is read as one of 19 ideas, from its best line (what you missed) or its punishing line (what you allowed). The cause is time trouble, rushing, something most players at your level see, or a blind spot. A chance that fewer than 15% of players at your level take is left out.
+2. **Diagnose** (`mistakes`). Each moment is read as one of 19 ideas, from its best line (what you missed) or its punishing line (what you allowed). On 20,000 real puzzles, Lichess's own tags agree with 91% of these names. The cause is time trouble, rushing, something most players at your level see, or a blind spot. A chance that fewer than 15% of players at your level take is left out.
 3. **Follow** (`mistakes::habit`). A habit forms at three misses in two games (three games for something allowed) within 120 days. Its rate is a beta estimate in which old chances fade, and it moves through *new*, *active*, *improving*, *fixed* and *returned*. Nothing of this is stored: it is replayed from the moments, so a changed rule or an imported old game gives the answer as if it had always been so.
 4. **Train** (`coach::habit_memory`). "Fix a habit" shows one of your own positions, asks what gave the idea away, then gives new positions with the same idea. Later reviews use a new position each time. The habit is picked by what it costs you a game, with a little luck, as skills are.
 5. **Check.** Only chances in later games can fix a habit; puzzles cannot. A move made with the coach's help counts for nothing. A fixed habit that returns is due for review at once.
@@ -283,7 +283,7 @@ A mistake you make again and again is a **habit**: "You miss forks", "You leave 
 | --- | --- |
 | A habit's rate foretells the next chance better than your average does | Better for 58 of 60 players (missed), 59 of 60 (allowed) |
 | Fixed habits that come back within ten chances | 1.8% (missed), 5.7% (allowed) |
-| Points lost per game after 60 days, against the same coach without habits | 55% fewer on made-up positions, 23% fewer on real Lichess puzzles |
+| Points lost per game after 60 days, against the same coach without habits | 55% fewer on made-up positions, 24% fewer on real Lichess puzzles |
 
 The last line assumes that practising an idea makes you better at it. It shows that the coach finds the right habits and spends the time on them. It does not show how much a person will improve; only your own later games can, and Progress › Your habits is where you see that.
 

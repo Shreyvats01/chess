@@ -30,6 +30,15 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
   final Map<(Side, MoveClass), int> _cycle = {};
   bool _overviewOpen = false;
 
+  /// Another review may be opened on top of this one's.
+  late final String? _id;
+
+  @override
+  void initState() {
+    super.initState();
+    _id = ref.read(reviewSessionProvider)?.id;
+  }
+
   void _openReview(int ply, {bool keyMoves = false}) {
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ReviewScreen(initialPly: ply, keyMovesOnly: keyMoves)));
   }
@@ -45,7 +54,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(reviewSessionProvider);
     final review = s?.review;
-    if (s == null || review == null) {
+    if (s == null || review == null || s.id != _id) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final settings = ref.watch(settingsProvider);

@@ -18,15 +18,19 @@ use flutter_rust_bridge::frb;
 use mind::{
     HumanModel, Maia, Query,
     fingerprint::{self, ANCHORS, Fingerprint, Group, Phase, Scored, Scores},
-    maia::MAX_BATCH,
+    maia::{CODE_NODE, MAX_BATCH},
     personal::{self, Recent, SlipReport, StyleReport},
     tiers::{self, Tier},
 };
 use serde::{Deserialize, Serialize};
-use coach_core::store::MindSample;
+use coach_core::{
+    coach::Lookalike,
+    recall::Code,
+    store::{MindReading, MindSample},
+};
 use shakmaty::{CastlingMode, Chess, Move, Position, fen::Fen, uci::UciMove};
 
-use super::coach::{GENERATION, with};
+use super::coach::{Clock, GENERATION, with};
 use crate::release;
 use crate::personal::{PERSONAL_KEY, Personal, RIVAL_KEY, RIVAL_STYLE_KEY, Recorded, learn_personal, parse_sample, recorded, saved_personal};
 
@@ -86,7 +90,7 @@ pub fn mind_identify(path: String) -> Result<MindTier> {
 pub fn mind_load(path: String, threads: u32) -> Result<MindTier> {
     let path = Path::new(&path);
     let tier = tiers::identify(path)?;
-    let maia = Maia::load(path, tier, threads.clamp(1, 4) as usize)?;
+    let maia = Maia::load_with_code(path, tier, threads.clamp(1, 4) as usize, CODE_NODE)?;
     *mind() = Some(Arc::new(maia));
     release::unused_memory();
     Ok(tier.into())
@@ -643,6 +647,98 @@ pub fn mind_predict_as_rival(
         draw: p.value.draw,
         loss: p.value.loss,
     })
+}
+
+/// The rating to read the player's moments at: their fingerprint's, or
+/// until there is one, the coach's own estimate.
+fn reading_elo() -> Result<u32> {
+    let measured = mind_saved_fingerprint()?.and_then(|f| f.groups.iter().find(|g| g.group == "all").and_then(|g| g.rating));
+    let elo = match measured {
+        Some(r) => r,
+        None => with(|c| c.rating())?.round() as u32,
+    };
+    Ok(elo.clamp(ANCHORS[0], ANCHORS[ANCHORS.len() - 1]))
+}
+
+/// Reads up to `limit` of the player's latest moments that the loaded
+/// network has not read: how many players at their level find the move,
+/// and for a mistake, what the position looks like to it. Returns how many
+/// it read: 0 when nothing is left.
+pub fn mind_read_moments(limit: u32) -> Result<u32> {
+    let maia = loaded()?;
+    let model = maia.tier().id;
+    let elo = reading_elo()?;
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let todo = with(|c| c.unread_moments(model, elo, limit as usize))?;
+    let mut read = Vec::with_capacity(todo.len());
+    let mut positions = Vec::with_capacity(todo.len());
+    for u in &todo {
+        match position(&u.fen) {
+            Ok(p) => positions.push((u, p)),
+            // Marked as read, so that it is not tried again and again.
+            Err(_) => read.push(MindReading { game: u.game.clone(), ply: u.ply, p_best: None, code: None }),
+        }
+    }
+    for chunk in positions.chunks(MAX_BATCH) {
+        let qs: Vec<Query<'_>> =
+            chunk.iter().map(|(_, p)| Query { position: p, elo_self: elo as f32, elo_oppo: elo as f32 }).collect();
+        for ((u, p), prediction) in chunk.iter().zip(maia.predict_with_code(&qs)?) {
+            let best = u.best.parse::<UciMove>().ok().and_then(|m| m.to_move(p).ok());
+            read.push(MindReading {
+                game: u.game.clone(),
+                ply: u.ply,
+                p_best: best.map(|m| f64::from(prediction.prob(m))),
+                code: u.mistake.then(|| Code::fold(&prediction.code)),
+            });
+        }
+    }
+    if GENERATION.load(Ordering::SeqCst) != generation {
+        bail!("The coach was reopened while reading");
+    }
+    with(|c| c.add_mind_readings(model, elo, &read))?;
+    Ok(todo.len() as u32)
+}
+
+/// The player's past mistake with the idea `key` (from
+/// [`super::coach::known_chance`]) that this position looks like, if any.
+pub fn mind_deja_vu(fen: String, key: String) -> Result<Option<Lookalike>> {
+    let maia = loaded()?;
+    let pos = position(&fen)?;
+    // What the network sees shifts a little with the rating it plays at, so
+    // this uses the one the player's mistakes were read at.
+    let elo = reading_elo()? as f32;
+    let q = Query { position: &pos, elo_self: elo, elo_oppo: elo };
+    let p = maia.predict_with_code(&[q])?.pop().ok_or_else(|| anyhow!("no prediction"))?;
+    with(|c| c.deja_vu(&key, maia.tier().id, &Code::fold(&p.code)))
+}
+
+/// Puts the puzzles for the habit practised in a session in order: those
+/// that look most like the player's own mistakes first. Without this, or
+/// before it is done, they are simply taken at the player's level. Returns
+/// how many were compared.
+pub fn mind_rank_practice(session: i64, clock: Clock) -> Result<u32> {
+    let maia = loaded()?;
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let Some(task) = with(|c| c.near_task(session, clock))? else { return Ok(0) };
+    let elo = reading_elo()? as f32;
+    let fens: Vec<&String> = task.own.iter().chain(task.puzzles.iter().map(|(_, f)| f)).collect();
+    let mut codes = Vec::with_capacity(fens.len());
+    for chunk in fens.chunks(MAX_BATCH) {
+        let positions = chunk.iter().map(|f| position(f)).collect::<Result<Vec<_>>>()?;
+        let qs: Vec<Query<'_>> = positions.iter().map(|p| Query { position: p, elo_self: elo, elo_oppo: elo }).collect();
+        codes.extend(maia.predict_with_code(&qs)?.iter().map(|p| Code::fold(&p.code)));
+    }
+    if GENERATION.load(Ordering::SeqCst) != generation {
+        bail!("The coach was reopened while comparing");
+    }
+    let of_puzzles = codes.split_off(task.own.len());
+    let n = of_puzzles.len() as u32;
+    let ranked = task.puzzles.into_iter().map(|(id, _)| id).zip(of_puzzles).collect();
+    with(|c| {
+        c.rank_near(task.key, &codes, ranked);
+        Ok(())
+    })?;
+    Ok(n)
 }
 
 /// The last fingerprint measured, if any.

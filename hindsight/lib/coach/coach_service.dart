@@ -38,6 +38,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         LessonUnit,
         Level,
         LibrarySize,
+        Lookalike,
         Moment,
         MoveFact,
         OpeningPly,
@@ -148,6 +149,22 @@ class CoachService {
 
   /// What one learned game did to them.
   Future<List<cb.GameHabit>> gameHabits(String gameId) => cb.gameHabits(game: gameId);
+
+  /// The player's earlier mistakes with the same idea that look most like
+  /// the one at [ply] of a learned game.
+  Future<List<cb.Lookalike>> lookalikes(String gameId, int ply) => cb.lookalikes(game: gameId, ply: ply);
+
+  /// Whether a position in a game holds a chance of a kind the player has
+  /// missed before; its key, or null. [gap] is what the second-best move
+  /// gives up.
+  Future<String?> knownChance({
+    required String fen,
+    String? prevFen,
+    String? prevMove,
+    required List<String> bestLine,
+    required double epBefore,
+    required double gap,
+  }) => cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
 
   /// A short session on one habit.
   Future<cb.SessionView> startHabit(String key) => cb.startHabit(key: key, clock: clock);

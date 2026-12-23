@@ -267,6 +267,44 @@ fn the_knowledge_memory_learns_from_rated_puzzles_in_shadow() {
     assert_eq!(coach.progress(clock).unwrap().knowledge.predictions, 0);
 }
 
+/// Once the coach brain has compared them, practice starts with the puzzles
+/// that look most like the player's own mistakes.
+#[test]
+fn a_habit_is_practised_on_the_closest_puzzles_first() {
+    use coach_core::recall::Code;
+    let core = pack("near");
+    let mut coach = Coach::in_memory(3).unwrap();
+    coach.set_packs(Some(&core), None).unwrap();
+    let day = |n: i64| Clock::new(1_765_000_000_000 + n * DAY_MS + 3_600_000, 0);
+    coach.set_level(Level::Casual, day(0)).unwrap();
+    for n in 0..3 {
+        coach.ingest_game(&numbered(n, false), day(n)).unwrap();
+    }
+    let s = coach.start_habit("missed:fork", day(2)).unwrap();
+    let task = coach.near_task(s.id, day(2)).unwrap().unwrap();
+    assert_eq!((task.key.as_str(), task.own.len()), ("missed:fork", 3));
+    assert!(task.own[0].contains(" w "), "the player is to move: {}", task.own[0]);
+    assert!((5..=24).contains(&task.puzzles.len()), "{}", task.puzzles.len());
+
+    // Looking less and less like the player's: the last, the one before…
+    let look = |x: f32| Code::fold(&(0..4096).map(|i| ((i * 37) % 11) as f32 + x * ((i * 53) % 13) as f32).collect::<Vec<_>>());
+    let n = task.puzzles.len();
+    let want: Vec<String> = task.puzzles.iter().rev().map(|p| p.0.clone()).collect();
+    let codes = task.puzzles.iter().enumerate().map(|(i, p)| (p.0.clone(), look((n - 1 - i) as f32 * 0.1))).collect();
+    coach.rank_near(task.key, &[look(5.0), look(0.0)], codes);
+    let mut near = Vec::new();
+    while let Some(d) = coach.session_next(s.id, day(2)).unwrap() {
+        if d.kind == DrillKind::Puzzle && d.puzzle.as_ref().unwrap().themes.iter().any(|t| t == "fork") {
+            near.push(d.id.clone());
+            // Compared already, as long as there is any left.
+            assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None);
+        }
+        coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, day(2)).unwrap();
+    }
+    assert!(near.len() >= 3 && near[..2] == want[..2], "{near:?} {want:?}");
+    assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None, "the session is over");
+}
+
 /// Game number `n`: the same fork as [`fork_game`], shifted along the board,
 /// missed or found.
 fn numbered(n: i64, found: bool) -> GameDigest {

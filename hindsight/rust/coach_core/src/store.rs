@@ -10,7 +10,7 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Result, glicko::Glicko, memory::CardMemory, mistakes::Reading};
+use crate::{Result, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
 
 const MIGRATIONS: &[&str] = &[
     // 1: the first schema.
@@ -111,7 +111,19 @@ const MIGRATIONS: &[&str] = &[
         chance TEXT, chance_piece TEXT, allowed TEXT, allowed_piece TEXT, at_once INTEGER NOT NULL,
         PRIMARY KEY(game, ply, kind, played)) WITHOUT ROWID;
     ",
+    // 7: what the coach brain says about each moment's position: how many
+    // players of a rating find the move, and for mistakes, its code
+    // (recall.rs). Derived, so it can always be read again.
+    "
+    CREATE TABLE moment_mind(
+        game TEXT NOT NULL, ply INTEGER NOT NULL, model TEXT NOT NULL, elo INTEGER NOT NULL,
+        p_best REAL, code BLOB, PRIMARY KEY(game, ply));
+    ",
 ];
+
+/// The brain's readings are made again once the player's rating is this
+/// far from the one they were made at.
+const READING_ELO: u32 = 150;
 
 fn to_json<T: Serialize>(v: &T) -> String {
     serde_json::to_string(v).expect("serialisable")
@@ -326,6 +338,42 @@ pub struct MomentRow {
     pub clock_ms: Option<i64>,
     pub think_ms: Option<i64>,
     pub reading: Reading,
+    /// The share of players at the player's level who find the best move,
+    /// once the coach brain has read the position.
+    pub p_best: Option<f64>,
+}
+
+/// A moment's position, for the coach brain to read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnreadMoment {
+    pub game: String,
+    pub ply: u32,
+    pub fen: String,
+    pub best: String,
+    /// Something went wrong here, so its code is kept.
+    pub mistake: bool,
+}
+
+/// What the coach brain said about a moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MindReading {
+    pub game: String,
+    pub ply: u32,
+    pub p_best: Option<f64>,
+    pub code: Option<Code>,
+}
+
+/// A mistake with its position's code.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodedMistake {
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub opponent: Option<String>,
+    pub code: Code,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -940,13 +988,14 @@ impl Store {
                 [keep as i64],
             )?;
             self.conn.execute("DELETE FROM moment WHERE game NOT IN (SELECT game FROM moment_game)", [])?;
+            self.conn.execute("DELETE FROM moment_mind WHERE game NOT IN (SELECT game FROM moment_game)", [])?;
         }
         Ok(true)
     }
 
     /// Forgets every moment.
     pub fn clear_moments(&self) -> Result<()> {
-        self.conn.execute_batch("DELETE FROM moment; DELETE FROM moment_game;")?;
+        self.conn.execute_batch("DELETE FROM moment; DELETE FROM moment_game; DELETE FROM moment_mind;")?;
         Ok(())
     }
 
@@ -974,8 +1023,9 @@ impl Store {
         let mut s = self.conn.prepare_cached(
             "SELECT m.game, m.ply, m.kind, m.fen, m.prev_fen, m.prev_move, m.played, m.best, m.best_line, m.punish_line,
                m.ep_before, m.ep_loss, m.gap, m.phase, m.clock_ms, m.think_ms, m.chance, m.chance_piece, m.allowed,
-               m.allowed_piece, m.at_once
+               m.allowed_piece, m.at_once, r.p_best
              FROM moment m JOIN moment_game g ON g.game = m.game
+               LEFT JOIN moment_mind r ON r.game = m.game AND r.ply = m.ply
              WHERE (?1 IS NULL OR m.game = ?1) ORDER BY g.at_ms, g.id, m.ply, m.kind, m.played",
         )?;
         let rows = s.query_map([game], |r| {
@@ -1003,9 +1053,108 @@ impl Store {
                     allowed_piece: r.get(19)?,
                     at_once: r.get(20)?,
                 },
+                p_best: r.get(21)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The latest moments that `model` has not read, or read at a rating
+    /// far from `elo`, among the newest `keep`.
+    pub fn unread_moments(&self, model: &str, elo: u32, limit: usize, keep: usize) -> Result<Vec<UnreadMoment>> {
+        // One row a position: a move taken back leaves two there. Of those,
+        // SQLite gives the columns of the one with the largest rank.
+        let mut s = self.conn.prepare_cached(
+            "SELECT p.game, p.ply, p.fen, p.best, p.rank FROM (
+               SELECT m.game, m.ply, m.fen, m.best, g.at_ms, g.id,
+                 MAX(CASE m.kind WHEN 'mistake' THEN 2 WHEN 'caught' THEN 1 ELSE 0 END) AS rank
+               FROM moment m JOIN moment_game g ON g.game = m.game
+               GROUP BY g.id, m.ply ORDER BY g.at_ms DESC, g.id DESC, m.ply LIMIT ?4) p
+             LEFT JOIN moment_mind r ON r.game = p.game AND r.ply = p.ply
+             WHERE r.game IS NULL OR r.model <> ?1 OR ABS(r.elo - ?2) > ?5
+             ORDER BY p.at_ms DESC, p.id DESC, p.ply LIMIT ?3",
+        )?;
+        let rows = s.query_map(params![model, elo, limit as i64, keep as i64, READING_ELO], |r| {
+            Ok(UnreadMoment {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                fen: r.get(2)?,
+                best: r.get(3)?,
+                mistake: r.get::<_, i64>(4)? > 0,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Records what `model` said at rating `elo`, then keeps the codes of
+    /// the newest `keep` mistakes.
+    pub fn add_mind_readings(&self, model: &str, elo: u32, rows: &[MindReading], keep: usize) -> Result<()> {
+        let mut s = self.conn.prepare_cached(
+            "INSERT OR REPLACE INTO moment_mind(game, ply, model, elo, p_best, code)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM moment WHERE game = ?1 AND ply = ?2)",
+        )?;
+        for r in rows {
+            s.execute(params![r.game, r.ply, model, elo, r.p_best, r.code.as_ref().map(Code::to_bytes)])?;
+        }
+        let codes: i64 = self.conn.query_row("SELECT COUNT(code) FROM moment_mind", [], |r| r.get(0))?;
+        if codes as usize > keep {
+            self.conn.execute(
+                "UPDATE moment_mind SET code = NULL WHERE rowid IN (
+                   SELECT r.rowid FROM moment_mind r JOIN moment_game g ON g.game = r.game
+                   WHERE r.code IS NOT NULL ORDER BY g.at_ms DESC, g.id DESC, r.ply DESC LIMIT -1 OFFSET ?1)",
+                [keep as i64],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The code `model` gave a moment.
+    pub fn moment_code(&self, model: Option<&str>, game: &str, ply: u32) -> Result<Option<(String, Code)>> {
+        let row: Option<(String, Vec<u8>)> = self
+            .conn
+            .prepare_cached("SELECT model, code FROM moment_mind WHERE game = ?1 AND ply = ?2 AND code IS NOT NULL AND (?3 IS NULL OR model = ?3)")?
+            .query_row(params![game, ply, model], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(row.and_then(|(m, b)| Some((m, Code::from_bytes(&b)?))))
+    }
+
+    /// Whether any mistake has a code and was a chance missed at `motif`.
+    pub fn has_coded_mistake(&self, motif: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT 1 FROM moment m JOIN moment_mind r ON r.game = m.game AND r.ply = m.ply
+                 WHERE m.kind <> 'found' AND m.chance = ?1 AND r.code IS NOT NULL LIMIT 1",
+            )?
+            .exists([motif])?)
+    }
+
+    /// The mistakes `model` has coded that turned on `motif`: a chance
+    /// missed, or something allowed.
+    pub fn coded_mistakes(&self, model: &str, motif: &str, allowed: bool) -> Result<Vec<CodedMistake>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT m.game, m.ply, g.at_ms, m.fen, m.played, m.best, o.opponent, r.code
+             FROM moment m JOIN moment_game g ON g.game = m.game
+               JOIN moment_mind r ON r.game = m.game AND r.ply = m.ply
+               LEFT JOIN game o ON o.id = m.game
+             WHERE m.kind <> 'found' AND r.model = ?1 AND r.code IS NOT NULL
+               AND CASE ?3 WHEN 0 THEN m.chance ELSE m.allowed END = ?2
+             ORDER BY g.at_ms, g.id, m.ply",
+        )?;
+        let rows = s.query_map(params![model, motif, allowed], |r| {
+            let Some(code) = Code::from_bytes(&r.get::<_, Vec<u8>>(7)?) else { return Ok(None) };
+            Ok(Some(CodedMistake {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                at_ms: r.get(2)?,
+                fen: r.get(3)?,
+                played: r.get(4)?,
+                best: r.get(5)?,
+                opponent: r.get(6)?,
+                code,
+            }))
+        })?;
+        Ok(rows.filter_map(rusqlite::Result::transpose).collect::<rusqlite::Result<_>>()?)
     }
 
     /// Replaces what a moment was read as (the facts stay).
@@ -1362,7 +1511,59 @@ mod tests {
             let g = MomentGameRow { game: "g".into(), at_ms: 5, moves: [1, 2, 3], ..MomentGameRow::default() };
             assert!(s.add_moments(&g, &[], 10).unwrap(), "from {from}");
             assert_eq!(s.moment_games().unwrap(), vec![g], "from {from}");
+            assert!(s.unread_moments("m", 1500, 5, 5).unwrap().is_empty(), "from {from}");
         }
+    }
+
+    #[test]
+    fn the_brain_reads_each_moment_once() {
+        let s = Store::open_in_memory().unwrap();
+        for (id, at_ms) in [("old", 100), ("new", 200)] {
+            let g = MomentGameRow { game: id.into(), at_ms, ..MomentGameRow::default() };
+            let row = |ply, kind: &str, best: &str| MomentRow {
+                game: id.into(),
+                ply,
+                kind: kind.into(),
+                best: best.into(),
+                reading: Reading { chance: Some("fork".into()), ..Reading::default() },
+                ..MomentRow::default()
+            };
+            // A move taken back at ply 3, then a mistake in its place.
+            s.add_moments(&g, &[row(1, "found", "a"), row(3, "caught", "b"), row(3, "mistake", "c")], 100).unwrap();
+        }
+        let todo = s.unread_moments("m", 1500, 10, 100).unwrap();
+        let brief: Vec<_> = todo.iter().map(|u| (u.game.as_str(), u.ply, u.best.as_str(), u.mistake)).collect();
+        assert_eq!(brief, [("new", 1, "a", false), ("new", 3, "c", true), ("old", 1, "a", false), ("old", 3, "c", true)]);
+        assert_eq!(s.unread_moments("m", 1500, 1, 100).unwrap().len(), 1);
+        assert_eq!(s.unread_moments("m", 1500, 10, 2).unwrap().len(), 2, "only the newest are worth reading");
+
+        let read = |u: &UnreadMoment, v: f32| MindReading {
+            game: u.game.clone(),
+            ply: u.ply,
+            p_best: Some(0.5),
+            code: u.mistake.then(|| Code::fold(&[v, 1.0, 2.0])),
+        };
+        let mut rows: Vec<MindReading> = todo.iter().enumerate().map(|(i, u)| read(u, i as f32)).collect();
+        rows.push(MindReading { game: "gone".into(), ply: 1, p_best: Some(0.1), code: None });
+        s.add_mind_readings("m", 1500, &rows, 100).unwrap();
+        assert!(s.unread_moments("m", 1600, 10, 100).unwrap().is_empty());
+        assert_eq!(s.unread_moments("m", 1700, 10, 100).unwrap().len(), 4, "another rating");
+        assert_eq!(s.unread_moments("n", 1500, 10, 100).unwrap().len(), 4, "another model");
+        assert!(s.moments(None).unwrap().iter().all(|m| m.p_best == Some(0.5)));
+        // Both rows of ply 3 share its code.
+        let coded = s.coded_mistakes("m", "fork", false).unwrap();
+        assert_eq!(coded.iter().map(|c| (c.game.as_str(), c.ply)).collect::<Vec<_>>(), [("old", 3), ("old", 3), ("new", 3), ("new", 3)]);
+        assert_eq!(coded[3].code, Code::fold(&[1.0, 1.0, 2.0]));
+        assert!(s.coded_mistakes("m", "fork", true).unwrap().is_empty() && s.coded_mistakes("n", "fork", false).unwrap().is_empty());
+        assert_eq!(s.moment_code(Some("m"), "old", 3).unwrap().map(|(m, _)| m).as_deref(), Some("m"));
+        assert!(s.moment_code(None, "old", 1).unwrap().is_none(), "nothing went wrong there");
+
+        // The oldest codes go first; what was read otherwise stays.
+        s.add_mind_readings("m", 1500, &[], 1).unwrap();
+        assert!(s.moment_code(None, "old", 3).unwrap().is_none() && s.moment_code(None, "new", 3).unwrap().is_some());
+        assert!(s.unread_moments("m", 1500, 10, 100).unwrap().is_empty());
+        s.clear_moments().unwrap();
+        assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM moment_mind", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     }
 
     #[test]

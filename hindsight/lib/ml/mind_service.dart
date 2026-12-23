@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../coach/coach_service.dart' show deviceClock;
 import '../memory/memory_governor.dart';
 
 export 'package:coach_bridge/coach_bridge.dart'
@@ -251,6 +252,30 @@ class MindService implements HeavyPart {
     required int elo,
     bool lowClock = false,
   }) => use(() => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock), priority: MemoryPriority.game);
+
+  /// Reads up to [limit] of the player's recorded moments that this model
+  /// has not read. Returns how many it read: 0 when nothing is left.
+  Future<int> readMoments({required int limit}) =>
+      use(() => cb.mindReadMoments(limit: limit), priority: MemoryPriority.background);
+
+  /// [f] with the model loaded, or null when there is none, or when loading
+  /// it would push something else out: for what can be missed.
+  Future<T?> _ifRoom<T extends Object>(Future<T?> Function() f) async {
+    if (await cb.mindLoaded() == null) {
+      final tier = await installed();
+      if (tier == null || !_memory.hasRoom(this, cost(tier.id).loading)) return null;
+    }
+    return use(f);
+  }
+
+  /// The player's past mistake with the idea [key] that a position looks
+  /// like, or null.
+  Future<cb.Lookalike?> dejaVu({required String fen, required String key}) =>
+      _ifRoom(() => cb.mindDejaVu(fen: fen, key: key));
+
+  /// Has a session practise its habit on the puzzles that look most like
+  /// the player's own mistakes. Without it, any at their level will do.
+  Future<void> rankPractice(int session) => _ifRoom(() => cb.mindRankPractice(session: session, clock: deviceClock()));
 
   Future<cb.MindBench> bench() => use(() => cb.mindBench(runs: 12));
 

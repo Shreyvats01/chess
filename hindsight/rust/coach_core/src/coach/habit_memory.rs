@@ -34,11 +34,16 @@ fn why(h: &Habit) -> String {
 }
 
 impl Coach {
+    /// Habits the player asked to forget, and when.
+    pub(super) fn forgotten(&self) -> Result<HashMap<String, i64>> {
+        Ok(self.store.get_json(FORGOTTEN_KEY)?.unwrap_or_default())
+    }
+
     /// Every habit, worked out again only when a game has been added.
     pub fn habits(&mut self) -> Result<Habits> {
         if self.habits.is_none() {
             self.refresh_readings()?;
-            let forgotten = self.store.get_json(FORGOTTEN_KEY)?.unwrap_or_default();
+            let forgotten = self.forgotten()?;
             self.habits = Some(habit::derive(&self.store.moment_games()?, &self.store.moments(None)?, &forgotten));
         }
         Ok(self.habits.clone().unwrap_or_default())
@@ -47,7 +52,7 @@ impl Coach {
     /// What one game did to the player's habits.
     pub fn game_habits(&mut self, game: &str) -> Result<Vec<GameHabit>> {
         self.refresh_readings()?;
-        let forgotten = self.store.get_json(FORGOTTEN_KEY)?.unwrap_or_default();
+        let forgotten = self.forgotten()?;
         // Only what came before the game matters to it.
         let mut games = self.store.moment_games()?;
         let Some(n) = games.iter().position(|g| g.game == game) else { return Ok(Vec::new()) };
@@ -91,7 +96,7 @@ impl Coach {
     /// card goes. New ones can make it a habit again.
     pub fn forget_habit(&mut self, key: &str, clock: Clock) -> Result<()> {
         habit::parse_key(key).ok_or_else(|| Error::NotFound(key.into()))?;
-        let mut forgotten: HashMap<String, i64> = self.store.get_json(FORGOTTEN_KEY)?.unwrap_or_default();
+        let mut forgotten = self.forgotten()?;
         forgotten.insert(key.to_string(), clock.now_ms);
         self.store.tx(|s| {
             s.set_json(FORGOTTEN_KEY, &forgotten)?;
@@ -183,7 +188,10 @@ impl Coach {
                     d
                 }
                 HabitStep::Why => served.last().and_then(|id| self.habit_question(motif, kind, id)),
-                HabitStep::Near => self.motif_puzzle(motif, target, offset, &served, clock)?,
+                HabitStep::Near => match self.near_puzzle(&key, motif, (target, offset), &served, clock)? {
+                    Some(d) => Some(d),
+                    None => self.motif_puzzle(motif, target, offset, &served, clock)?,
+                },
                 HabitStep::Other => {
                     let mut near: Vec<&str> = motif.near.to_vec();
                     self.rng.shuffle(&mut near);

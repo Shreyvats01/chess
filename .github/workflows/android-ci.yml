@@ -287,6 +287,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: tool/fetch_maia3.sh
 
+      - name: Compare the habits' names with Lichess's tags
+        run: |
+          out=$(cargo run --quiet --release --locked --manifest-path rust/Cargo.toml -p coach_tools -- \
+            eval-motifs assets/puzzles/core.sqlite --examples 8)
+          printf '### eval-motifs\n```\n%s\n```\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+          # A notice is cut at 4 KB, and a step may write ten.
+          split -C 3500 -d <(echo "$out") "$RUNNER_TEMP/motifs."
+          for part in "$RUNNER_TEMP"/motifs.*; do
+            text=$(sed -e 's/%/%25/g' "$part")
+            echo "::notice title=eval-motifs ${part##*.}::${text//$'\n'/'%0A'}"
+          done
+
       - name: Run the experiments
         run: |
           tools="cargo run --quiet --release --locked --manifest-path rust/Cargo.toml -p coach_tools --"
@@ -301,7 +313,6 @@ jobs:
             out=${out//$'\r'/'%0D'}
             echo "::notice title=$title::${out//$'\n'/'%0A'}"
           }
-          report "eval-motifs" $tools eval-motifs "$pack" --examples 8
           report "simulate-training real puzzles" $tools simulate-training --pack "$pack"
           report "probe-codes Light" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 4000
           report "probe-codes Full" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 4000

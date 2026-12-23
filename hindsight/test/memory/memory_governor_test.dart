@@ -155,6 +155,34 @@ void main() {
       expect(await brain.want(165), 165);
     });
 
+    test('a lesser use in between does not make a part less pressing', () async {
+      setUpWith(budget: 260);
+      await brain.want(120, priority: MemoryPriority.game);
+      await memory.begin(brain, priority: MemoryPriority.screen); // A reminder.
+      memory.end(brain);
+      await engine.want(200, least: 160, priority: MemoryPriority.game);
+      expect(brain.freed, 0, reason: 'the bot needs it again in a moment');
+      now = now.add(const Duration(minutes: 1));
+      await memory.begin(brain, priority: MemoryPriority.background);
+      memory.end(brain);
+      await engine.want(200, least: 160, priority: MemoryPriority.game);
+      expect(brain.freed, 1, reason: 'the game was a while ago');
+    });
+
+    test('what is only nice to have can ask first', () async {
+      int? free;
+      setUpWith(budget: 400, available: () => free);
+      await engine.want(230, least: 160, priority: MemoryPriority.game);
+      expect(memory.hasRoom(brain, 165), isTrue);
+      expect(memory.hasRoom(brain, 171), isFalse);
+      free = 200;
+      expect(memory.hasRoom(brain, 165), isFalse, reason: 'the system has less to give');
+      free = null;
+      await brain.want(165);
+      memory.budgetMb = 260;
+      expect(memory.hasRoom(brain, 120), isTrue, reason: 'it is there already');
+    });
+
     test('decisions are made one at a time', () async {
       setUpWith(budget: 260);
       await engine.want(200, least: 160, priority: MemoryPriority.background);

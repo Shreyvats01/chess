@@ -60,12 +60,28 @@ pub enum Cause {
     TimeTrouble,
     /// Played much faster than usual with time to spare.
     Rushed,
+    /// Most players at the player's level find this one: they know it, and
+    /// did not look.
+    Overlooked,
     /// Neither: it was not seen.
     BlindSpot,
 }
 
+/// A chance that this share of players at the player's level take is one
+/// they know how to take.
+const KNOWN: f64 = 0.6;
+/// One that fewer than this take is beyond them for now: neither missing it
+/// nor finding it says anything about a habit.
+const BEYOND: f64 = 0.15;
+
+/// Whether the best move at `m` is one hardly anyone at the player's level
+/// finds.
+pub fn beyond_level(m: &MomentRow) -> bool {
+    m.p_best.is_some_and(|p| p < BEYOND)
+}
+
 /// Why the mistake at `m` happened.
-pub fn cause(m: &MomentRow, g: &MomentGameRow) -> Cause {
+pub fn cause(m: &MomentRow, g: &MomentGameRow, kind: HabitKind) -> Cause {
     if super::low_clock(m.clock_ms, g.base_ms) == Some(true) {
         return Cause::TimeTrouble;
     }
@@ -74,6 +90,10 @@ pub fn cause(m: &MomentRow, g: &MomentGameRow) -> Cause {
         && 4 * clock > base
     {
         return Cause::Rushed;
+    }
+    // How many find the best move says nothing about what another allows.
+    if kind == HabitKind::Missed && m.p_best.is_some_and(|p| p >= KNOWN) {
+        return Cause::Overlooked;
     }
     Cause::BlindSpot
 }
@@ -379,6 +399,9 @@ pub struct Habit {
     pub recent_misses: u32,
     pub chances: u32,
     pub misses: u32,
+    /// The share of players at the player's level who miss chances like
+    /// the last few, from the coach brain. `None` until it has read enough.
+    pub peer_rate: Option<f64>,
     /// Expected points it costs per game now.
     pub cost: f64,
     /// Probability that it is not fixed yet.
@@ -458,12 +481,19 @@ const ENDGAME_MOVES: u32 = 5;
 const COST_HALF_LIFE_DAYS: f64 = 60.0;
 /// Points kept of a habit's curve, and mistakes listed.
 const CURVE: usize = 30;
+/// The latest chances to compare with players at the same level, and the
+/// fewest that say anything.
+const PEERS: usize = 30;
+const MIN_PEERS: usize = 5;
 const LISTED: usize = 40;
 
 struct Course {
     tracker: Tracker,
     /// Chances: when, and whether it happened.
     chances: Vec<(i64, bool)>,
+    /// The share of players at the player's level who take each, for those
+    /// the coach brain has read.
+    peers: Vec<f64>,
     moments: Vec<HabitMoment>,
     cost: f64,
     pieces: Vec<Option<String>>,
@@ -529,6 +559,7 @@ fn detail(kind: HabitKind, m: &Motif, c: &Course) -> String {
     match mostly(c.moments.iter().map(|m| &m.cause), 0.6) {
         Some(Cause::TimeTrouble) => parts.push("when you are short of time".into()),
         Some(Cause::Rushed) => parts.push("when you move fast".into()),
+        Some(Cause::Overlooked) => parts.push("in positions most players at your level get right".into()),
         _ => {}
     }
     if parts.is_empty() { String::new() } else { format!("Mostly {}.", parts.join(", ")) }
@@ -599,10 +630,11 @@ fn replay(
         weight += w;
         let rows = by_game.get(g.game.as_str()).map(Vec::as_slice).unwrap_or_default();
         let forgotten = |kind, id| since.get(&key(kind, id)).is_some_and(|&t| g.at_ms <= t);
-        let mut chance = |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow]| {
+        let mut chance = |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow], peers: Option<f64>| {
             let c = courses.entry((kind, m.id)).or_insert_with(|| Course {
                 tracker: Tracker::new(Rules::of(kind)),
                 chances: Vec::new(),
+                peers: Vec::new(),
                 moments: Vec::new(),
                 cost: 0.0,
                 pieces: Vec::new(),
@@ -639,6 +671,7 @@ fn replay(
                 }
             }
             c.chances.push((g.at_ms, missed));
+            c.peers.extend(peers);
             for b in bad {
                 let caught = b.kind == "caught";
                 let (chance_loss, allowed_loss) = split_loss(b.ep_loss, b.gap);
@@ -659,7 +692,7 @@ fn replay(
                     played: b.played.clone(),
                     best: b.best.clone(),
                     caught,
-                    cause: cause(b, g),
+                    cause: cause(b, g, kind),
                 });
             }
         };
@@ -672,19 +705,19 @@ fn replay(
             let here: Vec<&MomentRow> = rows[i..].iter().take_while(|m| m.ply == ply).copied().collect();
             i += here.len();
             let Some(m) = here.iter().find_map(|m| super::motif(m.reading.chance.as_deref()?)) else { continue };
-            if forgotten(HabitKind::Missed, m.id) {
+            if forgotten(HabitKind::Missed, m.id) || here.iter().any(|m| beyond_level(m)) {
                 continue;
             }
             let bad: Vec<&MomentRow> =
                 here.iter().filter(|m| m.kind != "found").max_by_key(|m| m.kind == "mistake").copied().into_iter().collect();
-            chance(HabitKind::Missed, m, &bad);
+            chance(HabitKind::Missed, m, &bad, here[0].p_best);
         }
         // Games in which something could be allowed.
         for m in MOTIFS.iter().filter(|m| !m.allowed.is_empty()) {
             let enough = if is_endgame(m) { g.moves[2] >= ENDGAME_MOVES } else { g.moves.iter().sum::<u32>() >= GAME_MOVES };
             let bad: Vec<&MomentRow> = rows.iter().filter(|r| r.reading.allowed.as_deref() == Some(m.id)).copied().collect();
             if (enough || !bad.is_empty()) && !forgotten(HabitKind::Allowed, m.id) {
-                chance(HabitKind::Allowed, m, &bad);
+                chance(HabitKind::Allowed, m, &bad, None);
             }
         }
     }
@@ -706,6 +739,7 @@ fn replay(
         // Its first chances since it formed: at least the one that made it.
         let formed_at = c.chances.len() - c.tracker.since as usize;
         let curve = (formed_at.max((c.chances.len() + 1).saturating_sub(CURVE))..=c.chances.len()).map(|n| share(window(n))).collect();
+        let peers = &c.peers[c.peers.len().saturating_sub(PEERS)..];
         let recent_misses = recent.iter().filter(|(_, bad)| *bad).count() as u32;
         let last_ms = c.chances.last().map_or(formed_ms, |(t, _)| *t);
         let mut causes: BTreeMap<Cause, u32> = BTreeMap::new();
@@ -735,6 +769,7 @@ fn replay(
             advice: if kind == HabitKind::Allowed { m.guard } else { m.cue }.to_string(),
             chances: c.chances.len() as u32,
             misses,
+            peer_rate: (peers.len() >= MIN_PEERS).then(|| 1.0 - peers.iter().sum::<f64>() / peers.len() as f64),
             cost: c.cost / weight,
             active_p: 1.0 - t.p_below(t.target()),
             needed: t.needed(),
@@ -930,13 +965,34 @@ mod tests {
     fn causes_need_their_evidence() {
         let g = game(0);
         let m = fork(0, 11, "mistake");
-        assert_eq!(cause(&m, &g), Cause::BlindSpot);
-        assert_eq!(cause(&MomentRow { clock_ms: Some(20_000), ..m.clone() }, &g), Cause::TimeTrouble);
-        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), ..m.clone() }, &g), Cause::Rushed);
+        assert_eq!(cause(&m, &g, HabitKind::Missed), Cause::BlindSpot);
+        assert_eq!(cause(&MomentRow { clock_ms: Some(20_000), ..m.clone() }, &g, HabitKind::Missed), Cause::TimeTrouble);
+        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), ..m.clone() }, &g, HabitKind::Missed), Cause::Rushed);
         // Fast because the clock is running down is not rushing.
-        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), clock_ms: Some(100_000), ..m.clone() }, &g), Cause::BlindSpot);
+        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), clock_ms: Some(100_000), ..m.clone() }, &g, HabitKind::Missed), Cause::BlindSpot);
+        // Most at this level find it. That says nothing of what a move allows.
+        let known = MomentRow { p_best: Some(0.7), ..m.clone() };
+        assert_eq!(cause(&known, &g, HabitKind::Missed), Cause::Overlooked);
+        assert_eq!(cause(&known, &g, HabitKind::Allowed), Cause::BlindSpot);
+        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), ..known }, &g, HabitKind::Missed), Cause::Rushed);
         let no_clock = MomentGameRow { base_ms: None, think_ms: None, ..g };
-        assert_eq!(cause(&MomentRow { clock_ms: None, think_ms: None, ..m }, &no_clock), Cause::BlindSpot);
+        assert_eq!(cause(&MomentRow { clock_ms: None, think_ms: None, ..m }, &no_clock, HabitKind::Missed), Cause::BlindSpot);
+    }
+
+    #[test]
+    fn chances_beyond_the_players_level_do_not_count() {
+        let at = |p: f64| (0..6).map(|n| MomentRow { p_best: Some(p), ..fork(n, 11, "mistake") }).collect::<Vec<_>>();
+        assert!(of(6, &at(0.05)).habits.is_empty(), "hardly anyone finds these");
+        let h = of(6, &at(0.3)).habits.remove(0);
+        assert!((h.peer_rate.unwrap() - 0.7).abs() < 1e-9, "{:?}", h.peer_rate);
+        // Finding one that hardly anyone finds does not mend a habit either.
+        let mut rows = at(0.3);
+        rows.push(MomentRow { p_best: Some(0.05), ..fork(6, 11, "found") });
+        assert_eq!(of(7, &rows).habits[0].chances, 6);
+        // Without the coach brain, every chance counts and nothing is said
+        // of others.
+        let unread: Vec<_> = (0..6).map(|n| fork(n, 11, "mistake")).collect();
+        assert_eq!(of(6, &unread).habits[0].peer_rate, None);
     }
 
     #[test]

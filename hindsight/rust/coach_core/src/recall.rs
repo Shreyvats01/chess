@@ -48,6 +48,15 @@ impl Code {
     }
 }
 
+/// The similarity from which two positions with the same idea look alike.
+/// It depends on the model: Full's codes lie closer together. Of 4,000 real
+/// puzzles, the fifth with the closest neighbour had it at least this close,
+/// and 65% of those share an idea, against 19% of any two
+/// (`coach-tools probe-codes`).
+pub fn alike(model: &str) -> f64 {
+    if model == "maia3-5m" { 0.84 } else { 0.91 }
+}
+
 /// SplitMix64's finaliser: the same everywhere, as stored codes depend on it.
 fn scramble(i: u64) -> u64 {
     let mut z = i.wrapping_add(1).wrapping_mul(0x9E37_79B9_7F4A_7C15);

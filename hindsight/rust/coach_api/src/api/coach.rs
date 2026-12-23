@@ -17,7 +17,7 @@ use anyhow::{Result, anyhow};
 pub use coach_core::{
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        GamesSummary, IngestReport,
+        GamesSummary, IngestReport, Lookalike,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
@@ -51,9 +51,15 @@ pub(crate) fn with<T>(f: impl FnOnce(&mut Coach) -> coach_core::Result<T>) -> Re
     Ok(f(coach)?)
 }
 
+/// Logging only. The bridge's own default also turns on `RUST_BACKTRACE`,
+/// and the library that runs the coach brain uses errors for "not known yet"
+/// as it loads: each would then take a stack trace, and on Linux, where
+/// Flutter and the system each bring part of the unwinder, the first one
+/// ends the app.
 #[frb(init)]
 pub fn init_app() {
-    flutter_rust_bridge::setup_default_user_utils();
+    let level = if cfg!(debug_assertions) { log::LevelFilter::Debug } else { log::LevelFilter::Warn };
+    flutter_rust_bridge::setup_log_to_console(level);
 }
 
 /// Opens (or creates) coach.sqlite and the puzzle packs that exist.
@@ -181,6 +187,28 @@ pub fn habits() -> Result<Habits> {
 /// What one learned game did to the player's habits.
 pub fn game_habits(game: String) -> Result<Vec<GameHabit>> {
     with(|c| c.game_habits(&game))
+}
+
+/// For a mistake in a learned game: the player's earlier mistakes with the
+/// same idea that look most like it (one for a chance missed, one for
+/// something allowed). Empty until the coach brain has read the game.
+pub fn lookalikes(game: String, ply: u32) -> Result<Vec<Lookalike>> {
+    with(|c| c.lookalikes(&game, ply))
+}
+
+/// Whether a position in a game holds a chance of a kind the player has
+/// missed before: its key, for [`super::mind::mind_deja_vu`]. `prev_fen`
+/// and `prev_move` are the opponent's last move; `best_line` is the
+/// engine's line, and `gap` what the second-best move gives up.
+pub fn known_chance(
+    fen: String,
+    prev_fen: Option<String>,
+    prev_move: Option<String>,
+    best_line: Vec<String>,
+    ep_before: f64,
+    gap: f64,
+) -> Result<Option<String>> {
+    with(|c| c.known_chance(&fen, prev_fen.as_deref().zip(prev_move.as_deref()), &best_line, ep_before, gap))
 }
 
 /// Starts a short session on one habit; continue with [`session_next`].
@@ -408,7 +436,21 @@ pub enum _HabitStatus {
 pub enum _Cause {
     TimeTrouble,
     Rushed,
+    Overlooked,
     BlindSpot,
+}
+
+#[frb(mirror(Lookalike))]
+pub struct _Lookalike {
+    pub key: String,
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+    pub opponent: Option<String>,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub similarity: f64,
 }
 
 #[frb(mirror(CauseCount))]
@@ -456,6 +498,7 @@ pub struct _Habit {
     pub recent_misses: u32,
     pub chances: u32,
     pub misses: u32,
+    pub peer_rate: Option<f64>,
     pub cost: f64,
     pub active_p: f64,
     pub needed: Option<u32>,
@@ -917,4 +960,14 @@ pub struct _ThemeChoice {
     pub name: String,
     pub about: String,
     pub puzzles: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn starting_up_leaves_stack_traces_off() {
+        let before = std::env::var_os("RUST_BACKTRACE");
+        super::init_app();
+        assert_eq!(std::env::var_os("RUST_BACKTRACE"), before);
+    }
 }

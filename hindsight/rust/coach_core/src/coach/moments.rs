@@ -63,6 +63,7 @@ impl Coach {
                     clock_ms: m.clock_ms,
                     think_ms: m.think_ms,
                     reading: Reading::default(),
+                    p_best: None,
                 };
                 row.reading = read(&row);
                 row

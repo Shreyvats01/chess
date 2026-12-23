@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
 import '../../audio/sounds.dart';
+import '../../coach/coach_service.dart' show Lookalike;
 import '../../design/design.dart';
 import '../../play/game_coach.dart';
 import '../../play/game_record.dart';
@@ -15,6 +16,7 @@ import '../../settings/settings_controller.dart';
 import '../import/import_flow.dart';
 import '../train/drill_widgets.dart';
 import '../widgets/board/chess_board.dart';
+import '../widgets/board/mini_board.dart';
 import 'clock_view.dart';
 
 /// A game against the bot: the board, both clocks, the moves, and what you
@@ -157,6 +159,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         const SizedBox(height: HSpace.x3),
         _CoachComment(line: line),
       ],
+      if (s.recall case final past? when s.yourTurn) ...[
+        const SizedBox(height: HSpace.x3),
+        SeenBefore(past: past),
+      ],
       if (hint != null && s.hintLevel >= 1 && s.yourTurn) ...[
         const SizedBox(height: HSpace.x3),
         Callout(icon: HIcons.lightbulb, title: 'Hint', text: hint.idea),
@@ -240,6 +246,35 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           ]);
         }),
       ),
+    );
+  }
+}
+
+/// A reminder of a past mistake that the position looks like. It shows the
+/// old position but not the move: remembering that is the exercise.
+class SeenBefore extends ConsumerWidget {
+  const SeenBefore({super.key, required this.past});
+  final Lookalike past;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final when = relativeDate(DateTime.fromMillisecondsSinceEpoch(past.atMs.toInt()));
+    final turn = past.fen.split(' ').elementAtOrNull(1) == 'b' ? Side.black : Side.white;
+    final game = past.opponent == null ? 'one of your games' : 'your game against ${past.opponent}';
+    return HSurface(
+      padding: const EdgeInsets.all(HSpace.x3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        MiniBoard.fen(past.fen, orientation: turn, theme: settings.boardTheme, pieceSet: settings.pieceSet, size: 88),
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Seen this before?', style: HType.caption),
+            const SizedBox(height: 2),
+            Text('This looks like $game ($when). You missed a chance there. What was it?', style: HType.body),
+          ]),
+        ),
+      ]),
     );
   }
 }

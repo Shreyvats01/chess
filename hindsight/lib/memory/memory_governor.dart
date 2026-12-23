@@ -104,6 +104,20 @@ class MemoryGovernor extends ChangeNotifier {
 
   int get heldMb => _parts.values.fold(0, (n, h) => n + h.mb);
 
+  /// Whether [part] could hold [mb] with every other part left as it is: for
+  /// something nice to have, that is not worth pushing anything out.
+  bool hasRoom(HeavyPart part, int mb) {
+    final mine = _parts[part]?.mb ?? 0;
+    final free = available?.call();
+    return mb <= mine || (heldMb - mine + mb <= budgetMb && (free == null || mb - mine <= free * 2 ~/ 3));
+  }
+
+  /// A part counts as pressing as its most pressing use of late, so that a
+  /// lesser use in between does not cost a game its engine or its bot.
+  void _press(_Held h, MemoryPriority priority) {
+    if (priority.index < h.priority.index || _now().difference(h.lastUsed ?? DateTime(0)) >= recent) h.priority = priority;
+  }
+
   _Held _of(HeavyPart part) => _parts.putIfAbsent(part, _Held.new);
 
   /// One decision at a time: [f] runs when those before it are done.
@@ -136,9 +150,9 @@ class MemoryGovernor extends ChangeNotifier {
   }
 
   Future<int?> _fit(HeavyPart part, int want, int least, MemoryPriority priority) async {
-    final mine = _of(part)
-      ..priority = priority
-      ..lastUsed = _now();
+    final mine = _of(part);
+    _press(mine, priority);
+    mine.lastUsed = _now();
     final others = _parts.entries.where((e) => e.key != part).toList();
     int room() {
       final taken = others.fold(0, (n, e) => n + e.value.mb);
@@ -211,7 +225,7 @@ class MemoryGovernor extends ChangeNotifier {
   Future<void> begin(HeavyPart part, {MemoryPriority? priority}) {
     final h = _of(part);
     h.uses++;
-    if (priority != null) h.priority = priority;
+    if (priority != null) _press(h, priority);
     h.lastUsed = _now();
     h.idle?.cancel();
     return _alone(() async {});

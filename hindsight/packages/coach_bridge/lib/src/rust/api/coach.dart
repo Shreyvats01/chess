@@ -72,6 +72,32 @@ Future<Habits> habits() => RustLib.instance.api.crateApiCoachHabits();
 Future<List<GameHabit>> gameHabits({required String game}) =>
     RustLib.instance.api.crateApiCoachGameHabits(game: game);
 
+/// For a mistake in a learned game: the player's earlier mistakes with the
+/// same idea that look most like it (one for a chance missed, one for
+/// something allowed). Empty until the coach brain has read the game.
+Future<List<Lookalike>> lookalikes({required String game, required int ply}) =>
+    RustLib.instance.api.crateApiCoachLookalikes(game: game, ply: ply);
+
+/// Whether a position in a game holds a chance of a kind the player has
+/// missed before: its key, for [`super::mind::mind_deja_vu`]. `prev_fen`
+/// and `prev_move` are the opponent's last move; `best_line` is the
+/// engine's line, and `gap` what the second-best move gives up.
+Future<String?> knownChance({
+  required String fen,
+  String? prevFen,
+  String? prevMove,
+  required List<String> bestLine,
+  required double epBefore,
+  required double gap,
+}) => RustLib.instance.api.crateApiCoachKnownChance(
+  fen: fen,
+  prevFen: prevFen,
+  prevMove: prevMove,
+  bestLine: bestLine,
+  epBefore: epBefore,
+  gap: gap,
+);
+
 /// Starts a short session on one habit; continue with [`session_next`].
 Future<SessionView> startHabit({required String key, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachStartHabit(key: key, clock: clock);
@@ -250,7 +276,7 @@ class BlockView {
           solved == other.solved;
 }
 
-enum Cause { timeTrouble, rushed, blindSpot }
+enum Cause { timeTrouble, rushed, overlooked, blindSpot }
 
 class CauseCount {
   final Cause cause;
@@ -761,6 +787,7 @@ class Habit {
   final int recentMisses;
   final int chances;
   final int misses;
+  final double? peerRate;
   final double cost;
   final double activeP;
   final int? needed;
@@ -790,6 +817,7 @@ class Habit {
     required this.recentMisses,
     required this.chances,
     required this.misses,
+    this.peerRate,
     required this.cost,
     required this.activeP,
     this.needed,
@@ -821,6 +849,7 @@ class Habit {
       recentMisses.hashCode ^
       chances.hashCode ^
       misses.hashCode ^
+      peerRate.hashCode ^
       cost.hashCode ^
       activeP.hashCode ^
       needed.hashCode ^
@@ -854,6 +883,7 @@ class Habit {
           recentMisses == other.recentMisses &&
           chances == other.chances &&
           misses == other.misses &&
+          peerRate == other.peerRate &&
           cost == other.cost &&
           activeP == other.activeP &&
           needed == other.needed &&
@@ -1113,6 +1143,57 @@ class LessonUnit {
 }
 
 enum Level { new_, casual, club, strong }
+
+class Lookalike {
+  final String key;
+  final String game;
+  final int ply;
+  final PlatformInt64 atMs;
+  final String? opponent;
+  final String fen;
+  final String played;
+  final String best;
+  final double similarity;
+
+  const Lookalike({
+    required this.key,
+    required this.game,
+    required this.ply,
+    required this.atMs,
+    this.opponent,
+    required this.fen,
+    required this.played,
+    required this.best,
+    required this.similarity,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      game.hashCode ^
+      ply.hashCode ^
+      atMs.hashCode ^
+      opponent.hashCode ^
+      fen.hashCode ^
+      played.hashCode ^
+      best.hashCode ^
+      similarity.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Lookalike &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          game == other.game &&
+          ply == other.ply &&
+          atMs == other.atMs &&
+          opponent == other.opponent &&
+          fen == other.fen &&
+          played == other.played &&
+          best == other.best &&
+          similarity == other.similarity;
+}
 
 class Moment {
   final int ply;

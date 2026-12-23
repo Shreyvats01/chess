@@ -28,6 +28,7 @@ use crate::{
     util::{Clock, DAY_MS, Rng},
 };
 
+mod deja_vu;
 mod drills;
 mod endgames;
 mod facts;
@@ -39,6 +40,7 @@ mod openings;
 mod sessions;
 mod views;
 
+pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
@@ -491,6 +493,9 @@ pub struct Coach {
     habits: Option<mistakes::habit::Habits>,
     /// The position of the habit step just served, for the question on it.
     last_puzzle: Option<Puzzle>,
+    /// Practice puzzles for one habit, those most like the player's own
+    /// mistakes first, once the coach brain has compared them.
+    near: Option<(String, Vec<String>)>,
 }
 
 fn group_name(g: SkillGroup) -> &'static str {
@@ -593,6 +598,7 @@ impl Coach {
             modes: HashMap::new(),
             habits: None,
             last_puzzle: None,
+            near: None,
         })
     }
 

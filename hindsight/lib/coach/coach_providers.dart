@@ -37,6 +37,11 @@ final habitsProvider = FutureProvider<Habits>((ref) => ref.watch(coachProvider).
 /// What one learned game did to them (by review id).
 final gameHabitsProvider = FutureProvider.family<List<GameHabit>, String>((ref, id) => ref.watch(coachProvider).gameHabits(id));
 
+/// The player's earlier mistakes that look most like one in a learned game.
+final lookalikesProvider = FutureProvider.family<List<Lookalike>, ({String game, int ply})>(
+  (ref, at) => ref.watch(coachProvider).lookalikes(at.game, at.ply),
+);
+
 /// Whether habits are trained in the daily session and by review.
 final habitsEnabledProvider = FutureProvider<bool>((ref) => ref.watch(coachProvider).habitsEnabled());
 

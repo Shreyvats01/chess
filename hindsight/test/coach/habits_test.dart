@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/coach_providers.dart';
 import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/ml/mind_service.dart';
 import 'package:hindsight/play/position_judge.dart';
 import 'package:hindsight/settings/settings_controller.dart';
 import 'package:hindsight/ui/progress/habit_screen.dart';
@@ -21,7 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _check = HabitCheck(chances: 0, loss: 0, baseLoss: 0);
 const _start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
-HabitMoment _moment(String game, int ply, {bool caught = false}) => HabitMoment(
+HabitMoment moment(String game, int ply, {bool caught = false}) => HabitMoment(
   game: game,
   ply: ply,
   atMs: DateTime(2026, 3, 4).millisecondsSinceEpoch,
@@ -32,7 +34,7 @@ HabitMoment _moment(String game, int ply, {bool caught = false}) => HabitMoment(
   cause: Cause.blindSpot,
 );
 
-Habit _habit(
+Habit habit(
   String motif,
   String label, {
   HabitKind kind = HabitKind.missed,
@@ -60,10 +62,11 @@ Habit _habit(
   recentMisses: 4,
   chances: 9,
   misses: misses,
+  peerRate: 0.35,
   cost: 0.12,
   activeP: 0.9,
   needed: needed,
-  causes: const [CauseCount(cause: Cause.rushed, count: 2), CauseCount(cause: Cause.blindSpot, count: 4)],
+  causes: const [CauseCount(cause: Cause.rushed, count: 1), CauseCount(cause: Cause.overlooked, count: 4), CauseCount(cause: Cause.blindSpot, count: 1)],
   formedMs: 0,
   statusMs: 0,
   lastMs: 0,
@@ -71,7 +74,7 @@ Habit _habit(
   moments: moments,
 );
 
-Habits _habits(List<Habit> list, {double? now, double? before, int games = 12}) => Habits(
+Habits habitList(List<Habit> list, {double? now, double? before, int games = 12}) => Habits(
   habits: list,
   games: games,
   lostNow: now,
@@ -93,7 +96,7 @@ class _FakeCoach implements CoachService {
   final List<Drill> drills;
   final recorded = <(String, bool)>[];
   final forgotten = <String>[];
-  Habits list = _habits([]);
+  Habits list = habitList([]);
   bool retired = false;
 
   @override
@@ -122,7 +125,7 @@ class _FakeCoach implements CoachService {
   @override
   Future<void> forgetHabit(String key) async {
     forgotten.add(key);
-    list = _habits([]);
+    list = habitList([]);
   }
 
   @override
@@ -130,6 +133,21 @@ class _FakeCoach implements CoachService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeMind extends MindService {
+  _FakeMind() : super(Directory('/nonexistent'));
+  final ranked = <int>[];
+
+  @override
+  Future<MindTier?> installed() async =>
+      MindTier(id: 'maia3-5m', name: 'Light', file: 'x', bytes: BigInt.one, params: 1, sha256: '');
+
+  @override
+  Future<void> rankPractice(int session) async {
+    ranked.add(session);
+    throw StateError('no');
+  }
 }
 
 void main() {
@@ -147,18 +165,19 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Widget app(Widget child, {_FakeCoach? coach, bool bare = false}) => ProviderScope(
+  Widget app(Widget child, {_FakeCoach? coach, MindService? mind, bool bare = false}) => ProviderScope(
     retry: (_, _) => null,
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       if (coach != null) coachProvider.overrideWithValue(coach),
+      if (mind != null) mindProvider.overrideWithValue(mind),
     ],
     child: MaterialApp(theme: buildTheme(), home: bare ? child : Scaffold(body: SingleChildScrollView(child: child))),
   );
 
   group('Progress › Your habits', () {
     testWidgets('says what it takes when there are none', (tester) async {
-      await tester.pumpWidget(app(HabitsGroup(habits: _habits([], games: 1), onOpen: (_) {})));
+      await tester.pumpWidget(app(HabitsGroup(habits: habitList([], games: 1), onOpen: (_) {})));
       expect(find.text('No repeated mistakes yet'), findsOneWidget);
       expect(find.textContaining('1 game looked at so far'), findsOneWidget);
     });
@@ -167,12 +186,12 @@ void main() {
       phone(tester);
       String? opened;
       await tester.pumpWidget(app(HabitsGroup(
-        habits: _habits([
-          _habit('fork', 'You miss forks', status: HabitStatus.returned),
-          _habit('pin', 'You miss pins', needed: 1),
-          _habit('loose', 'You leave pieces hanging', kind: HabitKind.allowed, status: HabitStatus.improving),
-          _habit('mate', 'You miss forced mates', status: HabitStatus.fixed, needed: null),
-          _habit('skewer', 'You miss skewers', dormant: true),
+        habits: habitList([
+          habit('fork', 'You miss forks', status: HabitStatus.returned),
+          habit('pin', 'You miss pins', needed: 1),
+          habit('loose', 'You leave pieces hanging', kind: HabitKind.allowed, status: HabitStatus.improving),
+          habit('mate', 'You miss forced mates', status: HabitStatus.fixed, needed: null),
+          habit('skewer', 'You miss skewers', dormant: true),
         ], now: 0.27, before: 0.42),
         onOpen: (k) => opened = k,
       )));
@@ -195,20 +214,23 @@ void main() {
     });
 
     testWidgets('a small change is not called one', (tester) async {
-      await tester.pumpWidget(app(HabitsGroup(habits: _habits([], now: 0.40, before: 0.42), onOpen: (_) {})));
+      await tester.pumpWidget(app(HabitsGroup(habits: habitList([], now: 0.40, before: 0.42), onOpen: (_) {})));
       expect(find.text('about the same'), findsOneWidget);
     });
   });
 
   testWidgets('a habit\'s page: the numbers, the games, training and forgetting', (tester) async {
     phone(tester);
-    final coach = _FakeCoach([])..list = _habits([_habit('fork', 'You miss forks', moments: [_moment('g2', 31), _moment('g1', 12)])]);
+    final coach = _FakeCoach([])..list = habitList([habit('fork', 'You miss forks', moments: [moment('g2', 31), moment('g1', 12)])]);
     await tester.pumpWidget(app(const HabitScreen(habitKey: 'missed:fork'), coach: coach, bare: true));
     await tester.pumpAndSettle();
     expect(find.text('4 of 6 chances'), findsOneWidget);
     expect(find.textContaining('sure it is under 45%'), findsOneWidget);
     expect(find.textContaining('Mostly with a knight.'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('4 of 6'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Players at your level miss'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('35%'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Most at your level see it'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('4 of 6'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Move 16'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Train this'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Forget this habit'), 200, scrollable: find.byType(Scrollable).first);
@@ -262,8 +284,11 @@ void main() {
       drill(DrillKind.question, question: _question),
       drill(DrillKind.moment, note: 'You missed this one in your game.'),
     ])..retired = true;
-    await tester.pumpWidget(app(const DrillScreen(source: SessionDrills(1, 'You miss forks')), coach: coach, bare: true));
+    // The coach brain is asked to pick the practice; that it cannot is no matter.
+    final mind = _FakeMind();
+    await tester.pumpWidget(app(const DrillScreen(source: SessionDrills(1, 'You miss forks')), coach: coach, mind: mind, bare: true));
     await tester.pumpAndSettle();
+    expect(mind.ranked, [1]);
     expect(find.text('What gave it away?'), findsOneWidget);
     expect(find.byType(ChessBoard), findsOneWidget);
     await tester.tap(find.text('Next'));
@@ -313,9 +338,9 @@ void main() {
   });
 
   test('a move in review knows its habits and what came before', () {
-    final habits = _habits([
-      _habit('fork', 'You miss forks', misses: 3, moments: [_moment('g3', 20), _moment('g2', 8), _moment('g1', 12)]),
-      _habit('loose', 'You leave pieces hanging', kind: HabitKind.allowed, moments: [_moment('g2', 8, caught: true)]),
+    final habits = habitList([
+      habit('fork', 'You miss forks', misses: 3, moments: [moment('g3', 20), moment('g2', 8), moment('g1', 12)]),
+      habit('loose', 'You leave pieces hanging', kind: HabitKind.allowed, moments: [moment('g2', 8, caught: true)]),
     ]);
     expect(habitsAt(habits, 'g3', 20).single.before, 2);
     // The blunder check stopped the other habit's move: it was not played.
@@ -325,14 +350,14 @@ void main() {
 
   test('the blunder check watches what is still being allowed', () {
     Habit allowed(String motif, String label, {HabitStatus status = HabitStatus.active, bool dormant = false}) =>
-        _habit(motif, label, kind: HabitKind.allowed, status: status, dormant: dormant);
-    final watched = watchedHabits(_habits([
+        habit(motif, label, kind: HabitKind.allowed, status: status, dormant: dormant);
+    final watched = watchedHabits(habitList([
       allowed('mate_in_one', 'You allow mate in one'),
       allowed('mate', 'You walk into forced mates'),
       allowed('fork', 'You walk into forks', status: HabitStatus.fixed),
       allowed('pin', 'You get pinned', dormant: true),
       allowed('trapped', 'You get your pieces trapped'),
-      _habit('skewer', 'You miss skewers'),
+      habit('skewer', 'You miss skewers'),
     ]));
     expect(watched, {Motif.mate: 'You allow mate in one'});
   });

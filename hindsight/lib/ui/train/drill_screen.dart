@@ -9,6 +9,7 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../coach/puzzle_controller.dart';
 import '../../design/design.dart';
+import '../../ml/mind_service.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
 import 'concept_view.dart';
@@ -89,6 +90,18 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       _lifecycle = AppLifecycleListener(onHide: () => _clock?.pause(), onShow: () => _clock?.start());
     }
     unawaited(_next());
+    if (widget.source case SessionDrills(:final id)) unawaited(_rankPractice(id));
+  }
+
+  /// While the first drills are solved, the coach brain picks what the
+  /// session's habit is practised on. The session does not depend on it.
+  Future<void> _rankPractice(int session) async {
+    try {
+      if (await ref.read(mindInstalledProvider.future) == null || !mounted) return;
+      await ref.read(mindProvider).rankPractice(session);
+    } catch (e) {
+      debugPrint('The coach brain could not compare the puzzles: $e');
+    }
   }
 
   @override

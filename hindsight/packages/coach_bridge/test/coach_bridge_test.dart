@@ -18,15 +18,52 @@ String? _library() {
   return null;
 }
 
-// Three Lichess-format rows: the opponent's move, then a knight fork that
+// Lichess-format rows: the opponent's move, then a knight fork that
 // wins the rook on a8.
-const _csv = '''PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
-t0001,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1000,75,90,500,fork short,https://lichess.org/x,
-t0002,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1200,75,90,500,fork short,https://lichess.org/y,
-t0003,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,1400,75,90,500,fork short,https://lichess.org/z,
-''';
+final _csv = [
+  'PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags',
+  for (final (i, rating) in const [1000, 1200, 1400, 1100, 1150, 1250].indexed)
+    't000$i,r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1,d8e8 d5c7 e8d7 c7a8,$rating,75,90,500,fork short,https://lichess.org/$i,',
+  '',
+].join('\n');
 
 Clock _at(DateTime t) => Clock(nowMs: t.millisecondsSinceEpoch, utcOffsetMin: 0);
+
+const _fork = 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1';
+const _beforeFork = 'r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1';
+
+/// A game in which the player missed that fork.
+GameDigest _missedFork(String id, {String? opponent}) => GameDigest(
+  id: id,
+  site: 'test',
+  side: 'white',
+  opponent: opponent,
+  result: 0,
+  plies: 40,
+  openingPlies: const [],
+  moves: const [],
+  moments: const [
+    Moment(
+      ply: 21,
+      fen: _fork,
+      prevFen: _beforeFork,
+      prevMove: 'd8e8',
+      played: 'e1e2',
+      best: 'd5c7',
+      bestLine: ['d5c7', 'e8d7', 'c7a8'],
+      punishLine: [],
+      accepted: [],
+      epBefore: 0.5,
+      epLoss: 0.35,
+      onlyMoveGap: 0.3,
+      class_: 'mistake',
+      phase: 'middlegame',
+      kind: 'mistake',
+      note: 'You missed a fork.',
+      extra: false,
+    ),
+  ],
+);
 
 void main() {
   final lib = _library();
@@ -55,10 +92,10 @@ void main() {
       builtAt: '2026-01-01',
     ).toList();
     expect(updates.last.done, isTrue);
-    expect(updates.last.kept, 3);
+    expect(updates.last.kept, 6);
 
     await openCoach(dbPath: '${dir.path}/coach.sqlite', fullPack: pack, seed: 1);
-    expect((await packs()).single.count, 3);
+    expect((await packs()).single.count, 6);
     expect((await trainThemes()).map((t) => t.key), contains('fork'));
 
     final now = DateTime.utc(2026, 3, 2, 12);
@@ -76,39 +113,7 @@ void main() {
     expect(fb.xp, greaterThan(0));
     expect(fb.ratingAfter, greaterThan(fb.ratingBefore!));
 
-    final report = await ingestGame(
-      game: GameDigest(
-        id: 'g1',
-        site: 'test',
-        side: 'white',
-        result: 0,
-        plies: 40,
-        openingPlies: const [],
-        moves: const [],
-        moments: [
-          Moment(
-            ply: 21,
-            fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1',
-            prevFen: 'r2k4/8/8/3N4/8/8/8/4K3 b - - 0 1',
-            prevMove: 'd8e8',
-            played: 'e1e2',
-            best: 'd5c7',
-            bestLine: ['d5c7', 'e8d7', 'c7a8'],
-            punishLine: const [],
-            accepted: const [],
-            epBefore: 0.5,
-            epLoss: 0.35,
-            onlyMoveGap: 0.3,
-            class_: 'mistake',
-            phase: 'middlegame',
-            kind: 'mistake',
-            note: 'You missed a fork.',
-            extra: false,
-          ),
-        ],
-      ),
-      clock: _at(now.add(const Duration(hours: 1))),
-    );
+    final report = await ingestGame(game: _missedFork('g1'), clock: _at(now.add(const Duration(hours: 1))));
     expect(report.mistakes, 1);
     expect(report.cardsCreated, 1);
     expect(report.costs.map((c) => c.skill), contains('forks'));
@@ -262,6 +267,38 @@ void main() {
     final asRival = await mindPredictAsRival(
         fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lastMoves: const ['d2d4', 'd7d5'], top: 3);
     expect(asRival.moves.first.uci, 'e2e4');
+
+    // The player's mistakes: read once each, then compared by how they look.
+    Future<String?> known() => knownChance(
+      fen: _fork,
+      prevFen: _beforeFork,
+      prevMove: 'd8e8',
+      bestLine: const ['d5c7', 'e8d7', 'c7a8'],
+      epBefore: 0.5,
+      gap: 0.3,
+    );
+    expect(await known(), isNull, reason: 'nothing read yet');
+    await ingestGame(game: _missedFork('g2', opponent: 'Ann'), clock: _at(DateTime.utc(2026, 3, 6)));
+    expect(await lookalikes(game: 'g2', ply: 21), isEmpty);
+    expect(await mindReadMoments(limit: 1), 1);
+    expect(await mindReadMoments(limit: 8), 1);
+    expect(await mindReadMoments(limit: 8), 0);
+    final alike = (await lookalikes(game: 'g2', ply: 21)).single;
+    expect((alike.key, alike.game, alike.ply), ('missed:fork', 'g1', 21));
+    expect(alike.similarity, closeTo(1, 1e-3), reason: 'the same position');
+    expect(await known(), 'missed:fork');
+    final again2 = (await mindDejaVu(fen: _fork, key: 'missed:fork'))!;
+    expect((again2.game, again2.opponent, again2.best), ('g2', 'Ann', 'd5c7'), reason: 'the later of two as close');
+    expect(await mindDejaVu(fen: _fork, key: 'missed:pin'), isNull);
+    expect(await mindDejaVu(fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', key: 'missed:fork'), isNull);
+
+    // Practice for a habit starts with the puzzles most like the mistakes.
+    await ingestGame(game: _missedFork('g3'), clock: _at(DateTime.utc(2026, 3, 7)));
+    final clock = _at(DateTime.utc(2026, 8, 7)); // The puzzles may be served again.
+    final habit = (await habits()).habits.firstWhere((h) => h.key == 'missed:fork');
+    final session = await startHabit(key: habit.key, clock: clock);
+    expect(await mindRankPractice(session: session.id, clock: clock), inInclusiveRange(2, 6));
+    expect(await mindRankPractice(session: session.id, clock: clock), 0, reason: 'done already');
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);

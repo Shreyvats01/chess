@@ -76,6 +76,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LessonUnit dco_decode_box_autoadd_lesson_unit(dynamic raw);
 
   @protected
+  Lookalike dco_decode_box_autoadd_lookalike(dynamic raw);
+
+  @protected
   MindFingerprint dco_decode_box_autoadd_mind_fingerprint(dynamic raw);
 
   @protected
@@ -229,6 +232,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<HabitMoment> dco_decode_list_habit_moment(dynamic raw);
 
   @protected
+  List<Lookalike> dco_decode_list_lookalike(dynamic raw);
+
+  @protected
   List<MindEstimate> dco_decode_list_mind_estimate(dynamic raw);
 
   @protected
@@ -299,6 +305,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ThemeChoice> dco_decode_list_theme_choice(dynamic raw);
+
+  @protected
+  Lookalike dco_decode_lookalike(dynamic raw);
 
   @protected
   MindBench dco_decode_mind_bench(dynamic raw);
@@ -380,6 +389,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit? dco_decode_opt_box_autoadd_lesson_unit(dynamic raw);
+
+  @protected
+  Lookalike? dco_decode_opt_box_autoadd_lookalike(dynamic raw);
 
   @protected
   MindFingerprint? dco_decode_opt_box_autoadd_mind_fingerprint(dynamic raw);
@@ -543,6 +555,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LessonUnit sse_decode_box_autoadd_lesson_unit(SseDeserializer deserializer);
 
   @protected
+  Lookalike sse_decode_box_autoadd_lookalike(SseDeserializer deserializer);
+
+  @protected
   MindFingerprint sse_decode_box_autoadd_mind_fingerprint(
     SseDeserializer deserializer,
   );
@@ -698,6 +713,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<HabitMoment> sse_decode_list_habit_moment(SseDeserializer deserializer);
 
   @protected
+  List<Lookalike> sse_decode_list_lookalike(SseDeserializer deserializer);
+
+  @protected
   List<MindEstimate> sse_decode_list_mind_estimate(
     SseDeserializer deserializer,
   );
@@ -778,6 +796,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ThemeChoice> sse_decode_list_theme_choice(SseDeserializer deserializer);
+
+  @protected
+  Lookalike sse_decode_lookalike(SseDeserializer deserializer);
 
   @protected
   MindBench sse_decode_mind_bench(SseDeserializer deserializer);
@@ -865,6 +886,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LessonUnit? sse_decode_opt_box_autoadd_lesson_unit(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Lookalike? sse_decode_opt_box_autoadd_lookalike(SseDeserializer deserializer);
 
   @protected
   MindFingerprint? sse_decode_opt_box_autoadd_mind_fingerprint(
@@ -1064,6 +1088,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_lookalike(
+    Lookalike self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_mind_fingerprint(
     MindFingerprint self,
     SseSerializer serializer,
@@ -1256,6 +1286,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_lookalike(
+    List<Lookalike> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_mind_estimate(
     List<MindEstimate> self,
     SseSerializer serializer,
@@ -1376,6 +1412,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_lookalike(Lookalike self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mind_bench(MindBench self, SseSerializer serializer);
 
   @protected
@@ -1471,6 +1510,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lesson_unit(
     LessonUnit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_lookalike(
+    Lookalike? self,
     SseSerializer serializer,
   );
 

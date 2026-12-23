@@ -98,8 +98,8 @@ impl Maia {
 
     /// [`Maia::load`], also reading out the output of `code_node` (any node
     /// of the graph, flattened) as each prediction's [`Prediction::code`],
-    /// for experiments such as `coach-tools probe-codes`. It costs about a
-    /// tenth more time and memory, so the app does not use it.
+    /// which only [`Maia::predict_with_code`] fills in: a code is 64 to 128
+    /// KB, too much to keep with every prediction.
     pub fn load_with_code(path: &Path, tier: &'static Tier, threads: usize, code_node: &str) -> Result<Self> {
         Self::load_inner(path, tier, threads, Some(code_node))
     }
@@ -184,8 +184,8 @@ impl Maia {
 
     /// Raw outputs for up to [`MAX_BATCH`] queries: policy logits
     /// (`batch × 4352`), value logits (`batch × 3`, loss, draw, win) and
-    /// position codes (`batch × code_width`, empty without them).
-    pub fn logits(&self, batch: &[Query<'_>]) -> Result<(Vec<f32>, Vec<f32>, Vec<f32>)> {
+    /// with `codes`, position codes (`batch × code_width`).
+    pub fn logits(&self, batch: &[Query<'_>], codes: bool) -> Result<(Vec<f32>, Vec<f32>, Vec<f32>)> {
         let n = batch.len();
         let mut x = vec![0.0f32; n * TOKENS];
         for (q, chunk) in batch.iter().zip(x.as_chunks_mut::<TOKENS>().0) {
@@ -208,26 +208,37 @@ impl Maia {
             }
             Ok(v.iter().copied().collect())
         };
-        let code = if self.code_width > 0 { take(2, self.code_width)? } else { Vec::new() };
+        let code = if codes && self.code_width > 0 { take(2, self.code_width)? } else { Vec::new() };
         Ok((take(0, MOVES)?, take(1, 3)?, code))
     }
 }
 
-impl HumanModel for Maia {
-    fn predict(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+impl Maia {
+    /// [`HumanModel::predict`], with each position's code.
+    pub fn predict_with_code(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+        self.run(batch, true)
+    }
+
+    fn run(&self, batch: &[Query<'_>], codes: bool) -> Result<Vec<Prediction>> {
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(MAX_BATCH) {
-            let (policy, value, code) = self.logits(chunk)?;
+            let (policy, value, code) = self.logits(chunk, codes)?;
             let w = self.code_width;
             for (k, q) in chunk.iter().enumerate() {
                 out.push(Prediction {
                     moves: legal_softmax(q.position, &policy[k * MOVES..(k + 1) * MOVES]),
                     value: wdl(&value[k * 3..k * 3 + 3]),
-                    code: if w > 0 { code[k * w..(k + 1) * w].to_vec() } else { Vec::new() },
+                    code: code.get(k * w..(k + 1) * w).map(<[f32]>::to_vec).unwrap_or_default(),
                 });
             }
         }
         Ok(out)
+    }
+}
+
+impl HumanModel for Maia {
+    fn predict(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+        self.run(batch, false)
     }
 }
 

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'memory/memory_governor.dart';
+import 'ml/mind_service.dart';
+import 'ml/moment_reader.dart';
 import 'platform/incoming_files.dart';
 import 'session/batch_analyzer.dart';
 import 'session/review_session.dart';
@@ -24,6 +26,7 @@ class HindsightApp extends ConsumerStatefulWidget {
 class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBindingObserver {
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<String>? _incoming;
+  Timer? _reading;
 
   @override
   void initState() {
@@ -42,6 +45,13 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
       },
     );
     WidgetsBinding.instance.addObserver(this);
+    // What was not read last time, or by the model just installed, once the
+    // app has settled.
+    ref.listenManual(mindInstalledProvider, fireImmediately: true, (_, next) {
+      if (next.value == null) return;
+      _reading?.cancel();
+      _reading = Timer(const Duration(seconds: 5), () => unawaited(ref.read(momentReaderProvider).run()));
+    });
     _incoming = IncomingFiles.instance.pgnTexts.listen(_openIncoming);
     unawaited(IncomingFiles.instance.initialPgn().then((pgn) {
       if (pgn != null) _openIncoming(pgn);
@@ -64,6 +74,7 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     _lifecycle.dispose();
     _incoming?.cancel();
+    _reading?.cancel();
     super.dispose();
   }
 

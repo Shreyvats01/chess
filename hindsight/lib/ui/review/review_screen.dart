@@ -8,7 +8,7 @@ import 'package:review_core/review_core.dart';
 
 import '../../audio/sounds.dart';
 import '../../coach/coach_providers.dart';
-import '../../coach/coach_service.dart' show HabitKind, Habits;
+import '../../coach/coach_service.dart' show HabitKind, Habits, Lookalike;
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
@@ -16,6 +16,8 @@ import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../format.dart';
 import '../progress/habit_screen.dart';
+import '../widgets/board/mini_board.dart';
+import 'open_saved.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/board/chess_board.dart';
 import '../widgets/board/pieces.dart';
@@ -29,7 +31,11 @@ enum _Mode { game, explore, best, retry }
 /// player strips with clocks and material, the move strip and Best /
 /// Retry / Next. Dragging a piece explores with the engine.
 class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key, this.initialPly = 0, this.keyMovesOnly = false});
+  const ReviewScreen({super.key, this.gameId, this.initialPly = 0, this.keyMovesOnly = false});
+
+  /// The game to show, when it is still being opened; otherwise the one in
+  /// the review session.
+  final String? gameId;
   final int initialPly;
 
   /// Next jumps between key moves only.
@@ -61,9 +67,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   double get _itemWidth => MediaQuery.textScalerOf(context).scale(80).clamp(80.0, 150.0);
   double get _listHeight => MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 68.0);
 
+  /// Another review may be opened on top of this one; the session is its
+  /// own until the player is back here.
+  late final String? _id;
+
   @override
   void initState() {
     super.initState();
+    _id = widget.gameId ?? ref.read(reviewSessionProvider)?.id;
     _lifecycle = AppLifecycleListener(onHide: _engine.stop, onShow: () {
       if (_mode == _Mode.explore) _analyseLine();
     });
@@ -342,15 +353,27 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void _openCoachSheet(GameReview review, ImportedGame game, AppSettings settings, ReviewConfig config) {
     final m = _ply > 0 ? review.moves[_ply - 1] : null;
     if (_mode == _Mode.game && m == null) return;
+    final session = _session;
     showHSheet<void>(context, builder: (sheet) => _CoachSheet(
       mode: _mode,
       move: m,
       live: _live,
       livePosition: _mode == _Mode.game ? game.positions[_ply] : _linePosition(),
       evalText: (e) => evalLabel(e, settings.evalFormat, config),
-      canBest: _canBest(_session),
+      canBest: _canBest(session),
       canRetry: m != null && m.moveClass.canRetry,
-      habits: m == null || _mode != _Mode.game ? null : _HabitNotes(game: _session.id, ply: _ply),
+      habits: m == null || _mode != _Mode.game ? null : _HabitNotes(
+        game: session.id,
+        ply: _ply,
+        onHabit: (key) {
+          Navigator.pop(sheet);
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HabitScreen(habitKey: key)));
+        },
+        onAlike: (l) {
+          Navigator.pop(sheet);
+          unawaited(openSavedReview(context, ref, l.game, ply: l.ply));
+        },
+      ),
       level: switch ((m, review.ratingsUsed[m?.side])) {
         (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book =>
           AtYourLevel(
@@ -359,7 +382,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             best: m.bestUci,
             rating: rating,
             candidates: [
-              for (final l in _session.analysis.quick[_ply - 1]?.lines ?? const <EngineLine>[])
+              for (final l in session.analysis.quick[_ply - 1]?.lines ?? const <EngineLine>[])
                 (
                   l.uci,
                   l.eval.expectedPoints(
@@ -391,7 +414,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final settings = ref.watch(settingsProvider);
     final config = ref.watch(reviewConfigProvider);
     final review = s?.review;
-    if (s == null || review == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (s == null || review == null || s.id != _id) {
+      final failed = s != null && s.id == _id && s.stage == SessionStage.error;
+      return Scaffold(
+        appBar: AppBar(leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context))),
+        body: Center(
+          child: failed
+              ? Padding(
+                  padding: const EdgeInsets.all(HSpace.x8),
+                  child: Text('This review could not be opened. ${s.error ?? ''}', style: HType.body, textAlign: TextAlign.center),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
     final game = s.game;
     _ply = _ply.clamp(0, game.plies.length);
     final orientation = _orientation ?? s.reviewSide;
@@ -883,19 +919,23 @@ List<({String key, String label, int before})> habitsAt(Habits habits, String ga
 ];
 
 class _HabitNotes extends ConsumerWidget {
-  const _HabitNotes({required this.game, required this.ply});
+  const _HabitNotes({required this.game, required this.ply, required this.onHabit, required this.onAlike});
   final String game;
   final int ply;
+  final void Function(String key) onHabit;
+  final void Function(Lookalike l) onAlike;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final habits = ref.watch(habitsProvider).value;
     final notes = habits == null ? const <({String key, String label, int before})>[] : habitsAt(habits, game, ply);
     if (notes.isEmpty) return const SizedBox.shrink();
+    final settings = ref.watch(settingsProvider);
+    final alike = {for (final l in ref.watch(lookalikesProvider((game: game, ply: ply))).value ?? const <Lookalike>[]) l.key: l};
     return Padding(
       padding: const EdgeInsets.only(top: HSpace.x5),
       child: HGroup(label: 'One of your habits', children: [
-        for (final n in notes)
+        for (final n in notes) ...[
           HRow(
             leading: const Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
             title: n.label,
@@ -904,8 +944,25 @@ class _HabitNotes extends ConsumerWidget {
               1 => 'You had done this once before.',
               final k => 'You had done this $k times before.',
             },
-            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HabitScreen(habitKey: n.key))),
+            onTap: () => onHabit(n.key),
           ),
+          if (alike[n.key] case final l?)
+            HRow(
+              leading: MiniBoard.fen(
+                l.fen,
+                orientation: l.fen.split(' ').elementAtOrNull(1) == 'b' ? Side.black : Side.white,
+                theme: settings.boardTheme,
+                pieceSet: settings.pieceSet,
+                size: 44,
+              ),
+              title: 'Most like this one',
+              subtitle: [
+                'Move ${(l.ply + 1) ~/ 2}${l.opponent == null ? '' : ' against ${l.opponent}'}',
+                relativeDate(DateTime.fromMillisecondsSinceEpoch(l.atMs.toInt())),
+              ].join(' · '),
+              onTap: () => onAlike(l),
+            ),
+        ],
       ]),
     );
   }

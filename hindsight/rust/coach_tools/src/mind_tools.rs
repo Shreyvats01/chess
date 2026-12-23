@@ -404,7 +404,7 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     let mut codes = Vec::with_capacity(items.len());
     for chunk in items.chunks(mind::maia::MAX_BATCH) {
         let qs: Vec<Query<'_>> = chunk.iter().map(|i| Query { position: &i.pos, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
-        for pr in maia.predict(&qs).map_err(|e| e.to_string())? {
+        for pr in maia.predict_with_code(&qs).map_err(|e| e.to_string())? {
             codes.push(normalised(pr.code));
         }
     }
@@ -736,7 +736,7 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
         let (mut codes, mut firsts) = (Vec::with_capacity(n), Vec::with_capacity(n));
         for chunk in items.chunks(mind::maia::MAX_BATCH) {
             let qs: Vec<Query<'_>> = chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
-            for p in maia.predict(&qs).map_err(|e| e.to_string())? {
+            for p in maia.predict_with_code(&qs).map_err(|e| e.to_string())? {
                 firsts.push(p.moves.first().map(|m| m.0));
                 codes.push(p.code);
             }

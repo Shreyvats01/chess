@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 
 import '../coach/coach_providers.dart';
+import '../coach/coach_service.dart' show Lookalike;
 import '../coach/game_learner.dart';
 import '../data/review_store.dart';
 import '../engine/engine_leases.dart';
@@ -17,6 +18,7 @@ import '../session/review_session.dart';
 import '../settings/settings_controller.dart';
 import 'assists.dart';
 import 'bot.dart';
+import 'deja_vu.dart';
 import 'game_coach.dart';
 import 'game_record.dart';
 import 'human_bot.dart';
@@ -97,6 +99,7 @@ class PlayState {
     this.caught = 0,
     this.hintsUsed = 0,
     this.notice,
+    this.recall,
   });
 
   final PlaySetup setup;
@@ -137,6 +140,9 @@ class PlayState {
 
   /// A passing message ("No hint right now"), until your next move.
   final String? notice;
+
+  /// A past mistake of yours that this position looks like, until your move.
+  final Lookalike? recall;
 
   Side get you => setup.side;
   bool get over => outcome != null;
@@ -271,6 +277,11 @@ class PlayController extends Notifier<PlayState?> {
   final List<CaughtBlunder> _caught = [];
   int _hints = 0;
 
+  /// Reminders of past mistakes shown, and where. Few, so that finding it
+  /// yourself stays the rule.
+  final Set<int> _reminded = {};
+  static const _maxReminders = 2;
+
   @override
   PlayState? build() {
     ref.onDispose(() {
@@ -296,6 +307,7 @@ class PlayController extends Notifier<PlayState?> {
     _clockHistory.clear();
     _helped.clear();
     _caught.clear();
+    _reminded.clear();
     _hints = 0;
     _epOwn = null;
     _prefetch = null;
@@ -354,7 +366,7 @@ class PlayController extends Notifier<PlayState?> {
     if (record.turn != setup.side) {
       await _botTurn(generation);
     } else {
-      _prefetchJudge();
+      _look();
     }
   }
 
@@ -479,9 +491,9 @@ class PlayController extends Notifier<PlayState?> {
     _lastBotMove = null;
     _epOwn = null;
     _prefetchKey = null;
-    state = _copy(botThinking: false, takebacks: s.takebacks + 1, error: null, hint: null, hintLevel: 0, comment: null);
+    state = _copy(botThinking: false, takebacks: s.takebacks + 1, error: null, hint: null, hintLevel: 0, comment: null, recall: null);
     _startClock();
-    _prefetchJudge();
+    _look();
     await _persist();
   }
 
@@ -554,7 +566,7 @@ class PlayController extends Notifier<PlayState?> {
         ? CoachLine(verdict!.comment!, verdict.moveClass)
         : null;
     _play(move);
-    state = _copy(hint: null, hintLevel: 0, comment: line, notice: null);
+    state = _copy(hint: null, hintLevel: 0, comment: line, notice: null, recall: null);
     if (state!.over) return;
     await _botTurn(_generation);
   }
@@ -712,7 +724,37 @@ class PlayController extends Notifier<PlayState?> {
       state = _copy(botThinking: false, error: 'The engine played an illegal move (${reply.uci}).');
       return;
     }
-    if (state != null && !state!.over) _prefetchJudge();
+    if (state != null && !state!.over) _look();
+  }
+
+  /// Has the coach look at the position you are to move in: for the blunder
+  /// check and hints, and with hints on, for a chance like one you missed.
+  void _look() {
+    _prefetchJudge();
+    if (state?.setup.guidance.givesHints ?? false) unawaited(_remind(_generation));
+  }
+
+  /// Says so when the position looks like one you went wrong in, and what
+  /// you missed then is there again.
+  Future<void> _remind(int generation) async {
+    final record = _record;
+    if (record == null || record.turn != state?.you) return;
+    final at = record.length;
+    if (_reminded.length >= _maxReminders && !_reminded.contains(at)) return;
+    Lookalike? found;
+    try {
+      final eval = await _prefetchJudge();
+      if (eval == null || generation != _generation || record.length != at) return;
+      found = await ref.read(recallProvider)(record.position, _lastPly(record), eval);
+    } catch (e) {
+      debugPrint('The coach could not look for a past mistake: $e');
+    }
+    if (found == null || generation != _generation || record.length != at || !(state?.yourTurn ?? false)) return;
+    _reminded.add(at);
+    // What you find with a reminder is not credited to you.
+    _helped.add(at + 1);
+    state = _copy(recall: found);
+    unawaited(_persist());
   }
 
   /// Plays [move] for the side to move: presses its clock, then ends the
@@ -871,6 +913,7 @@ class PlayController extends Notifier<PlayState?> {
     int? caught,
     int? hintsUsed,
     Object? notice = _keep,
+    Object? recall = _keep,
   }) {
     final s = state!, record = _record!;
     T? pick<T>(Object? v, T? old) => identical(v, _keep) ? old : v as T?;
@@ -894,6 +937,7 @@ class PlayController extends Notifier<PlayState?> {
       caught: caught ?? s.caught,
       hintsUsed: hintsUsed ?? s.hintsUsed,
       notice: pick<String>(notice, s.notice),
+      recall: pick<Lookalike>(recall, s.recall),
     );
   }
 }

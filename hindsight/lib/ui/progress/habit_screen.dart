@@ -3,16 +3,12 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:review_core/review_core.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../design/design.dart';
-import '../../providers.dart';
-import '../../session/review_session.dart';
 import '../../settings/settings_controller.dart';
-import '../import/import_flow.dart';
-import '../review/review_screen.dart';
+import '../review/open_saved.dart';
 import '../train/drill_screen.dart';
 import '../widgets/board/mini_board.dart';
 import 'habits_group.dart';
@@ -66,27 +62,6 @@ class HabitScreen extends ConsumerWidget {
     }
   }
 
-  /// The review the moment comes from, at that move.
-  Future<void> _openMoment(BuildContext context, WidgetRef ref, HabitMoment m) async {
-    final row = await ref.read(reviewStoreProvider).load(m.game);
-    if (!context.mounted) return;
-    if (row == null) {
-      _say(context, 'The saved review of this game has been cleared.');
-      return;
-    }
-    try {
-      final game = importPgn(row.pgn);
-      if (!row.complete) {
-        await startReview(context, ref, game, side: row.reviewSide);
-        return;
-      }
-      unawaited(ref.read(reviewSessionProvider.notifier).open(game, reviewSide: row.reviewSide));
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ReviewScreen(initialPly: m.ply)));
-    } on PgnImportException catch (e) {
-      if (context.mounted) _say(context, e.message);
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final habits = ref.watch(habitsProvider);
@@ -104,7 +79,7 @@ class HabitScreen extends ConsumerWidget {
                 hasPuzzles: hasPuzzles,
                 onTrain: () => trainHabit(context, ref, h),
                 onForget: () => _forget(context, ref, h),
-                onMoment: (m) => _openMoment(context, ref, m),
+                onMoment: (m) => unawaited(openSavedReview(context, ref, m.game, ply: m.ply)),
               )
             : habits.isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -200,12 +175,14 @@ class HabitView extends ConsumerWidget {
                   title: missed ? 'Chances so far' : 'Games so far',
                   value: '${h.chances}  ·  ${missed ? '${h.misses} missed' : 'happened ${h.misses}×'}',
                 ),
+                if (h.peerRate case final peers?) HRow(title: 'Players at your level miss', value: _pct(peers)),
                 HRow(title: 'What it costs you now', value: '${h.cost.toStringAsFixed(2)} points a game'),
                 for (final c in causes)
                   HRow(
                     title: switch (c.cause) {
                       Cause.timeTrouble => 'Short of time',
                       Cause.rushed => 'Moved much faster than usual',
+                      Cause.overlooked => 'Most at your level see it',
                       Cause.blindSpot => 'Had time, did not see it',
                     },
                     value: '${c.count} of ${h.misses}',

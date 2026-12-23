@@ -16,6 +16,28 @@ impl Coach {
         Ok(None)
     }
 
+    /// Up to `n` puzzles, none the player has seen lately or in `served`.
+    pub(super) fn query_many(&mut self, filter: &PuzzleFilter, n: usize, served: &[String]) -> Result<Vec<Puzzle>> {
+        let mut exclude = self.seen.clone();
+        exclude.extend(served.iter().cloned());
+        for pack in [&self.full, &self.core].into_iter().flatten() {
+            let found = pack.sample(filter, n, &exclude, &mut self.rng)?;
+            if !found.is_empty() {
+                return Ok(found);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    pub(super) fn puzzle_by_id(&self, id: &str) -> Result<Option<Puzzle>> {
+        for pack in [&self.full, &self.core].into_iter().flatten() {
+            if let Some(p) = pack.find(id)? {
+                return Ok(Some(p));
+            }
+        }
+        Ok(None)
+    }
+
     /// A puzzle near `rating` for `skill` (or any theme), widening the
     /// window until something is found.
     pub(super) fn find_puzzle(&mut self, rating: f64, skill: Option<&SkillDef>, theme: Option<&str>, extra_exclude: &[String]) -> Result<Option<Puzzle>> {

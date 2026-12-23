@@ -12,9 +12,10 @@ The rest of this document is the plan as approved. This section is kept up to da
 | MM2 Diagnosis and habits | Built, except two causes (see below) |
 | MM3 Chances and state | Built; both gates pass, one after it was lowered (see below) |
 | MM4 Training loop | Built; ME5 passes in simulation, ME4 was not run (see below) |
-| MM5 In the app | Built, except the "5 in a row" note on a found move and the in-game "looks like a position where…" nudge (the nudge needs MM7) |
+| MM5 In the app | Built, except the "5 in a row" note on a found move |
 | MM6 Device memory | Built; the soak test passes. Not checked on a phone or on iOS (see below) |
-| MM7 and MM8 | Not yet |
+| MM7 Déjà vu and variations | Built; ME3 passes on real puzzles (see below) |
+| MM8 Report and final checks | Not yet |
 
 **What changed, and why**
 
@@ -26,7 +27,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Evidence ages by chances, not days:** half after 25 chances (missed) or 30 games (allowed). A break from chess does not make the coach forget.
 - **"Fixed" is judged from the chances after the habit formed,** starting from the belief that it is still there at the rate it formed at.
 - **The headline is points lost per game to all mistakes,** not to known habits. A habit is noticed when it is at its worst, so its own cost tends to fall afterwards even when nothing was learned.
-- **Causes:** time trouble, rushed and blind spot. "Below your level" and "beyond your level" need the coach brain's estimate of who finds the move; they belong with MM7.
+- **Causes:** time trouble, rushed and blind spot, and, with the coach brain, "most at your level see it" (below your level). "Beyond your level" is not a cause of its own: such a mistake says little about a habit, so the habit page shows how often players at your level miss the same chances instead.
 - **Backfill** comes from the stored reviews, because `game_event` lacks what a chance needs. For games played in the app whose record of help is gone, only the finds credited at the time count.
 - **What you see is counts, not estimates.** The careful estimate behind "fixed" lags on purpose, so it can still say 40% when you missed 1 of your last 10. The app shows the 1 of 10, and uses the estimate only for the status.
 - **The blunder check** stays at its strictest for ideas you keep allowing, and names the habit when it stops a move. It relaxes for them once they are fixed. Seven ideas have a pattern it can recognise: pieces left hanging, forks, pins, skewers, the back rank, mate in one and longer mates.
@@ -77,6 +78,34 @@ So the budgets for the heavy parts are 260, 400 and 600 MB (200, 350 and 500 wer
 - **Memory pressure:** Flutter forwards Android's warnings from `TRIM_MEMORY_RUNNING_LOW` up (checked in the engine's source). It stays a backstop.
 
 *Not checked:* the numbers are from Linux. Android's allocator and iOS's limits may differ, reading how the last run ended needs a real kill, and the iOS code has not been built, as there is no iOS CI.
+
+**Déjà vu and variations (MM7)**
+
+Results on 4,000 real Lichess puzzles (`coach-tools probe-codes`, CI run 51232764947):
+
+| Do the 5 nearest positions share an idea? | Light | Full |
+| --- | --- | --- |
+| By position code, as stored | 41.3% | 43.8% |
+| By position code, unfolded | 41.5% | 44.4% |
+| By the board (which piece is where) | 29.8% | 29.8% |
+| Random positions | 18.7% | 18.7% |
+
+ME3 asked for 10 points over the board, and both models clear it. It was measured on puzzles, not on players' own mistakes, for which there is no data yet.
+
+| What is built | How it decides |
+| --- | --- |
+| **Reading.** The brain reads each recorded moment once, in the background, and keeps a code (2 KB) and how likely players at your level were to find the move | It waits while the app is hidden, a review or a batch runs, or a game holds the engine. The newest 3,000 are kept, about 6 MB |
+| **Review: "Most like this one".** A mistake links to the earlier one most like it | Same idea, and similarity of at least 0.84 (Light) or 0.91 (Full). Above that, 65% of nearest puzzles share an idea without being asked to |
+| **In a game: "Seen this before?"** With hints on, before you move: "This looks like your game against X. You missed a chance there. What was it?" | A chance is there now, its idea is a habit of yours, and an earlier miss is that similar. Twice a game at most. A move made after it counts as helped, so it is no evidence that a habit is fixed |
+| **Practice.** New positions for a habit start with those most like your own mistakes | 24 puzzles at your level are compared with your last three. The three closest have 0.43 tags in common with a position, against 0.36 for any three, and 0.39 when compared by the board. The gain is real but modest |
+
+*Where it differs from the plan:*
+
+- **A code is 2 KB, not 256 or 512 bytes.** The small pooled code did not get more trustworthy as similarity rose. The large one, taken square by square, does; it is folded to 2 KB, which moves a similarity by less than 0.01 in the middle case.
+- **Nothing waits for the brain.** Without a model, or when loading it would push out the engine, practice is chosen by idea and rating as before, and the reminder is left out.
+- **Schedules are not nudged.** The plan would have brought cards forward when a similar mistake recurs (KARL). When a fixed habit comes back, its card is due at once, and a habit still open is trained in the daily session. The cards of other mistakes that merely look similar keep their own dates.
+
+*Found on the way:* on Linux the app crashed when the brain loaded. The bridge switched on stack traces for every internal error of the network's library, and unwinding clashes with Flutter's own library there. The bridge no longer does that, on any platform.
 
 **How to read ME5.** The simulated learner gets better at an idea by practising that idea. Under that assumption the result says the coach finds the right habits and spends the time on them. It does not say how much a person will improve, and the sizes above should not be quoted as if it did.
 

@@ -145,7 +145,10 @@ fn pin(l: &Line<'_>) -> bool {
         pins(b, l.us).into_iter().any(|(q, s, r)| {
             let absolute = b.role_at(r) == Some(Role::King);
             // The pinned piece cannot get away from an attack and is taken.
-            let escape = threat(b, q, l.us) > 0
+            // A pawn seldom could: taking it with something behind it is
+            // no pin.
+            let escape = b.role_at(q) != Some(Role::Pawn)
+                && threat(b, q, l.us) > 0
                 && l.solver().filter(|&j| j > i).any(|j| {
                     l.moves[j].is_capture() && l.moves[j].to() == q && l.pos[j].board().role_at(q) == b.role_at(q)
                 });
@@ -297,11 +300,15 @@ fn quiet_move(l: &Line<'_>) -> bool {
     let last = l.moves.len().saturating_sub(1);
     l.solver().filter(|&i| i < last).any(|i| {
         let m = l.moves[i];
-        if m.is_capture() || m.is_promotion() || m.role() == Role::King || l.after(i).is_check() {
+        if m.is_capture() || m.is_promotion() || m.role() == Role::King || l.pos[i].is_check() || l.after(i).is_check() {
             return false;
         }
         let b0 = l.pos[i].board();
         let b1 = l.after(i).board();
+        // Nor does it attack anything, or push a pawn far.
+        if (b1.attacks_from(m.to()) & b1.by_color(them)).any() || (m.role() == Role::Pawn && relative_rank(m.to(), l.us) >= 5) {
+            return false;
+        }
         let new_threat = (b1.by_color(them) & !b1.kings()).into_iter().any(|sq| threat(b1, sq, l.us) > 0 && threat(b0, sq, l.us) == 0);
         !new_threat
     })
@@ -614,7 +621,8 @@ fn endgame_kind(b: &Board) -> Option<&'static str> {
         (false, true, false, false) => Some("bishopEndgame"),
         (true, false, false, false) => Some("knightEndgame"),
         (false, false, false, true) => Some("queenEndgame"),
-        (false, false, true, true) => Some("queenRookEndgame"),
+        // With a queen each, it is not played like one.
+        (false, false, true, true) if b.queens().count() == 1 => Some("queenRookEndgame"),
         _ => None,
     }
 }
@@ -667,7 +675,7 @@ fn tag_line(l: &Line<'_>) -> Vec<&'static str> {
             if r != Role::Queen {
                 tags.push("underPromotion");
             }
-        } else if m.role() == Role::Pawn && relative_rank(m.to(), l.us) >= 5 {
+        } else if m.role() == Role::Pawn && relative_rank(m.to(), l.us) >= 6 {
             tags.push("advancedPawn");
         }
         if m.is_en_passant() {
@@ -808,7 +816,7 @@ mod tests {
     fn lines_and_moves() {
         has(
             "6k1/p4ppp/8/8/4B3/8/8/4R1K1 w - - 0 1",
-            "e4d5 a7a6 e1e8",
+            "e4c6 a7a6 e1e8",
             &["clearance", "quietMove", "mate", "mateIn2", "backRankMate"],
             &["sacrifice"],
         );
@@ -816,6 +824,22 @@ mod tests {
         has("6k1/5pp1/8/8/8/3B4/8/R5K1 w - - 0 1", "a1a8", &["mateIn1"], &["backRankMate"]);
         has("8/5P2/8/8/8/8/k7/4K3 w - - 0 1", "f7f8n", &["promotion", "underPromotion", "pawnEndgame"], &[]);
         has("8/8/4k3/8/3R4/8/4K3/r7 w - - 0 1", "d4d8", &["rookEndgame", "oneMove"], &[]);
+        has("8/8/4k3/8/3R4/8/4K3/q7 w - - 0 1", "d4d8", &["queenRookEndgame"], &["rookEndgame"]);
+        has("8/3q4/4k3/8/3R4/8/4K3/Q6r w - - 0 1", "d4d7", &[], &["queenRookEndgame"]);
+        has("8/8/P6k/8/8/8/6K1/8 w - - 0 1", "a6a7", &["advancedPawn"], &[]);
+        has("8/8/7k/P7/8/8/6K1/8 w - - 0 1", "a5a6", &["pawnEndgame"], &["advancedPawn"]);
+    }
+
+    #[test]
+    fn a_pawn_on_the_line_is_no_pin_and_an_attack_is_not_quiet() {
+        // Real puzzles: Qxb7 takes a pawn with the rook behind it, and
+        // Rxh2+ one with the king behind it.
+        has("rn2kbnr/ppp1qppp/4p3/6N1/8/3P1Q2/PP3PPP/RNB1K2R w KQkq - 2 8", "g5f7 e7f7 f3b7", &[], &["pin"]);
+        has("r6k/4qp1p/p7/1p1Pb1r1/4Q3/2P2P2/PP2BP1P/R4R1K b - - 0 24", "g5h5 f3f4 h5h2 h1h2 e7h4", &["sacrifice"], &["pin"]);
+        // Two rooks on the bishop that shields the king: a pin.
+        has("r3k3/p4p1p/bp6/2p5/2p1r3/2P3B1/P2KBPPP/R6R b q - 3 19", "e8c8 d2e1 d8e8 a1c1 e4e2", &["pin"], &[]);
+        // Rd8 offers itself, but it attacks the rook.
+        has("5rk1/p5pp/2p1N3/1p6/8/P2R4/1PP2q1P/1K1R4 w - - 0 23", "d3d8 f8d8 d1d8 g8f7 d8f8 f7e6 f8f2", &[], &["quietMove"]);
     }
 
     #[test]

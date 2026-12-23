@@ -37,7 +37,7 @@ const DEFENCE_MAX_EP: f64 = 0.6;
 pub const LINE_PLIES: usize = 6;
 /// Bumped when the rules that read a moment change, so stored readings are
 /// made again.
-pub const READING_VERSION: u32 = 2;
+pub const READING_VERSION: u32 = 3;
 
 /// An idea a habit can be about, with its words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -202,10 +202,12 @@ impl Coach {
     }
 
     /// Adds what a game learned before these records existed contributes:
-    /// its opening and its moves, each once. Returns the opening cards made.
+    /// its opening, its moves and its moments, each once. Returns the
+    /// opening cards made.
     pub fn backfill_game(&mut self, g: &GameDigest, clock: Clock) -> Result<u32> {
         let cards = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
+        self.backfill_moments(g, clock)?;
         Ok(cards)
     }
 }

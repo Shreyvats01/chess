@@ -2232,8 +2232,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GameDigest dco_decode_game_digest(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 18)
-      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
+    if (arr.length != 19)
+      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
     return GameDigest(
       id: dco_decode_String(arr[0]),
       site: dco_decode_String(arr[1]),
@@ -2250,9 +2250,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       accuracyMiddlegame: dco_decode_opt_box_autoadd_f_64(arr[12]),
       accuracyEndgame: dco_decode_opt_box_autoadd_f_64(arr[13]),
       baseMs: dco_decode_opt_box_autoadd_i_64(arr[14]),
-      moments: dco_decode_list_moment(arr[15]),
-      openingPlies: dco_decode_list_opening_ply(arr[16]),
-      moves: dco_decode_list_move_fact(arr[17]),
+      usualThinkMs: dco_decode_opt_box_autoadd_i_64(arr[15]),
+      moments: dco_decode_list_moment(arr[16]),
+      openingPlies: dco_decode_list_opening_ply(arr[17]),
+      moves: dco_decode_list_move_fact(arr[18]),
     );
   }
 
@@ -2758,8 +2759,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Moment dco_decode_moment(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 18)
-      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
+    if (arr.length != 20)
+      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
     return Moment(
       ply: dco_decode_u_32(arr[0]),
       fen: dco_decode_String(arr[1]),
@@ -2777,8 +2778,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       phase: dco_decode_String(arr[13]),
       motif: dco_decode_opt_String(arr[14]),
       clockMs: dco_decode_opt_box_autoadd_i_64(arr[15]),
-      kind: dco_decode_String(arr[16]),
-      note: dco_decode_String(arr[17]),
+      thinkMs: dco_decode_opt_box_autoadd_i_64(arr[16]),
+      kind: dco_decode_String(arr[17]),
+      note: dco_decode_String(arr[18]),
+      extra: dco_decode_bool(arr[19]),
     );
   }
 
@@ -3648,6 +3651,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_accuracyMiddlegame = sse_decode_opt_box_autoadd_f_64(deserializer);
     var var_accuracyEndgame = sse_decode_opt_box_autoadd_f_64(deserializer);
     var var_baseMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_usualThinkMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_moments = sse_decode_list_moment(deserializer);
     var var_openingPlies = sse_decode_list_opening_ply(deserializer);
     var var_moves = sse_decode_list_move_fact(deserializer);
@@ -3667,6 +3671,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       accuracyMiddlegame: var_accuracyMiddlegame,
       accuracyEndgame: var_accuracyEndgame,
       baseMs: var_baseMs,
+      usualThinkMs: var_usualThinkMs,
       moments: var_moments,
       openingPlies: var_openingPlies,
       moves: var_moves,
@@ -4401,8 +4406,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_phase = sse_decode_String(deserializer);
     var var_motif = sse_decode_opt_String(deserializer);
     var var_clockMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_thinkMs = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_kind = sse_decode_String(deserializer);
     var var_note = sse_decode_String(deserializer);
+    var var_extra = sse_decode_bool(deserializer);
     return Moment(
       ply: var_ply,
       fen: var_fen,
@@ -4420,8 +4427,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       phase: var_phase,
       motif: var_motif,
       clockMs: var_clockMs,
+      thinkMs: var_thinkMs,
       kind: var_kind,
       note: var_note,
+      extra: var_extra,
     );
   }
 
@@ -5456,6 +5465,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_f_64(self.accuracyMiddlegame, serializer);
     sse_encode_opt_box_autoadd_f_64(self.accuracyEndgame, serializer);
     sse_encode_opt_box_autoadd_i_64(self.baseMs, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.usualThinkMs, serializer);
     sse_encode_list_moment(self.moments, serializer);
     sse_encode_list_opening_ply(self.openingPlies, serializer);
     sse_encode_list_move_fact(self.moves, serializer);
@@ -6047,8 +6057,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.phase, serializer);
     sse_encode_opt_String(self.motif, serializer);
     sse_encode_opt_box_autoadd_i_64(self.clockMs, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.thinkMs, serializer);
     sse_encode_String(self.kind, serializer);
     sse_encode_String(self.note, serializer);
+    sse_encode_bool(self.extra, serializer);
   }
 
   @protected

@@ -4,6 +4,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 
+import '../play/game_record.dart';
 import '../providers.dart';
 import '../session/review_session.dart';
 import '../settings/settings.dart';
@@ -116,13 +117,14 @@ String formatLine(List<String> sans) {
   return b.toString();
 }
 
-/// The profile key set once the history has been filled in.
-const historyBackfilled = 'history.backfilled';
+/// The profile key set once the history has been filled in. The number goes
+/// up when a new record is added, so older games are read again for it.
+const historyBackfilled = 'history.backfilled.2';
 
-/// Fills the opening repertoire and the move record from games the coach
-/// learned before they existed: each stored review of a learned game is
-/// reviewed again (no engine; the stored analysis is reused), then its
-/// opening and moves are recorded. Each game counts once, so running it
+/// Fills the opening repertoire, the move record and the mistake memory from
+/// games the coach learned before they existed: each stored review of a
+/// learned game is reviewed again (no engine; the stored analysis is
+/// reused), then its opening, moves and moments are recorded. Each game counts once, so running it
 /// again is harmless. Reports (done, total); returns the opening cards made.
 Future<int> backfillHistory(WidgetRef ref, {void Function(int done, int total)? onProgress, int limit = 300}) async {
   final coach = ref.read(coachProvider);
@@ -160,6 +162,7 @@ Future<int> backfillHistory(WidgetRef ref, {void Function(int done, int total)? 
         analysis: analysis,
         side: side,
         config: config,
+        assistsUnknown: hindsightPlayer(game) != null,
       ));
     } catch (_) {
       continue; // A game that no longer parses is skipped.

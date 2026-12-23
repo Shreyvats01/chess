@@ -18,21 +18,24 @@ impl Coach {
         let mut events = Vec::new();
         let mut cards = Vec::new();
 
-        for m in &g.moments {
+        for m in g.moments.iter().filter(|m| !m.extra) {
             let Ok(start) = chess::parse_fen(&m.fen) else { continue };
             let prev = match (&m.prev_fen, &m.prev_move) {
                 (Some(f), Some(mv)) => chess::parse_fen(f).ok().map(|p| (p, mv.clone())),
                 _ => None,
             };
             let best_line: Vec<String> = m.best_line.iter().take(6).cloned().collect();
-            let missed = tagger::tag(&start, &best_line, prev.as_ref().map(|(p, mv)| (p, mv.as_str()))).unwrap_or_default();
+            // Only up to where the line's gain lands: what follows is another story.
+            let point = &best_line[..chess::gain_prefix(&start, &best_line)];
+            let missed = tagger::tag(&start, point, prev.as_ref().map(|(p, mv)| (p, mv.as_str()))).unwrap_or_default();
             let allowed = chess::legal_move(&start, &m.played)
                 .ok()
                 .map(|mv| {
                     let mut after = start.clone();
                     after.play_unchecked(mv);
                     let punish: Vec<String> = m.punish_line.iter().take(6).cloned().collect();
-                    tagger::tag(&after, &punish, Some((&start, m.played.as_str()))).unwrap_or_default()
+                    let point = &punish[..chess::gain_prefix(&after, &punish)];
+                    tagger::tag(&after, point, Some((&start, m.played.as_str()))).unwrap_or_default()
                 })
                 .unwrap_or_default();
             let ids = moment_skills(m, &missed, &allowed, g.base_ms);
@@ -184,6 +187,7 @@ impl Coach {
         report.costs = costs;
         report.opening_leaks = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
+        self.record_moments(g, clock)?;
 
         let mut daily = self.store.daily(day)?;
         daily.xp += habits::XP_GAME_LEARNED;

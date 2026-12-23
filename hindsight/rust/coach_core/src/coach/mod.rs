@@ -32,6 +32,7 @@ mod endgames;
 mod facts;
 mod fit;
 mod games;
+mod moments;
 mod openings;
 mod sessions;
 mod views;
@@ -172,6 +173,9 @@ pub struct Moment {
     pub phase: String,
     pub motif: Option<String>,
     pub clock_ms: Option<i64>,
+    /// How long the player thought, when the game recorded clocks.
+    #[serde(default)]
+    pub think_ms: Option<i64>,
     /// "mistake"; "found" for a critical move the player got right; or
     /// "caught" for a mistake the blunder check stopped in a game against a
     /// bot. A caught mistake counts against the skills and becomes a card,
@@ -179,6 +183,10 @@ pub struct Moment {
     pub kind: String,
     /// The review's one-line explanation.
     pub note: String,
+    /// A found moment beyond the few a game is credited for. It counts only
+    /// as a chance taken, so chances taken and missed are counted alike.
+    #[serde(default)]
+    pub extra: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -199,6 +207,9 @@ pub struct GameDigest {
     pub accuracy_endgame: Option<f64>,
     /// Start of the game's clock, to judge time trouble.
     pub base_ms: Option<i64>,
+    /// The player's median thinking time per move in this game.
+    #[serde(default)]
+    pub usual_think_ms: Option<i64>,
     pub moments: Vec<Moment>,
     /// The game's first moves, both sides', for the opening repertoire.
     #[serde(default)]

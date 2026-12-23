@@ -513,8 +513,10 @@ pub struct _Moment {
     pub phase: String,
     pub motif: Option<String>,
     pub clock_ms: Option<i64>,
+    pub think_ms: Option<i64>,
     pub kind: String,
     pub note: String,
+    pub extra: bool,
 }
 
 #[frb(mirror(GameDigest))]
@@ -534,6 +536,7 @@ pub struct _GameDigest {
     pub accuracy_middlegame: Option<f64>,
     pub accuracy_endgame: Option<f64>,
     pub base_ms: Option<i64>,
+    pub usual_think_ms: Option<i64>,
     pub moments: Vec<Moment>,
     pub opening_plies: Vec<OpeningPly>,
     pub moves: Vec<MoveFact>,

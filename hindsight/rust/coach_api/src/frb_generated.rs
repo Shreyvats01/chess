@@ -2067,6 +2067,7 @@ const _: fn() = || {
         let _: Option<f64> = GameDigest.accuracy_middlegame;
         let _: Option<f64> = GameDigest.accuracy_endgame;
         let _: Option<i64> = GameDigest.base_ms;
+        let _: Option<i64> = GameDigest.usual_think_ms;
         let _: Vec<crate::api::coach::Moment> = GameDigest.moments;
         let _: Vec<crate::api::coach::OpeningPly> = GameDigest.opening_plies;
         let _: Vec<crate::api::coach::MoveFact> = GameDigest.moves;
@@ -2130,8 +2131,10 @@ const _: fn() = || {
         let _: String = Moment.phase;
         let _: Option<String> = Moment.motif;
         let _: Option<i64> = Moment.clock_ms;
+        let _: Option<i64> = Moment.think_ms;
         let _: String = Moment.kind;
         let _: String = Moment.note;
+        let _: bool = Moment.extra;
     }
     {
         let MoveFact = None::<crate::api::coach::MoveFact>.unwrap();
@@ -2641,6 +2644,7 @@ impl SseDecode for crate::api::coach::GameDigest {
         let mut var_accuracyMiddlegame = <Option<f64>>::sse_decode(deserializer);
         let mut var_accuracyEndgame = <Option<f64>>::sse_decode(deserializer);
         let mut var_baseMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_usualThinkMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_moments = <Vec<crate::api::coach::Moment>>::sse_decode(deserializer);
         let mut var_openingPlies = <Vec<crate::api::coach::OpeningPly>>::sse_decode(deserializer);
         let mut var_moves = <Vec<crate::api::coach::MoveFact>>::sse_decode(deserializer);
@@ -2660,6 +2664,7 @@ impl SseDecode for crate::api::coach::GameDigest {
             accuracy_middlegame: var_accuracyMiddlegame,
             accuracy_endgame: var_accuracyEndgame,
             base_ms: var_baseMs,
+            usual_think_ms: var_usualThinkMs,
             moments: var_moments,
             opening_plies: var_openingPlies,
             moves: var_moves,
@@ -3448,8 +3453,10 @@ impl SseDecode for crate::api::coach::Moment {
         let mut var_phase = <String>::sse_decode(deserializer);
         let mut var_motif = <Option<String>>::sse_decode(deserializer);
         let mut var_clockMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_thinkMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_kind = <String>::sse_decode(deserializer);
         let mut var_note = <String>::sse_decode(deserializer);
+        let mut var_extra = <bool>::sse_decode(deserializer);
         return crate::api::coach::Moment {
             ply: var_ply,
             fen: var_fen,
@@ -3467,8 +3474,10 @@ impl SseDecode for crate::api::coach::Moment {
             phase: var_phase,
             motif: var_motif,
             clock_ms: var_clockMs,
+            think_ms: var_thinkMs,
             kind: var_kind,
             note: var_note,
+            extra: var_extra,
         };
     }
 }
@@ -4593,6 +4602,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::GameDigest>
             self.0.accuracy_middlegame.into_into_dart().into_dart(),
             self.0.accuracy_endgame.into_into_dart().into_dart(),
             self.0.base_ms.into_into_dart().into_dart(),
+            self.0.usual_think_ms.into_into_dart().into_dart(),
             self.0.moments.into_into_dart().into_dart(),
             self.0.opening_plies.into_into_dart().into_dart(),
             self.0.moves.into_into_dart().into_dart(),
@@ -5110,8 +5120,10 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Moment> {
             self.0.phase.into_into_dart().into_dart(),
             self.0.motif.into_into_dart().into_dart(),
             self.0.clock_ms.into_into_dart().into_dart(),
+            self.0.think_ms.into_into_dart().into_dart(),
             self.0.kind.into_into_dart().into_dart(),
             self.0.note.into_into_dart().into_dart(),
+            self.0.extra.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5925,6 +5937,7 @@ impl SseEncode for crate::api::coach::GameDigest {
         <Option<f64>>::sse_encode(self.accuracy_middlegame, serializer);
         <Option<f64>>::sse_encode(self.accuracy_endgame, serializer);
         <Option<i64>>::sse_encode(self.base_ms, serializer);
+        <Option<i64>>::sse_encode(self.usual_think_ms, serializer);
         <Vec<crate::api::coach::Moment>>::sse_encode(self.moments, serializer);
         <Vec<crate::api::coach::OpeningPly>>::sse_encode(self.opening_plies, serializer);
         <Vec<crate::api::coach::MoveFact>>::sse_encode(self.moves, serializer);
@@ -6512,8 +6525,10 @@ impl SseEncode for crate::api::coach::Moment {
         <String>::sse_encode(self.phase, serializer);
         <Option<String>>::sse_encode(self.motif, serializer);
         <Option<i64>>::sse_encode(self.clock_ms, serializer);
+        <Option<i64>>::sse_encode(self.think_ms, serializer);
         <String>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.note, serializer);
+        <bool>::sse_encode(self.extra, serializer);
     }
 }
 

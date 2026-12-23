@@ -56,6 +56,7 @@ fn fork_game() -> GameDigest {
             clock_ms: Some(240_000),
             kind: "mistake".into(),
             note: "Ke2 missed Nc7+, a fork of king and rook.".into(),
+            ..Moment::default()
         }],
         ..GameDigest::default()
     }

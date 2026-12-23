@@ -9,6 +9,7 @@
 //! - [`glicko`], [`model`]: per-skill ratings and the points each weakness costs.
 //! - [`memory`]: spaced repetition (FSRS).
 //! - [`habits`]: XP, daily goal and streaks.
+//! - [`mistakes`]: repeated mistakes, and the ideas they turn on.
 //! - [`planner`]: the daily session.
 //! - [`coach`]: the facade the app talks to, over [`store`] (coach.sqlite).
 
@@ -23,6 +24,7 @@ pub mod knowledge;
 pub mod lessons;
 pub mod lichess;
 pub mod memory;
+pub mod mistakes;
 pub mod model;
 pub mod pack;
 pub mod planner;

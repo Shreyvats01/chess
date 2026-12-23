@@ -161,6 +161,40 @@ pub fn see(board: &Board, target: Square, side: Color, from: Option<Square>) -> 
     gain[0]
 }
 
+/// How much of `line` (UCI, the side to move first) it takes to land its
+/// gain: the whole of it when it mates; otherwise up to the move after which
+/// most of the material it wins is won, the reply counted. An engine's line
+/// runs on past the point of the combination, and reading all of it finds
+/// ideas that have nothing to do with the first move. With nothing won, the
+/// first two moves of the side to move. Illegal moves end the line. The
+/// result is odd (or 0 for an empty line).
+pub fn gain_prefix(start: &Chess, line: &[String]) -> usize {
+    let us = start.turn();
+    let mut cur = start.clone();
+    let base = material_diff(start.board(), us);
+    // After each ply: our material balance, less what they can take back.
+    let mut diffs = Vec::with_capacity(line.len());
+    for (i, uci) in line.iter().enumerate() {
+        let Ok(m) = legal_move(&cur, uci) else { break };
+        cur.play_unchecked(m);
+        let mut d = material_diff(cur.board(), us) - base;
+        if i % 2 == 0 {
+            if cur.is_checkmate() {
+                return i + 1;
+            }
+            d -= see(cur.board(), m.to(), us.other(), None).max(0);
+        }
+        diffs.push(d);
+    }
+    let settled = |i: usize| diffs.get(i + 1).copied().unwrap_or(diffs[i]);
+    let ours: Vec<usize> = (0..diffs.len()).step_by(2).collect();
+    let Some(gain) = ours.iter().map(|&i| settled(i)).max() else { return 0 };
+    if gain <= 0 {
+        return ours.iter().copied().take(2).max().map_or(0, |i| i + 1);
+    }
+    ours.iter().copied().find(|&i| 10 * settled(i) >= 7 * gain).map_or(1, |i| i + 1)
+}
+
 /// True when `square`'s occupant has no defender of its own colour.
 pub fn undefended(board: &Board, square: Square) -> bool {
     match board.piece_at(square) {
@@ -230,5 +264,26 @@ mod tests {
         assert_eq!(see(pos.board(), Square::D5, Color::White, None), 3);
         assert!(undefended(pos.board(), Square::D5));
         assert_eq!(material_diff(pos.board(), Color::White), 2);
+    }
+
+    #[test]
+    fn a_line_is_cut_where_its_gain_lands() {
+        let cut = |fen: &str, line: &str| {
+            let line: Vec<String> = line.split_whitespace().map(String::from).collect();
+            gain_prefix(&parse_fen(fen).unwrap(), &line)
+        };
+        // The queen falls at once; the rest is shuffling.
+        assert_eq!(cut("4k3/p7/8/3q4/8/8/P7/3RK3 w - - 0 1", "d1d5 a7a6 d5d4 a6a5 d4d5 e8e7"), 1);
+        // A fork wins the rook on the second move.
+        assert_eq!(cut("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8 d7c8 a8b6 c8b7"), 3);
+        // A queen for a pawn is no gain: the reply takes back.
+        assert_eq!(cut("4k3/2p5/3p4/8/8/8/8/3QK3 w - - 0 1", "d1d6 c7d6 e1e2 e8e7"), 3);
+        // Mate ends it, however much material hangs on the way.
+        assert_eq!(cut("6k1/p4ppp/8/8/4B3/8/8/4R1K1 w - - 0 1", "e4d5 a7a6 e1e8"), 3);
+        assert_eq!(cut("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8"), 1);
+        // Nothing won: two moves are enough to read. Illegal moves end it.
+        assert_eq!(cut("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a2 e8e7 a2a3 e7e6 a3a4"), 3);
+        assert_eq!(cut("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a2 e8e1"), 1);
+        assert_eq!(cut("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", ""), 0);
     }
 }

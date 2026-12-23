@@ -10,7 +10,9 @@ import 'coach_service.dart';
 ///
 /// For a game against a bot, [assists] is the help the player had: a move
 /// found after a hint or a blunder warning earns no credit, and each move
-/// the blunder check stopped is learned as a "caught" mistake.
+/// the blunder check stopped is learned as a "caught" mistake. When that
+/// record is gone ([assistsUnknown]), the finds past the credited few are
+/// left out rather than taken for the player's own.
 GameDigest digestGame({
   required String id,
   required ImportedGame game,
@@ -19,12 +21,15 @@ GameDigest digestGame({
   required Side side,
   required ReviewConfig config,
   GameAssists? assists,
+  bool assistsUnknown = false,
 }) {
   final summary = side == Side.white ? review.white : review.black;
   final opponent = side == Side.white ? game.black : game.white;
   final moments = trainingMoments(game, review, analysis, side, winProbability: config.winProbability);
   double? phase(GamePhase p) => summary.phases[p]?.accuracy;
   final helped = assists?.helped ?? const <int>{};
+  final think = thinkTimes(game, side);
+  final facts = moveFactsOf(game: game, review: review, side: side);
   String phaseAt(int ply) {
     for (final m in review.moves) {
       if (m.ply == ply) return m.phase.name;
@@ -34,7 +39,7 @@ GameDigest digestGame({
   return GameDigest(
     id: id,
     site: game.ratingScale ?? 'pgn',
-    playedMs: _playedMs(game.date),
+    playedMs: playedMs(game),
     side: side.name,
     result: _result(game.result, side),
     accuracy: summary.accuracy,
@@ -48,10 +53,11 @@ GameDigest digestGame({
     accuracyEndgame: phase(GamePhase.endgame),
     baseMs: baseClockMs(game.timeControl),
     openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
-    moves: moveFactsOf(game: game, review: review, side: side),
+    usualThinkMs: _median([for (final m in facts) ?think[m.ply]]),
+    moves: facts,
     moments: [
       for (final m in moments)
-        if (m.kind != MomentKind.found || !helped.contains(m.ply))
+        if (m.kind != MomentKind.found || (!helped.contains(m.ply) && !(m.extra && assistsUnknown)))
         Moment(
           ply: m.ply,
           fen: m.fen,
@@ -69,8 +75,10 @@ GameDigest digestGame({
           phase: m.phase.name,
           motif: m.motif?.name,
           clockMs: m.clockMs,
+          thinkMs: think[m.ply],
           kind: m.kind.name,
           note: m.note,
+          extra: m.extra,
         ),
       for (final c in assists?.caught ?? const <CaughtBlunder>[])
         Moment(
@@ -92,6 +100,7 @@ GameDigest digestGame({
           clockMs: c.clockMs,
           kind: 'caught',
           note: c.note,
+          extra: false,
         ),
     ],
   );
@@ -175,11 +184,57 @@ int? baseClockMs(String? timeControl) {
   return base == null ? null : base * 1000;
 }
 
-/// "2024.03.01" (PGN dates may have ?? parts) as milliseconds, UTC.
-int? _playedMs(String? date) {
-  final m = RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})').firstMatch(date ?? '');
+/// The seconds each move adds, from a TimeControl like "600+5" (0 for
+/// "600"), or null when it is not a clock with a fixed increment.
+int? incrementMs(String? timeControl) {
+  if (baseClockMs(timeControl) == null) return null;
+  final parts = timeControl!.split('+');
+  if (parts.length == 1) return 0;
+  final inc = double.tryParse(parts[1]);
+  return inc == null ? null : (inc * 1000).round();
+}
+
+/// How long [side] thought over each of their moves, in milliseconds by ply:
+/// the clock before it, less the clock after it, plus the increment. Empty
+/// without clocks or a known time control.
+Map<int, int> thinkTimes(ImportedGame game, Side side) {
+  final increment = incrementMs(game.timeControl);
+  if (increment == null) return const {};
+  final out = <int, int>{};
+  int? before = baseClockMs(game.timeControl);
+  for (final p in game.plies) {
+    if (p.side != side) continue;
+    final after = p.clock?.inMilliseconds;
+    if (before != null && after != null) {
+      final spent = before - after + increment;
+      // A clock can gain (time given by the opponent): then it says nothing.
+      if (spent >= 0) out[p.ply] = spent;
+    }
+    before = after;
+  }
+  return out;
+}
+
+int? _median(List<int> values) {
+  if (values.isEmpty) return null;
+  final sorted = [...values]..sort();
+  return sorted[sorted.length ~/ 2];
+}
+
+/// When the game was played, in milliseconds UTC: "2024.03.01" (PGN dates may
+/// have ?? parts), with the UTCTime when there is one, so games of one day
+/// keep their order.
+int? playedMs(ImportedGame game) {
+  final m = RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})').firstMatch(game.date ?? '');
   if (m == null) return null;
-  return DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!)).millisecondsSinceEpoch;
+  final day = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  final t = game.headers['UTCDate'] == null
+      ? null
+      : RegExp(r'^(\d{2}):(\d{2}):(\d{2})').firstMatch(game.headers['UTCTime'] ?? '');
+  final time = t == null
+      ? Duration.zero
+      : Duration(hours: int.parse(t[1]!), minutes: int.parse(t[2]!), seconds: int.parse(t[3]!));
+  return day.add(time).millisecondsSinceEpoch;
 }
 
 /// Whether [game] is the player's own: the side's name matches one of the

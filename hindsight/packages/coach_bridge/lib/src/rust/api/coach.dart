@@ -515,6 +515,7 @@ class GameDigest {
   final double? accuracyMiddlegame;
   final double? accuracyEndgame;
   final PlatformInt64? baseMs;
+  final PlatformInt64? usualThinkMs;
   final List<Moment> moments;
   final List<OpeningPly> openingPlies;
   final List<MoveFact> moves;
@@ -535,6 +536,7 @@ class GameDigest {
     this.accuracyMiddlegame,
     this.accuracyEndgame,
     this.baseMs,
+    this.usualThinkMs,
     required this.moments,
     required this.openingPlies,
     required this.moves,
@@ -557,6 +559,7 @@ class GameDigest {
       accuracyMiddlegame.hashCode ^
       accuracyEndgame.hashCode ^
       baseMs.hashCode ^
+      usualThinkMs.hashCode ^
       moments.hashCode ^
       openingPlies.hashCode ^
       moves.hashCode;
@@ -581,6 +584,7 @@ class GameDigest {
           accuracyMiddlegame == other.accuracyMiddlegame &&
           accuracyEndgame == other.accuracyEndgame &&
           baseMs == other.baseMs &&
+          usualThinkMs == other.usualThinkMs &&
           moments == other.moments &&
           openingPlies == other.openingPlies &&
           moves == other.moves;
@@ -781,8 +785,10 @@ class Moment {
   final String phase;
   final String? motif;
   final PlatformInt64? clockMs;
+  final PlatformInt64? thinkMs;
   final String kind;
   final String note;
+  final bool extra;
 
   const Moment({
     required this.ply,
@@ -801,8 +807,10 @@ class Moment {
     required this.phase,
     this.motif,
     this.clockMs,
+    this.thinkMs,
     required this.kind,
     required this.note,
+    required this.extra,
   });
 
   @override
@@ -823,8 +831,10 @@ class Moment {
       phase.hashCode ^
       motif.hashCode ^
       clockMs.hashCode ^
+      thinkMs.hashCode ^
       kind.hashCode ^
-      note.hashCode;
+      note.hashCode ^
+      extra.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -847,8 +857,10 @@ class Moment {
           phase == other.phase &&
           motif == other.motif &&
           clockMs == other.clockMs &&
+          thinkMs == other.thinkMs &&
           kind == other.kind &&
-          note == other.note;
+          note == other.note &&
+          extra == other.extra;
 }
 
 class MoveFact {

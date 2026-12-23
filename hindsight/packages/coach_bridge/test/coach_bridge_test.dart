@@ -103,6 +103,7 @@ void main() {
             phase: 'middlegame',
             kind: 'mistake',
             note: 'You missed a fork.',
+            extra: false,
           ),
         ],
       ),

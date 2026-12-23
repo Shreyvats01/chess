@@ -10,7 +10,7 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Result, glicko::Glicko, memory::CardMemory};
+use crate::{Result, glicko::Glicko, memory::CardMemory, mistakes::Reading};
 
 const MIGRATIONS: &[&str] = &[
     // 1: the first schema.
@@ -92,6 +92,24 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE mind_score(
         model TEXT NOT NULL, game TEXT NOT NULL, ply INTEGER NOT NULL, ll BLOB NOT NULL, hits INTEGER NOT NULL,
         PRIMARY KEY(model, game, ply)) WITHOUT ROWID;
+    ",
+    // 6: the mistake memory. Each game's moments with the engine's lines
+    // (the facts), what each turned on (chance to at_once: a reading that
+    // can be made again), and how many moves of each phase the game had.
+    // A move the blunder check stopped shares its ply with the one played.
+    "
+    CREATE TABLE moment_game(
+        id INTEGER PRIMARY KEY, game TEXT NOT NULL UNIQUE, at_ms INTEGER NOT NULL, base_ms INTEGER,
+        think_ms INTEGER, opening INTEGER NOT NULL, middlegame INTEGER NOT NULL, endgame INTEGER NOT NULL);
+    CREATE INDEX moment_game_at ON moment_game(at_ms);
+    CREATE TABLE moment(
+        game TEXT NOT NULL, ply INTEGER NOT NULL, kind TEXT NOT NULL, fen TEXT NOT NULL,
+        prev_fen TEXT, prev_move TEXT, played TEXT NOT NULL, best TEXT NOT NULL,
+        best_line TEXT NOT NULL, punish_line TEXT NOT NULL,
+        ep_before REAL NOT NULL, ep_loss REAL NOT NULL, gap REAL NOT NULL, phase TEXT NOT NULL,
+        clock_ms INTEGER, think_ms INTEGER,
+        chance TEXT, chance_piece TEXT, allowed TEXT, allowed_piece TEXT, at_once INTEGER NOT NULL,
+        PRIMARY KEY(game, ply, kind, played)) WITHOUT ROWID;
     ",
 ];
 
@@ -266,6 +284,43 @@ pub struct MindSample {
     pub loss: f32,
     /// Log-probabilities per anchor and first-choice bits, once scored.
     pub scores: Option<(Vec<f32>, u32)>,
+}
+
+/// A game as the mistake memory keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MomentGameRow {
+    pub game: String,
+    /// When it was played (or added, when unknown).
+    pub at_ms: i64,
+    pub base_ms: Option<i64>,
+    /// The player's usual thinking time per move in this game.
+    pub think_ms: Option<i64>,
+    /// The player's judged moves in the opening, middlegame and endgame.
+    pub moves: [u32; 3],
+}
+
+/// A moment as the mistake memory keeps it: a mistake, a critical move
+/// found, or a mistake the blunder check caught.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MomentRow {
+    pub game: String,
+    pub ply: u32,
+    pub kind: String,
+    pub fen: String,
+    pub prev_fen: Option<String>,
+    pub prev_move: Option<String>,
+    pub played: String,
+    pub best: String,
+    pub best_line: Vec<String>,
+    pub punish_line: Vec<String>,
+    pub ep_before: f64,
+    pub ep_loss: f64,
+    /// Expected points between the best and second-best moves.
+    pub gap: f64,
+    pub phase: String,
+    pub clock_ms: Option<i64>,
+    pub think_ms: Option<i64>,
+    pub reading: Reading,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -599,6 +654,11 @@ impl Store {
         Ok(self.conn.query_row("SELECT 1 FROM game WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some())
     }
 
+    /// When a learned game was learned, in milliseconds.
+    pub fn game_added(&self, id: &str) -> Result<Option<i64>> {
+        Ok(self.conn.query_row("SELECT added_ms FROM game WHERE id = ?1", [id], |r| r.get(0)).optional()?)
+    }
+
     pub fn add_game(&self, g: &GameRow) -> Result<()> {
         self.conn.execute(
             "INSERT OR REPLACE INTO game(id, site, played_ms, added_ms, side, result, accuracy, opponent,
@@ -814,6 +874,154 @@ impl Store {
             let blob: Vec<u8> = ll.iter().flat_map(|x| x.to_le_bytes()).collect();
             s.execute(params![model, game, ply, blob, hits])?;
         }
+        Ok(())
+    }
+
+    // ------------------------------------------------------- moments ---
+
+    /// Records a game's moments once, then keeps at most the newest `keep`,
+    /// dropping whole games. False if the game was already recorded.
+    pub fn add_moments(&self, g: &MomentGameRow, rows: &[MomentRow], keep: usize) -> Result<bool> {
+        let added = self.conn.execute(
+            "INSERT OR IGNORE INTO moment_game(game, at_ms, base_ms, think_ms, opening, middlegame, endgame)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![g.game, g.at_ms, g.base_ms, g.think_ms, g.moves[0], g.moves[1], g.moves[2]],
+        )?;
+        if added == 0 {
+            return Ok(false);
+        }
+        let mut s = self.conn.prepare_cached(
+            "INSERT OR IGNORE INTO moment(game, ply, kind, fen, prev_fen, prev_move, played, best, best_line,
+               punish_line, ep_before, ep_loss, gap, phase, clock_ms, think_ms, chance, chance_piece, allowed,
+               allowed_piece, at_once)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+        )?;
+        for m in rows {
+            s.execute(params![
+                m.game,
+                m.ply,
+                m.kind,
+                m.fen,
+                m.prev_fen,
+                m.prev_move,
+                m.played,
+                m.best,
+                m.best_line.join(" "),
+                m.punish_line.join(" "),
+                m.ep_before,
+                m.ep_loss,
+                m.gap,
+                m.phase,
+                m.clock_ms,
+                m.think_ms,
+                m.reading.chance,
+                m.reading.chance_piece,
+                m.reading.allowed,
+                m.reading.allowed_piece,
+                m.reading.at_once
+            ])?;
+        }
+        let total: i64 = self.conn.query_row("SELECT COUNT(*) FROM moment", [], |r| r.get(0))?;
+        if total as usize > keep {
+            // The oldest games whose newer games already hold `keep` moments.
+            self.conn.execute(
+                "DELETE FROM moment_game WHERE id IN (
+                   SELECT id FROM (
+                     SELECT g.id, SUM(n.k) OVER (ORDER BY g.at_ms DESC, g.id DESC) - n.k AS newer
+                     FROM moment_game g JOIN
+                       (SELECT mg.id, COUNT(m.game) AS k FROM moment_game mg LEFT JOIN moment m ON m.game = mg.game
+                        GROUP BY mg.id) n ON n.id = g.id)
+                   WHERE newer >= ?1)",
+                [keep as i64],
+            )?;
+            self.conn.execute("DELETE FROM moment WHERE game NOT IN (SELECT game FROM moment_game)", [])?;
+        }
+        Ok(true)
+    }
+
+    /// Forgets every moment, for tests of filling them in again.
+    #[cfg(test)]
+    pub fn forget_moments(&self) -> Result<()> {
+        self.conn.execute_batch("DELETE FROM moment; DELETE FROM moment_game;")?;
+        Ok(())
+    }
+
+    /// Every recorded game, in the order they were played.
+    pub fn moment_games(&self) -> Result<Vec<MomentGameRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT game, at_ms, base_ms, think_ms, opening, middlegame, endgame FROM moment_game ORDER BY at_ms, id",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(MomentGameRow {
+                game: r.get(0)?,
+                at_ms: r.get(1)?,
+                base_ms: r.get(2)?,
+                think_ms: r.get(3)?,
+                moves: [r.get(4)?, r.get(5)?, r.get(6)?],
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Every recorded moment, in the order they happened (one game's, or
+    /// all).
+    pub fn moments(&self, game: Option<&str>) -> Result<Vec<MomentRow>> {
+        let line = |s: String| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let mut s = self.conn.prepare_cached(
+            "SELECT m.game, m.ply, m.kind, m.fen, m.prev_fen, m.prev_move, m.played, m.best, m.best_line, m.punish_line,
+               m.ep_before, m.ep_loss, m.gap, m.phase, m.clock_ms, m.think_ms, m.chance, m.chance_piece, m.allowed,
+               m.allowed_piece, m.at_once
+             FROM moment m JOIN moment_game g ON g.game = m.game
+             WHERE (?1 IS NULL OR m.game = ?1) ORDER BY g.at_ms, g.id, m.ply, m.kind, m.played",
+        )?;
+        let rows = s.query_map([game], |r| {
+            Ok(MomentRow {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                kind: r.get(2)?,
+                fen: r.get(3)?,
+                prev_fen: r.get(4)?,
+                prev_move: r.get(5)?,
+                played: r.get(6)?,
+                best: r.get(7)?,
+                best_line: line(r.get(8)?),
+                punish_line: line(r.get(9)?),
+                ep_before: r.get(10)?,
+                ep_loss: r.get(11)?,
+                gap: r.get(12)?,
+                phase: r.get(13)?,
+                clock_ms: r.get(14)?,
+                think_ms: r.get(15)?,
+                reading: Reading {
+                    chance: r.get(16)?,
+                    chance_piece: r.get(17)?,
+                    allowed: r.get(18)?,
+                    allowed_piece: r.get(19)?,
+                    at_once: r.get(20)?,
+                },
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Replaces what a moment was read as (the facts stay).
+    pub fn save_reading(&self, m: &MomentRow) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "UPDATE moment SET chance = ?5, chance_piece = ?6, allowed = ?7, allowed_piece = ?8, at_once = ?9
+                 WHERE game = ?1 AND ply = ?2 AND kind = ?3 AND played = ?4",
+            )?
+            .execute(params![
+                m.game,
+                m.ply,
+                m.kind,
+                m.played,
+                m.reading.chance,
+                m.reading.chance_piece,
+                m.reading.allowed,
+                m.reading.allowed_piece,
+                m.reading.at_once
+            ])?;
         Ok(())
     }
 
@@ -1118,7 +1326,46 @@ mod tests {
             assert!(s.add_repertoire("g", "white", &[entry], 1).unwrap(), "from {from}");
             assert_eq!(s.repertoire("white").unwrap().len(), 1, "from {from}");
             s.add_mind_scores("m", &[("g".into(), 1, vec![-1.0; 9], 3)]).unwrap();
+            let g = MomentGameRow { game: "g".into(), at_ms: 5, moves: [1, 2, 3], ..MomentGameRow::default() };
+            assert!(s.add_moments(&g, &[], 10).unwrap(), "from {from}");
+            assert_eq!(s.moment_games().unwrap(), vec![g], "from {from}");
         }
+    }
+
+    #[test]
+    fn moments_keep_the_newest_whole_games() {
+        let s = Store::open_in_memory().unwrap();
+        let game = |id: &str, at_ms| MomentGameRow { game: id.into(), at_ms, think_ms: Some(4_000), ..MomentGameRow::default() };
+        let rows = |id: &str, n: u32| -> Vec<MomentRow> {
+            (0..n)
+                .map(|i| MomentRow {
+                    game: id.into(),
+                    ply: 2 * i + 1,
+                    kind: "mistake".into(),
+                    played: "a1a2".into(),
+                    best: "a1b1".into(),
+                    best_line: vec!["a1b1".into(), "h8h7".into()],
+                    reading: Reading { chance: Some("fork".into()), at_once: true, ..Reading::default() },
+                    ..MomentRow::default()
+                })
+                .collect()
+        };
+        assert!(s.add_moments(&game("b", 200), &rows("b", 4), 10).unwrap());
+        assert!(!s.add_moments(&game("b", 200), &rows("b", 4), 10).unwrap(), "each game once");
+        // Added later, but played earlier: it comes first.
+        assert!(s.add_moments(&game("a", 100), &rows("a", 4), 10).unwrap());
+        let all = s.moments(None).unwrap();
+        assert_eq!(all.iter().map(|m| m.game.as_str()).collect::<Vec<_>>(), ["a", "a", "a", "a", "b", "b", "b", "b"]);
+        assert_eq!(all[..4], rows("a", 4)[..]);
+        // Past the limit, the oldest whole games go.
+        assert!(s.add_moments(&game("c", 300), &rows("c", 7), 10).unwrap());
+        assert_eq!(s.moment_games().unwrap().iter().map(|g| g.game.clone()).collect::<Vec<_>>(), ["b", "c"]);
+        assert_eq!((s.moments(None).unwrap().len(), s.moments(Some("a")).unwrap().len()), (11, 0));
+        // A new reading replaces the old one and leaves the facts.
+        let mut m = s.moments(Some("c")).unwrap().remove(0);
+        m.reading = Reading { allowed: Some("pin".into()), ..Reading::default() };
+        s.save_reading(&m).unwrap();
+        assert_eq!(s.moments(Some("c")).unwrap()[0], m);
     }
 
     #[test]

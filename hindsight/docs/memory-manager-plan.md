@@ -96,7 +96,7 @@ ME3 asked for 10 points over the board, and both models clear it. It was measure
 | --- | --- |
 | **Reading.** The brain reads each recorded moment once, in the background, and keeps a code (2 KB) and how likely players at your level were to find the move | It waits while the app is hidden, a review or a batch runs, or a game holds the engine. The newest 3,000 are kept, about 6 MB |
 | **Review: "Most like this one".** A mistake links to the earlier one most like it | Same idea, and similarity of at least 0.84 (Light) or 0.91 (Full). Above that, 65% of nearest puzzles share an idea without being asked to |
-| **In a game: "Seen this before?"** With hints on, before you move: "This looks like your game against X. You missed a chance there. What was it?" | A chance is there now, its idea is a habit of yours, and an earlier miss is that similar. Twice a game at most. A move made after it counts as helped, so it is no evidence that a habit is fixed |
+| **In a game: "Seen this before?"** With hints on, before you move: "This looks like your game against X. You missed a chance there. What was it?" | A chance is there now, you missed one with the same idea before (and it is not a habit you have fixed), and that position is that similar. Twice a game at most. A move made after it counts as helped, so it is no evidence that a habit is fixed |
 | **Practice.** New positions for a habit start with those most like your own mistakes | 24 puzzles at your level are compared with your last three. The three closest have 0.43 tags in common with a position, against 0.36 for any three, and 0.39 when compared by the board. The gain is real but modest |
 
 *Where it differs from the plan:*

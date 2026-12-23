@@ -290,19 +290,23 @@ fn a_habit_is_practised_on_the_closest_puzzles_first() {
     let look = |x: f32| Code::fold(&(0..4096).map(|i| ((i * 37) % 11) as f32 + x * ((i * 53) % 13) as f32).collect::<Vec<_>>());
     let n = task.puzzles.len();
     let want: Vec<String> = task.puzzles.iter().rev().map(|p| p.0.clone()).collect();
-    let codes = task.puzzles.iter().enumerate().map(|(i, p)| (p.0.clone(), look((n - 1 - i) as f32 * 0.1))).collect();
-    coach.rank_near(task.key, &[look(5.0), look(0.0)], codes);
+    let codes: Vec<Code> = (0..n).map(|i| look((n - 1 - i) as f32 * 0.1)).collect();
+    coach.rank_near(task, &[look(5.0), look(0.0)], &codes);
     let mut near = Vec::new();
     while let Some(d) = coach.session_next(s.id, day(2)).unwrap() {
         if d.kind == DrillKind::Puzzle && d.puzzle.as_ref().unwrap().themes.iter().any(|t| t == "fork") {
             near.push(d.id.clone());
-            // Compared already, as long as there is any left.
+            // Compared already, for this session.
             assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None);
         }
         coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, day(2)).unwrap();
     }
     assert!(near.len() >= 3 && near[..2] == want[..2], "{near:?} {want:?}");
     assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None, "the session is over");
+    // The next one compares anew, with other puzzles.
+    let s = coach.start_habit("missed:fork", day(3)).unwrap();
+    let next = coach.near_task(s.id, day(3)).unwrap().unwrap();
+    assert!(!next.puzzles.iter().any(|p| near.contains(&p.0)));
 }
 
 /// Game number `n`: the same fork as [`fork_game`], shifted along the board,

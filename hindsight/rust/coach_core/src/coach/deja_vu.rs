@@ -32,11 +32,19 @@ const LEVEL: f64 = 200.0;
 /// What the coach brain has to look at to put a habit's practice in order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NearTask {
+    pub session: i64,
     pub key: String,
     /// The player's own mistakes, as the one to find the move sees them.
     pub own: Vec<String>,
     /// Puzzles with the same idea, likewise: id and position.
     pub puzzles: Vec<(String, String)>,
+}
+
+/// A habit's practice in order, and the session it was put in order for.
+pub(super) struct Near {
+    session: i64,
+    key: String,
+    puzzles: Vec<String>,
 }
 
 /// A past mistake of the player's that looks like a position.
@@ -137,7 +145,7 @@ impl Coach {
             b.habit.is_some() && b.steps.iter().skip(b.done as usize).any(|s| *s == HabitStep::Near)
         });
         let Some((block, key)) = block.and_then(|b| Some((b, b.habit.clone()?))) else { return Ok(None) };
-        if self.near.as_ref().is_some_and(|(k, ids)| *k == key && ids.iter().any(|id| !self.seen.contains(id))) {
+        if self.near.as_ref().is_some_and(|n| n.session == session && n.key == key) {
             return Ok(None);
         }
         let Some((kind, motif)) = habit::parse_key(&key) else { return Ok(None) };
@@ -161,18 +169,21 @@ impl Coach {
             .into_iter()
             .filter_map(|p| Some((p.id, after(&p.fen, p.moves.first()?)?)))
             .collect();
-        Ok((!own.is_empty() && puzzles.len() > 1).then_some(NearTask { key, own, puzzles }))
+        Ok((!own.is_empty() && puzzles.len() > 1).then_some(NearTask { session, key, own, puzzles }))
     }
 
     /// Keeps the order the comparison gives: first the puzzle that looks
-    /// most like any of the player's own.
-    pub fn rank_near(&mut self, key: String, own: &[Code], puzzles: Vec<(String, Code)>) {
-        let mut ranked: Vec<(f32, String)> = puzzles
+    /// most like any of the player's own. `own` and `puzzles` are the codes
+    /// of the task's.
+    pub fn rank_near(&mut self, task: NearTask, own: &[Code], puzzles: &[Code]) {
+        let mut ranked: Vec<(f32, String)> = task
+            .puzzles
             .into_iter()
-            .map(|(id, code)| (own.iter().map(|o| o.similarity(&code)).fold(f32::MIN, f32::max), id))
+            .zip(puzzles)
+            .map(|((id, _), code)| (own.iter().map(|o| o.similarity(code)).fold(f32::MIN, f32::max), id))
             .collect();
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-        self.near = Some((key, ranked.into_iter().map(|(_, id)| id).collect()));
+        self.near = Some(Near { session: task.session, key: task.key, puzzles: ranked.into_iter().map(|(_, id)| id).collect() });
     }
 
     /// The closest of the compared puzzles not yet used, if they were
@@ -185,8 +196,8 @@ impl Coach {
         served: &[String],
         clock: Clock,
     ) -> Result<Option<Drill>> {
-        let Some((_, ids)) = self.near.as_ref().filter(|(k, _)| k == key) else { return Ok(None) };
-        let left: Vec<String> = ids.iter().filter(|id| !served.contains(id) && !self.seen.contains(*id)).cloned().collect();
+        let Some(near) = self.near.as_ref().filter(|n| n.key == key) else { return Ok(None) };
+        let left: Vec<String> = near.puzzles.iter().filter(|id| !served.contains(id) && !self.seen.contains(*id)).cloned().collect();
         let def = skills::skill(motif.skill);
         let rating = self.pitch_for(&self.skill_rating(def, clock)?, def, target, offset, clock)?;
         for id in left {

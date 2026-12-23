@@ -731,11 +731,10 @@ pub fn mind_rank_practice(session: i64, clock: Clock) -> Result<u32> {
     if GENERATION.load(Ordering::SeqCst) != generation {
         bail!("The coach was reopened while comparing");
     }
-    let of_puzzles = codes.split_off(task.own.len());
-    let n = of_puzzles.len() as u32;
-    let ranked = task.puzzles.into_iter().map(|(id, _)| id).zip(of_puzzles).collect();
+    let puzzles = codes.split_off(task.own.len());
+    let n = puzzles.len() as u32;
     with(|c| {
-        c.rank_near(task.key, &codes, ranked);
+        c.rank_near(task, &codes, &puzzles);
         Ok(())
     })?;
     Ok(n)

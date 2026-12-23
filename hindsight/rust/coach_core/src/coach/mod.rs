@@ -494,8 +494,8 @@ pub struct Coach {
     /// The position of the habit step just served, for the question on it.
     last_puzzle: Option<Puzzle>,
     /// Practice puzzles for one habit, those most like the player's own
-    /// mistakes first, once the coach brain has compared them.
-    near: Option<(String, Vec<String>)>,
+    /// mistakes first, once the coach brain has compared them for a session.
+    near: Option<deja_vu::Near>,
 }
 
 fn group_name(g: SkillGroup) -> &'static str {

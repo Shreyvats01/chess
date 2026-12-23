@@ -4,11 +4,13 @@ import 'dart:io' as io;
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/coach/coach_service.dart' show Lookalike;
 import 'package:hindsight/data/review_store.dart';
 import 'package:hindsight/engine/engine_leases.dart';
 import 'package:hindsight/engine/position_analysis.dart';
 import 'package:hindsight/play/assists.dart';
 import 'package:hindsight/play/bot.dart';
+import 'package:hindsight/play/deja_vu.dart';
 import 'package:hindsight/play/game_coach.dart';
 import 'package:hindsight/play/game_record.dart';
 import 'package:hindsight/play/play_controller.dart';
@@ -122,13 +124,14 @@ void main() {
 
   final config = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync());
 
-  ProviderContainer container(Bot bot, {PositionJudge? judge}) {
+  ProviderContainer container(Bot bot, {PositionJudge? judge, Recall? recall}) {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       reviewStoreProvider.overrideWithValue(store),
       reviewConfigProvider.overrideWithValue(config),
       botFactoryProvider.overrideWithValue((_) => bot),
       positionJudgeProvider.overrideWithValue(() => judge ?? _FakeJudge()),
+      recallProvider.overrideWithValue(recall ?? (_, _, _) async => null),
       trainingWheelsProvider.overrideWith((ref) async => const TrainingWheels()),
     ]);
     addTearDown(c.dispose);
@@ -395,6 +398,32 @@ void main() {
       expect(c.read(playControllerProvider)!.moves.length, 4);
     });
 
+    test('the check stays strict on a habit, and names it', () async {
+      final c = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewStoreProvider.overrideWithValue(store),
+        reviewConfigProvider.overrideWithValue(config),
+        botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
+        positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
+        trainingWheelsProvider.overrideWith(
+          (ref) async => const TrainingWheels(
+            skill: 1900,
+            overall: 1500,
+            provisional: false,
+            habits: {Motif.hanging: 'You leave pieces hanging'},
+          ),
+        ),
+      ]);
+      addTearDown(c.dispose);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed);
+      await play.move(_m('e2e4'));
+      await play.move(_m('f1a6'));
+      final s = c.read(playControllerProvider)!;
+      expect(s.moves.length, 2);
+      expect(s.pending!.habit, 'You leave pieces hanging');
+    });
+
     test('without the engine, the quick check still warns', () async {
       final judge = _FakeJudge()..fail = true;
       final c = container(_ScriptBot(['e7e5']), judge: judge);
@@ -444,6 +473,71 @@ void main() {
       final line = c.read(playControllerProvider)!.comment!;
       expect(line.moveClass, MoveClass.best);
       expect(line.text, startsWith('Nf3 is the best move'));
+    });
+
+    group('reminders of past mistakes', () {
+      const past = Lookalike(
+        key: 'missed:fork',
+        game: 'g1',
+        ply: 21,
+        atMs: 0,
+        opponent: 'Ann',
+        fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 1 2',
+        played: 'e1e2',
+        best: 'd5c7',
+        similarity: 0.9,
+      );
+
+      test('one is shown until your move, and that move is not credited', () async {
+        final seen = <(String?, String?)>[];
+        final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(_hangingBishop), recall: (position, previous, eval) async {
+          seen.add((previous?.uci, eval.best?.uci));
+          return position.fullmoves == 2 ? past : null;
+        });
+        final play = c.read(playControllerProvider.notifier);
+        await play.start(untimed.copyWith(guidance: Guidance.hints));
+        await play.move(_m('e2e4'));
+        await _until(() => c.read(playControllerProvider)!.recall != null);
+        expect(c.read(playControllerProvider)!.recall, past);
+        expect(seen.last, ('e7e5', 'g1f3'));
+        expect(c.read(playControllerProvider)!.hintsUsed, 0);
+        await play.move(_m('g1f3'));
+        await _settle();
+        expect(c.read(playControllerProvider)!.recall, isNull);
+        expect(c.read(savedGameProvider)!.assists.helped, {3});
+      });
+
+      test('at most two in a game, none without hints, and a failure is no matter', () async {
+        Future<int> shown(Guidance guidance, Recall recall) async {
+          final c = container(_ScriptBot(['e7e5', 'b8c6', 'g8f6']), judge: _FakeJudge(), recall: recall);
+          final play = c.read(playControllerProvider.notifier);
+          await play.start(untimed.copyWith(guidance: guidance));
+          var n = 0;
+          for (final m in ['e2e4', 'd2d4', 'b1c3']) {
+            await _settle();
+            if (c.read(playControllerProvider)!.recall != null) n++;
+            await play.move(_m(m));
+          }
+          expect(c.read(playControllerProvider)!.moves.length, 6);
+          return n;
+        }
+
+        expect(await shown(Guidance.hints, (_, _, _) async => past), 2);
+        expect(await shown(Guidance.blunderCheck, (_, _, _) async => past), 0);
+        expect(await shown(Guidance.hints, (_, _, _) async => throw StateError('no brain')), 0);
+      });
+
+      test('one that comes after you moved is dropped', () async {
+        final late = Completer<Lookalike?>();
+        final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(), recall: (p, _, _) async => p.fullmoves == 1 ? late.future : null);
+        final play = c.read(playControllerProvider.notifier);
+        await play.start(untimed.copyWith(guidance: Guidance.hints));
+        await play.move(_m('e2e4'));
+        late.complete(past);
+        await _settle();
+        expect(c.read(playControllerProvider)!.recall, isNull);
+        expect(c.read(savedGameProvider)!.assists.helped, isEmpty);
+      });
     });
 
     test('with guidance off, the engine is never asked', () async {

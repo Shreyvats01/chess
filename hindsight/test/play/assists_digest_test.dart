@@ -76,6 +76,38 @@ void main() {
     expect(helped.moments.where((m) => m.kind == 'mistake').length, plain.moments.where((m) => m.kind == 'mistake').length);
   });
 
+  test('think times come from the clocks and the increment', () {
+    ImportedGame withClocks(String control) => importPgn(
+      '[Event "x"]\n[UTCDate "2026.03.01"]\n[UTCTime "10:20:30"]\n[TimeControl "$control"]\n\n'
+      '1. e4 { [%clk 0:05:01] } e5 { [%clk 0:04:50] } 2. Nf3 { [%clk 0:04:33] } Nc6 { [%clk 0:05:30] } '
+      '3. Bb5 { [%clk 0:04:30] } a6 *',
+    );
+    final g = withClocks('300+3');
+    expect(thinkTimes(g, Side.white), {1: 2000, 3: 31000, 5: 6000});
+    // A clock that gained time says nothing; a missing one breaks the chain.
+    expect(thinkTimes(g, Side.black), {2: 13000});
+    expect(thinkTimes(withClocks('40/7200:3600'), Side.white), isEmpty);
+    expect(thinkTimes(withClocks('?'), Side.white), isEmpty);
+    expect(incrementMs('180+0'), 0);
+    expect(incrementMs('600'), 0);
+    expect(playedMs(g), DateTime.utc(2026, 3, 1, 10, 20, 30).millisecondsSinceEpoch);
+    expect(playedMs(importPgn('[Date "2026.03.01"]\n\n1. e4 *')), DateTime.utc(2026, 3).millisecondsSinceEpoch);
+    expect(playedMs(importPgn('[Date "2026.??.??"]\n\n1. e4 *')), isNull);
+  });
+
+  test('finds past the credited three are kept, unless help is unknown', () {
+    final fixture = importPgn(_fixture('long_annotated.pgn'));
+    final a = GameAnalysis.fromJson((jsonDecode(_fixture('long_annotated.analysis.json')) as Map).cast());
+    final r = GameReviewer(config: config, book: book).review(fixture, a, const ReviewSettings());
+    GameDigest of(Side side, {bool unknown = false}) =>
+        digestGame(id: 'g', game: fixture, review: r, analysis: a, side: side, config: config, assistsUnknown: unknown);
+    final side = Side.values.firstWhere((s) => of(s).moments.any((m) => m.extra), orElse: () => fail('no extras'));
+    final all = of(side).moments;
+    final known = of(side, unknown: true).moments;
+    expect(known, hasLength(all.where((m) => !m.extra).length));
+    expect(all.where((m) => m.extra).every((m) => m.kind == 'found'), isTrue);
+  });
+
   test('the help record round-trips and is kept per game', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

@@ -184,11 +184,32 @@ class StockfishEngine {
   /// Clears the engine's hash before analysing a different game.
   Future<void> newGame() => _call(['newgame']);
 
+  /// Whether a search is running or queued.
+  bool get searching => _searches.isNotEmpty;
+
+  /// Called when searching starts (true), and when the last search is over
+  /// (false).
+  void Function(bool searching)? onSearching;
+
+  /// Queues a search. On an engine that was disposed of, the search is over
+  /// at once, stopped and without lines, like one stopped before it began.
   EngineSearch search(SearchRequest request) {
     final id = _nextId++;
     final search = EngineSearch._(this, id);
+    if (_closing != null) {
+      search._result.complete(const SearchResult(bestMove: null, lines: [], stopped: true));
+      unawaited(search._updates.close());
+      return search;
+    }
     _searches[id] = search;
+    if (_searches.length == 1) onSearching?.call(true);
     _send(['search', id, request.toJson()]);
+    return search;
+  }
+
+  EngineSearch? _over(int id) {
+    final search = _searches.remove(id);
+    if (search != null && _searches.isEmpty) onSearching?.call(false);
     return search;
   }
 
@@ -199,17 +220,28 @@ class StockfishEngine {
     }
   }
 
-  Future<void> dispose() async {
+  Future<void>? _closing;
+
+  /// Stops every search, ends the engine and frees all it held. A new one
+  /// may be spawned once this completes.
+  Future<void> dispose() => _closing ??= _quit();
+
+  Future<void> _quit() async {
     stopAll();
-    _send(['shutdown']);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Queued behind the stopped searches, so their results still arrive.
+    await _request(['quit']);
     _fromWorker.close();
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }
 
-  void _send(List<Object?> message) => _toWorker.send(message);
+  void _send(List<Object?> message) {
+    _toWorker.send(message);
+  }
 
-  Future<Object?> _call(List<Object?> message) {
+  Future<Object?> _call(List<Object?> message) =>
+      _closing == null ? _request(message) : Future.error(StateError('The engine was closed'));
+
+  Future<Object?> _request(List<Object?> message) {
     final id = _nextId++;
     final completer = Completer<Object?>();
     _calls[id] = completer;
@@ -235,7 +267,7 @@ class StockfishEngine {
             .toList();
         _searches[id]?._updates.add(lines);
       case 'result':
-        final search = _searches.remove(id);
+        final search = _over(id);
         if (search != null) {
           search._result.complete(
             SearchResult.fromJson((message[2] as Map).cast<String, Object?>()),
@@ -243,7 +275,7 @@ class StockfishEngine {
           search._updates.close();
         }
       case 'error':
-        final search = _searches.remove(id);
+        final search = _over(id);
         search?._result.completeError(StateError(message[2] as String));
         search?._updates.close();
         _calls.remove(id)?.completeError(StateError(message[2] as String));
@@ -283,6 +315,10 @@ class _Worker {
   int? _current;
   bool _busy = false;
 
+  /// The options last applied. Stockfish acts on every `setoption`, even one
+  /// that changes nothing: a repeated EvalFile copies the whole network.
+  final Map<String, Object?> _applied = {};
+
   /// The strength options last sent: (elo, skill), both null at full.
   (int?, int?) _strength = (null, null);
 
@@ -293,9 +329,6 @@ class _Worker {
         final id = m[1]! as int;
         _stopRequested.add(id);
         if (_current == id) _channel.send('stop');
-      case 'shutdown':
-        _channel.send('stop');
-        _queue.clear();
       default:
         _queue.add(m);
         _pump();
@@ -320,6 +353,9 @@ class _Worker {
               _channel.send('isready');
               _readUntil((l) => l == 'readyok');
               _reply.send(['done', id]);
+            case 'quit':
+              _quit();
+              _reply.send(['done', id]);
             case 'search':
               await _search(id, (task[2]! as Map).cast<String, Object?>());
           }
@@ -333,16 +369,41 @@ class _Worker {
   }
 
   String? _configure(Map<Object?, Object?> o) {
-    _channel.send('setoption name Threads value ${o['threads']}');
-    _channel.send('setoption name Hash value ${o['hash']}');
-    _channel.send('setoption name EvalFile value ${o['evalFile']}');
+    // The network first: while it loads there are two copies of it, so the
+    // hash and the threads' tables (20 to 40 MB each) had better come after.
+    // Then whatever shrinks before whatever grows.
+    final changes = <(String, Object?)>[
+      if (o['hash'] case final int mb when mb < (_applied['Hash'] as int? ?? mb)) ('Hash', mb),
+      ('EvalFile', o['evalFile']),
+      ('Threads', o['threads']),
+      ('Hash', o['hash']),
+    ];
+    for (final (name, value) in changes) {
+      if (_applied[name] == value) continue;
+      _channel.send('setoption name $name value $value');
+      _applied[name] = value;
+    }
     _channel.send('isready');
     String? error;
     _readUntil((l) {
       if (l.startsWith('info string ERROR')) error ??= l.substring(12);
       return l == 'readyok';
     });
+    if (error != null) _applied.clear();
     return error;
+  }
+
+  /// Ends the UCI loop and waits for it: Stockfish frees the network, the
+  /// hash and its threads on the way out.
+  void _quit() {
+    _channel.send('quit');
+    try {
+      while (true) {
+        _channel.readLine();
+      }
+    } on EngineExitedException {
+      _channel.dispose();
+    }
   }
 
   Future<void> _search(int id, Map<String, Object?> r) async {

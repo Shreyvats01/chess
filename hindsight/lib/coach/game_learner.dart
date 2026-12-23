@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:review_core/review_core.dart';
 
 import '../data/online_games.dart';
+import '../ml/moment_reader.dart';
 import '../play/assists.dart';
 import '../providers.dart';
 import '../settings/settings_controller.dart';
@@ -55,7 +58,10 @@ class GameLearner {
     await GameAssists.clear(prefs, id);
     _ref.invalidate(learnedGameProvider(id));
     _ref.invalidate(gameDrillsProvider(id));
+    // An older game can change what every later one did.
+    _ref.invalidate(gameHabitsProvider);
     refreshCoachFrom(_ref);
+    unawaited(_ref.read(momentReaderProvider).run());
     return report;
   }
 

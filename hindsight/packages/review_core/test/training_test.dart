@@ -38,14 +38,24 @@ void main() {
     }
   });
 
-  test('moments are in game order and found moves are capped', () {
+  test('every critical find is a moment, and the hardest three are credited', () {
+    var extras = 0;
     for (final name in ['long_annotated', 'beginner_500', 'deep_blue_kasparov_1997_g6']) {
       for (final side in Side.values) {
         final moments = momentsOf(name, side);
         final plies = [for (final m in moments) m.ply];
         expect(plies, orderedEquals([...plies]..sort()));
         final found = moments.where((m) => m.kind == MomentKind.found).toList();
-        expect(found.length, lessThanOrEqualTo(3));
+        final credited = found.where((m) => !m.extra).toList();
+        final extra = found.where((m) => m.extra).toList();
+        extras += extra.length;
+        expect(credited.length, lessThanOrEqualTo(3));
+        if (extra.isNotEmpty) {
+          expect(credited, hasLength(3));
+          final easiest = credited.map((m) => m.onlyMoveGap).reduce((a, b) => a < b ? a : b);
+          expect(extra.every((m) => m.onlyMoveGap <= easiest), isTrue);
+        }
+        expect(moments.where((m) => m.kind == MomentKind.mistake && m.extra), isEmpty);
         for (final f in found) {
           expect(f.played, f.best);
           expect(f.onlyMoveGap, greaterThanOrEqualTo(0.15));
@@ -53,6 +63,7 @@ void main() {
         }
       }
     }
+    expect(extras, greaterThan(0), reason: 'a fixture must have more than three');
   });
 
   test('motifs survive the JSON round trip', () {

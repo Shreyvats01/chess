@@ -11,6 +11,8 @@ export 'package:coach_bridge/coach_bridge.dart'
     show
         BlockKind,
         BlockView,
+        Cause,
+        CauseCount,
         Clock,
         Cost,
         Drill,
@@ -22,13 +24,22 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameJudge,
         EndgameView,
         GameDigest,
+        GameHabit,
         GamesSummary,
+        Habit,
+        HabitCheck,
+        HabitKind,
+        HabitMoment,
+        HabitStatus,
+        HabitTaken,
+        Habits,
         ImportUpdate,
         IngestReport,
         KnowledgeReport,
         LessonUnit,
         Level,
         LibrarySize,
+        Lookalike,
         Moment,
         MoveFact,
         OpeningPly,
@@ -38,6 +49,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         Progress,
         RepertoireMove,
         Puzzle,
+        Question,
         SessionView,
         SkillChange,
         SkillView,
@@ -130,6 +142,39 @@ class CoachService {
   Future<void> setLevel(cb.Level level) => cb.setLevel(level: level, clock: clock);
   Future<void> setKnowledgeEnabled(bool enabled) => cb.setKnowledgeEnabled(enabled: enabled);
   Future<void> resetKnowledge() => cb.resetKnowledge();
+
+  // --------------------------------------------------------------- habits
+
+  /// The player's repeated mistakes, the most costly first.
+  Future<cb.Habits> habits() => cb.habits();
+
+  /// What one learned game did to them.
+  Future<List<cb.GameHabit>> gameHabits(String gameId) => cb.gameHabits(game: gameId);
+
+  /// The player's earlier mistakes with the same idea that look most like
+  /// the one at [ply] of a learned game.
+  Future<List<cb.Lookalike>> lookalikes(String gameId, int ply) => cb.lookalikes(game: gameId, ply: ply);
+
+  /// Whether a position in a game holds a chance of a kind the player has
+  /// missed before; its key, or null. [gap] is what the second-best move
+  /// gives up.
+  Future<String?> knownChance({
+    required String fen,
+    String? prevFen,
+    String? prevMove,
+    required List<String> bestLine,
+    required double epBefore,
+    required double gap,
+  }) => cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
+
+  /// A short session on one habit.
+  Future<cb.SessionView> startHabit(String key) => cb.startHabit(key: key, clock: clock);
+  Future<void> forgetHabit(String key) => cb.forgetHabit(key: key, clock: clock);
+
+  /// Whether habits are trained; they are followed either way.
+  Future<bool> habitsEnabled() => cb.habitsEnabled();
+  Future<void> setHabitsEnabled(bool enabled) => cb.setHabitsEnabled(enabled: enabled);
+  Future<void> resetHabits() => cb.resetHabits();
 
   // ------------------------------------------------------------- training
 

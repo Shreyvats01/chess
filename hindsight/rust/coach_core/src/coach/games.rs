@@ -17,22 +17,26 @@ impl Coach {
         let mut touched: HashMap<&'static str, (SkillRow, f64)> = HashMap::new();
         let mut events = Vec::new();
         let mut cards = Vec::new();
+        let mut card_positions: Vec<String> = Vec::new();
 
-        for m in &g.moments {
+        for m in g.moments.iter().filter(|m| !m.extra) {
             let Ok(start) = chess::parse_fen(&m.fen) else { continue };
             let prev = match (&m.prev_fen, &m.prev_move) {
                 (Some(f), Some(mv)) => chess::parse_fen(f).ok().map(|p| (p, mv.clone())),
                 _ => None,
             };
             let best_line: Vec<String> = m.best_line.iter().take(6).cloned().collect();
-            let missed = tagger::tag(&start, &best_line, prev.as_ref().map(|(p, mv)| (p, mv.as_str()))).unwrap_or_default();
+            // Only up to where the line's gain lands: what follows is another story.
+            let point = &best_line[..chess::gain_prefix(&start, &best_line)];
+            let missed = tagger::tag(&start, point, prev.as_ref().map(|(p, mv)| (p, mv.as_str()))).unwrap_or_default();
             let allowed = chess::legal_move(&start, &m.played)
                 .ok()
                 .map(|mv| {
                     let mut after = start.clone();
                     after.play_unchecked(mv);
                     let punish: Vec<String> = m.punish_line.iter().take(6).cloned().collect();
-                    tagger::tag(&after, &punish, Some((&start, m.played.as_str()))).unwrap_or_default()
+                    let point = &punish[..chess::gain_prefix(&after, &punish)];
+                    tagger::tag(&after, point, Some((&start, m.played.as_str()))).unwrap_or_default()
                 })
                 .unwrap_or_default();
             let ids = moment_skills(m, &missed, &allowed, g.base_ms);
@@ -98,6 +102,8 @@ impl Coach {
                         && card_themes.is_empty() {
                             card_themes.push(skill_theme.to_string());
                         }
+                    // The position without its move counters.
+                    card_positions.push(m.fen.split(' ').take(4).collect::<Vec<_>>().join(" "));
                     cards.push(CardRow {
                         id: 0,
                         kind: CardKind::Mistake,
@@ -139,6 +145,18 @@ impl Coach {
             ep_lost: g.moments.iter().filter(|m| m.kind == "mistake").map(|m| m.ep_loss).sum(),
             accuracy_by_phase: [g.accuracy_opening, g.accuracy_middlegame, g.accuracy_endgame],
         };
+        // The same mistake as in another game: that card comes back now,
+        // rather than a second one for the same position.
+        let mut fresh = Vec::new();
+        for (c, position) in cards.into_iter().zip(&card_positions) {
+            match self.store.same_mistake(position, c.moves.get(1).map_or("", String::as_str))? {
+                Some(known) => {
+                    self.store.bring_due(&known, clock.now_ms)?;
+                }
+                None => fresh.push(c),
+            }
+        }
+        let cards = fresh;
         self.store.tx(|s| {
             s.add_game(&game_row)?;
             for e in &events {
@@ -184,6 +202,9 @@ impl Coach {
         report.costs = costs;
         report.opening_leaks = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
+        if self.record_moments(g, clock)? {
+            self.habits_after_game(&g.id, clock)?;
+        }
 
         let mut daily = self.store.daily(day)?;
         daily.xp += habits::XP_GAME_LEARNED;

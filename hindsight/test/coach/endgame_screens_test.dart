@@ -57,6 +57,7 @@ class _FakeCoach implements CoachService {
       xp: 12,
       skills: [],
       nextReviewDays: 3,
+      retired: false,
       goalMetNow: false,
       streak: Streak(current: 1, best: 1, todayMet: true),
       sessionDone: false,

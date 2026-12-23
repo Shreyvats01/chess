@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../coach/coach_providers.dart';
+import '../../coach/coach_service.dart' show coachErrorText;
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../providers.dart';
@@ -18,6 +19,7 @@ import '../../settings/settings_controller.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
 import 'coach_brain_screen.dart';
+import 'memory_screen.dart';
 import 'puzzle_library_screen.dart';
 
 /// Settings: grouped rows; each choice opens a sheet.
@@ -100,6 +102,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(reviewStoreProvider).clear();
     ref.invalidate(recentReviewsProvider);
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved reviews cleared.')));
+  }
+
+  Future<void> _resetHabits() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset the mistake memory?'),
+        content: const Text(
+          'Your habits and the moments behind them are deleted. Your ratings, reviews and other training stay. '
+          'New games start it again.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reset', style: TextStyle(color: HColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(coachProvider).resetHabits();
+      refreshCoach(ref);
+      ref.invalidate(gameHabitsProvider);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mistake memory reset.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coachErrorText(e))));
+    }
   }
 
   // ---- sheets -------------------------------------------------------------
@@ -344,6 +375,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 coach.setBudgetMin,
               ),
       ),
+      HSwitchRow(
+        title: 'Train my habits',
+        subtitle: 'Practise mistakes you repeat in the daily session',
+        value: ref.watch(habitsEnabledProvider).value ?? true,
+        onChanged: (on) async {
+          await coach.setHabitsEnabled(on);
+          ref.invalidate(habitsEnabledProvider);
+          refreshCoach(ref);
+        },
+      ),
       HRow(
         title: 'Puzzle library',
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
@@ -399,11 +440,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                 ),
                 HRow(
-                  title: 'Memory',
+                  title: 'Engine memory',
                   value: '${s.hashMb} MB',
                   onTap: () => _slider(
-                    title: 'Memory',
-                    subtitle: 'Engine hash table size.',
+                    title: 'Engine memory',
+                    subtitle: 'For positions it has seen. It takes less when the phone is short of memory.',
                     value: (x) => x.hashMb.toDouble(),
                     min: 16,
                     max: AppSettings.maxHashMb.toDouble(),
@@ -489,7 +530,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
               const SizedBox(height: HSpace.x8),
               HGroup(label: 'Data', children: [
+                HRow(
+                  title: 'Memory use',
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MemoryScreen())),
+                ),
                 HRow(title: 'Clear saved reviews', destructive: true, chevron: false, onTap: _clearCache),
+                HRow(title: 'Reset the mistake memory', destructive: true, chevron: false, onTap: _resetHabits),
                 HRow(
                   title: 'Reset settings',
                   chevron: false,

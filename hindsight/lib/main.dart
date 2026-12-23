@@ -15,6 +15,8 @@ import 'data/book_repository.dart';
 import 'data/db.dart';
 import 'data/review_store.dart';
 import 'engine/engine_host.dart';
+import 'memory/device_memory.dart';
+import 'memory/memory_governor.dart';
 import 'ml/mind_service.dart';
 import 'providers.dart';
 import 'settings/settings_controller.dart';
@@ -27,6 +29,8 @@ Future<void> main() async {
   final config = ReviewConfig.parse(await rootBundle.loadString('assets/config/review_config.json'));
   final book = await BookRepository.open(factory, support);
   final store = await ReviewStore.open(factory, support);
+  final device = await DeviceMemory.read(prefs);
+  final memory = MemoryGovernor(budgetMb: device.budgetMb, available: DeviceMemory.availableMb);
   // The coach is separate from reviewing: if it cannot open, reviews still work.
   CoachService? coach;
   Object? coachError;
@@ -42,8 +46,10 @@ Future<void> main() async {
       reviewConfigProvider.overrideWithValue(config),
       bookRepositoryProvider.overrideWithValue(book),
       reviewStoreProvider.overrideWithValue(store),
-      engineHostProvider.overrideWithValue(EngineHost(support)),
-      mindProvider.overrideWithValue(MindService(Directory(p.join(support.path, 'mind')))),
+      engineHostProvider.overrideWithValue(EngineHost(support, memory: memory)),
+      mindProvider.overrideWithValue(MindService(Directory(p.join(support.path, 'mind')), memory: memory)),
+      memoryProvider.overrideWithValue(memory),
+      deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(device)),
       if (coach != null)
         coachProvider.overrideWithValue(coach)
       else

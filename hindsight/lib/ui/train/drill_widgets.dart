@@ -50,9 +50,13 @@ class PuzzleInfo extends StatelessWidget {
         const SizedBox(height: 2),
         Text(drill.skillName!, style: HType.caption),
       ],
-      if (drill.kind == DrillKind.card && drill.note != null) ...[
+      if (drill.note case final note? when drill.kind == DrillKind.card || drill.kind == DrillKind.moment) ...[
         const SizedBox(height: HSpace.x3),
-        Callout(icon: HIcons.flag, title: 'From your game', text: drill.note!),
+        // A habit comes back with a library puzzle, which is rated.
+        if (drill.puzzle?.plays case final n? when n > 0)
+          Callout(icon: HIcons.repeat, title: 'Your habit', text: note)
+        else
+          Callout(icon: HIcons.flag, title: 'From your game', text: note),
       ],
       if ((p.hints >= 1 || example) && drill.idea.isNotEmpty) ...[
         const SizedBox(height: HSpace.x3),
@@ -61,6 +65,14 @@ class PuzzleInfo extends StatelessWidget {
       if (fb != null) ...[
         const SizedBox(height: HSpace.x4),
         FeedbackRow(feedback: fb),
+        if (fb.retired) ...[
+          const SizedBox(height: HSpace.x3),
+          const Callout(
+            icon: HIcons.info,
+            title: 'This position leaves your reviews',
+            text: 'It has slipped away too often for repeating it to help. The coach goes on with new positions instead.',
+          ),
+        ],
       ],
       if (themes.isNotEmpty) ...[
         const SizedBox(height: HSpace.x4),

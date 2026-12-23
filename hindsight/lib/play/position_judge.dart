@@ -6,7 +6,9 @@ import 'package:review_core/review_core.dart';
 import 'package:stockfish_bridge/stockfish_bridge.dart';
 
 import '../coach/coach_providers.dart';
+import '../coach/coach_service.dart' show HabitKind, HabitStatus, Habits;
 import '../engine/position_analysis.dart';
+import '../memory/memory_governor.dart';
 import '../providers.dart';
 import '../settings/settings_controller.dart';
 import 'game_coach.dart';
@@ -78,19 +80,39 @@ class EngineJudge implements PositionJudge {
 /// The engine for games: the shared Stockfish with the user's settings.
 Future<StockfishEngine> playEngine(Ref ref) {
   final s = ref.read(settingsProvider);
-  return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb);
+  return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb, priority: MemoryPriority.game);
 }
 
 /// Makes the judge for a game. Tests replace it.
 final positionJudgeProvider = Provider<PositionJudge Function()>((ref) => () => EngineJudge(() => playEngine(ref)));
 
-/// The coach's ratings that set how strict the blunder check is. Without
-/// the coach (or before it knows the skill), the check is at its strictest.
+/// The pattern the blunder check names for each idea a habit can be about.
+const _patterns = {
+  'loose': Motif.hanging,
+  'fork': Motif.fork,
+  'pin': Motif.pin,
+  'skewer': Motif.skewer,
+  'back_rank': Motif.backRank,
+  'mate': Motif.mate,
+  'mate_in_one': Motif.mate,
+};
+
+/// The habits the blunder check watches for: things still being allowed.
+Map<Motif, String> watchedHabits(Habits habits) => {
+  // The most costly come first, and give a shared pattern its name.
+  for (final h in habits.habits.reversed)
+    if (h.kind == HabitKind.allowed && h.status != HabitStatus.fixed && !h.dormant) ?_patterns[h.motif]: h.label,
+};
+
+/// The coach's ratings that set how strict the blunder check is, and the
+/// habits it stays strict on. Without the coach (or before it knows the
+/// skill), the check is at its strictest.
 final trainingWheelsProvider = FutureProvider<TrainingWheels>((ref) async {
   try {
     final p = await ref.watch(progressProvider.future);
     final skill = p.skills.where((s) => s.id == 'blunder_check').firstOrNull;
-    return TrainingWheels(skill: skill?.rating, overall: p.rating, provisional: skill?.provisional ?? true);
+    final habits = await ref.watch(habitsEnabledProvider.future) ? watchedHabits(await ref.watch(habitsProvider.future)) : const <Motif, String>{};
+    return TrainingWheels(skill: skill?.rating, overall: p.rating, provisional: skill?.provisional ?? true, habits: habits);
   } catch (_) {
     return const TrainingWheels();
   }

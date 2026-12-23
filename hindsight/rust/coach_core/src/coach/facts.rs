@@ -111,16 +111,6 @@ fn is_mistake(f: &FactRow) -> bool {
 }
 
 /// Pooled two-proportion z statistic for k1/n1 against k2/n2.
-/// Whether a move was played short of time: with less than a tenth of the
-/// base time left, or less than 30 seconds, whichever is more. `None` when
-/// the clock is unknown.
-pub fn low_clock(clock_ms: Option<i64>, base_ms: Option<i64>) -> Option<bool> {
-    match (clock_ms, base_ms) {
-        (Some(c), Some(b)) if b > 0 => Some(c < (b / 10).max(30_000)),
-        _ => None,
-    }
-}
-
 fn z_score(k1: u32, n1: u32, k2: u32, n2: u32) -> f64 {
     let (k1, n1, k2, n2) = (f64::from(k1), f64::from(n1), f64::from(k2), f64::from(n2));
     let p = (k1 + k2) / (n1 + n2);
@@ -202,10 +192,12 @@ impl Coach {
     }
 
     /// Adds what a game learned before these records existed contributes:
-    /// its opening and its moves, each once. Returns the opening cards made.
+    /// its opening, its moves and its moments, each once. Returns the
+    /// opening cards made.
     pub fn backfill_game(&mut self, g: &GameDigest, clock: Clock) -> Result<u32> {
         let cards = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
+        self.backfill_moments(g, clock)?;
         Ok(cards)
     }
 }

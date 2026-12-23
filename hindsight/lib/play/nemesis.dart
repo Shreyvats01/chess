@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dartchess/dartchess.dart';
 import 'package:review_core/review_core.dart';
 
+import '../memory/memory_governor.dart';
 import '../ml/mind_service.dart';
 import 'bot.dart';
 import 'human_bot.dart';
@@ -52,7 +53,7 @@ class NemesisBot extends Bot {
     final id = ++_turn;
     if (turn.position.legalMoves.isEmpty) return null;
     final started = Stopwatch()..start();
-    final p = await mind.predict(fen: turn.position.fen, self: rating, opponent: you);
+    final p = await mind.predict(fen: turn.position.fen, self: rating, opponent: you, priority: MemoryPriority.game);
     if (id != _turn || p.moves.isEmpty) return null;
     final moves = [for (final m in p.moves) (m.uci, m.prob)];
     var uci = pickHumanMove(moves, _random.nextDouble());

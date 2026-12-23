@@ -5,7 +5,7 @@ Hindsight started as a game reviewer. The coach turns it into a trainer that rem
 This document covers:
 - what the coach borrows from other products;
 - how the pieces fit;
-- the models behind the decisions;
+- the models behind the decisions, including the memory of your mistakes;
 - where the data comes from;
 - how it is tested.
 
@@ -25,10 +25,11 @@ This document covers:
 Flutter UI (Dart): Today · Train · Play · Review · Progress
   lib/coach/            providers, CoachService, game digests, puzzle controller
   lib/session/          review session (existing), batch analyser
+  lib/memory/           what may be in the phone's memory at once
   ├── review_core       move classes, accuracy, explanations, motifs, training moments
   ├── stockfish_bridge  Stockfish 19 over FFI (C++)
   └── coach_bridge      flutter_rust_bridge plugin ──► rust/coach_api ──► rust/coach_core
-rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, synth, bench-pack, probe
+rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, synth, bench-pack, probes
 ```
 
 **Why Rust for the coach.** The same crate serves two jobs:
@@ -47,7 +48,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `mistakes` (what a moment turned on, and the habits it belongs to), `recall` (position codes), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `mind` | The Mind: Maia-3 on tract (`maia`), its input and output encoding (`encode`), the two accepted model files (`tiers`), the rating fingerprint (`fingerprint`) |
 | `coach_tools` | `coach-tools`, the offline CLI |
@@ -80,6 +81,7 @@ All of it is small, explainable models, not a black box. Every number the UI sho
    - warm-up (target 85% success);
    - due reviews;
    - your own recent mistakes;
+   - the habit most worth fixing (see "The mistake memory");
    - a focus block on the chosen skill;
    - a mix.
 
@@ -140,6 +142,8 @@ The coach's own database lives in the app's support folder.
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
+| `moment`, `moment_game` | Every chance and mistake of your games, read: the idea, the piece, what it cost, think time, whether you had help. The newest 20,000 are kept (migration 6) |
+| `moment_mind` | Per model and moment: the position code (2 KB) and the share of players at your level who find the move. Derived; the newest 3,000 (migration 7) |
 | `mind_score` | Per model and recorded move: its log-probability at each fingerprint anchor and which anchors had it first. Derived; dropped with its move |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
 | `daily` | XP, minutes, puzzles, goal met (streaks) |
@@ -265,6 +269,34 @@ Each situation's mistake rate is tested against your other moves. A pattern show
 
 Each pattern names the skill that trains it, and tapping it starts practice. Until there is enough evidence, the card says how many moves it has seen.
 
+## The mistake memory
+
+A mistake you make again and again is a **habit**: "You miss forks", "You leave your back rank open". The mistake memory names it, trains it, and then watches your later games until it has stopped. The design, its sources and every result are in [memory-manager-plan.md](memory-manager-plan.md).
+
+1. **Record.** Each learned game leaves its moments (`coach::moments`). A moment is a *chance* when the best move is at least 0.15 expected points ahead of the next one, whatever you then played, so chances taken and missed are counted alike.
+2. **Diagnose** (`mistakes`). Each moment is read as one of 19 ideas, from its best line (what you missed) or its punishing line (what you allowed). On 20,000 real puzzles, Lichess's own tags agree with 91% of these names. The cause is time trouble, rushing, something most players at your level see, or a blind spot. A chance that fewer than 15% of players at your level take is left out.
+3. **Follow** (`mistakes::habit`). A habit forms at three misses in two games (three games for something allowed) within 120 days. Its rate is a beta estimate in which old chances fade, and it moves through *new*, *active*, *improving*, *fixed* and *returned*. Nothing of this is stored: it is replayed from the moments, so a changed rule or an imported old game gives the answer as if it had always been so.
+4. **Train** (`coach::habit_memory`). "Fix a habit" shows one of your own positions, asks what gave the idea away, then gives new positions with the same idea. Later reviews use a new position each time. The habit is picked by what it costs you a game, with a little luck, as skills are.
+5. **Check.** Only chances in later games can fix a habit; puzzles cannot. A move made with the coach's help counts for nothing. A fixed habit that returns is due for review at once.
+
+| Checked on simulated players (`simulate-habits`, `simulate-training`; CI fails on a missed gate) | Result |
+| --- | --- |
+| A habit's rate foretells the next chance better than your average does | Better for 58 of 60 players (missed), 59 of 60 (allowed) |
+| Fixed habits that come back within ten chances | 1.8% (missed), 5.7% (allowed) |
+| Points lost per game after 60 days, against the same coach without habits | 55% fewer on made-up positions, 24% fewer on real Lichess puzzles |
+
+The last line assumes that practising an idea makes you better at it. It shows that the coach finds the right habits and spends the time on them. It does not show how much a person will improve; only your own later games can, and Progress › Your habits is where you see that.
+
+## Device memory
+
+Stockfish takes 163 to 283 MB and the coach brain 40 to 114 MB (153 while loading), so both at once can get the app killed on a small phone. `lib/memory/memory_governor.dart` decides what may be loaded:
+
+- **Budget.** 260 MB for a phone under 3 GB, 400 MB under 6 GB, 600 MB above. A phone that was killed for memory while the app was in front gets a smaller one.
+- **Asking first.** The engine and the brain ask before they load. An idle one is freed, then the one in use shrinks (hash first, then threads), and background work waits. A game or an open screen always goes ahead.
+- **Letting go.** Both are freed after a few idle minutes, and three seconds after the app goes out of sight.
+
+`test/memory/soak_test.dart` runs the real engine and the real brain together in CI and fails when they go over budget. Settings › Memory use shows what is loaded.
+
 ## The Mind
 
 The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human games to predict the move a player of a given rating makes. It takes the rating of the side to move and of its opponent as inputs, so one network covers every level. It stays frozen: everything personal sits on top of it and is learned from your move record.
@@ -280,7 +312,7 @@ The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human ga
 | Memory while loaded | about 60 MB | about 120 MB (165 MB peak while loading) |
 | For | phones under 4 GB of memory, or slow ones | everyone else |
 
-The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use and unloads it after three idle minutes.
+The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use, when the memory governor has room for it, and unloads it after three idle minutes.
 
 **Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it. Downloads come from this repository's public "Important-files" release unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
 
@@ -385,29 +417,40 @@ In Review, a move's explanation adds what players at the mover's rating (the rat
 
 **The best move you could realistically find** (after Matilda, Carlson 2026: a human prior over engine-sound moves). Among the engine's candidate lines in the position (the quick pass's MultiPV), the moves within 0.05 expected points of the best are kept. The one players at that rating are likeliest to play is named when it differs from the best and is clearly likelier: at least 10% and 1.5 times the best move's share. For example: "Realistic at this level: Nf3, which 41% of them find, for only 2% of a point less than the best." The rule is `realisticMove` in `lib/ui/review/at_your_level.dart`.
 
-### Position codes, déjà vu and probes (experiments)
+### Position codes and déjà vu
 
-The plan's déjà-vu memory would warn "this looks like the fork you missed in October" by finding your past mistakes whose position code is close to the current one. That only works if positions close in the network's code share the idea that matters. Concept probes and the look-ahead probe (E4) ask what the network's states expose. All three are measured before anything is built on them.
+A position code is a short summary of what the network sees in a position. Two positions with close codes tend to share an idea, so the coach uses them to find which of your past mistakes a new one resembles.
 
-- **Codes.** `Maia::load_with_code` reads any node of the graph as each prediction's code: the pooled final representation (the value head's input, 256 values for Light, 512 for Full) or the per-square states (64 × 256 or 64 × 512). The app's runtime does not read them.
-- **`coach-tools probe-codes`.** On positions from the puzzle pack, each tagged with tactical motifs, the 5 nearest neighbours by cosine similarity (rating 1500) are compared against the board itself (one-hot pieces) and random pairs.
-- **`coach-tools probe-concepts`.** Linear probes (L2 logistic regression, penalty picked on a validation slice, judged on a held-out quarter) read exact facts about the position from the pooled code, the mean of the per-square states, and the board. The facts are: in check, a check available, mate in one available, an enemy piece hanging, one of ours hanging, two pawns or more ahead, a passed pawn, the solution captures. A shared linear probe over the per-square states then tries to name the square of the solver's second move (two plies ahead), as Jenner et al. (2024) did in Leela. Its control is the solution's own square, against the network's own first choice.
+- **What it is.** `Maia::predict_with_code` reads the network's final state of every square (64 × 256 values for Light, 64 × 512 for Full) along with its prediction, and `recall::Code` folds them to 2,048 bytes. Similarity is the cosine of two codes. Folding moves a similarity by 0.003 in the middle case and 0.010 in the worst twentieth for Full (0.009 and 0.025 for Light).
+- **Reading.** `lib/ml/moment_reader.dart` has each recorded moment read once per model, eight at a time, in the background. It waits while the app is hidden, a review or a batch runs, or a game holds the engine. The codes and the share of players at your level who find the move go to `moment_mind`. The newest 3,000 moments are read.
+- **When two positions look alike.** They must share the idea, and be at least 0.84 (Light) or 0.91 (Full) similar (`recall::alike`).
 
-**Results on 3,000 real Lichess puzzles** (CI's experiments job, run 49536285029). An earlier local run used the bundled test pack, which in this checkout is synthetic (random positions, random motif labels). It showed no signal and is withdrawn.
+| Where | What it does |
+| --- | --- |
+| Review, "Most like this one" | Links a mistake to the earlier one most like it |
+| In a game with hints on, "Seen this before?" | Before you move: the position resembles one where you missed the same idea, and a chance is there now. Shown at most twice a game. The move that follows counts as helped |
+| Practice for a habit | 24 puzzles with the idea, at your level, are put in order by how closely they resemble your last three mistakes (`Coach::near_task`, `rank_near`) |
 
-Nearest neighbours (`probe-codes`, 5 nearest of each):
+None of these waits for the brain. Without a model, or when loading it would push out something in use, practice is picked by idea and rating, and the reminder is left out.
 
-| Code | Neighbour shares a motif | Same phase |
+**Do close codes share an idea?** Measured with `coach-tools probe-codes` on 4,000 real Lichess puzzles (CI run 51232764947), the 5 nearest of each:
+
+| Similarity by | Light | Full |
 | --- | --- | --- |
-| Light, pooled (256) | 39.8% | 79.2% |
-| Light, per square (16,384) | 41.3% | 75.1% |
-| Full, pooled (512) | 41.7% | 75.4% |
-| Board one-hot | 29.3% | 66.5% |
-| Random pairs | 17.7% | 45.2% |
+| Code, as stored | 41.3% | 43.8% |
+| Code, unfolded | 41.5% | 44.4% |
+| The board (one-hot pieces) | 29.8% | 29.8% |
+| Random pairs | 18.7% | 18.7% |
 
-With the per-square code, how often the nearest neighbour shares a motif rises with similarity: 29% in the least similar fifth, then 39%, 43%, 49%, and 64% in the most similar fifth (cosine ≥ 0.83). The pooled codes show no such trend (40–49% in every fifth).
+It rises with similarity: in the fifth of positions with the closest neighbour, 65% share an idea, against 48–49% in the next fifth. The thresholds above are where that top fifth starts. The network's smaller pooled code (256 or 512 values) scored about as well overall but did not rise with similarity in an earlier run, so it cannot say when to speak up.
 
-Concept probes (`probe-concepts`), held-out AUC (in check and two-pawn leads were too rare to test):
+**Does ordering practice by code help?** Among 24 puzzles that already share the idea, the three closest have 0.43 of their tags in common with the position, against 0.36 for any three and 0.39 for the three closest by board. It is a modest gain, and it was measured on puzzles rather than players' mistakes.
+
+### Concept and look-ahead probes (experiments)
+
+`coach-tools probe-concepts` asks what the network's states expose. Linear probes (L2 logistic regression, penalty picked on a validation slice, judged on a held-out quarter) read exact facts about the position from the pooled code, the mean of the per-square states, and the board. A shared linear probe over the per-square states then tries to name the square of the solver's second move (two plies ahead), as Jenner et al. (2024) did in Leela. Its control is the solution's own square, against the network's own first choice.
+
+**Results on 3,000 real Lichess puzzles** (CI run 49536285029; a second run agreed). Held-out AUC (in check and two-pawn leads were too rare to test):
 
 | Fact (share of positions) | Light | Full | Board |
 | --- | --- | --- | --- |
@@ -428,7 +471,6 @@ Look-ahead (E4), top-1 square on 697 held-out puzzles with a second solver move:
 | Two plies ahead: probe on the pieces on each square | 7.2% | 7.2% |
 
 What follows:
-- **Déjà vu is viable.** The network's codes group positions by tactical idea well above the board and chance. With the per-square code, the most similar pairs share a motif about two times in three. A warning shown only above that similarity is grounded. It is not built yet: per-square codes are 64 KB a position in fp32, or 16 KB in int8.
 - **Concept probes work.** Linear probes read hanging pieces, mates and checks from the network's states far better than from the board. This agrees with Jiao et al. (2026), "Playing Dumb". "You saw it but played elsewhere" explanations are grounded, but not built yet.
 - **Look-ahead misses its gate.** The states carry where the solution goes two plies on: 4 times the board baseline. But 32% is far below the plan's 80%, so "the line you should picture" stays off.
 
@@ -437,6 +479,9 @@ What follows:
 ```sh
 cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners (add --forget 1 --tire 2 --days 60 --learners 24 for the knowledge memory)
+cargo run --release -p coach_tools -- simulate-habits   # is "fixed" true, are relapses noticed
+cargo run --release -p coach_tools -- simulate-training [--pack <puzzles.sqlite>]   # the coach with habits against without
+cargo run --release -p coach_tools -- eval-motifs <puzzles.sqlite> [--examples 8]   # habit names vs Lichess's tags
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
 cargo build -p coach_api && (cd packages/coach_bridge && flutter test)   # the bridge, end to end
@@ -446,6 +491,7 @@ cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --pla
 cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
 cargo run --release -p coach_tools -- probe-codes <maia3.onnx> <puzzles.sqlite> [--node NAME]          # do close codes share a motif?
 cargo run --release -p coach_tools -- probe-concepts <maia3.onnx> <puzzles.sqlite>                    # concept and look-ahead probes
+flutter test test/memory/soak_test.dart              # memory budgets, on the real engine and brain (see the file for what it needs)
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```
 
@@ -458,7 +504,7 @@ The endgame drill tests replay real table verdicts from `test/fixtures/endgame_p
 The Mind's runtime, model checks, rating fingerprint, style residual, slip model, the Human, Shadow, Next-level, Nemesis and Rival opponents, and the 'At your level' line with the realistic move are in. These parts of the plan's Phase 5 remain:
 
 - **The residual on the network's own square features.** The runtime can now read the hidden states (`Maia::load_with_code`), so the plan's (U·z_s)ᵀ(V·z_d) form can be tried.
-- **Déjà vu and probe-based explanations.** Both passed on real puzzles (above) and are the next features to build. The look-ahead line failed its gate.
+- **Probe-based explanations** ("you saw the loose knight but played elsewhere"). They passed on real puzzles and are the next feature to build. The look-ahead line failed its gate.
 - **The teaching agent** (picking each drill by predicted learning gain, KARL-style) and its experiment E7. The knowledge memory above is the predictor it would use. The simulation shows how little room the current planner leaves on difficulty, so E7 needs learners whose learning depends on what they practise, not just on how hard it is.
 - **Experiments E2–E5, E7 and E8,** each with its gate. E1 (clock and history terms) is measured in every style fit, and E6 is the knowledge memory's own gate. Verdicts on both need players' real games.
 - **A better int8.** Plain dynamic int8 failed the gate and was slower (see the runtime section). Two candidates: keeping the policy head and attention in fp32, or a runtime with fast integer kernels on phones.

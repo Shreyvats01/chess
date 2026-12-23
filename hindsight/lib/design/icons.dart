@@ -27,6 +27,7 @@ abstract final class HIcons {
   static const IconData starFill = IconData(0xe46a, fontFamily: _f);
   static const IconData retry = IconData(0xe038, fontFamily: _r);
   static const IconData rerun = IconData(0xe094, fontFamily: _r);
+  static const IconData repeat = IconData(0xe3f6, fontFamily: _r);
   static const IconData lightbulb = IconData(0xe2dc, fontFamily: _r);
   static const IconData eye = IconData(0xe220, fontFamily: _r);
   static const IconData play = IconData(0xe3d0, fontFamily: _r);

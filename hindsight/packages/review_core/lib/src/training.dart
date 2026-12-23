@@ -36,6 +36,7 @@ class TrainingMoment {
     this.prevMove,
     this.motif,
     this.clockMs,
+    this.extra = false,
   });
 
   final MomentKind kind;
@@ -71,6 +72,32 @@ class TrainingMoment {
 
   /// The review's comment on the move.
   final String note;
+
+  /// A found moment past [MomentOptions.maxFound]: it earns nothing, but it
+  /// counts as a chance the player took.
+  final bool extra;
+
+  TrainingMoment _asExtra() => TrainingMoment(
+    kind: kind,
+    ply: ply,
+    fen: fen,
+    prevFen: prevFen,
+    prevMove: prevMove,
+    played: played,
+    best: best,
+    bestLine: bestLine,
+    punishLine: punishLine,
+    accepted: accepted,
+    epBefore: epBefore,
+    epLoss: epLoss,
+    onlyMoveGap: onlyMoveGap,
+    moveClass: moveClass,
+    phase: phase,
+    motif: motif,
+    clockMs: clockMs,
+    note: note,
+    extra: true,
+  );
 }
 
 /// Thresholds for [trainingMoments].
@@ -86,7 +113,8 @@ class MomentOptions {
   /// Other moves within this much of the best also count as solutions.
   final double acceptMargin;
 
-  /// At most this many found moments per game (the hardest).
+  /// At most this many found moments per game are credited (the hardest);
+  /// the others are marked [TrainingMoment.extra].
   final int maxFound;
 }
 
@@ -144,5 +172,9 @@ List<TrainingMoment> trainingMoments(
     (isMistake ? mistakes : found).add(moment);
   }
   found.sort((a, b) => b.onlyMoveGap.compareTo(a.onlyMoveGap));
-  return [...mistakes, ...found.take(options.maxFound)]..sort((a, b) => a.ply.compareTo(b.ply));
+  return [
+    ...mistakes,
+    ...found.take(options.maxFound),
+    for (final m in found.skip(options.maxFound)) m._asExtra(),
+  ]..sort((a, b) => a.ply.compareTo(b.ply));
 }

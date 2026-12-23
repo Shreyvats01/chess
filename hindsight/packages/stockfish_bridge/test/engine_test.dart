@@ -125,4 +125,41 @@ void main() {
       expect(rb.lines.first.pv.first, isNot(ra.bestMove));
     });
   });
+
+  test('disposing frees the memory, and a new engine works', skip: skip, () async {
+    int mb() => ProcessInfo.currentRss ~/ (1024 * 1024);
+    final before = mb();
+    for (var round = 0; round < 3; round++) {
+      final engine = await StockfishEngine.spawn();
+      final searching = <bool>[];
+      engine.onSearching = searching.add;
+      await engine.configure(EngineOptions(evalFile: nnue!, threads: 2, hashMb: 32));
+      final done = await engine.search(const SearchRequest(fen: 'startpos', depth: 8)).result;
+      expect(done.bestMove, isNotNull);
+      final loaded = mb();
+      expect(loaded - before, greaterThan(150), reason: 'the network, the hash and two threads');
+      // Smaller and larger again, without loading the network again.
+      final clock = Stopwatch()..start();
+      await engine.configure(EngineOptions(evalFile: nnue, threads: 1, hashMb: 16));
+      expect(mb(), lessThan(loaded - 20));
+      await engine.configure(EngineOptions(evalFile: nnue, threads: 2, hashMb: 32));
+      printOnFailure('resized twice in ${clock.elapsedMilliseconds} ms');
+
+      // Closed in the middle of a search with another one waiting.
+      final running = engine.search(const SearchRequest(fen: 'startpos', infinite: true));
+      final queued = engine.search(const SearchRequest(fen: 'startpos', depth: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(engine.searching, isTrue);
+      final closed = engine.dispose();
+      final late = engine.search(const SearchRequest(fen: 'startpos', depth: 30));
+      await closed;
+      expect((await running.result).stopped, isTrue);
+      expect((await queued.result).stopped, isTrue);
+      expect((await late.result).stopped, isTrue);
+      expect(await late.updates.isEmpty, isTrue);
+      expect(searching, [true, false, true, false]);
+      await expectLater(engine.newGame(), throwsStateError);
+      expect(mb() - before, lessThan(60), reason: 'round $round');
+    }
+  });
 }

@@ -65,6 +65,57 @@ Future<void> setKnowledgeEnabled({required bool enabled}) =>
 Future<void> resetKnowledge() =>
     RustLib.instance.api.crateApiCoachResetKnowledge();
 
+/// The player's repeated mistakes, the most costly first.
+Future<Habits> habits() => RustLib.instance.api.crateApiCoachHabits();
+
+/// What one learned game did to the player's habits.
+Future<List<GameHabit>> gameHabits({required String game}) =>
+    RustLib.instance.api.crateApiCoachGameHabits(game: game);
+
+/// For a mistake in a learned game: the player's earlier mistakes with the
+/// same idea that look most like it (one for a chance missed, one for
+/// something allowed). Empty until the coach brain has read the game.
+Future<List<Lookalike>> lookalikes({required String game, required int ply}) =>
+    RustLib.instance.api.crateApiCoachLookalikes(game: game, ply: ply);
+
+/// Whether a position in a game holds a chance of a kind the player has
+/// missed before: its key, for [`super::mind::mind_deja_vu`]. `prev_fen`
+/// and `prev_move` are the opponent's last move; `best_line` is the
+/// engine's line, and `gap` what the second-best move gives up.
+Future<String?> knownChance({
+  required String fen,
+  String? prevFen,
+  String? prevMove,
+  required List<String> bestLine,
+  required double epBefore,
+  required double gap,
+}) => RustLib.instance.api.crateApiCoachKnownChance(
+  fen: fen,
+  prevFen: prevFen,
+  prevMove: prevMove,
+  bestLine: bestLine,
+  epBefore: epBefore,
+  gap: gap,
+);
+
+/// Starts a short session on one habit; continue with [`session_next`].
+Future<SessionView> startHabit({required String key, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachStartHabit(key: key, clock: clock);
+
+/// Drops a habit and its past mistakes; new ones can bring it back.
+Future<void> forgetHabit({required String key, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachForgetHabit(key: key, clock: clock);
+
+/// Whether habits are trained in the daily session and by review.
+Future<bool> habitsEnabled() =>
+    RustLib.instance.api.crateApiCoachHabitsEnabled();
+
+Future<void> setHabitsEnabled({required bool enabled}) =>
+    RustLib.instance.api.crateApiCoachSetHabitsEnabled(enabled: enabled);
+
+/// Forgets every recorded moment and habit.
+Future<void> resetHabits() => RustLib.instance.api.crateApiCoachResetHabits();
+
 Future<bool> placementDone() =>
     RustLib.instance.api.crateApiCoachPlacementDone();
 
@@ -171,7 +222,16 @@ Future<List<PathUnit>> path({required Clock clock}) =>
 List<ThemeChoice> themeTexts({required List<String> keys}) =>
     RustLib.instance.api.crateApiCoachThemeTexts(keys: keys);
 
-enum BlockKind { placement, warmup, review, ownMistakes, lesson, focus, mix }
+enum BlockKind {
+  placement,
+  warmup,
+  review,
+  ownMistakes,
+  lesson,
+  focus,
+  mix,
+  habit,
+}
 
 class BlockView {
   final BlockKind kind;
@@ -214,6 +274,26 @@ class BlockView {
           count == other.count &&
           done == other.done &&
           solved == other.solved;
+}
+
+enum Cause { timeTrouble, rushed, overlooked, blindSpot }
+
+class CauseCount {
+  final Cause cause;
+  final int count;
+
+  const CauseCount({required this.cause, required this.count});
+
+  @override
+  int get hashCode => cause.hashCode ^ count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CauseCount &&
+          runtimeType == other.runtimeType &&
+          cause == other.cause &&
+          count == other.count;
 }
 
 class Clock {
@@ -262,6 +342,7 @@ class Drill {
   final List<String> accepted;
   final String? note;
   final LessonUnit? unit;
+  final Question? question;
   final String? skill;
   final String? skillName;
   final String idea;
@@ -280,6 +361,7 @@ class Drill {
     required this.accepted,
     this.note,
     this.unit,
+    this.question,
     this.skill,
     this.skillName,
     required this.idea,
@@ -300,6 +382,7 @@ class Drill {
       accepted.hashCode ^
       note.hashCode ^
       unit.hashCode ^
+      question.hashCode ^
       skill.hashCode ^
       skillName.hashCode ^
       idea.hashCode ^
@@ -322,6 +405,7 @@ class Drill {
           accepted == other.accepted &&
           note == other.note &&
           unit == other.unit &&
+          question == other.question &&
           skill == other.skill &&
           skillName == other.skillName &&
           idea == other.idea &&
@@ -339,6 +423,7 @@ class DrillFeedback {
   final double? ratingAfter;
   final List<SkillChange> skills;
   final double? nextReviewDays;
+  final bool retired;
   final bool goalMetNow;
   final Streak streak;
   final bool sessionDone;
@@ -350,6 +435,7 @@ class DrillFeedback {
     this.ratingAfter,
     required this.skills,
     this.nextReviewDays,
+    required this.retired,
     required this.goalMetNow,
     required this.streak,
     required this.sessionDone,
@@ -363,6 +449,7 @@ class DrillFeedback {
       ratingAfter.hashCode ^
       skills.hashCode ^
       nextReviewDays.hashCode ^
+      retired.hashCode ^
       goalMetNow.hashCode ^
       streak.hashCode ^
       sessionDone.hashCode ^
@@ -378,13 +465,14 @@ class DrillFeedback {
           ratingAfter == other.ratingAfter &&
           skills == other.skills &&
           nextReviewDays == other.nextReviewDays &&
+          retired == other.retired &&
           goalMetNow == other.goalMetNow &&
           streak == other.streak &&
           sessionDone == other.sessionDone &&
           sessionXp == other.sessionXp;
 }
 
-enum DrillKind { puzzle, card, concept, example, endgame }
+enum DrillKind { puzzle, card, concept, example, endgame, moment, question }
 
 class DrillResult {
   final bool success;
@@ -515,6 +603,7 @@ class GameDigest {
   final double? accuracyMiddlegame;
   final double? accuracyEndgame;
   final PlatformInt64? baseMs;
+  final PlatformInt64? usualThinkMs;
   final List<Moment> moments;
   final List<OpeningPly> openingPlies;
   final List<MoveFact> moves;
@@ -535,6 +624,7 @@ class GameDigest {
     this.accuracyMiddlegame,
     this.accuracyEndgame,
     this.baseMs,
+    this.usualThinkMs,
     required this.moments,
     required this.openingPlies,
     required this.moves,
@@ -557,6 +647,7 @@ class GameDigest {
       accuracyMiddlegame.hashCode ^
       accuracyEndgame.hashCode ^
       baseMs.hashCode ^
+      usualThinkMs.hashCode ^
       moments.hashCode ^
       openingPlies.hashCode ^
       moves.hashCode;
@@ -581,9 +672,53 @@ class GameDigest {
           accuracyMiddlegame == other.accuracyMiddlegame &&
           accuracyEndgame == other.accuracyEndgame &&
           baseMs == other.baseMs &&
+          usualThinkMs == other.usualThinkMs &&
           moments == other.moments &&
           openingPlies == other.openingPlies &&
           moves == other.moves;
+}
+
+class GameHabit {
+  final String key;
+  final HabitKind kind;
+  final String label;
+  final String noun;
+  final int chances;
+  final int misses;
+  final HabitStatus? became;
+
+  const GameHabit({
+    required this.key,
+    required this.kind,
+    required this.label,
+    required this.noun,
+    required this.chances,
+    required this.misses,
+    this.became,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      kind.hashCode ^
+      label.hashCode ^
+      noun.hashCode ^
+      chances.hashCode ^
+      misses.hashCode ^
+      became.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GameHabit &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          kind == other.kind &&
+          label == other.label &&
+          noun == other.noun &&
+          chances == other.chances &&
+          misses == other.misses &&
+          became == other.became;
 }
 
 class GamesSummary {
@@ -631,6 +766,279 @@ class GamesSummary {
           accuracyByPhase == other.accuracyByPhase &&
           timeTroubleMistakes == other.timeTroubleMistakes &&
           timeTroubleShare == other.timeTroubleShare;
+}
+
+class Habit {
+  final String key;
+  final HabitKind kind;
+  final String motif;
+  final String label;
+  final String detail;
+  final String summary;
+  final String advice;
+  final String noun;
+  final String skill;
+  final HabitStatus status;
+  final bool dormant;
+  final double rate;
+  final double formedRate;
+  final double target;
+  final int recentChances;
+  final int recentMisses;
+  final int chances;
+  final int misses;
+  final double? peerRate;
+  final double cost;
+  final double activeP;
+  final int? needed;
+  final List<CauseCount> causes;
+  final PlatformInt64 formedMs;
+  final PlatformInt64 statusMs;
+  final PlatformInt64 lastMs;
+  final Float64List curve;
+  final List<HabitMoment> moments;
+  final List<HabitTaken> taken;
+
+  const Habit({
+    required this.key,
+    required this.kind,
+    required this.motif,
+    required this.label,
+    required this.detail,
+    required this.summary,
+    required this.advice,
+    required this.noun,
+    required this.skill,
+    required this.status,
+    required this.dormant,
+    required this.rate,
+    required this.formedRate,
+    required this.target,
+    required this.recentChances,
+    required this.recentMisses,
+    required this.chances,
+    required this.misses,
+    this.peerRate,
+    required this.cost,
+    required this.activeP,
+    this.needed,
+    required this.causes,
+    required this.formedMs,
+    required this.statusMs,
+    required this.lastMs,
+    required this.curve,
+    required this.moments,
+    required this.taken,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      kind.hashCode ^
+      motif.hashCode ^
+      label.hashCode ^
+      detail.hashCode ^
+      summary.hashCode ^
+      advice.hashCode ^
+      noun.hashCode ^
+      skill.hashCode ^
+      status.hashCode ^
+      dormant.hashCode ^
+      rate.hashCode ^
+      formedRate.hashCode ^
+      target.hashCode ^
+      recentChances.hashCode ^
+      recentMisses.hashCode ^
+      chances.hashCode ^
+      misses.hashCode ^
+      peerRate.hashCode ^
+      cost.hashCode ^
+      activeP.hashCode ^
+      needed.hashCode ^
+      causes.hashCode ^
+      formedMs.hashCode ^
+      statusMs.hashCode ^
+      lastMs.hashCode ^
+      curve.hashCode ^
+      moments.hashCode ^
+      taken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Habit &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          kind == other.kind &&
+          motif == other.motif &&
+          label == other.label &&
+          detail == other.detail &&
+          summary == other.summary &&
+          advice == other.advice &&
+          noun == other.noun &&
+          skill == other.skill &&
+          status == other.status &&
+          dormant == other.dormant &&
+          rate == other.rate &&
+          formedRate == other.formedRate &&
+          target == other.target &&
+          recentChances == other.recentChances &&
+          recentMisses == other.recentMisses &&
+          chances == other.chances &&
+          misses == other.misses &&
+          peerRate == other.peerRate &&
+          cost == other.cost &&
+          activeP == other.activeP &&
+          needed == other.needed &&
+          causes == other.causes &&
+          formedMs == other.formedMs &&
+          statusMs == other.statusMs &&
+          lastMs == other.lastMs &&
+          curve == other.curve &&
+          moments == other.moments &&
+          taken == other.taken;
+}
+
+class HabitCheck {
+  final int chances;
+  final double loss;
+  final double baseLoss;
+
+  const HabitCheck({
+    required this.chances,
+    required this.loss,
+    required this.baseLoss,
+  });
+
+  @override
+  int get hashCode => chances.hashCode ^ loss.hashCode ^ baseLoss.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HabitCheck &&
+          runtimeType == other.runtimeType &&
+          chances == other.chances &&
+          loss == other.loss &&
+          baseLoss == other.baseLoss;
+}
+
+enum HabitKind { missed, allowed }
+
+class HabitMoment {
+  final String game;
+  final int ply;
+  final PlatformInt64 atMs;
+  final String fen;
+  final String played;
+  final String best;
+  final bool caught;
+  final Cause cause;
+
+  const HabitMoment({
+    required this.game,
+    required this.ply,
+    required this.atMs,
+    required this.fen,
+    required this.played,
+    required this.best,
+    required this.caught,
+    required this.cause,
+  });
+
+  @override
+  int get hashCode =>
+      game.hashCode ^
+      ply.hashCode ^
+      atMs.hashCode ^
+      fen.hashCode ^
+      played.hashCode ^
+      best.hashCode ^
+      caught.hashCode ^
+      cause.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HabitMoment &&
+          runtimeType == other.runtimeType &&
+          game == other.game &&
+          ply == other.ply &&
+          atMs == other.atMs &&
+          fen == other.fen &&
+          played == other.played &&
+          best == other.best &&
+          caught == other.caught &&
+          cause == other.cause;
+}
+
+enum HabitStatus { new_, active, improving, fixed, returned }
+
+class HabitTaken {
+  final String game;
+  final int ply;
+  final int streak;
+
+  const HabitTaken({
+    required this.game,
+    required this.ply,
+    required this.streak,
+  });
+
+  @override
+  int get hashCode => game.hashCode ^ ply.hashCode ^ streak.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HabitTaken &&
+          runtimeType == other.runtimeType &&
+          game == other.game &&
+          ply == other.ply &&
+          streak == other.streak;
+}
+
+class Habits {
+  final List<Habit> habits;
+  final int games;
+  final double? lostNow;
+  final double? lostBefore;
+  final int window;
+  final HabitCheck checkMissed;
+  final HabitCheck checkAllowed;
+
+  const Habits({
+    required this.habits,
+    required this.games,
+    this.lostNow,
+    this.lostBefore,
+    required this.window,
+    required this.checkMissed,
+    required this.checkAllowed,
+  });
+
+  @override
+  int get hashCode =>
+      habits.hashCode ^
+      games.hashCode ^
+      lostNow.hashCode ^
+      lostBefore.hashCode ^
+      window.hashCode ^
+      checkMissed.hashCode ^
+      checkAllowed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Habits &&
+          runtimeType == other.runtimeType &&
+          habits == other.habits &&
+          games == other.games &&
+          lostNow == other.lostNow &&
+          lostBefore == other.lostBefore &&
+          window == other.window &&
+          checkMissed == other.checkMissed &&
+          checkAllowed == other.checkAllowed;
 }
 
 class IngestReport {
@@ -764,6 +1172,57 @@ class LessonUnit {
 
 enum Level { new_, casual, club, strong }
 
+class Lookalike {
+  final String key;
+  final String game;
+  final int ply;
+  final PlatformInt64 atMs;
+  final String? opponent;
+  final String fen;
+  final String played;
+  final String best;
+  final double similarity;
+
+  const Lookalike({
+    required this.key,
+    required this.game,
+    required this.ply,
+    required this.atMs,
+    this.opponent,
+    required this.fen,
+    required this.played,
+    required this.best,
+    required this.similarity,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      game.hashCode ^
+      ply.hashCode ^
+      atMs.hashCode ^
+      opponent.hashCode ^
+      fen.hashCode ^
+      played.hashCode ^
+      best.hashCode ^
+      similarity.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Lookalike &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          game == other.game &&
+          ply == other.ply &&
+          atMs == other.atMs &&
+          opponent == other.opponent &&
+          fen == other.fen &&
+          played == other.played &&
+          best == other.best &&
+          similarity == other.similarity;
+}
+
 class Moment {
   final int ply;
   final String fen;
@@ -781,8 +1240,10 @@ class Moment {
   final String phase;
   final String? motif;
   final PlatformInt64? clockMs;
+  final PlatformInt64? thinkMs;
   final String kind;
   final String note;
+  final bool extra;
 
   const Moment({
     required this.ply,
@@ -801,8 +1262,10 @@ class Moment {
     required this.phase,
     this.motif,
     this.clockMs,
+    this.thinkMs,
     required this.kind,
     required this.note,
+    required this.extra,
   });
 
   @override
@@ -823,8 +1286,10 @@ class Moment {
       phase.hashCode ^
       motif.hashCode ^
       clockMs.hashCode ^
+      thinkMs.hashCode ^
       kind.hashCode ^
-      note.hashCode;
+      note.hashCode ^
+      extra.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -847,8 +1312,10 @@ class Moment {
           phase == other.phase &&
           motif == other.motif &&
           clockMs == other.clockMs &&
+          thinkMs == other.thinkMs &&
           kind == other.kind &&
-          note == other.note;
+          note == other.note &&
+          extra == other.extra;
 }
 
 class MoveFact {
@@ -1187,6 +1654,34 @@ class Puzzle {
           plays == other.plays &&
           themes == other.themes &&
           opening == other.opening;
+}
+
+class Question {
+  final String prompt;
+  final List<String> options;
+  final int answer;
+  final String explain;
+
+  const Question({
+    required this.prompt,
+    required this.options,
+    required this.answer,
+    required this.explain,
+  });
+
+  @override
+  int get hashCode =>
+      prompt.hashCode ^ options.hashCode ^ answer.hashCode ^ explain.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Question &&
+          runtimeType == other.runtimeType &&
+          prompt == other.prompt &&
+          options == other.options &&
+          answer == other.answer &&
+          explain == other.explain;
 }
 
 class RepertoireMove {

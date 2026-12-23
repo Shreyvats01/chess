@@ -14,6 +14,7 @@ pub const MAX_FREEZES: u32 = 2;
 pub const XP_LESSON_STEP: i64 = 10;
 pub const XP_GAME_LEARNED: i64 = 15;
 pub const XP_SESSION_DONE: i64 = 20;
+pub const XP_QUESTION: i64 = 3;
 
 pub fn xp_for_puzzle(success: bool, hints: u32) -> i64 {
     if success { (10 - 3 * i64::from(hints)).max(4) } else { 2 }

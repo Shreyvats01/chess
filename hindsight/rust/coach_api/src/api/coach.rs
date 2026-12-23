@@ -17,11 +17,12 @@ use anyhow::{Result, anyhow};
 pub use coach_core::{
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        GamesSummary, IngestReport,
-        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
+        GamesSummary, IngestReport, Lookalike,
+        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
     habits::Streak,
+    mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
@@ -50,9 +51,15 @@ pub(crate) fn with<T>(f: impl FnOnce(&mut Coach) -> coach_core::Result<T>) -> Re
     Ok(f(coach)?)
 }
 
+/// Logging only. The bridge's own default also turns on `RUST_BACKTRACE`,
+/// and the library that runs the coach brain uses errors for "not known yet"
+/// as it loads: each would then take a stack trace, and on Linux, where
+/// Flutter and the system each bring part of the unwinder, the first one
+/// ends the app.
 #[frb(init)]
 pub fn init_app() {
-    flutter_rust_bridge::setup_default_user_utils();
+    let level = if cfg!(debug_assertions) { log::LevelFilter::Debug } else { log::LevelFilter::Warn };
+    flutter_rust_bridge::setup_log_to_console(level);
 }
 
 /// Opens (or creates) coach.sqlite and the puzzle packs that exist.
@@ -170,6 +177,62 @@ pub fn set_knowledge_enabled(enabled: bool) -> Result<()> {
 /// Forgets what the knowledge memory learned, and its test record.
 pub fn reset_knowledge() -> Result<()> {
     with(|c| c.reset_knowledge())
+}
+
+/// The player's repeated mistakes, the most costly first.
+pub fn habits() -> Result<Habits> {
+    with(|c| c.habits())
+}
+
+/// What one learned game did to the player's habits.
+pub fn game_habits(game: String) -> Result<Vec<GameHabit>> {
+    with(|c| c.game_habits(&game))
+}
+
+/// For a mistake in a learned game: the player's earlier mistakes with the
+/// same idea that look most like it (one for a chance missed, one for
+/// something allowed). Empty until the coach brain has read the game.
+pub fn lookalikes(game: String, ply: u32) -> Result<Vec<Lookalike>> {
+    with(|c| c.lookalikes(&game, ply))
+}
+
+/// Whether a position in a game holds a chance of a kind the player has
+/// missed before: its key, for [`super::mind::mind_deja_vu`]. `prev_fen`
+/// and `prev_move` are the opponent's last move; `best_line` is the
+/// engine's line, and `gap` what the second-best move gives up.
+pub fn known_chance(
+    fen: String,
+    prev_fen: Option<String>,
+    prev_move: Option<String>,
+    best_line: Vec<String>,
+    ep_before: f64,
+    gap: f64,
+) -> Result<Option<String>> {
+    with(|c| c.known_chance(&fen, prev_fen.as_deref().zip(prev_move.as_deref()), &best_line, ep_before, gap))
+}
+
+/// Starts a short session on one habit; continue with [`session_next`].
+pub fn start_habit(key: String, clock: Clock) -> Result<SessionView> {
+    with(|c| c.start_habit(&key, clock))
+}
+
+/// Drops a habit and its past mistakes; new ones can bring it back.
+pub fn forget_habit(key: String, clock: Clock) -> Result<()> {
+    with(|c| c.forget_habit(&key, clock))
+}
+
+/// Whether habits are trained in the daily session and by review.
+pub fn habits_enabled() -> Result<bool> {
+    with(|c| c.habits_enabled())
+}
+
+pub fn set_habits_enabled(enabled: bool) -> Result<()> {
+    with(|c| c.set_habits_enabled(enabled))
+}
+
+/// Forgets every recorded moment and habit.
+pub fn reset_habits() -> Result<()> {
+    with(|c| c.reset_habits())
 }
 
 pub fn placement_done() -> Result<bool> {
@@ -342,6 +405,139 @@ pub enum _DrillKind {
     Concept,
     Example,
     Endgame,
+    Moment,
+    Question,
+}
+
+#[frb(mirror(Question))]
+pub struct _Question {
+    pub prompt: String,
+    pub options: Vec<String>,
+    pub answer: u32,
+    pub explain: String,
+}
+
+#[frb(mirror(HabitKind))]
+pub enum _HabitKind {
+    Missed,
+    Allowed,
+}
+
+#[frb(mirror(HabitStatus))]
+pub enum _HabitStatus {
+    New,
+    Active,
+    Improving,
+    Fixed,
+    Returned,
+}
+
+#[frb(mirror(Cause))]
+pub enum _Cause {
+    TimeTrouble,
+    Rushed,
+    Overlooked,
+    BlindSpot,
+}
+
+#[frb(mirror(Lookalike))]
+pub struct _Lookalike {
+    pub key: String,
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+    pub opponent: Option<String>,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub similarity: f64,
+}
+
+#[frb(mirror(CauseCount))]
+pub struct _CauseCount {
+    pub cause: Cause,
+    pub count: u32,
+}
+
+#[frb(mirror(HabitTaken))]
+pub struct _HabitTaken {
+    pub game: String,
+    pub ply: u32,
+    pub streak: u32,
+}
+
+#[frb(mirror(HabitMoment))]
+pub struct _HabitMoment {
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+    pub fen: String,
+    pub played: String,
+    pub best: String,
+    pub caught: bool,
+    pub cause: Cause,
+}
+
+#[frb(mirror(HabitCheck))]
+pub struct _HabitCheck {
+    pub chances: u32,
+    pub loss: f64,
+    pub base_loss: f64,
+}
+
+#[frb(mirror(Habit))]
+pub struct _Habit {
+    pub key: String,
+    pub kind: HabitKind,
+    pub motif: String,
+    pub label: String,
+    pub detail: String,
+    pub summary: String,
+    pub advice: String,
+    pub noun: String,
+    pub skill: String,
+    pub status: HabitStatus,
+    pub dormant: bool,
+    pub rate: f64,
+    pub formed_rate: f64,
+    pub target: f64,
+    pub recent_chances: u32,
+    pub recent_misses: u32,
+    pub chances: u32,
+    pub misses: u32,
+    pub peer_rate: Option<f64>,
+    pub cost: f64,
+    pub active_p: f64,
+    pub needed: Option<u32>,
+    pub causes: Vec<CauseCount>,
+    pub formed_ms: i64,
+    pub status_ms: i64,
+    pub last_ms: i64,
+    pub curve: Vec<f64>,
+    pub moments: Vec<HabitMoment>,
+    pub taken: Vec<HabitTaken>,
+}
+
+#[frb(mirror(Habits))]
+pub struct _Habits {
+    pub habits: Vec<Habit>,
+    pub games: u32,
+    pub lost_now: Option<f64>,
+    pub lost_before: Option<f64>,
+    pub window: u32,
+    pub check_missed: HabitCheck,
+    pub check_allowed: HabitCheck,
+}
+
+#[frb(mirror(GameHabit))]
+pub struct _GameHabit {
+    pub key: String,
+    pub kind: HabitKind,
+    pub label: String,
+    pub noun: String,
+    pub chances: u32,
+    pub misses: u32,
+    pub became: Option<HabitStatus>,
 }
 
 #[frb(mirror(EndgameGoal))]
@@ -415,6 +611,7 @@ pub enum _BlockKind {
     Lesson,
     Focus,
     Mix,
+    Habit,
 }
 
 #[frb(mirror(Puzzle))]
@@ -449,6 +646,7 @@ pub struct _Drill {
     pub accepted: Vec<String>,
     pub note: Option<String>,
     pub unit: Option<LessonUnit>,
+    pub question: Option<Question>,
     pub skill: Option<String>,
     pub skill_name: Option<String>,
     pub idea: String,
@@ -489,6 +687,7 @@ pub struct _DrillFeedback {
     pub rating_after: Option<f64>,
     pub skills: Vec<SkillChange>,
     pub next_review_days: Option<f32>,
+    pub retired: bool,
     pub goal_met_now: bool,
     pub streak: Streak,
     pub session_done: bool,
@@ -513,8 +712,10 @@ pub struct _Moment {
     pub phase: String,
     pub motif: Option<String>,
     pub clock_ms: Option<i64>,
+    pub think_ms: Option<i64>,
     pub kind: String,
     pub note: String,
+    pub extra: bool,
 }
 
 #[frb(mirror(GameDigest))]
@@ -534,6 +735,7 @@ pub struct _GameDigest {
     pub accuracy_middlegame: Option<f64>,
     pub accuracy_endgame: Option<f64>,
     pub base_ms: Option<i64>,
+    pub usual_think_ms: Option<i64>,
     pub moments: Vec<Moment>,
     pub opening_plies: Vec<OpeningPly>,
     pub moves: Vec<MoveFact>,
@@ -766,4 +968,14 @@ pub struct _ThemeChoice {
     pub name: String,
     pub about: String,
     pub puzzles: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn starting_up_leaves_stack_traces_off() {
+        let before = std::env::var_os("RUST_BACKTRACE");
+        super::init_app();
+        assert_eq!(std::env::var_os("RUST_BACKTRACE"), before);
+    }
 }

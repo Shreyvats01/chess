@@ -6,18 +6,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_service.dart' show coachErrorText;
 import '../../design/design.dart';
+import '../../memory/device_memory.dart';
 import '../../ml/mind_service.dart';
+import 'memory_screen.dart' show memoryStepNotice;
 
 enum _Stage { idle, checking, downloading, measuring, done, failed }
 
 /// Settings › Coach brain: the Maia-3 model the coach uses to measure the
 /// rating you play like and to play like a person.
 class CoachBrainScreen extends ConsumerStatefulWidget {
-  const CoachBrainScreen({super.key, this.memoryMb});
-
-  /// The device's memory, for the recommendation (read from the system
-  /// when null; tests pass one).
-  final int? memoryMb;
+  const CoachBrainScreen({super.key});
 
   @override
   ConsumerState<CoachBrainScreen> createState() => _CoachBrainScreenState();
@@ -31,7 +29,6 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
   MindBench? _bench;
   String? _choice;
   StreamSubscription<Object?>? _sub;
-  late final int? _memory = widget.memoryMb ?? MindService.memoryMb();
 
   MindService get _mind => ref.read(mindProvider);
 
@@ -129,7 +126,8 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
     final margin = HSpace.margin(context);
     final installed = ref.watch(mindInstalledProvider).value;
     final tiers = ref.watch(_tiersProvider).value ?? const <MindTier>[];
-    final recommended = MindService.recommendedTier(_memory);
+    final device = ref.watch(deviceMemoryProvider);
+    final recommended = device.prefersLight ? 'maia3-5m' : 'maia3-23m';
     final slow = installed?.id == 'maia3-23m' && (_bench?.singleMs ?? 0) > MindService.slowFullMs;
     final choice = _choice ?? (slow ? 'maia3-5m' : recommended);
     final busy = _stage == _Stage.checking || _stage == _Stage.downloading || _stage == _Stage.measuring;
@@ -178,9 +176,11 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
               },
               child: HGroup(
                 label: installed == null ? 'Which one' : 'Switch model',
-                footer: _memory == null
+                footer: device.steps > 0
+                    ? '$memoryStepNotice Light is recommended.'
+                    : device.totalMb == null
                     ? null
-                    : 'This phone has ${(_memory / 1024).toStringAsFixed(1)} GB of memory: '
+                    : 'This phone has ${(device.totalMb! / 1024).toStringAsFixed(1)} GB of memory: '
                         '${recommended == 'maia3-23m' ? 'Full' : 'Light'} is recommended.',
                 children: [
                   for (final t in tiers)
@@ -193,8 +193,8 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
                         title: Text(t.id == recommended ? '${t.name} · recommended' : t.name, style: HType.body),
                         subtitle: Text(
                           t.id == 'maia3-23m'
-                              ? 'Most like people. ${_mb(t.bytes.toInt())}; about 170 MB of memory while in use.'
-                              : 'For phones under 4 GB of memory, or slow ones. ${_mb(t.bytes.toInt())}; about 60 MB in use.',
+                              ? 'Most like people. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB of memory while in use.'
+                              : 'For phones under 4 GB of memory, or slow ones. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB in use.',
                           style: HType.caption,
                         ),
                       ),

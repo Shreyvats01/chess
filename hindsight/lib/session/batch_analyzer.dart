@@ -11,6 +11,7 @@ import '../coach/game_learner.dart';
 import '../data/review_store.dart';
 import '../engine/engine_leases.dart';
 import '../engine/position_analysis.dart';
+import '../memory/memory_governor.dart';
 import '../providers.dart';
 import '../settings/settings.dart';
 import '../settings/settings_controller.dart';
@@ -83,8 +84,12 @@ class BatchProgress {
 final batchAnalyserProvider = Provider<PositionAnalyser>((ref) {
   return (game, index) async {
     final settings = ref.read(settingsProvider);
-    final engine = await ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
-    final (eval, _) = await analysePosition(
+    final engine = await ref.read(engineHostProvider).configured(
+      threads: settings.threads,
+      hashMb: settings.hashMb,
+      priority: MemoryPriority.background,
+    );
+    final (eval, stopped) = await analysePosition(
       engine,
       game.positions[index],
       startFen: game.isStandardStart ? 'startpos' : game.startFen,
@@ -93,7 +98,9 @@ final batchAnalyserProvider = Provider<PositionAnalyser>((ref) {
       multiPv: BatchAnalyzer.multiPv,
       onStart: (s) => ref.read(batchAnalyzerProvider.notifier)._current = s,
     );
-    return eval;
+    // A search cut short, to step aside or because the engine was closed, is
+    // done again.
+    return stopped ? null : eval;
   };
 });
 
@@ -125,6 +132,10 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     final s = state;
     if (s != null) state = s.copyWith(running: false);
   }
+
+  /// Stops the search in progress; the position is done again when nothing
+  /// more pressing needs the engine and the app is in sight.
+  void stepAside() => _current?.stop();
 
   void dismiss() {
     if (!running) state = null;
@@ -204,10 +215,13 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     return true;
   }
 
-  /// Waits while a review on screen, or a game, is using the engine.
+  /// Waits while a review on screen, or a game, is using the engine, and
+  /// while the app is out of sight.
   Future<void> _waitForEngine(bool Function() cancelled) async {
     while (!cancelled() &&
-        ((ref.read(reviewSessionProvider)?.analysing ?? false) || ref.read(engineLeasesProvider).isNotEmpty)) {
+        (ref.read(memoryProvider).hidden ||
+            (ref.read(reviewSessionProvider)?.analysing ?? false) ||
+            ref.read(engineLeasesProvider).isNotEmpty)) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
   }

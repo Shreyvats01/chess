@@ -16,20 +16,47 @@ impl Coach {
         Ok(None)
     }
 
+    /// Up to `n` puzzles, none the player has seen lately or in `served`.
+    pub(super) fn query_many(&mut self, filter: &PuzzleFilter, n: usize, served: &[String]) -> Result<Vec<Puzzle>> {
+        let mut exclude = self.seen.clone();
+        exclude.extend(served.iter().cloned());
+        for pack in [&self.full, &self.core].into_iter().flatten() {
+            let found = pack.sample(filter, n, &exclude, &mut self.rng)?;
+            if !found.is_empty() {
+                return Ok(found);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    pub(super) fn puzzle_by_id(&self, id: &str) -> Result<Option<Puzzle>> {
+        for pack in [&self.full, &self.core].into_iter().flatten() {
+            if let Some(p) = pack.find(id)? {
+                return Ok(Some(p));
+            }
+        }
+        Ok(None)
+    }
+
     /// A puzzle near `rating` for `skill` (or any theme), widening the
     /// window until something is found.
     pub(super) fn find_puzzle(&mut self, rating: f64, skill: Option<&SkillDef>, theme: Option<&str>, extra_exclude: &[String]) -> Result<Option<Puzzle>> {
+        let (any, all) = match (skill, theme) {
+            (s, Some(t)) => (vec![t], s.map_or(&[][..], |s| s.drill_all)),
+            (Some(s), None) => (s.drill_any.to_vec(), s.drill_all),
+            (None, None) => (Vec::new(), &[][..]),
+        };
+        self.find_themed(rating, &any, all, extra_exclude)
+    }
+
+    /// The same, for puzzles with any of `any` and all of `all`.
+    pub(super) fn find_themed(&mut self, rating: f64, any: &[&str], all: &[&str], extra_exclude: &[String]) -> Result<Option<Puzzle>> {
         let mut exclude = self.seen.clone();
         exclude.extend(extra_exclude.iter().cloned());
         let base = |lo: f64, hi: f64| {
             let mut f = PuzzleFilter::rating(lo as i32, hi as i32);
-            if let Some(s) = skill {
-                f.any = s.drill_any.iter().map(|t| t.to_string()).collect();
-                f.all = s.drill_all.iter().map(|t| t.to_string()).collect();
-            }
-            if let Some(t) = theme {
-                f.any = vec![t.to_string()];
-            }
+            f.any = any.iter().map(|t| t.to_string()).collect();
+            f.all = all.iter().map(|t| t.to_string()).collect();
             f
         };
         for width in [60.0, 150.0, 300.0, 600.0, 3000.0] {
@@ -113,18 +140,11 @@ impl Coach {
             kind: DrillKind::Puzzle,
             idea: themes::idea_hint(&p.themes).to_string(),
             puzzle: Some(p),
-            card_id: None,
-            accepted: Vec::new(),
-            note: None,
-            unit: None,
             skill: skill.map(|s| s.id.to_string()),
             skill_name: skill.map(|s| s.name.to_string()),
             why,
-            session: None,
-            block: None,
             rated,
-            step: 0,
-            steps: 0,
+            ..Drill::default()
         }
     }
 
@@ -148,16 +168,36 @@ impl Coach {
             card_id: Some(c.id),
             accepted: c.accepted.clone(),
             note: (!c.note.is_empty()).then(|| c.note.clone()),
-            unit: None,
             skill: skill.map(|s| s.id.to_string()),
             skill_name: skill.map(|s| s.name.to_string()),
             why,
-            session: None,
-            block: None,
             rated: true,
-            step: 0,
-            steps: 0,
+            ..Drill::default()
         }
+    }
+
+    /// The drill a due card asks for: its own position, or a new one for a
+    /// habit. None when a habit has nothing to show.
+    pub(super) fn serve_card(&mut self, c: &CardRow, why: String, served: &[String], clock: Clock) -> Result<Option<Drill>> {
+        if c.kind != CardKind::Habit {
+            return Ok(Some(self.card_drill(c, why)));
+        }
+        Ok(self.habit_card_drill(c, served, clock)?.map(|d| Drill { why, ..d }))
+    }
+
+    /// Schedules a card after a review. Returns the days until the next.
+    pub(super) fn review_card(&mut self, card: &mut CardRow, grade: Grade, ms: u64, clock: Clock) -> Result<f32> {
+        let s = self.memory.review(card.memory.zip(card.last_ms), grade, clock.now_ms)?;
+        if grade == Grade::Again && card.reps > 0 {
+            card.lapses += 1;
+        }
+        card.memory = Some(s.memory);
+        card.due_ms = s.due_ms;
+        card.last_ms = Some(clock.now_ms);
+        card.reps += 1;
+        self.store.update_card_schedule(card)?;
+        self.store.log_review(card.id, clock.now_ms, grade as u32, ms)?;
+        Ok(s.interval_days)
     }
 
     /// The next puzzle for a training mode outside the daily session.
@@ -165,12 +205,16 @@ impl Coach {
         self.refresh_seen(clock)?;
         let drill = match mode {
             TrainMode::Review => {
-                let due = self.store.due_cards(clock.now_ms, 1)?;
-                let card = match due.into_iter().next() {
-                    Some(c) => Some(c),
-                    None => self.store.new_mistake_cards(1)?.into_iter().next(),
-                };
-                card.map(|c| self.card_drill(&c, "Due for review.".into()))
+                let mut cards = self.store.due_cards(clock.now_ms, 5)?;
+                cards.extend(self.store.new_mistake_cards(1)?);
+                let mut drill = None;
+                for c in cards {
+                    drill = self.serve_card(&c, "Due for review.".into(), &[], clock)?;
+                    if drill.is_some() {
+                        break;
+                    }
+                }
+                drill
             }
             TrainMode::Rush(i) => {
                 let rating = 600.0 + 90.0 * f64::from(*i);
@@ -258,27 +302,51 @@ impl Coach {
             DrillKind::Card => {
                 let id = d.card_id.expect("card drill");
                 let mut card = self.store.card(id)?.ok_or_else(|| Error::NotFound(format!("card {id}")))?;
-                let target = 30_000 + 15_000 * (card.moves.len() as u64 / 2).saturating_sub(1);
+                let moves = d.puzzle.as_ref().map_or(card.moves.len(), |p| p.moves.len());
+                let target = 30_000 + 15_000 * (moves as u64 / 2).saturating_sub(1);
                 let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), target);
-                let state = card.memory.zip(card.last_ms);
-                let s = self.memory.review(state, grade, now)?;
-                if grade == Grade::Again && card.reps > 0 {
-                    card.lapses += 1;
+                fb.next_review_days = Some(self.review_card(&mut card, grade, u64::from(r.ms), clock)?);
+                if card.lapses >= LEECH_LAPSES && matches!(card.kind, CardKind::Mistake | CardKind::Puzzle) {
+                    self.store.suspend_card(id)?;
+                    fb.next_review_days = None;
+                    fb.retired = true;
                 }
-                card.memory = Some(s.memory);
-                card.due_ms = s.due_ms;
-                card.last_ms = Some(now);
-                card.reps += 1;
-                self.store.update_card_schedule(&card)?;
-                self.store.log_review(id, now, grade as u32, u64::from(r.ms))?;
-                fb.next_review_days = Some(s.interval_days);
                 fb.xp = habits::xp_for_review(grade);
                 daily.reviews += 1;
-                if let Some(def) = card.skill.as_deref().and_then(skills::skill) {
+                // A habit's card has no position of its own: the one served counts.
+                let served = d.puzzle.as_ref().filter(|p| card.kind == CardKind::Habit && p.rating > 0);
+                let rating = if card.kind == CardKind::Habit { served.map(|p| p.rating) } else { Some(card.rating) };
+                if let (Some(def), Some(rating)) = (card.skill.as_deref().and_then(skills::skill), rating) {
                     let score = model::puzzle_score(r.success, r.hints);
                     let rd = if card.kind == CardKind::Mistake { MOMENT_RD } else { PUZZLE_RD };
-                    fb.skills = self.update_skills(&[def.id], f64::from(card.rating), rd, score, clock)?;
+                    fb.skills = self.update_skills(&[def.id], f64::from(rating), rd, score, clock)?;
                 }
+                if let Some(p) = served {
+                    // Seen, so that it is not served again as new.
+                    let overall = self.overall(clock)?.glicko.rating;
+                    self.seen.insert(p.id.clone());
+                    self.store.add_attempt(&AttemptRow {
+                        pid: p.id.clone(),
+                        at_ms: now,
+                        day,
+                        rating: p.rating,
+                        themes: p.themes.clone(),
+                        success: r.success,
+                        ms: u64::from(r.ms),
+                        hints: r.hints,
+                        mode: "habit".into(),
+                        before: overall,
+                        after: overall,
+                    })?;
+                }
+            }
+            DrillKind::Moment => {
+                let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), 30_000);
+                fb.xp = habits::xp_for_review(grade);
+                daily.reviews += 1;
+            }
+            DrillKind::Question => {
+                fb.xp = if r.success { habits::XP_QUESTION } else { 0 };
             }
             DrillKind::Puzzle => {
                 let p = d.puzzle.as_ref().expect("puzzle drill");

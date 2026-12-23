@@ -4,9 +4,10 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'coach.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `estimates`, `group_name`, `loaded`, `mind`, `phase`, `position`, `uci`
+// These functions are ignored because they are not marked as `pub`: `estimates`, `group_name`, `loaded`, `mind`, `phase`, `position`, `reading_elo`, `uci`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Busy`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `from`, `from`, `from`
 
@@ -124,6 +125,30 @@ Future<MindPrediction> mindPredictAsRival({
   eloOppo: eloOppo,
   lastMoves: lastMoves,
   top: top,
+);
+
+/// Reads up to `limit` of the player's latest moments that the loaded
+/// network has not read: how many players at their level find the move,
+/// and for a mistake, what the position looks like to it. Returns how many
+/// it read: 0 when nothing is left.
+Future<int> mindReadMoments({required int limit}) =>
+    RustLib.instance.api.crateApiMindMindReadMoments(limit: limit);
+
+/// The player's past mistake with the idea `key` (from
+/// [`super::coach::known_chance`]) that this position looks like, if any.
+Future<Lookalike?> mindDejaVu({required String fen, required String key}) =>
+    RustLib.instance.api.crateApiMindMindDejaVu(fen: fen, key: key);
+
+/// Puts the puzzles for the habit practised in a session in order: those
+/// that look most like the player's own mistakes first. Without this, or
+/// before it is done, they are simply taken at the player's level. Returns
+/// how many were compared.
+Future<int> mindRankPractice({
+  required PlatformInt64 session,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiMindMindRankPractice(
+  session: session,
+  clock: clock,
 );
 
 /// The last fingerprint measured, if any.

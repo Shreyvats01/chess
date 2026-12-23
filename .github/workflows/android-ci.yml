@@ -87,6 +87,35 @@ jobs:
           cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
           MAIA3_DIR="$HOME/.cache/hindsight/maia3" flutter test
 
+      - name: Restore the Stockfish network
+        uses: actions/cache@v5
+        with:
+          path: hindsight/assets/nnue/*.nnue
+          # The same entry as the Android builds use.
+          key: nnue-${{ hashFiles('hindsight/tool/fetch_nnue.sh') }}
+
+      - name: Fetch the Stockfish network
+        run: tool/fetch_nnue.sh
+
+      - name: Test the engine and the memory budgets
+        # The real engine and coach brain at work together, under the budget
+        # of each class of phone; fails when the process takes more. Built as
+        # on phones: without memory shared between processes.
+        run: |
+          set -o pipefail
+          cmake -S packages/stockfish_bridge/src -B "$RUNNER_TEMP/stockfish" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-DSF_NO_SHM
+          cmake --build "$RUNNER_TEMP/stockfish" -j "$(nproc)"
+          export STOCKFISH_BRIDGE_LIBRARY="$RUNNER_TEMP/stockfish/libstockfish_bridge.so"
+          STOCKFISH_NNUE=$(ls "$PWD"/assets/nnue/*.nnue)
+          export STOCKFISH_NNUE
+          export COACH_API_LIB="$PWD/rust/target/debug/libcoach_api.so"
+          export MAIA3_DIR="$HOME/.cache/hindsight/maia3"
+          (cd packages/stockfish_bridge && flutter test)
+          SOAK_SECONDS=60 flutter test test/memory/soak_test.dart | tee "$RUNNER_TEMP/soak.txt"
+          out=$(grep '^maia3.* within ' "$RUNNER_TEMP/soak.txt")
+          printf '### Memory\n```\n%s\n```\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=memory soak::${out//$'\n'/'%0A'}"
+
       - name: Simulate the planner
         working-directory: hindsight/rust
         # Synthetic learners with one hidden weak skill: the coach should find
@@ -96,6 +125,22 @@ jobs:
             echo '### Planner simulation'
             echo '```'
             cargo run --quiet --release --locked -p coach_tools -- simulate-planner --learners 12 --days 30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simulate the mistake memory
+        working-directory: hindsight/rust
+        # Planted habits: is "fixed" true, are relapses noticed, and do
+        # sessions with habits beat the same coach without them? Fails when a
+        # gate in docs/memory-manager-plan.md is missed.
+        run: |
+          tools="cargo run --quiet --release --locked -p coach_tools --"
+          {
+            echo '### Mistake memory'
+            echo '```'
+            $tools simulate-habits
+            echo
+            $tools simulate-training
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -242,6 +287,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: tool/fetch_maia3.sh
 
+      - name: Compare the habits' names with Lichess's tags
+        run: |
+          out=$(cargo run --quiet --release --locked --manifest-path rust/Cargo.toml -p coach_tools -- \
+            eval-motifs assets/puzzles/core.sqlite --examples 8)
+          printf '### eval-motifs\n```\n%s\n```\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+          # A notice is cut at 4 KB, and a step may write ten.
+          split -C 3500 -d <(echo "$out") "$RUNNER_TEMP/motifs."
+          for part in "$RUNNER_TEMP"/motifs.*; do
+            text=$(sed -e 's/%/%25/g' "$part")
+            echo "::notice title=eval-motifs ${part##*.}::${text//$'\n'/'%0A'}"
+          done
+
       - name: Run the experiments
         run: |
           tools="cargo run --quiet --release --locked --manifest-path rust/Cargo.toml -p coach_tools --"
@@ -256,8 +313,8 @@ jobs:
             out=${out//$'\r'/'%0D'}
             echo "::notice title=$title::${out//$'\n'/'%0A'}"
           }
-          report "probe-codes Light pooled" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000
-          report "probe-codes Light per square" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000 --node /model/transformer/norm/LayerNormalization
-          report "probe-codes Full pooled" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 3000
+          report "simulate-training real puzzles" $tools simulate-training --pack "$pack"
+          report "probe-codes Light" $tools probe-codes "$models/maia3-5m.fp16.onnx" "$pack" --positions 4000
+          report "probe-codes Full" $tools probe-codes "$models/maia3-23m.fp16.onnx" "$pack" --positions 4000
           report "probe-concepts Light" $tools probe-concepts "$models/maia3-5m.fp16.onnx" "$pack" --positions 3000
           report "probe-concepts Full" $tools probe-concepts "$models/maia3-23m.fp16.onnx" "$pack" --positions 3000

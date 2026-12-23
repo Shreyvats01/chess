@@ -18,26 +18,32 @@ use crate::{
     knowledge::{Context, Knowledge, KnowledgeReport},
     lessons::{self, Unit},
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
+    mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
     pack::{Pack, Puzzle, PuzzleFilter},
-    planner::{self, Block, BlockKind, Plan},
+    planner::{self, Block, BlockKind, HabitStep, Plan},
     skills::{self, OVERALL, SkillDef, SkillGroup},
     store::{AttemptRow, CardKind, CardRow, DailyRow, EventRow, GameRow, LessonRow, SkillRow, Store},
     tagger, themes,
     util::{Clock, DAY_MS, Rng},
 };
 
+mod deja_vu;
 mod drills;
 mod endgames;
 mod facts;
 mod fit;
 mod games;
+mod habit_memory;
+mod moments;
 mod openings;
 mod sessions;
 mod views;
 
+pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
-pub use facts::{MIN_FACTS, SlipPattern, SlipReport, low_clock};
+pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
+pub use crate::mistakes::low_clock;
 pub use openings::RepertoireMove;
 pub use fit::{FittedParams, OptimiseJob};
 
@@ -49,6 +55,8 @@ const QUICK_MS: u64 = 20_000;
 const CARD_MIN_LOSS: f64 = 0.1;
 /// Best and second best this far apart: the move is an only move.
 const ONLY_MOVE_GAP: f64 = 0.15;
+/// A card failed this often is taken out of review.
+const LEECH_LAPSES: u32 = 8;
 
 // ---------------------------------------------------------------- types --
 
@@ -76,8 +84,9 @@ impl TrainMode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DrillKind {
+    #[default]
     Puzzle,
     /// A card: a failed puzzle or a position from the player's game.
     Card,
@@ -87,9 +96,25 @@ pub enum DrillKind {
     Example,
     /// An endgame to play out (see [`Coach::endgame_drill`]).
     Endgame,
+    /// A moment from the player's game that belongs to a habit: solved like
+    /// a puzzle, sometimes from the opponent's side.
+    Moment,
+    /// A question about the position just solved ([`Drill::question`]).
+    Question,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A question with one right answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    pub prompt: String,
+    pub options: Vec<String>,
+    /// Index of the right one.
+    pub answer: u32,
+    /// Shown once answered.
+    pub explain: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Drill {
     /// Pass back to [`Coach::record`].
     pub id: String,
@@ -101,6 +126,7 @@ pub struct Drill {
     /// What happened in the game, for cards from games.
     pub note: Option<String>,
     pub unit: Option<Unit>,
+    pub question: Option<Question>,
     pub skill: Option<String>,
     pub skill_name: Option<String>,
     /// First-level hint: the idea.
@@ -138,6 +164,9 @@ pub struct Feedback {
     pub skills: Vec<SkillChange>,
     /// For cards: days until it comes back.
     pub next_review_days: Option<f32>,
+    /// The card was missed so often that it is not worth repeating: it is
+    /// out of review, and other positions will teach the idea.
+    pub retired: bool,
     pub goal_met_now: bool,
     pub streak: Streak,
     pub session_done: bool,
@@ -172,6 +201,9 @@ pub struct Moment {
     pub phase: String,
     pub motif: Option<String>,
     pub clock_ms: Option<i64>,
+    /// How long the player thought, when the game recorded clocks.
+    #[serde(default)]
+    pub think_ms: Option<i64>,
     /// "mistake"; "found" for a critical move the player got right; or
     /// "caught" for a mistake the blunder check stopped in a game against a
     /// bot. A caught mistake counts against the skills and becomes a card,
@@ -179,6 +211,10 @@ pub struct Moment {
     pub kind: String,
     /// The review's one-line explanation.
     pub note: String,
+    /// A found moment beyond the few a game is credited for. It counts only
+    /// as a chance taken, so chances taken and missed are counted alike.
+    #[serde(default)]
+    pub extra: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -199,6 +235,9 @@ pub struct GameDigest {
     pub accuracy_endgame: Option<f64>,
     /// Start of the game's clock, to judge time trouble.
     pub base_ms: Option<i64>,
+    /// The player's median thinking time per move in this game.
+    #[serde(default)]
+    pub usual_think_ms: Option<i64>,
     pub moments: Vec<Moment>,
     /// The game's first moves, both sides', for the opening repertoire.
     #[serde(default)]
@@ -450,6 +489,13 @@ pub struct Coach {
     /// Drills served and not yet recorded, and the mode each was served in.
     pending: HashMap<String, Drill>,
     modes: HashMap<String, String>,
+    /// The player's habits, until a new game changes them.
+    habits: Option<mistakes::habit::Habits>,
+    /// The position of the habit step just served, for the question on it.
+    last_puzzle: Option<Puzzle>,
+    /// Practice puzzles for one habit, those most like the player's own
+    /// mistakes first, once the coach brain has compared them for a session.
+    near: Option<deja_vu::Near>,
 }
 
 fn group_name(g: SkillGroup) -> &'static str {
@@ -470,6 +516,14 @@ fn block_title(b: &Block) -> String {
         BlockKind::Lesson => format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str())),
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
+        BlockKind::Habit => {
+            use mistakes::habit::{HabitKind, parse_key};
+            match b.habit.as_deref().and_then(parse_key) {
+                Some((HabitKind::Missed, m)) => format!("Fix a habit: {}", m.noun),
+                Some((k, m)) => format!("Fix a habit: {}", mistakes::uncapital(m.label(k))),
+                None => "Fix a habit".into(),
+            }
+        }
     }
 }
 
@@ -542,6 +596,9 @@ impl Coach {
             seen: HashSet::new(),
             pending: HashMap::new(),
             modes: HashMap::new(),
+            habits: None,
+            last_puzzle: None,
+            near: None,
         })
     }
 

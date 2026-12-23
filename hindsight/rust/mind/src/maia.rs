@@ -46,9 +46,8 @@ pub struct Prediction {
     pub moves: Vec<(Move, f32)>,
     pub value: Wdl,
     /// The position as the network sees it, when loaded with
-    /// [`Maia::load_with_code`]: by default its pooled final representation
-    /// (the value head's input, 256 values for Light, 512 for Full). Empty
-    /// otherwise.
+    /// [`Maia::load_with_code`]: by default the final state of every
+    /// square (64 × 256 values for Light, 64 × 512 for Full). Empty otherwise.
     pub code: Vec<f32>,
 }
 
@@ -79,9 +78,11 @@ pub struct Maia {
     code_width: usize,
 }
 
-/// The node whose output is the pooled position code: the layer norm that
-/// feeds Maia-3's value head, after the mean over the 64 squares.
-pub const CODE_NODE: &str = "/model/last_ln/LayerNormalization";
+/// The node whose output is the position code: the transformer's last state
+/// of each of the 64 squares, which both heads read. Their mean, the value
+/// head's input (`/model/last_ln/LayerNormalization`), says much less about
+/// a position's tactics.
+pub const CODE_NODE: &str = "/model/transformer/norm/LayerNormalization";
 
 fn model_err(e: impl std::fmt::Display) -> MindError {
     MindError::Model(e.to_string())
@@ -97,8 +98,8 @@ impl Maia {
 
     /// [`Maia::load`], also reading out the output of `code_node` (any node
     /// of the graph, flattened) as each prediction's [`Prediction::code`],
-    /// for experiments such as `coach-tools probe-codes`. It costs about a
-    /// tenth more time and memory, so the app does not use it.
+    /// which only [`Maia::predict_with_code`] fills in: a code is 64 to 128
+    /// KB, too much to keep with every prediction.
     pub fn load_with_code(path: &Path, tier: &'static Tier, threads: usize, code_node: &str) -> Result<Self> {
         Self::load_inner(path, tier, threads, Some(code_node))
     }
@@ -183,8 +184,8 @@ impl Maia {
 
     /// Raw outputs for up to [`MAX_BATCH`] queries: policy logits
     /// (`batch × 4352`), value logits (`batch × 3`, loss, draw, win) and
-    /// position codes (`batch × code_width`, empty without them).
-    pub fn logits(&self, batch: &[Query<'_>]) -> Result<(Vec<f32>, Vec<f32>, Vec<f32>)> {
+    /// with `codes`, position codes (`batch × code_width`).
+    pub fn logits(&self, batch: &[Query<'_>], codes: bool) -> Result<(Vec<f32>, Vec<f32>, Vec<f32>)> {
         let n = batch.len();
         let mut x = vec![0.0f32; n * TOKENS];
         for (q, chunk) in batch.iter().zip(x.as_chunks_mut::<TOKENS>().0) {
@@ -207,26 +208,37 @@ impl Maia {
             }
             Ok(v.iter().copied().collect())
         };
-        let code = if self.code_width > 0 { take(2, self.code_width)? } else { Vec::new() };
+        let code = if codes && self.code_width > 0 { take(2, self.code_width)? } else { Vec::new() };
         Ok((take(0, MOVES)?, take(1, 3)?, code))
     }
 }
 
-impl HumanModel for Maia {
-    fn predict(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+impl Maia {
+    /// [`HumanModel::predict`], with each position's code.
+    pub fn predict_with_code(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+        self.run(batch, true)
+    }
+
+    fn run(&self, batch: &[Query<'_>], codes: bool) -> Result<Vec<Prediction>> {
         let mut out = Vec::with_capacity(batch.len());
         for chunk in batch.chunks(MAX_BATCH) {
-            let (policy, value, code) = self.logits(chunk)?;
+            let (policy, value, code) = self.logits(chunk, codes)?;
             let w = self.code_width;
             for (k, q) in chunk.iter().enumerate() {
                 out.push(Prediction {
                     moves: legal_softmax(q.position, &policy[k * MOVES..(k + 1) * MOVES]),
                     value: wdl(&value[k * 3..k * 3 + 3]),
-                    code: if w > 0 { code[k * w..(k + 1) * w].to_vec() } else { Vec::new() },
+                    code: code.get(k * w..(k + 1) * w).map(<[f32]>::to_vec).unwrap_or_default(),
                 });
             }
         }
         Ok(out)
+    }
+}
+
+impl HumanModel for Maia {
+    fn predict(&self, batch: &[Query<'_>]) -> Result<Vec<Prediction>> {
+        self.run(batch, false)
     }
 }
 

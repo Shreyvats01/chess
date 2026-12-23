@@ -6,6 +6,7 @@ use coach_core::{
     builder::{self, CoreOptions, Quality, SourceInfo},
     coach::{Coach, DrillKind, DrillResult, GameDigest, Level, Moment, TrainMode},
     planner::BlockKind,
+    store::CardKind,
     synth::{self, SynthOptions},
     util::{Clock, DAY_MS},
 };
@@ -56,6 +57,7 @@ fn fork_game() -> GameDigest {
             clock_ms: Some(240_000),
             kind: "mistake".into(),
             note: "Ke2 missed Nc7+, a fork of king and rook.".into(),
+            ..Moment::default()
         }],
         ..GameDigest::default()
     }
@@ -263,4 +265,206 @@ fn the_knowledge_memory_learns_from_rated_puzzles_in_shadow() {
     assert!(p.knowledge_off && p.knowledge.predictions == 12);
     coach.reset_knowledge().unwrap();
     assert_eq!(coach.progress(clock).unwrap().knowledge.predictions, 0);
+}
+
+/// Once the coach brain has compared them, practice starts with the puzzles
+/// that look most like the player's own mistakes.
+#[test]
+fn a_habit_is_practised_on_the_closest_puzzles_first() {
+    use coach_core::recall::Code;
+    let core = pack("near");
+    let mut coach = Coach::in_memory(3).unwrap();
+    coach.set_packs(Some(&core), None).unwrap();
+    let day = |n: i64| Clock::new(1_765_000_000_000 + n * DAY_MS + 3_600_000, 0);
+    coach.set_level(Level::Casual, day(0)).unwrap();
+    for n in 0..3 {
+        coach.ingest_game(&numbered(n, false), day(n)).unwrap();
+    }
+    let s = coach.start_habit("missed:fork", day(2)).unwrap();
+    let task = coach.near_task(s.id, day(2)).unwrap().unwrap();
+    assert_eq!((task.key.as_str(), task.own.len()), ("missed:fork", 3));
+    assert!(task.own[0].contains(" w "), "the player is to move: {}", task.own[0]);
+    assert!((5..=24).contains(&task.puzzles.len()), "{}", task.puzzles.len());
+
+    // Looking less and less like the player's: the last, the one before…
+    let look = |x: f32| Code::fold(&(0..4096).map(|i| ((i * 37) % 11) as f32 + x * ((i * 53) % 13) as f32).collect::<Vec<_>>());
+    let n = task.puzzles.len();
+    let want: Vec<String> = task.puzzles.iter().rev().map(|p| p.0.clone()).collect();
+    let codes: Vec<Code> = (0..n).map(|i| look((n - 1 - i) as f32 * 0.1)).collect();
+    coach.rank_near(task, &[look(5.0), look(0.0)], &codes);
+    let mut near = Vec::new();
+    while let Some(d) = coach.session_next(s.id, day(2)).unwrap() {
+        if d.kind == DrillKind::Puzzle && d.puzzle.as_ref().unwrap().themes.iter().any(|t| t == "fork") {
+            near.push(d.id.clone());
+            // Compared already, for this session.
+            assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None);
+        }
+        coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, day(2)).unwrap();
+    }
+    assert!(near.len() >= 3 && near[..2] == want[..2], "{near:?} {want:?}");
+    assert_eq!(coach.near_task(s.id, day(2)).unwrap(), None, "the session is over");
+    // The next one compares anew, with other puzzles.
+    let s = coach.start_habit("missed:fork", day(3)).unwrap();
+    let next = coach.near_task(s.id, day(3)).unwrap().unwrap();
+    assert!(!next.puzzles.iter().any(|p| near.contains(&p.0)));
+}
+
+/// Game number `n`: the same fork as [`fork_game`], shifted along the board,
+/// missed or found.
+fn numbered(n: i64, found: bool) -> GameDigest {
+    let mut g = fork_game();
+    g.id = format!("n{n}");
+    g.played_ms = Some(1_765_000_000_000 + n * DAY_MS);
+    g.usual_think_ms = Some(9_000);
+    g.base_ms = Some(600_000);
+    let m = &mut g.moments[0];
+    m.think_ms = Some(8_000);
+    // A pawn elsewhere each time, so no two games share a position.
+    let row = ["P7", "1P6", "2P5", "3P4", "4P3", "5P2", "6P1", "7P"][(n % 8) as usize];
+    let rank = if n % 16 < 8 { 2 } else { 3 };
+    for fen in [Some(&mut m.fen), m.prev_fen.as_mut()].into_iter().flatten() {
+        let mut rows: Vec<&str> = fen.split('/').collect();
+        rows[8 - rank] = row;
+        *fen = rows.join("/");
+    }
+    if found {
+        m.played = m.best.clone();
+        m.ep_loss = 0.0;
+        m.kind = "found".into();
+        m.punish_line.clear();
+    }
+    g.moves = (0..15)
+        .map(|i| coach_core::coach::MoveFact { ply: 2 * i + 1, phase: "middlegame".into(), ..Default::default() })
+        .collect();
+    g
+}
+
+#[test]
+fn a_repeated_mistake_becomes_a_habit_is_trained_and_gets_fixed() {
+    use coach_core::mistakes::habit::HabitStatus;
+    let core = pack("habit");
+    let mut coach = Coach::in_memory(3).unwrap();
+    coach.set_packs(Some(&core), None).unwrap();
+    let day = |n: i64| Clock::new(1_765_000_000_000 + n * DAY_MS + 3_600_000, 0);
+    coach.set_level(Level::Casual, day(0)).unwrap();
+
+    // Two misses are not a habit; the third makes one, and the game says so.
+    for n in 0..2 {
+        coach.ingest_game(&numbered(n, false), day(n)).unwrap();
+        assert!(coach.habits().unwrap().habits.is_empty());
+    }
+    coach.ingest_game(&numbered(2, false), day(2)).unwrap();
+    let news = coach.game_habits("n2").unwrap();
+    assert_eq!((news[0].key.as_str(), news[0].became), ("missed:fork", Some(HabitStatus::New)));
+    let h = coach.habits().unwrap().habits.remove(0);
+    assert_eq!((h.label.as_str(), h.misses, h.moments.len()), ("You miss forks", 3, 3));
+
+    // Training it: an own position, what gave it away, then new positions.
+    let s = coach.start_habit("missed:fork", day(2)).unwrap();
+    assert_eq!(s.blocks[0].title, "Fix a habit: forks");
+    assert!(s.blocks[0].why.starts_with("You missed 3 of your last 3 chances."), "{}", s.blocks[0].why);
+    let mut kinds = Vec::new();
+    let mut puzzles = Vec::new();
+    while let Some(d) = coach.session_next(s.id, day(2)).unwrap() {
+        if let Some(q) = &d.question {
+            assert_eq!(q.options.len(), 3);
+            assert!(q.options[q.answer as usize].contains("hit both"));
+            assert!(d.puzzle.is_some(), "the question is about a position");
+        }
+        if d.kind == DrillKind::Puzzle {
+            puzzles.push(d.puzzle.clone().unwrap());
+        }
+        kinds.push(d.kind);
+        coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, day(2)).unwrap();
+    }
+    assert_eq!(kinds.len(), 7);
+    assert_eq!(kinds[..2], [DrillKind::Card, DrillKind::Question]);
+    assert!(puzzles.iter().filter(|p| p.themes.iter().any(|t| t == "fork")).count() >= 3);
+    assert!(coach.session(s.id).unwrap().done);
+
+    // The idea comes back later, on another position each time; every third
+    // review goes back to a position of the player's own.
+    let mut served = |clock: Clock| loop {
+        let d = coach.next(&TrainMode::Review, clock).unwrap().expect("something due");
+        let habit = coach.card(d.card_id.unwrap()).unwrap().unwrap().kind == CardKind::Habit;
+        coach.record(&d.id, DrillResult { success: true, ms: 15_000, hints: 0 }, clock).unwrap();
+        if habit {
+            return d.puzzle.unwrap().id;
+        }
+    };
+    let (first, own, second) = (served(day(40)), served(day(500)), served(day(1_000)));
+    assert!(own.starts_with("game:n"), "{own}");
+    assert_ne!(first, second);
+    assert!(!puzzles.iter().any(|p| p.id == first || p.id == second));
+
+    // Chances taken in later games fix it; nothing else does.
+    let needed = i64::from(h.needed.unwrap());
+    for n in 3..3 + needed {
+        assert_ne!(coach.habits().unwrap().habits[0].status, HabitStatus::Fixed);
+        coach.ingest_game(&numbered(n, true), day(n)).unwrap();
+    }
+    let news = coach.game_habits(&format!("n{}", 2 + needed)).unwrap();
+    assert_eq!((news[0].became, news[0].misses), (Some(HabitStatus::Fixed), 0));
+    assert_eq!(coach.habits().unwrap().habits[0].status, HabitStatus::Fixed);
+    coach.set_packs(None, None).unwrap(); // Or Today asks for the placement first.
+    let line = |c: &mut Coach, n: i64| c.today(day(n)).unwrap().coach_line;
+    assert_eq!(line(&mut coach, 3 + needed), "Well done: you no longer miss forks.");
+    assert!(!line(&mut coach, 20 + needed).contains("forks"), "old news");
+
+    // Forgotten, it is gone, with its card; old mistakes do not revive it.
+    coach.forget_habit("missed:fork", day(500)).unwrap();
+    assert!(coach.habits().unwrap().habits.is_empty());
+    assert!(coach.start_habit("missed:fork", day(500)).is_err());
+    assert!(coach.forget_habit("missed:nothing", day(500)).is_err());
+    coach.reset_habits().unwrap();
+    assert_eq!(coach.habits().unwrap().games, 0);
+}
+
+#[test]
+fn something_allowed_is_drilled_from_the_other_side() {
+    let mut coach = Coach::in_memory(3).unwrap();
+    let day = |n: i64| Clock::new(1_765_000_000_000 + n * DAY_MS + 3_600_000, 0);
+    for n in 0..4 {
+        let mut g = numbered(n, false);
+        // Qd1-d5 leaves the queen to the rook on d8; other moves were fine.
+        g.moments[0] = Moment {
+            fen: "3r2k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1".into(),
+            prev_fen: Some("3r3k/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 0 1".into()),
+            prev_move: Some("h8g8".into()),
+            played: "d1d5".into(),
+            best: "d1c1".into(),
+            best_line: vec!["d1c1".into()],
+            punish_line: vec!["d8d5".into(), "g1f1".into(), "d5d1".into()],
+            only_move_gap: 0.0,
+            ep_before: 0.9,
+            ep_loss: 0.85,
+            ..g.moments[0].clone()
+        };
+        let r = coach.ingest_game(&g, day(n)).unwrap();
+        assert_eq!(r.cards_created, u32::from(n == 0), "one card for one position");
+    }
+    let h = coach.habits().unwrap().habits.remove(0);
+    assert_eq!(h.key, "allowed:loose");
+    let plan = coach.start_habit(&h.key, day(4)).unwrap();
+    let d = coach.session_next(plan.id, day(4)).unwrap().unwrap();
+    assert_eq!(d.kind, DrillKind::Moment);
+    let p = d.puzzle.clone().unwrap();
+    // The player's move sets it up; Rxd5 is the answer.
+    assert_eq!((p.moves[0].as_str(), p.moves[1].as_str(), p.moves.len()), ("d1d5", "d8d5", 2));
+    assert!(d.note.unwrap().starts_with("You played Qd5 here."));
+    coach.record(&d.id, DrillResult { success: false, ms: 9_000, hints: 3 }, day(4)).unwrap();
+    let q = coach.session_next(plan.id, day(4)).unwrap().unwrap();
+    assert_eq!(q.question.unwrap().explain, "Before each move, check that every piece of yours is defended.");
+
+    // Today names it, and the daily session has it, unless switched off.
+    let line = coach.today(day(5)).unwrap().coach_line;
+    assert_eq!(line, "You leave pieces hanging. It happened in 4 of your last 4 games. Let's work on it.");
+    let titles = |c: &mut Coach| {
+        let s = c.start_session(Some(15), day(9)).unwrap();
+        s.blocks.into_iter().map(|b| b.title).collect::<Vec<_>>()
+    };
+    assert!(titles(&mut coach).contains(&"Fix a habit: you leave pieces hanging".to_string()));
+    coach.set_habits_enabled(false).unwrap();
+    assert!(!titles(&mut coach).iter().any(|t| t.starts_with("Fix a habit")));
+    assert!(!coach.today(day(5)).unwrap().coach_line.contains("hanging"));
 }

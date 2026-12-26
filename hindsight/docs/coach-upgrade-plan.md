@@ -14,8 +14,9 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU4 Badge engine | Built |
 | CU5 Badges in the app | Built, and tried in the desktop build with four simulated months of training |
 | CU6 Strength | Built, and tried in the desktop build |
-| CU7 Program engine | Built. Its screens come with CU8 |
-| CU8 to CU15 | Not started |
+| CU7 Program engine | Built |
+| CU8 Plan in the app | Built, and tried in the desktop build with a simulated month. Reminders have not been seen on a phone (see below) |
+| CU9 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -115,7 +116,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **"Too easy" and "too hard"** move the success target. Only "too hard" after a week with missed days also takes the minutes down a step.
 - **Days off begin the day after** a plan starts or changes, so no plan can rescue a streak. Training on a day off instead is fine: it counts for the week and brings its quests.
 - **A week is kept** with all of its days but one (all of them, when there are only two). A week the player looks in on but does not train starts again.
-- **Not in it yet:** play-outs (CU9) and focus cards (CU8). Until then an Apply week has mixed drills and games.
+- **Not in it yet:** play-outs (CU9). Until then an Apply week has mixed drills and games.
 - **Plan Keeper** counts one week a week, and needs two days of training in it, however small the plan or often it is started again.
 - **CE3 passes:** the same 120 simulated learners with a plan and without, at the end of the plan.
 
@@ -132,6 +133,21 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **CE6, reported:** with half the goal's share, the goal gains up to 6% less and up to 5% fewer points are lost in all; with half as much again, the goal gains 3 to 5% more and up to 7% more points are lost in all. The table stays as it is.
 - **Fixed on the way:** quests about Blunder check, Opening, Middlegame plans, Converting a win and Time management could never be finished, because their puzzles were not recognised; a lesson could never end when the puzzle library had no positions for it; and no quest now asks for puzzles the library does not have.
 - **The simulators are models.** They show that the plan does what it says with learners who learn as assumed. Only players can show that it helps.
+
+*CU8, plan in the app*
+
+- **The plan speaks in one place at a time.** Today's strip says where the plan is, and below it at most one thing: the look back on the week, or the offer of a smaller plan, or the latest change. The session stays the focal point.
+- **Today's headline follows the plan** ("Find forks. This week: understand the idea."). Before, it could name another habit than the plan was about.
+- **The look back** is offered from the last training day of a week and can be skipped. A week that nobody looks back on closes by itself.
+- **The focus card** appears in Play and before a practice game, in Apply and Prove weeks only. It is one sentence for the main goal, or the first question of that skill's checklist.
+- **Reminders are set ahead, never sent.** At most five are held, each naming something that waits that day, and they are set anew after every change. After five that went by without training they stop and the plan says so. "Not now" is final until you turn them on in the plan or in Settings.
+- **New on Android:** the permission to show notifications (asked for only when you want reminders), and a receiver that sets them again after a restart. No permission for exact alarms, so a phone may show one some minutes late.
+- **The report is saved as a picture** through the system's file dialog, like a backup. There is no share button.
+- **The length of a session in Settings** also changes the running plan's minutes, so the two never disagree.
+- **Faster:** what the plan measures is kept until a game changes it. With 3,000 games, working out the plan took 93 ms on a desktop after every exercise, and now takes 8 ms.
+- **Checked:** a simulated month opened in the real app at the end of weeks 1, 3 and 4, with its report; the smaller plan, the pause and the report also with text at 1.6 times the size. Two rows of the report ran off a small screen with large text, and are fixed.
+- **The Android app was built with it** (a release APK for 64-bit phones): the permission, both receivers and the reminder's icon are in it. The newer Android SDK the notifications need broke the build of the Rust part, whose script could not read "37.0" as a version. That is repaired.
+- **Not checked:** a real phone, so neither the look of a reminder nor how late phones show them, and nothing on iOS.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

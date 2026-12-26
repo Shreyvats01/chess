@@ -14,6 +14,7 @@ import '../../play/position_judge.dart';
 import '../../play/shadow.dart' show nextLevelBoost;
 import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
+import '../plan/plan_card.dart';
 import 'game_screen.dart';
 import 'rival_study.dart';
 
@@ -190,6 +191,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               style: HType.body.copyWith(color: HColors.textSecondary),
             ),
             const SizedBox(height: HSpace.x6),
+            const FocusCard(padding: EdgeInsets.only(bottom: HSpace.x6)),
             HOverline('Opponent', trailing: Text(switch (opponent) {
               Opponent.shadow => '${_shadowRating() ?? ''}',
               Opponent.nextLevel => '${(_shadowRating() ?? rating) + nextLevelBoost}',

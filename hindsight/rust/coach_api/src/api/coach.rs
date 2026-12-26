@@ -21,7 +21,7 @@ pub use coach_core::{
         Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
-        Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, ReportLine, TaskView, WantView, WeekCheck, WeekView,
+        Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
     },
     badges::{Piece, Proof, Rank},
     habits::Streak,
@@ -455,6 +455,8 @@ pub enum PlanStep {
     KeepAsIs,
     /// The report has been read.
     Seen,
+    /// The latest change has been read.
+    NoteSeen,
 }
 
 pub fn move_plan(step: PlanStep, clock: Clock) -> Result<Option<PlanView>> {
@@ -465,6 +467,7 @@ pub fn move_plan(step: PlanStep, clock: Clock) -> Result<Option<PlanView>> {
         PlanStep::TakeOffer => PlanChange::TakeOffer,
         PlanStep::KeepAsIs => PlanChange::KeepAsIs,
         PlanStep::Seen => PlanChange::Seen,
+        PlanStep::NoteSeen => PlanChange::NoteSeen,
     };
     with(|c| c.change_plan(&change, clock))
 }
@@ -477,6 +480,12 @@ pub fn plan_report(id: i64, clock: Clock) -> Result<PlanReport> {
 /// The plans that were finished, the latest first.
 pub fn finished_plans() -> Result<Vec<PastPlan>> {
     with(|c| c.finished_plans())
+}
+
+/// The reminders the phone should hold from now on, in place of those it
+/// has. None when the player wants none, or no plan runs.
+pub fn reminders(clock: Clock) -> Result<Vec<Reminder>> {
+    with(|c| c.reminders(clock))
 }
 
 /// Today's three quests and the month's badge.
@@ -1470,7 +1479,17 @@ pub struct _PlanView {
     pub check_due: bool,
     pub offer: String,
     pub changes: Vec<PlanNote>,
+    pub note: String,
+    pub focus: String,
     pub news: String,
+}
+
+#[frb(mirror(Reminder))]
+pub struct _Reminder {
+    pub day: i64,
+    pub minute: u32,
+    pub title: String,
+    pub text: String,
 }
 
 #[frb(mirror(WeekCheck))]

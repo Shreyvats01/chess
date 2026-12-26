@@ -10,6 +10,7 @@ import '../../design/design.dart';
 import '../badges/moments.dart';
 import '../badges/quests_card.dart';
 import '../import/fetch_games_screen.dart';
+import '../plan/plan_card.dart';
 import '../settings/settings_screen.dart';
 import '../train/drill_screen.dart';
 import '../train/train_screen.dart';
@@ -34,6 +35,7 @@ class TodayScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
+    final plan = ref.watch(planProvider);
     final margin = HSpace.margin(context);
     return Scaffold(
       appBar: AppBar(
@@ -55,9 +57,10 @@ class TodayScreen extends ConsumerWidget {
         ],
       ),
       body: today.when(
+        // Both at once, so that the page does not jump.
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(coachErrorText(e), style: HType.callout)),
-        data: (t) => RefreshIndicator(
+        data: (t) => plan.isLoading && !plan.hasValue && !plan.hasError ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
           onRefresh: () async => refreshCoach(ref),
           child: TodayView(
             today: t,
@@ -67,6 +70,11 @@ class TodayScreen extends ConsumerWidget {
             onImport: (site) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
             news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
             quests: const QuestsCard(),
+            plan: switch (plan.value) {
+              final p? => PlanCard(plan: p),
+              null => null,
+            },
+            offer: plan.hasValue && plan.value == null && t.placementDone ? const PlanOffer() : null,
           ),
         ),
       ),
@@ -85,6 +93,8 @@ class TodayView extends StatelessWidget {
     required this.onImport,
     this.news,
     this.quests,
+    this.plan,
+    this.offer,
   });
 
   final Today today;
@@ -95,6 +105,9 @@ class TodayView extends StatelessWidget {
 
   /// Something that was earned, and today's quests.
   final Widget? news, quests;
+
+  /// Where the plan is; without one, the offer to make one.
+  final Widget? plan, offer;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +127,10 @@ class TodayView extends StatelessWidget {
             const LibraryNeededCard(),
             const SizedBox(height: HSpace.x4),
           ],
+          if (plan != null) ...[
+            plan!,
+            const SizedBox(height: HSpace.x4),
+          ],
           _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
           if (t.dueCards > 0 && (t.session?.done ?? true)) ...[
             const SizedBox(height: HSpace.x4),
@@ -125,6 +142,10 @@ class TodayView extends StatelessWidget {
                 onTap: onReview,
               ),
             ]),
+          ],
+          if (offer != null) ...[
+            const SizedBox(height: HSpace.x4),
+            offer!,
           ],
           const SizedBox(height: HSpace.x8),
           if (quests != null && t.badgesShown) ...[
@@ -265,6 +286,16 @@ class _SessionCardState extends State<_SessionCard> {
   late int _minutes = widget.today.budgetMin;
 
   @override
+  void didUpdateWidget(_SessionCard old) {
+    super.didUpdateWidget(old);
+    // A plan or a setting changed the usual length.
+    if (old.today.budgetMin != widget.today.budgetMin) _minutes = widget.today.budgetMin;
+  }
+
+  /// A plan can ask for half an hour.
+  List<int> get _lengths => widget.today.budgetMin >= 30 ? const [10, 20, 30] : const [5, 10, 20];
+
+  @override
   Widget build(BuildContext context) {
     final t = widget.today;
     final s = t.session;
@@ -313,7 +344,8 @@ class _SessionCardState extends State<_SessionCard> {
         ),
         const SizedBox(height: HSpace.x4),
         Row(children: [
-          for (final m in const [5, 10, 20]) ...[
+          for (final (i, m) in _lengths.indexed) ...[
+            if (i > 0) const SizedBox(width: HSpace.x2),
             Expanded(
               child: ChoiceChip(
                 label: Center(child: Text('$m min')),
@@ -321,7 +353,6 @@ class _SessionCardState extends State<_SessionCard> {
                 onSelected: (_) => setState(() => _minutes = m),
               ),
             ),
-            if (m != 20) const SizedBox(width: HSpace.x2),
           ],
         ]),
         const SizedBox(height: HSpace.x4),

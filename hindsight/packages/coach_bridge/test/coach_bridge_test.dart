@@ -363,10 +363,16 @@ void main() {
     expect((plan.status, plan.week, plan.trainsToday, plan.checkDue), (PlanStatus.active, 1, true, false));
     expect(plan.weeks.first.tasks, isNotEmpty);
     expect(await checkWeek(feel: Feel.right, clock: now), isNull);
+    // Monday, Wednesday and Friday, half past seven in the evening.
+    final said = await reminders(clock: now);
+    expect(said.length, 5);
+    expect(said.map((r) => r.day - said.first.day), [0, 2, 4, 7, 9]);
+    expect(said.every((r) => r.minute == 1170 && r.title.isNotEmpty && r.text.isNotEmpty), isTrue);
     expect((await setPlanDays(days: 0x1F, clock: now))!.intake.days, 0x1F);
     expect((await setPlanMinutes(minutes: 10, clock: now))!.intake.minutes, 10);
     final at = await setPlanTime(cue: 'Before bed', clock: now);
     expect((at!.intake.cue, at.intake.remindAt), ('Before bed', null));
+    expect(await reminders(clock: now), isEmpty);
     expect((await movePlan(step: PlanStep.pause, clock: now))!.status, PlanStatus.paused);
     expect((await movePlan(step: PlanStep.resume, clock: now))!.status, PlanStatus.active);
     expect((await planReport(id: plan.id, clock: now)).trained, 0);

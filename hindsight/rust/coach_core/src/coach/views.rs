@@ -103,11 +103,18 @@ impl Coach {
         if let Some(line) = self.program_line(clock)? {
             return Ok(line);
         }
-        if let Some(line) = self.habit_news(clock)? {
+        if let Some(line) = self.habit_fixed(clock)? {
+            return Ok(line);
+        }
+        if let Some(line) = self.week_line()? {
+            return Ok(line);
+        }
+        if let Some(line) = self.habit_line()? {
             return Ok(line);
         }
         if let Some(c) = costs.first().filter(|c| c.points >= 0.02) {
-            return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", c.name, c.points));
+            let what = crate::program::goal_noun(&format!("skill:{}", c.skill));
+            return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", program::capital(&what), c.points));
         }
         if t.streak.current > 0 && t.badges_shown {
             let left = (t.goal_xp - t.xp_today).max(0);

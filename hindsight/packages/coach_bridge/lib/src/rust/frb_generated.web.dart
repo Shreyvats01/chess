@@ -388,6 +388,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
 
   @protected
+  List<Reminder> dco_decode_list_reminder(dynamic raw);
+
+  @protected
   List<RepertoireMove> dco_decode_list_repertoire_move(dynamic raw);
 
   @protected
@@ -656,6 +659,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (int, int) dco_decode_record_u_32_u_32(dynamic raw);
+
+  @protected
+  Reminder dco_decode_reminder(dynamic raw);
 
   @protected
   Repair dco_decode_repair(dynamic raw);
@@ -1126,6 +1132,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<Reminder> sse_decode_list_reminder(SseDeserializer deserializer);
+
+  @protected
   List<RepertoireMove> sse_decode_list_repertoire_move(
     SseDeserializer deserializer,
   );
@@ -1426,6 +1435,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
+
+  @protected
+  Reminder sse_decode_reminder(SseDeserializer deserializer);
 
   @protected
   Repair sse_decode_repair(SseDeserializer deserializer);
@@ -2025,6 +2037,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_reminder(List<Reminder> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_repertoire_move(
     List<RepertoireMove> self,
     SseSerializer serializer,
@@ -2398,6 +2413,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_reminder(Reminder self, SseSerializer serializer);
 
   @protected
   void sse_encode_repair(Repair self, SseSerializer serializer);

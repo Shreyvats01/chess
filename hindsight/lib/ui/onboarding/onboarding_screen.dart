@@ -78,7 +78,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         leading: _step == 0
             ? null
             : HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => setState(() => _step--)),
-        title: _Dots(index: _step, count: pages.length),
+        title: HDots(index: _step, count: pages.length),
       ),
       body: SafeArea(
         child: Center(
@@ -185,24 +185,4 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ],
     action: HButton('Later', kind: HButtonKind.ghost, expand: true, onPressed: _finish),
   );
-}
-
-class _Dots extends StatelessWidget {
-  const _Dots({required this.index, required this.count});
-  final int index, count;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    for (var i = 0; i < count; i++)
-      AnimatedContainer(
-        duration: HMotion.of(context, HMotion.coach),
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        width: i == index ? 18 : 6,
-        height: 6,
-        decoration: BoxDecoration(
-          color: i <= index ? HColors.text : HColors.overlay,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-  ]);
 }

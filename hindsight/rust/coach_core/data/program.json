@@ -48,5 +48,29 @@
     "habit:allowed:rook_endgame": "Hold your rook endgames",
     "habit:allowed:minor_endgame": "Hold your minor piece endgames",
     "habit:allowed:queen_endgame": "Hold your queen endgames"
+  },
+  "focus": {
+    "winning": "When you are ahead, trade pieces, not pawns, and look at their threats first.",
+    "saving": "When you are behind, keep pieces on and make every move a problem to solve.",
+    "clock": "Spend your time where the game is decided, and play the easy moves quickly.",
+    "endgames": "With few pieces left, bring your king to the middle.",
+    "skill:blunder_check": "Before you let go of a piece: what would they play against it?",
+    "habit:missed:mate_in_one": "Could one of your checks be mate?",
+    "habit:missed:mate": "Is there a check they can answer in only one way?",
+    "habit:missed:trapped": "Which of their pieces has nowhere to go?",
+    "habit:missed:in_between": "Before you recapture: do you have a check or a bigger threat first?",
+    "habit:allowed:mate_in_one": "Before you let go of a piece: can they mate in one?",
+    "habit:allowed:mate": "Before you let go of a piece: which checks does it give them?",
+    "habit:allowed:fork": "Before you let go of a piece: can one of theirs attack two of yours?",
+    "habit:allowed:discovered": "Before you let go of a piece: what do they hit when a piece of theirs steps aside?",
+    "habit:allowed:skewer": "Before you let go of a piece: do two of yours stand on one line?",
+    "habit:allowed:pin": "Before you let go of a piece: do two of yours stand on one line?",
+    "habit:allowed:loose": "Before you let go of a piece: what does it leave undefended?",
+    "habit:allowed:back_rank": "Before you let go of a piece: does your king still have a way off the back rank?",
+    "habit:allowed:trapped": "Before you let go of a piece: can it get back from there?",
+    "habit:allowed:defender": "Before you let go of a piece: what was it guarding?",
+    "habit:allowed:in_between": "Before you recapture: do they have a check or a bigger threat first?",
+    "habit:allowed:passed_pawn": "Which of their pawns could run, and what stops it?",
+    "habit:allowed:king_attack": "Before you let go of a piece: who still defends your king?"
   }
 }

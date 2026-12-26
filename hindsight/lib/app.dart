@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'coach/coach_providers.dart';
 import 'data/backup.dart';
 import 'memory/memory_governor.dart';
 import 'ml/mind_service.dart';
 import 'ml/moment_reader.dart';
 import 'platform/incoming_files.dart';
+import 'reminders/reminders.dart';
 import 'session/batch_analyzer.dart';
 import 'session/review_session.dart';
 import 'design/theme.dart';
@@ -28,6 +30,8 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<String>? _incoming;
   Timer? _reading;
+  ReminderKeeper? _reminders;
+  DateTime _day = DateUtils.dateOnly(DateTime.now());
 
   @override
   void initState() {
@@ -43,6 +47,11 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
       onShow: () {
         ref.read(memoryProvider).show();
         ref.read(reviewSessionProvider.notifier).resume('background');
+        // Left open overnight: another day has another session.
+        final day = DateUtils.dateOnly(DateTime.now());
+        if (day == _day) return;
+        _day = day;
+        refreshCoach(ref);
       },
     );
     WidgetsBinding.instance.addObserver(this);
@@ -52,6 +61,12 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
       if (next.value == null) return;
       _reading?.cancel();
       _reading = Timer(const Duration(seconds: 5), () => unawaited(ref.read(momentReaderProvider).run()));
+    });
+    // Whatever changes the plan or trains for it changes the reminders.
+    ref.listenManual(planProvider, fireImmediately: true, (_, next) {
+      if (next.isLoading || !next.hasValue) return;
+      _reminders ??= ReminderKeeper(ref.read(reminderPhoneProvider), ref.read(coachProvider));
+      unawaited(_reminders!.sync());
     });
     final notice = ref.read(startNoticeProvider);
     if (notice != null) {

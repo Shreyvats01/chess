@@ -68,6 +68,12 @@ final trophiesProvider = FutureProvider<({List<MonthView> months, List<Record> r
   return (months: await coach.earnedMonths(), records: await coach.records(), finds: await coach.finds());
 });
 
+/// The plan that runs or is paused, or a finished one that has news.
+final planProvider = FutureProvider<PlanView?>((ref) => ref.watch(coachProvider).plan());
+
+/// Plans that came to their end, the latest first.
+final pastPlansProvider = FutureProvider<List<PastPlan>>((ref) => ref.watch(coachProvider).finishedPlans());
+
 /// Best Puzzle Rush score, kept with the coach.
 final rushBestProvider = FutureProvider<int>((ref) async {
   final v = await ref.watch(coachProvider).profile('rush_best');
@@ -81,6 +87,8 @@ void refreshCoachFrom(Ref ref) => _coachViews.forEach(ref.invalidate);
 
 final _coachViews = [
   todayProvider,
+  planProvider,
+  pastPlansProvider,
   endgamesProvider,
   repertoireProvider,
   progressProvider,

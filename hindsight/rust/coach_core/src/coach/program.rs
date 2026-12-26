@@ -5,7 +5,11 @@
 //! ([`Coach::program_day`]), and the planner fills today's session from what
 //! is due and what is weak, as ever.
 
-use std::ops::Range;
+mod reminders;
+
+pub use reminders::Reminder;
+
+use std::{ops::Range, sync::Arc};
 
 use super::{
     sessions::{CHECK_MODE, lesson_key},
@@ -63,6 +67,8 @@ pub enum PlanChange {
     KeepAsIs,
     /// The report has been read.
     Seen,
+    /// The latest change has been read.
+    NoteSeen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,6 +175,10 @@ pub struct PlanView {
     pub offer: String,
     /// What was changed and why, the latest first.
     pub changes: Vec<PlanNote>,
+    /// The latest of them, when the player has not seen it.
+    pub note: String,
+    /// What to keep in mind in a game, in the weeks that are about games.
+    pub focus: String,
     /// The report has not been read, or has something new to say.
     pub news: String,
 }
@@ -281,6 +291,12 @@ struct State {
     check: bool,
     /// The report was read.
     seen: bool,
+    /// Changes up to here were read.
+    #[serde(default)]
+    noted_ms: i64,
+    /// Reminders are on since this day.
+    #[serde(default)]
+    remind_from: i64,
 }
 
 struct Program {
@@ -337,7 +353,7 @@ fn plural(n: u32, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn capital(s: &str) -> String {
+pub(super) fn capital(s: &str) -> String {
     let mut c = s.chars();
     c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
@@ -370,7 +386,7 @@ fn counted(id: &str, m: &Measure) -> String {
         Some((GoalKind::Habit, _)) => format!("missed {} of {}", m.bad, m.of),
         Some((GoalKind::Winning, _)) => format!("won {good} of {}", m.of),
         Some((GoalKind::Saving, _)) => format!("saved {good} of {}", m.of),
-        _ => format!("{:.2} points a game", m.rate()),
+        _ => format!("lost {:.2} points a game", m.rate()),
     }
 }
 
@@ -401,8 +417,16 @@ fn told(id: &str, before: &Measure, since: &Measure) -> String {
 /// Everything a goal can be measured by, read once.
 struct Evidence {
     games: Vec<GameFact>,
+    past: Arc<Past>,
+}
+
+/// What the moves of the games come to. Working it out reads every moment,
+/// so it is kept until a game changes it.
+#[derive(Default)]
+pub(super) struct Past {
     /// Points lost in each game: in all, and by skill.
     lost: HashMap<String, (f64, HashMap<String, f64>)>,
+    /// The chances of each habit, and whether it happened.
     chances: HashMap<String, Vec<(i64, bool)>>,
 }
 
@@ -412,14 +436,14 @@ impl Evidence {
     }
 
     fn points(&self, game: &GameFact, skills: &[&str]) -> f64 {
-        self.lost.get(&game.game).map_or(0.0, |(_, by)| skills.iter().filter_map(|s| by.get(*s)).sum())
+        self.past.lost.get(&game.game).map_or(0.0, |(_, by)| skills.iter().filter_map(|s| by.get(*s)).sum())
     }
 
     /// Points lost to all mistakes.
     fn all_lost(&self, span: Range<i64>) -> Measure {
         let mut m = Measure::default();
         for g in self.judged(span) {
-            m.add(self.lost.get(&g.game).map_or(0.0, |l| l.0));
+            m.add(self.past.lost.get(&g.game).map_or(0.0, |l| l.0));
         }
         m.usual = m.rate();
         m
@@ -430,13 +454,14 @@ impl Evidence {
         let Some((kind, key)) = program::parse(id) else { return m };
         match kind {
             GoalKind::Habit => {
-                for (_, bad) in self.chances.get(key).into_iter().flatten().filter(|(at, _)| span.contains(at)) {
+                for (_, bad) in self.past.chances.get(key).into_iter().flatten().filter(|(at, _)| span.contains(at)) {
                     m.add(f64::from(u8::from(*bad)));
                 }
                 // The same kind of thing with every idea.
                 let prefix = key.split(':').next().unwrap_or_default();
                 let mut all = Measure::default();
                 for (_, bad) in self
+                    .past
                     .chances
                     .iter()
                     .filter(|(k, _)| k.split(':').next() == Some(prefix))
@@ -474,7 +499,7 @@ impl Evidence {
                 let mut all = 0.0;
                 for g in self.judged(span).filter(|g| fits(g)) {
                     m.add(self.points(g, &skills));
-                    all += self.lost.get(&g.game).map_or(0.0, |l| l.0);
+                    all += self.past.lost.get(&g.game).map_or(0.0, |l| l.0);
                 }
                 m.usual = all / f64::from(m.of.max(1)) * skills.len() as f64 / skills::SKILLS.len() as f64;
             }
@@ -528,6 +553,18 @@ impl Coach {
 
     fn evidence(&mut self) -> Result<Evidence> {
         self.habits()?; // Reads the moments again when the rules changed.
+        let past = match &self.past {
+            Some(p) => Arc::clone(p),
+            None => {
+                let p = Arc::new(self.read_past()?);
+                self.past = Some(Arc::clone(&p));
+                p
+            }
+        };
+        Ok(Evidence { games: self.store.game_facts()?, past })
+    }
+
+    fn read_past(&self) -> Result<Past> {
         let mut lost: HashMap<String, (f64, HashMap<String, f64>)> = HashMap::new();
         for e in self.store.events(None)?.into_iter().filter(|e| e.kind == "mistake") {
             let (all, by) = lost.entry(e.game).or_default();
@@ -536,8 +573,7 @@ impl Coach {
                 *by.entry(s.clone()).or_default() += e.ep_loss / e.skills.len() as f64;
             }
         }
-        Ok(Evidence {
-            games: self.store.game_facts()?,
+        Ok(Past {
             lost,
             chances: habit::chances(&self.store.moment_games()?, &self.store.moments(None)?, &self.forgotten()?),
         })
@@ -577,7 +613,7 @@ impl Coach {
             let row = model::skill_or_new(&rows, def.id, &overall, clock.now_ms);
             let id = format!("skill:{}", def.id);
             if row.impact_games >= 5 && row.impact > 0.005 {
-                let why = format!("{} cost you about {:.2} points a game.", def.name, row.impact);
+                let why = format!("{} cost you about {:.2} points a game.", capital(&program::goal_noun(&id)), row.impact);
                 out.push(Candidate { id, cost: row.impact, still: known(row.impact_games), why });
             } else {
                 // Nothing to go by: the first ideas first, and what the
@@ -698,7 +734,7 @@ impl Coach {
                 end_day: None,
             },
             lost: ev.all_lost(clock.now_ms - BEFORE_DAYS * DAY_MS..clock.now_ms),
-            state: State { marked: today, since: today, check: !Self::knows_enough(&ev, clock), ..State::default() },
+            state: State { marked: today, since: today, remind_from: today, check: !Self::knows_enough(&ev, clock), ..State::default() },
             weeks: Vec::new(),
             goals,
             intake,
@@ -1211,6 +1247,14 @@ impl Coach {
         Ok(Some(format!("A day off. Your plan goes on {when}.")))
     }
 
+    /// What the week is about, on a training day like any other.
+    pub(super) fn week_line(&self) -> Result<Option<String>> {
+        let Some(p) = self.active_program()? else { return Ok(None) };
+        let (Some(g), Some(w)) = (p.main(), p.weeks.last()) else { return Ok(None) };
+        let about = mistakes::uncapital(purpose_of(&w.purpose).about());
+        Ok(Some(format!("{}. This week: {about}.", program::goal_title(&g.id))))
+    }
+
     /// The one of the plan's first ten puzzles that the next puzzle of its
     /// closing check is to be like: its rating, and what it was about.
     pub(super) fn check_like(&self, clock: Clock) -> Result<Option<(i32, Vec<String>)>> {
@@ -1328,6 +1372,9 @@ impl Coach {
             return Ok(None);
         }
         let trains_today = p.intake.trains_on(today);
+        let changes: Vec<PlanNote> =
+            self.store.program_changes(p.row.id)?.into_iter().map(|c| PlanNote { at_ms: c.at_ms, text: c.detail }).collect();
+        let plays = p.active() && p.weeks.last().is_some_and(|w| matches!(p.purpose(w.week), Purpose::Apply | Purpose::Prove));
         let offer = p.state.offer.filter(|_| p.active()).map_or(String::new(), |(days, minutes)| {
             format!("{} of {minutes} minutes would fit better.", capital(&in_words(days.count_ones(), "day", "days")))
         });
@@ -1341,7 +1388,9 @@ impl Coach {
             next_day: (today + 1..today + 8).find(|d| p.intake.trains_on(*d)).filter(|_| p.active()),
             check_due: p.active() && self.check_due(&p, today)?,
             offer,
-            changes: self.store.program_changes(p.row.id)?.into_iter().map(|c| PlanNote { at_ms: c.at_ms, text: c.detail }).collect(),
+            note: changes.first().filter(|c| c.at_ms > p.state.noted_ms).map_or(String::new(), |c| c.text.clone()),
+            changes,
+            focus: p.main().filter(|_| plays).map_or(String::new(), |g| program::focus(&g.id)),
             news,
             intake: p.intake,
         }))
@@ -1383,6 +1432,9 @@ impl Coach {
         let weeks = self.week_views(&p, clock)?;
         let now = p.weeks.len();
         let changes = self.store.program_changes(p.row.id)?;
+        // The player is about to read them.
+        p.state.noted_ms = clock.now_ms;
+        self.save(&mut p)?;
         Ok(Some(WeekCheck {
             week: weeks[now - 1].clone(),
             moved,
@@ -1399,9 +1451,13 @@ impl Coach {
         let ev = self.evidence()?;
         for g in p.goals.iter().filter(|g| !g.over) {
             let now = ev.goal(&g.id, span.clone());
-            let counts = program::parse(&g.id).is_some_and(|(k, _)| k.counted());
-            if counts && now.of >= 2 && g.before.of > 0 && now.rate() < g.before.rate() {
-                return Ok(format!("{}: {} this week.", capital(&program::goal_noun(&g.id)), counted(&g.id, &now)));
+            let kind = program::parse(&g.id).map(|(k, _)| k);
+            if kind.is_some_and(GoalKind::counted) && now.of >= 2 && g.before.of > 0 && now.rate() < g.before.rate() {
+                let line = told(&g.id, &g.before, &now);
+                return Ok(match kind {
+                    Some(GoalKind::Habit) => format!("{}: {}", capital(&program::goal_noun(&g.id)), mistakes::uncapital(&line)),
+                    _ => line,
+                });
             }
         }
         let was = self.store.skills_as_of(first - 1)?;
@@ -1443,10 +1499,12 @@ impl Coach {
             PlanChange::When(cue, at) => {
                 p.intake.cue.clone_from(cue);
                 p.intake.remind_at = at.map(|m| m % 1440);
+                p.state.remind_from = today;
             }
             PlanChange::Pause if p.active() => p.row.status = "paused".into(),
             PlanChange::Resume if p.row.status == "paused" => {
                 p.row.status = "active".into();
+                p.state.remind_from = today;
                 // The time away is not held against anyone.
                 if p.state.marked < today {
                     p.state.marked = today - 1;
@@ -1465,6 +1523,7 @@ impl Coach {
                     g.told = Some(program::verdict(counts, &g.before, &ev.goal(&g.id, g.from_ms..i64::MAX)));
                 }
             }
+            PlanChange::NoteSeen => p.state.noted_ms = clock.now_ms,
             _ => {}
         }
         if let Some((days, minutes)) = resize {
@@ -1751,6 +1810,9 @@ mod tests {
         for day in MONDAY..MONDAY + 28 {
             let clock = at(day);
             if program::trains_on(WORKDAYS, clock.local_day()) {
+                if day == MONDAY + 1 {
+                    assert_eq!(c.today(clock).unwrap().coach_line, "Find forks. This week: understand the idea.");
+                }
                 train(&mut c, clock);
             } else {
                 assert!(c.quests(clock).unwrap().quests.is_empty(), "a day off asks for nothing");
@@ -1925,6 +1987,70 @@ mod tests {
         assert_eq!((v.status, week(&v, v.week).first_day), (PlanStatus::Active, at(MONDAY + 16).local_day()));
         assert!(c.change_plan(&PlanChange::Stop, at(MONDAY + 16)).unwrap().is_none());
         assert!(c.program_day(at(MONDAY + 16)).unwrap().is_none());
+    }
+
+    #[test]
+    fn reminders_come_on_plan_days_only_and_name_what_waits() {
+        let mut c = misses_forks("reminders", 24);
+        assert!(c.reminders(at(MONDAY)).unwrap().is_empty(), "no plan, no reminders");
+        let monday = at(MONDAY).local_day();
+        let wish = Intake { remind_at: Some(19 * 60 + 30), ..intake(Want::Tactics, 0b1_0101, 10, 4) };
+        c.start_plan(&wish, at(MONDAY)).unwrap();
+        let r = c.reminders(at(MONDAY)).unwrap();
+        // Monday, Wednesday, Friday, then the next week: one a day, and no
+        // more than may go by before they stop.
+        assert_eq!(r.iter().map(|r| r.day - monday).collect::<Vec<_>>(), [0, 2, 4, 7, 9]);
+        assert!(r.iter().all(|r| r.minute == 1170 && r.title == "After dinner: 10 minutes of chess"), "{r:?}");
+        let said: HashSet<&str> = r.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(said.len(), 5, "each says something else: {said:?}");
+        for r in &r {
+            assert!(r.text.len() <= 120 && r.text.ends_with(['.', '?']), "{}", r.text);
+            let low = r.text.to_lowercase();
+            assert!(!["streak", "miss out", "!", "behind", "lose", "forget to", "last chance"].iter().any(|w| low.contains(w)), "{}", r.text);
+        }
+        // Once today's session is done, today's reminder is gone.
+        train(&mut c, at(MONDAY));
+        assert_eq!(c.reminders(at(MONDAY)).unwrap()[0].day, monday + 2);
+        // Past the time of day it is too late for one.
+        let late = Clock::new(at(MONDAY + 2).now_ms + 15 * 3_600_000, 0);
+        assert_eq!(c.reminders(late).unwrap()[0].day, monday + 4);
+        // Paused: none, and none is held against anyone afterwards.
+        c.change_plan(&PlanChange::Pause, at(MONDAY + 2)).unwrap();
+        assert!(c.reminders(at(MONDAY + 2)).unwrap().is_empty());
+        c.change_plan(&PlanChange::Resume, at(MONDAY + 3)).unwrap();
+        assert_eq!(c.reminders(at(MONDAY + 3)).unwrap().len(), 5);
+    }
+
+    #[test]
+    fn five_reminders_that_went_by_are_the_last() {
+        let mut c = misses_forks("stops", 24);
+        let wish = Intake { remind_at: Some(12 * 60), cue: String::new(), ..intake(Want::Tactics, 127, 10, 8) };
+        c.start_plan(&wish, at(MONDAY)).unwrap();
+        for (day, left) in [(0, 5), (1, 4), (3, 2), (4, 1)] {
+            let r = c.reminders(at(MONDAY + day)).unwrap();
+            assert_eq!(r.len(), left, "day {day}");
+            assert_eq!(r[0].title, "Today's session, 10 minutes");
+        }
+        assert!(c.reminders(at(MONDAY + 5)).unwrap().is_empty());
+        let v = plan(&mut c, MONDAY + 5);
+        assert!(v.intake.remind_at.is_none() && v.note.contains("have stopped"), "{:?} {}", v.intake.remind_at, v.note);
+        // Said once.
+        let v = c.change_plan(&PlanChange::NoteSeen, at(MONDAY + 5)).unwrap().unwrap();
+        assert!(v.note.is_empty() && v.changes.iter().any(|n| n.text.contains("have stopped")));
+        // Turned on again, they start from nothing.
+        c.change_plan(&PlanChange::When(String::new(), Some(720)), at(MONDAY + 5)).unwrap();
+        assert_eq!(c.reminders(at(MONDAY + 5)).unwrap().len(), 5);
+    }
+
+    #[test]
+    fn every_goal_has_a_line_for_the_board() {
+        let ids = mistakes::MOTIFS.iter().flat_map(|m| [format!("habit:missed:{}", m.id), format!("habit:allowed:{}", m.id)]);
+        let skills = crate::skills::SKILLS.iter().map(|s| format!("skill:{}", s.id));
+        let rest = ["winning", "saving", "clock", "endgames", "openings"].map(String::from);
+        for id in ids.chain(skills).chain(rest).filter(|id| program::parse(id).is_some()) {
+            let f = program::focus(&id);
+            assert!(!f.is_empty() && f.len() <= 100 && f.ends_with(['.', '?']), "{id}: {f}");
+        }
     }
 
     #[test]

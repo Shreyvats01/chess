@@ -184,6 +184,7 @@ impl Coach {
             }
             Ok(())
         })?;
+        self.games_changed();
         let mut changes: Vec<SkillChange> = touched
             .iter()
             .map(|(id, (row, before))| SkillChange {

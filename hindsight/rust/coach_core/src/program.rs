@@ -17,6 +17,7 @@ use std::{collections::HashMap, sync::OnceLock};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    lessons,
     mistakes::{self, habit},
     skills::{self, SkillGroup},
     util::{beta_cdf, normal_cdf},
@@ -213,6 +214,7 @@ struct Texts {
     shares: Vec<Shares>,
     responds: HashMap<String, f64>,
     titles: HashMap<String, String>,
+    focus: HashMap<String, String>,
 }
 
 /// How the week's time is shared out at a level. Reviews of what is due and
@@ -248,10 +250,20 @@ pub fn goal_title(id: &str) -> String {
     }
 }
 
+/// The one thing to keep in mind during a game, in a sentence.
+pub fn focus(id: &str) -> String {
+    if let Some(t) = texts().focus.get(id) {
+        return t.clone();
+    }
+    // The first question of the skill's lesson.
+    goal_skills(id).first().and_then(|s| lessons::unit(s)).and_then(|u| u.checklist.first().cloned()).unwrap_or_default()
+}
+
 /// The same inside a sentence: "forks", "won games".
 pub fn goal_noun(id: &str) -> String {
     match parse(id) {
         Some((GoalKind::Habit, key)) => habit::parse_key(key).map_or(String::new(), |(_, m)| m.noun.to_string()),
+        Some((GoalKind::Skill, "blunder_check")) => "blunders".into(),
         Some((GoalKind::Skill, s)) => skills::skill(s).map_or(String::new(), |s| s.name.to_lowercase()),
         Some((GoalKind::Winning, _)) => "winning positions".into(),
         Some((GoalKind::Saving, _)) => "lost positions".into(),

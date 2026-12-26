@@ -6,6 +6,7 @@ import '../../coach/coach_service.dart';
 import '../../providers.dart';
 import '../progress/habit_screen.dart';
 import '../progress/habits_group.dart';
+import '../plan/plan_screen.dart';
 import '../review/open_saved.dart';
 import '../shell/shell.dart';
 import '../train/drill_screen.dart';
@@ -82,6 +83,25 @@ Future<void> startQuest(BuildContext context, WidgetRef ref, Quest q) => _guarde
   }
 });
 
+/// Starts what a week of the plan asks for. What the daily session brings
+/// anyway, the session starts.
+Future<void> startTask(BuildContext context, WidgetRef ref, TaskView t) => _guarded(context, () async {
+  switch (t.kind) {
+    case TaskKind.lesson:
+      final path = await ref.read(pathProvider.future);
+      if (context.mounted) await startLesson(context, ref, path.firstWhere((u) => u.unit.skill == t.key));
+    case TaskKind.endgames:
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen()));
+      refreshCoach(ref);
+    case TaskKind.games || TaskKind.alone:
+      showTab(context, ref, Tabs.play);
+    case TaskKind.reviews:
+      showTab(context, ref, Tabs.review);
+    case TaskKind.goal || TaskKind.mixed || TaskKind.check:
+      await _session(context, ref);
+  }
+});
+
 /// What the button on a badge's page says.
 String trainingFor(String badge) => switch (badge) {
   'clean_game' || 'closer' || 'escape_artist' || 'ladder' => 'Play a game',
@@ -92,6 +112,7 @@ String trainingFor(String badge) => switch (badge) {
   'reviewer' => 'Review a game',
   'endgame_technique' => 'Play an endgame',
   'scholar' => 'Go to the lessons',
+  'plan_keeper' => 'Open your plan',
   _ => 'Start today\'s session',
 };
 
@@ -121,6 +142,8 @@ Future<void> trainForBadge(BuildContext context, WidgetRef ref, String badge) =>
       await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen()));
     case 'scholar':
       showTab(context, ref, Tabs.train);
+    case 'plan_keeper':
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
     default:
       await _session(context, ref);
   }

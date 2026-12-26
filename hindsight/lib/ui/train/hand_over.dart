@@ -9,6 +9,7 @@ import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
 import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
+import '../plan/plan_card.dart';
 import '../play/game_screen.dart';
 import 'endgame_screen.dart';
 
@@ -160,6 +161,7 @@ class _HandOverState extends ConsumerState<HandOver> {
                       const SizedBox(height: HSpace.x3),
                       Text(detail, style: HType.caption, textAlign: TextAlign.center),
                     ],
+                    if (widget.drill.kind == DrillKind.game) const FocusCard(padding: EdgeInsets.only(top: HSpace.x6)),
                   ]),
                 ),
               ),

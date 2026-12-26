@@ -9,13 +9,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../coach/coach_providers.dart';
-import '../../coach/coach_service.dart' show CoachService, coachErrorText;
+import '../../coach/coach_service.dart' show CoachService, PlanStatus, coachErrorText;
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../providers.dart';
+import '../../reminders/reminders.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
+import '../plan/plan_screen.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
 import 'backup_screen.dart';
@@ -376,11 +378,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             : () => _coachChoice(
                 'Session length',
                 'How long the daily session usually runs.',
-                const [(5, '5 minutes', null), (10, '10 minutes', null), (20, '20 minutes', null)],
+                const [(5, '5 minutes', null), (10, '10 minutes', null), (20, '20 minutes', null), (30, '30 minutes', null)],
                 (x) => x.budgetMin,
-                (v) => coach().setBudgetMin(v),
+                // With a plan, its weeks are sized again.
+                (v) => switch (ref.read(planProvider).value?.status) {
+                  PlanStatus.active || PlanStatus.paused => coach().setPlanMinutes(v),
+                  _ => coach().setBudgetMin(v),
+                },
               ),
       ),
+      if (ref.watch(reminderPhoneProvider).supported)
+        HRow(
+          title: 'Reminders',
+          subtitle: 'On the training days of your plan',
+          value: switch (ref.watch(planProvider).value) {
+            final p? when p.status != PlanStatus.finished => reminderText(context, p),
+            _ => 'Off',
+          },
+          onTap: () => showReminders(context),
+        ),
       HSwitchRow(
         title: 'Train my habits',
         subtitle: 'Practise mistakes you repeat in the daily session',

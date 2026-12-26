@@ -172,7 +172,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 
 | Tab | What it does |
 | --- | --- |
-| Today | Coach line, streak, daily-goal ring, the session card (5, 10 or 20 minutes), due reviews, background analysis progress, weekly report |
+| Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
 | Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
@@ -353,6 +353,12 @@ A plan of two to eight weeks is a **program** in the code, because `planner::Pla
 - **Settling.** `settle_program` runs before anything reads the plan. It marks days off in `daily.rest`, closes weeks that are over, opens the next, and starts a week again for someone who was away for more than seven days.
 - **Adapting.** `close_week` keeps what was done, and `adapt` and `review_goals` make the changes. Every change is a sentence in `program_change`.
 - **Verdicts.** `program::verdict` compares what was counted before the goal was chosen with everything since: a beta distribution for chances, a normal one for points. "Before" is drawn towards the player's usual, because a goal is chosen when it looks its worst. A verdict goes on counting after the plan has ended.
+
+- **What it measures by.** `Evidence` is read once for each question. Its slow part, `Past` (points lost and chances, from every moment), is kept until `games_changed`, like the habits.
+
+**In the app** (`lib/ui/plan/`): `make_plan_screen.dart` (the four questions and the preview), `plan_card.dart` (Today's strip and the focus card), `plan_screen.dart`, `week_check_screen.dart` and `report_screen.dart`. They read `planProvider`, which is null when there is no plan. A finished plan stays in it until its report was read.
+
+**Reminders.** `coach/program/reminders.rs` decides when and what: at most five ahead, on training days only, none for a day already trained. `lib/reminders/reminders.dart` hands them to the phone with `flutter_local_notifications`. `ReminderKeeper.sync` runs whenever the plan was read again, and replaces all that were set. The phone sits behind `ReminderPhone`, so tests use a fake one. A new line goes into `lines()`; it has to name something true about that day, and never speaks of streaks or falling behind.
 
 After a change to any of this, run `simulate-program` and `simulate-badges`; CI runs both.
 

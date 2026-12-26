@@ -6,6 +6,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -49,7 +50,7 @@ pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use finds::{Find, Record};
-pub use program::{Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, ReportLine, TaskView, WantView, WeekCheck, WeekView};
+pub use program::{Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView};
 pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
@@ -539,6 +540,8 @@ pub struct Coach {
     modes: HashMap<String, String>,
     /// The player's habits, until a new game changes them.
     habits: Option<mistakes::habit::Habits>,
+    /// What a plan is measured by, until then too.
+    past: Option<Arc<program::Past>>,
     /// The position of the habit step just served, for the question on it.
     last_puzzle: Option<Puzzle>,
     /// Practice puzzles for one habit, those most like the player's own
@@ -657,6 +660,7 @@ impl Coach {
             pending: HashMap::new(),
             modes: HashMap::new(),
             habits: None,
+            past: None,
             last_puzzle: None,
             near: None,
         })

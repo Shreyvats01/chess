@@ -26,10 +26,12 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameGoal,
         EndgameJudge,
         EndgameView,
+        Feel,
         Find,
         GameDigest,
         GameHabit,
         GamesSummary,
+        GoalView,
         Habit,
         HabitCheck,
         HabitKind,
@@ -39,6 +41,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         Habits,
         ImportUpdate,
         IngestReport,
+        Intake,
         KnowledgeReport,
         LessonUnit,
         Level,
@@ -51,11 +54,20 @@ export 'package:coach_bridge/coach_bridge.dart'
         OpeningPly,
         OpeningView,
         PackInfo,
+        PastPlan,
         PathUnit,
+        PlanNote,
+        PlanOptions,
+        PlanPreview,
+        PlanReport,
+        PlanStatus,
+        PlanStep,
+        PlanView,
         Progress,
         Strength,
         Proof,
         ProofItem,
+        Purpose,
         RepertoireMove,
         Puzzle,
         Quest,
@@ -64,19 +76,28 @@ export 'package:coach_bridge/coach_bridge.dart'
         Question,
         Rank,
         Record,
+        Reminder,
         Repair,
+        ReportLine,
         SessionView,
         SkillChange,
         SkillView,
         SlipPattern,
         SlipReport,
         Streak,
+        TaskKind,
+        TaskView,
         TbMove,
         TbOutcome,
         TbProbe,
         ThemeChoice,
         Today,
         TrainKind,
+        Verdict,
+        Want,
+        WantView,
+        WeekCheck,
+        WeekView,
         Weekly;
 
 /// The piece a badge has reached (dartchess has a `Piece` of its own).
@@ -259,6 +280,35 @@ class CoachService {
 
   /// A game that would count once it is reviewed to the end.
   Future<bool> reviewOpen(String game) => cb.reviewOpen(game: game);
+
+  // ----------------------------------------------------------------- plan
+
+  /// What a plan can be about, the coach's own pick first.
+  Future<cb.PlanOptions> planOptions() => cb.planOptions(clock: clock);
+
+  /// The whole plan as it would be. Nothing is kept.
+  Future<cb.PlanPreview> previewPlan(cb.Intake intake) => cb.previewPlan(intake: intake, clock: clock);
+  Future<cb.PlanView> startPlan(cb.Intake intake) => cb.startPlan(intake: intake, clock: clock);
+
+  /// The plan that runs or is paused, or a finished one whose report has
+  /// something new to say.
+  Future<cb.PlanView?> plan() => cb.currentPlan(clock: clock);
+
+  /// Closes the week. Null when it cannot be looked back on yet.
+  Future<cb.WeekCheck?> checkWeek(cb.Feel feel) => cb.checkWeek(feel: feel, clock: clock);
+  Future<cb.PlanView?> setPlanDays(int days) => cb.setPlanDays(days: days, clock: clock);
+  Future<cb.PlanView?> setPlanMinutes(int minutes) => cb.setPlanMinutes(minutes: minutes, clock: clock);
+
+  /// What the session follows, and the minute of the day to be reminded at.
+  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) => cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
+  Future<cb.PlanView?> movePlan(cb.PlanStep step) => cb.movePlan(step: step, clock: clock);
+  Future<cb.PlanReport> planReport(int id) => cb.planReport(id: id, clock: clock);
+
+  /// Plans that came to their end, the latest first.
+  Future<List<cb.PastPlan>> finishedPlans() => cb.finishedPlans();
+
+  /// The reminders to hold from now on.
+  Future<List<cb.Reminder>> reminders() => cb.reminders(clock: clock);
 
   // ------------------------------------------------------------- endgames
 

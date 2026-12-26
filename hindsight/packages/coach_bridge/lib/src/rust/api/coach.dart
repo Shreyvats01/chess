@@ -308,6 +308,11 @@ Future<PlanReport> planReport({
 Future<List<PastPlan>> finishedPlans() =>
     RustLib.instance.api.crateApiCoachFinishedPlans();
 
+/// The reminders the phone should hold from now on, in place of those it
+/// has. None when the player wants none, or no plan runs.
+Future<List<Reminder>> reminders({required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachReminders(clock: clock);
+
 /// Today's three quests and the month's badge.
 Future<Quests> quests({required Clock clock}) =>
     RustLib.instance.api.crateApiCoachQuests(clock: clock);
@@ -2250,6 +2255,9 @@ enum PlanStep {
 
   /// The report has been read.
   seen,
+
+  /// The latest change has been read.
+  noteSeen,
 }
 
 class PlanView {
@@ -2264,6 +2272,8 @@ class PlanView {
   final bool checkDue;
   final String offer;
   final List<PlanNote> changes;
+  final String note;
+  final String focus;
   final String news;
 
   const PlanView({
@@ -2278,6 +2288,8 @@ class PlanView {
     required this.checkDue,
     required this.offer,
     required this.changes,
+    required this.note,
+    required this.focus,
     required this.news,
   });
 
@@ -2294,6 +2306,8 @@ class PlanView {
       checkDue.hashCode ^
       offer.hashCode ^
       changes.hashCode ^
+      note.hashCode ^
+      focus.hashCode ^
       news.hashCode;
 
   @override
@@ -2312,6 +2326,8 @@ class PlanView {
           checkDue == other.checkDue &&
           offer == other.offer &&
           changes == other.changes &&
+          note == other.note &&
+          focus == other.focus &&
           news == other.news;
 }
 
@@ -2663,6 +2679,34 @@ class Record {
           value == other.value &&
           detail == other.detail &&
           game == other.game;
+}
+
+class Reminder {
+  final PlatformInt64 day;
+  final int minute;
+  final String title;
+  final String text;
+
+  const Reminder({
+    required this.day,
+    required this.minute,
+    required this.title,
+    required this.text,
+  });
+
+  @override
+  int get hashCode =>
+      day.hashCode ^ minute.hashCode ^ title.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Reminder &&
+          runtimeType == other.runtimeType &&
+          day == other.day &&
+          minute == other.minute &&
+          title == other.title &&
+          text == other.text;
 }
 
 class Repair {

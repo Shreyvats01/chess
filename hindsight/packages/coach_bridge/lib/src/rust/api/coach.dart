@@ -372,6 +372,25 @@ Future<DrillFeedback> checksDone({
   clock: clock,
 );
 
+/// The ids of the strategy lessons that were finished.
+Future<List<String>> strategyFinished() =>
+    RustLib.instance.api.crateApiCoachStrategyFinished();
+
+/// Tells the coach that a strategy lesson is finished, and how it went.
+Future<DrillFeedback> strategyDone({
+  required String id,
+  required int right,
+  required int total,
+  required int ms,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachStrategyDone(
+  id: id,
+  right: right,
+  total: total,
+  ms: ms,
+  clock: clock,
+);
+
 /// Positions from the player's games to play on from: those that are due,
 /// then new ones, then the rest.
 Future<List<PlayoutView>> playouts({required Clock clock}) =>

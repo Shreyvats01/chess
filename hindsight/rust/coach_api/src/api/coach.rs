@@ -570,6 +570,16 @@ pub fn checks_done(right: u32, total: u32, ms: u32, timed: bool, clock: Clock) -
     with(|c| c.checks_done(right, total, ms, timed, clock))
 }
 
+/// The ids of the strategy lessons that were finished.
+pub fn strategy_finished() -> Result<Vec<String>> {
+    with(|c| c.strategy_finished())
+}
+
+/// Tells the coach that a strategy lesson is finished, and how it went.
+pub fn strategy_done(id: String, right: u32, total: u32, ms: u32, clock: Clock) -> Result<DrillFeedback> {
+    with(|c| c.strategy_done(&id, right, total, ms, clock))
+}
+
 /// Positions from the player's games to play on from: those that are due,
 /// then new ones, then the rest.
 pub fn playouts(clock: Clock) -> Result<Vec<PlayoutView>> {

@@ -1,0 +1,480 @@
+{
+ "version": 1,
+ "lessons": [
+  {
+   "id": "weak_pawns",
+   "title": "Weak pawns",
+   "summary": "A pawn no other pawn can protect ties pieces down.",
+   "steps": [
+    {
+     "say": "Black's d5 pawn stands alone: no pawn on the c- or e-file can ever protect it. Such a pawn is weak because pieces have to guard it.",
+     "fen": "3r2k1/pp3pp1/2r4p/3p4/8/1P2P2P/P2R1PP1/3R2K1 w - - 0 1",
+     "arrows": [
+      "d2d5"
+     ],
+     "marks": [
+      "d5"
+     ]
+    },
+    {
+     "ask": "Two rooks attack d5 and one guards it. What do you play?",
+     "fen": "3r2k1/pp3pp1/2r4p/3p4/8/1P2P2P/P2R1PP1/3R2K1 w - - 0 1",
+     "accepted": [
+      "d2d5"
+     ],
+     "wrong": {},
+     "why": "Count attackers and defenders: two against one, so the pawn falls."
+    },
+    {
+     "ask": "Which black pawn is the weak one?",
+     "fen": "r2q1rk1/1b3pp1/pp1ppn1p/8/2P1P3/1PN2B2/P2Q1PPP/3R1RK1 w - - 0 1",
+     "choices": [
+      "The d6 pawn",
+      "The g7 pawn",
+      "The h6 pawn"
+     ],
+     "answer": 0,
+     "why": "The d6 pawn stands in front of White's queen and rook, and no black pawn can protect it: e6 has already gone past. Put your pieces on that file.",
+     "marks": [
+      "d6"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "open_files",
+   "title": "Open files",
+   "summary": "Rooks need files without pawns, and the seventh rank.",
+   "steps": [
+    {
+     "say": "A file with no pawns on it is open. A rook there reaches the other side of the board. The seventh rank is often the goal: the pawns still stand there.",
+     "fen": "r5k1/pp3ppp/2p5/8/8/2P5/PP3PPP/3R2K1 w - - 0 1",
+     "arrows": [
+      "d1d7"
+     ],
+     "marks": []
+    },
+    {
+     "ask": "Your rook stands on an open file. Use it.",
+     "fen": "r5k1/pp3ppp/2p5/8/8/2P5/PP3PPP/3R2K1 w - - 0 1",
+     "accepted": [
+      "d1d7"
+     ],
+     "wrong": {},
+     "why": "On d7 the rook attacks b7 and ties the other rook to it."
+    },
+    {
+     "ask": "Where does White's rook on f1 belong?",
+     "fen": "2r2rk1/pp3ppp/4pn2/8/8/1P2PN2/P4PPP/R4RK1 w - - 0 1",
+     "choices": [
+      "On d1, the open d-file",
+      "On f1, behind the pawn",
+      "On e1, behind the e-pawn"
+     ],
+     "answer": 0,
+     "why": "The d-file has no pawns on it. Whoever puts a rook there first often keeps it.",
+     "marks": [
+      "f1",
+      "d1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outposts",
+   "title": "Outposts",
+   "summary": "A square their pawns can no longer guard is a home for a knight.",
+   "steps": [
+    {
+     "say": "No black pawn can ever attack d5: the c- and e-pawns have gone past it. A knight there cannot be chased away by a pawn.",
+     "fen": "r2q1rk1/pp3pbp/3p2p1/2p1p3/4P3/2N3P1/PPP2PBP/R2Q1RK1 w - - 0 1",
+     "arrows": [
+      "c3d5"
+     ],
+     "marks": [
+      "d5"
+     ]
+    },
+    {
+     "ask": "Give the knight its home.",
+     "fen": "r2q1rk1/pp3pbp/3p2p1/2p1p3/4P3/2N3P1/PPP2PBP/R2Q1RK1 w - - 0 1",
+     "accepted": [
+      "c3d5"
+     ],
+     "wrong": {},
+     "why": "From d5 it reaches both sides of the board, and only a piece can take it."
+    },
+    {
+     "ask": "Why is e5 no outpost for this white knight?",
+     "fen": "r1bq1rk1/pp3ppp/2n1pn2/3p4/3P4/3BPN2/PP3PPP/RNBQ1RK1 w - - 0 1",
+     "choices": [
+      "Black can play ...f6 later",
+      "It is on the wrong colour",
+      "Knights belong at the edge"
+     ],
+     "answer": 0,
+     "why": "The f-pawn can still attack e5. An outpost is a square no pawn can reach, or only at a price.",
+     "marks": [
+      "e5"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bishops",
+   "title": "Good and bad bishops",
+   "summary": "A bishop is as good as the squares its own pawns leave it.",
+   "steps": [
+    {
+     "say": "Black's pawns stand on d5 and e6, light squares, and the bishop on c8 moves on light squares. Its own pawns are in its way: it is a bad bishop.",
+     "fen": "r1bq1rk1/pp1n1ppp/4p3/2bpP3/5P2/2NB1N2/PPP3PP/R1BQK2R w KQ - 0 1",
+     "arrows": [],
+     "marks": [
+      "c8",
+      "d5",
+      "e6"
+     ]
+    },
+    {
+     "ask": "Which bishop would White like to keep?",
+     "fen": "r1bq1rk1/pp1n1ppp/4p3/2bpP3/5P2/2NB1N2/PPP3PP/R1BQK2R w KQ - 0 1",
+     "choices": [
+      "The one on d3",
+      "The one on c1",
+      "Both are equally good"
+     ],
+     "answer": 0,
+     "why": "White's pawns on e5 and f4 stand on dark squares, so the light-squared bishop has free lines, straight at the king.",
+     "marks": [
+      "d3"
+     ]
+    },
+    {
+     "ask": "You have a bad bishop. What helps?",
+     "fen": "r1bq1rk1/pp1n1ppp/4p3/2bpP3/5P2/2NB1N2/PPP3PP/R1BQK2R b KQ - 0 1",
+     "choices": [
+      "Trade it, or move the pawns off its colour",
+      "Put more pawns on its colour",
+      "Leave it at home"
+     ],
+     "answer": 0,
+     "why": "Trade it for a better piece, or bring it outside the pawns before you close them.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "trades",
+   "title": "Good trades",
+   "summary": "Ahead in pieces, trade pieces. Behind, keep them.",
+   "steps": [
+    {
+     "say": "With a piece more, every trade makes that piece count for more. One against none is a bigger lead than five against four.",
+     "fen": "6k1/5pp1/5q1p/8/3Q4/5N2/5PPP/6K1 w - - 0 1",
+     "arrows": [
+      "d4f6"
+     ],
+     "marks": []
+    },
+    {
+     "ask": "You are a knight ahead. What do you do with the queens?",
+     "fen": "6k1/5pp1/5q1p/8/3Q4/5N2/5PPP/6K1 w - - 0 1",
+     "accepted": [
+      "d4f6"
+     ],
+     "wrong": {},
+     "why": "Without queens they have nothing left to attack with, and your knight is still there."
+    },
+    {
+     "ask": "You are a pawn behind. Which trade helps you?",
+     "fen": "1r4k1/p4ppp/4p3/8/8/1P2P3/P4PPP/3R2K1 b - - 0 1",
+     "choices": [
+      "Pawns, not pieces",
+      "Pieces, not pawns",
+      "Everything as fast as you can"
+     ],
+     "answer": 0,
+     "why": "With fewer pawns on the board a small lead is often not enough to win. Behind: trade pawns. Ahead: trade pieces.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "space",
+   "title": "Space",
+   "summary": "More room means easier moves. The side with less wants to trade.",
+   "steps": [
+    {
+     "say": "White's pawns on c4, d5 and e4 take squares from Black's pieces. They get in each other's way.",
+     "fen": "r1bq1rk1/pp1nbppp/3p1n2/2pPp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 1",
+     "arrows": [],
+     "marks": [
+      "c4",
+      "d5",
+      "e4"
+     ]
+    },
+    {
+     "ask": "White has more space. What does White avoid?",
+     "fen": "r1bq1rk1/pp1nbppp/3p1n2/2pPp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 1",
+     "choices": [
+      "Trading pieces without need",
+      "Moving the rooks",
+      "Castling"
+     ],
+     "answer": 0,
+     "why": "Each trade gives the cramped side more room. Keep the pieces on and improve them.",
+     "marks": []
+    },
+    {
+     "ask": "And what does Black look for?",
+     "fen": "r1bq1rk1/pp1nbppp/3p1n2/2pPp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 b - - 0 1",
+     "choices": [
+      "A pawn move that attacks the chain",
+      "A safe square for the king in the middle",
+      "More pawns on dark squares"
+     ],
+     "answer": 0,
+     "why": "A cramped side has to open the position: ...b5 or ...f5 are the moves to prepare.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "pawn_breaks",
+   "title": "Pawn breaks",
+   "summary": "In a closed position the plan is a pawn move.",
+   "steps": [
+    {
+     "say": "The centre is locked. White's pawns point to the queenside, Black's to the kingside. Each side plays where its pawns point.",
+     "fen": "r1bq1rk1/pppnn1bp/3p1pp1/3Pp3/2P1P3/2N1BP2/PP2B1PP/R2QNRK1 b - - 0 1",
+     "arrows": [
+      "f6f5"
+     ],
+     "marks": []
+    },
+    {
+     "ask": "Attack the base White's chain leans on.",
+     "fen": "r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N5/PP2BPPP/R1BQNRK1 b - - 0 1",
+     "accepted": [
+      "f7f5"
+     ],
+     "wrong": {},
+     "why": "...f5 hits e4, opens a file for the rook, and gives the pieces a target near the king."
+    },
+    {
+     "ask": "Which break belongs to White here?",
+     "fen": "r1bq1rk1/pppnnpbp/3p2p1/3Pp3/2P1P3/2N5/PP2BPPP/R1BQNRK1 w - - 0 1",
+     "choices": [
+      "c4-c5",
+      "h2-h4",
+      "a2-a3"
+     ],
+     "answer": 0,
+     "why": "c5 attacks d6, the base of Black's chain, and opens the c-file for a rook. Black guards c5 now, so b4 comes first.",
+     "marks": [
+      "c4",
+      "c5"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "attack",
+   "title": "Attacking the king",
+   "summary": "Bring more attackers than they have defenders.",
+   "steps": [
+    {
+     "say": "Count the pieces near the king. White has a bishop, a knight and a queen that reach the kingside. Black's king has only its pawns: the knight went from f6 to d7.",
+     "fen": "rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1",
+     "arrows": [
+      "d3h7",
+      "f3g5"
+     ],
+     "marks": [
+      "h7"
+     ]
+    },
+    {
+     "ask": "The knight that guards h7 is gone. How does the attack begin?",
+     "fen": "rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1",
+     "accepted": [
+      "d3h7"
+     ],
+     "wrong": {},
+     "why": "The bishop opens the king's door, and the knight and the queen come with check. Give material only when the next pieces arrive at once."
+    },
+    {
+     "ask": "What do you check before you sacrifice?",
+     "fen": "rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1",
+     "choices": [
+      "That enough pieces can follow",
+      "That it looks brilliant",
+      "That you have more time on the clock"
+     ],
+     "answer": 0,
+     "why": "Three attackers are the usual least. With two, the king mostly gets away.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "defence",
+   "title": "Defending",
+   "summary": "Trade the attackers, and give back what you took.",
+   "steps": [
+    {
+     "say": "Black is a pawn ahead, but White's queen, bishop and knight all look at the king. The queen is the strongest attacker. Without her an attack is mostly over.",
+     "fen": "r1b2rk1/pp3pp1/2p1pn1p/8/3q3Q/3B1N2/PPP2PPP/R4RK1 b - - 0 1",
+     "arrows": [],
+     "marks": [
+      "h4",
+      "d3",
+      "f3"
+     ]
+    },
+    {
+     "ask": "You are Black. How do you take the sting out of it?",
+     "fen": "r1b2rk1/pp3pp1/2p1pn1p/8/3q3Q/3B1N2/PPP2PPP/R4RK1 b - - 0 1",
+     "accepted": [
+      "d4h4"
+     ],
+     "wrong": {},
+     "why": "The queens are gone, and the extra pawn stays. The one who defends wants trades, the one who attacks does not."
+    },
+    {
+     "ask": "You are a rook ahead and under attack. A good way out?",
+     "fen": "r1bq1rk1/pp3pp1/2p2n1p/8/7Q/3B1N2/PPP2PPP/5RK1 b - - 0 1",
+     "choices": [
+      "Give some of it back for the attackers",
+      "Hold on to everything",
+      "Move the king to the middle"
+     ],
+     "answer": 0,
+     "why": "Extra material is there to be spent. Give some back and reach a quiet position that is still better.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "isolated_pawn",
+   "title": "The isolated queen's pawn",
+   "summary": "Weak in the endgame, strong in the middlegame.",
+   "steps": [
+    {
+     "say": "White's d4 pawn has no neighbours. It needs protection, but it gives White space and the squares e5 and c5.",
+     "fen": "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQR1K1 w - - 0 1",
+     "arrows": [],
+     "marks": [
+      "d4",
+      "e5",
+      "c5"
+     ]
+    },
+    {
+     "ask": "With the isolated pawn, what do you want?",
+     "fen": "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQR1K1 w - - 0 1",
+     "choices": [
+      "Pieces on and an attack",
+      "An endgame soon",
+      "To protect it and wait"
+     ],
+     "answer": 0,
+     "why": "The more pieces there are, the more the space counts. In an endgame only the weakness is left.",
+     "marks": []
+    },
+    {
+     "ask": "Against it, where does your knight belong?",
+     "fen": "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQR1K1 b - - 0 1",
+     "choices": [
+      "On d5, in front of the pawn",
+      "On h5, near the king",
+      "On a5, at the edge"
+     ],
+     "answer": 0,
+     "why": "In front of it the pawn is stopped for good, and no pawn can chase the knight away.",
+     "marks": [
+      "d5"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "won_game",
+   "title": "Winning a won game",
+   "summary": "Safe first, then simple, then fast.",
+   "steps": [
+    {
+     "say": "A knight ahead, the game should be won. What still loses it is hurry. First ask what they threaten, then trade, and only then push.",
+     "fen": "6k1/p4pp1/4p2p/3r4/3R4/1P3N2/P4PPP/6K1 w - - 0 1",
+     "arrows": [
+      "d4d5"
+     ],
+     "marks": []
+    },
+    {
+     "ask": "You are a knight ahead. Make it simple.",
+     "fen": "6k1/p4pp1/4p2p/3r4/3R4/1P3N2/P4PPP/6K1 w - - 0 1",
+     "accepted": [
+      "d4d5"
+     ],
+     "wrong": {},
+     "why": "Their last active piece is gone. With a knight more and nothing to fear, you go and win pawns."
+    },
+    {
+     "ask": "You are far ahead, but ...Rc1 would be mate. What first?",
+     "fen": "2r3k1/R4ppp/8/8/3N4/8/1P3PPP/6K1 w - - 0 1",
+     "choices": [
+      "Stop the mate, even if it costs something",
+      "Take one more pawn",
+      "Run with the b-pawn"
+     ],
+     "answer": 0,
+     "why": "Nothing else matters while a mate is threatened. Most won games are lost in one careless move.",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "title": "Making a plan",
+   "summary": "No tactic? Improve your worst piece.",
+   "steps": [
+    {
+     "say": "When nothing is happening, look for the piece that does the least, and find it a better square. That is a plan.",
+     "fen": "r2q1rk1/pp1bbppp/2n1pn2/3p4/3P4/P1NBPN2/1P3PPP/R1BQ1RK1 w - - 0 1",
+     "arrows": [],
+     "marks": [
+      "c1"
+     ]
+    },
+    {
+     "ask": "Which white piece does the least?",
+     "fen": "r2q1rk1/pp1bbppp/2n1pn2/3p4/3P4/P1NBPN2/1P3PPP/R1BQ1RK1 w - - 0 1",
+     "choices": [
+      "The bishop on c1",
+      "The bishop on d3",
+      "The knight on f3"
+     ],
+     "answer": 0,
+     "why": "It has not moved, and its own pawns are in its way. b4 and Bb2, or Bd2, give it a life.",
+     "marks": [
+      "c1"
+     ]
+    },
+    {
+     "ask": "In what order do you think, move after move?",
+     "fen": "r2q1rk1/pp1bbppp/2n1pn2/3p4/3P4/P1NBPN2/1P3PPP/R1BQ1RK1 w - - 0 1",
+     "choices": [
+      "Their threat, tactics, then the worst piece",
+      "The worst piece, then their threat",
+      "Whatever comes to mind first"
+     ],
+     "answer": 0,
+     "why": "First safety, then chances, then improvement. It takes seconds once it is a habit.",
+     "marks": []
+    }
+   ]
+  }
+ ]
+}

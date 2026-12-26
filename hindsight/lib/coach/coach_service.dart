@@ -329,6 +329,13 @@ class CoachService {
   Future<cb.DrillFeedback> checksDone(int right, int total, int ms, {required bool timed}) =>
       cb.checksDone(right: right, total: total, ms: ms, timed: timed, clock: clock);
 
+  /// The ids of the strategy lessons that were finished.
+  Future<List<String>> strategyFinished() => cb.strategyFinished();
+
+  /// A strategy lesson is finished, [right] of [total] at the first try.
+  Future<cb.DrillFeedback> strategyDone(String id, int right, int total, int ms) =>
+      cb.strategyDone(id: id, right: right, total: total, ms: ms, clock: clock);
+
   /// The exact verdict for a king and queen, rook or pawn against king.
   Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);
 

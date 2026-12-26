@@ -97,15 +97,51 @@ impl Coach {
                 r.best = r.best.max(right);
             }
             self.store.set_json("checks", &r)?;
-            let d = Drill { id: "check".into(), kind: DrillKind::Question, ..Drill::default() };
-            let mut sum = Feedback::default();
-            for i in 0..total {
-                let fb = self.record_inner(&d, DrillResult { success: i < right, ms: ms / total, hints: 0 }, "check", clock)?;
-                sum = Feedback { xp: sum.xp + fb.xp, goal_met_now: sum.goal_met_now || fb.goal_met_now, ..fb };
-            }
-            Ok(sum)
+            self.record_questions("check", right, total, ms, clock)
         })();
         match done {
+            Ok(fb) => {
+                self.store.commit()?;
+                Ok(fb)
+            }
+            Err(e) => {
+                self.store.rollback();
+                Err(e)
+            }
+        }
+    }
+
+    /// Records a round of questions, `right` of `total`, as one.
+    fn record_questions(&mut self, id: &str, right: u32, total: u32, ms: u32, clock: Clock) -> Result<Feedback> {
+        let d = Drill { id: id.into(), kind: DrillKind::Question, ..Drill::default() };
+        let mut sum = Feedback::default();
+        for i in 0..total {
+            let fb = self.record_inner(&d, DrillResult { success: i < right, ms: ms / total, hints: 0 }, id, clock)?;
+            sum = Feedback { xp: sum.xp + fb.xp, goal_met_now: sum.goal_met_now || fb.goal_met_now, ..fb };
+        }
+        Ok(sum)
+    }
+
+    /// The ids of the strategy lessons that were finished.
+    pub fn strategy_finished(&self) -> Result<Vec<String>> {
+        Ok(self.store.get_json("strategy")?.unwrap_or_default())
+    }
+
+    /// The strategy lesson `id` is finished, `right` of `total` answers at
+    /// the first try. Only the first time counts as practice.
+    pub fn strategy_done(&mut self, id: &str, right: u32, total: u32, ms: u32, clock: Clock) -> Result<Feedback> {
+        let total = total.clamp(1, 20);
+        let mut done = self.strategy_finished()?;
+        if done.iter().any(|d| d == id) {
+            return Ok(Feedback::default());
+        }
+        done.push(id.to_string());
+        self.store.begin()?;
+        let fb = self
+            .store
+            .set_json("strategy", &done)
+            .and_then(|()| self.record_questions("strategy", right.min(total), total, ms, clock));
+        match fb {
             Ok(fb) => {
                 self.store.commit()?;
                 Ok(fb)
@@ -155,5 +191,16 @@ mod tests {
         assert_eq!(fb.xp, 4 * habits::XP_QUESTION);
         c.checks_done(2, 8, 60_000, false, now).unwrap();
         assert_eq!(c.check_record().unwrap(), CheckRecord { right: 6, total: 13, best: 4 });
+    }
+
+    #[test]
+    fn a_strategy_lesson_counts_once() {
+        let mut c = Coach::in_memory(3).unwrap();
+        let now = Clock::new(1_765_000_000_000, 0);
+        assert!(c.strategy_done("space", 1, 2, 60_000, now).unwrap().xp > 0);
+        assert_eq!(c.strategy_done("space", 2, 2, 60_000, now).unwrap().xp, 0);
+        c.strategy_done("plan", 2, 2, 60_000, now).unwrap();
+        assert_eq!(c.strategy_finished().unwrap(), ["space", "plan"]);
+        assert_eq!(c.check_record().unwrap().total, 0, "not a blunder check");
     }
 }

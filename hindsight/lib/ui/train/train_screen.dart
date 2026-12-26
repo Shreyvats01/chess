@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
+import '../../coach/strategy.dart';
 import '../../design/design.dart';
 import '../settings/puzzle_library_screen.dart';
 import 'checks_screen.dart';
@@ -11,6 +12,7 @@ import 'drill_widgets.dart';
 import 'endgame_screen.dart';
 import 'openings_screen.dart';
 import 'playouts_screen.dart';
+import 'strategy_screen.dart';
 
 /// Train: free practice by mode or theme, and the skill path.
 class TrainScreen extends ConsumerWidget {
@@ -24,6 +26,7 @@ class TrainScreen extends ConsumerWidget {
     final endgames = ref.watch(endgamesProvider).value;
     final playouts = ref.watch(playoutsProvider).value;
     final checks = ref.watch(checkRecordProvider).value;
+    final strategy = ref.watch(strategyDoneProvider).value?.length ?? 0;
     final leaks = ref.watch(openingLeakCountProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
@@ -80,6 +83,12 @@ class TrainScreen extends ConsumerWidget {
                     ? 'Line practice from your own games'
                     : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.compass),
+                title: 'Strategy',
+                subtitle: strategy == 0 ? 'Plans, weak squares, good trades' : '$strategy of 12 lessons done',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StrategyScreen())),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.crown),

@@ -20,7 +20,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU10 Reasons | Built, in a small version. Read over on the fixture games; not checked on 200 labelled mistakes (see below) |
 | CU11 Blunder and clock drills | Built, in a small version, and tried in the desktop build (see below) |
 | CU12 Offline start | Built, and walked through in the desktop build on a fresh install, from the first screen to a reviewed game |
-| CU13 to CU15 | Not started |
+| CU13 Strategy lessons | Built: twelve lessons, every move answer checked with Stockfish 19 |
+| CU14 and CU15 | Not started |
 
 **What changed, and why**
 
@@ -181,6 +182,13 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **A game can be entered on the board:** both sides' moves, undo, result, your side, the opponent's name. Mate and other endings set the result by themselves.
 - **The first screens offer four equal starts:** a bot, a game on the board, Chess.com or Lichess, or puzzles. The two sites say that they need a connection.
 - **Builds:** `tool/fetch_maia3.sh` puts the file into `assets/mind/`, which is not committed. A build without it works, and downloads as before.
+
+*CU13, strategy lessons*
+
+- **Twelve lessons in Train › Strategy,** three steps each: an idea shown on the board, then moves to find and questions to answer. Weak pawns, open files, outposts, bishops, trades, space, pawn breaks, attacking, defending, the isolated pawn, winning a won game, making a plan.
+- **The answers are checked.** At depth 18 every move a lesson accepts is within 0.05 expected points of the best one (`test/coach/strategy_test.dart`, with the engine). That check found one wrong answer. Reading the rest again then found positions that did not fit their text, now corrected. The questions with choices rest on judgement, and no engine can check them.
+- **A lesson counts once** for XP. Repeating it is free.
+- **Left out:** classic games, and lessons that branch on a wrong move. A wrong move gets a second try, then the answer.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

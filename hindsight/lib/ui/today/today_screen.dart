@@ -378,6 +378,7 @@ class BlockRow extends StatelessWidget {
     BlockKind.endgame => HIcons.crown,
     BlockKind.opening => HIcons.book,
     BlockKind.game => HIcons.sword,
+    BlockKind.check => HIcons.gauge,
   };
 }
 

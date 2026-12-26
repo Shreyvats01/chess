@@ -292,10 +292,24 @@ impl Coach {
                 }),
                 Proof::Lesson => lessons::unit(item).map(|u| ProofItem { title: u.title.clone(), ..blank }),
                 Proof::Day => item.parse::<i64>().ok().map(|d| ProofItem { title: "Goal met".into(), at_ms: Some(badges::noon(d)), ..blank }),
+                Proof::Week => self.week_proof(item, blank)?,
             };
             out.extend(found);
         }
         Ok(out)
+    }
+
+    /// "Week 3: Apply", with the days it took.
+    fn week_proof(&self, item: &str, blank: ProofItem) -> Result<Option<ProofItem>> {
+        let Some((program, week)) = item.split_once(':').and_then(|(p, w)| Some((p.parse().ok()?, w.parse::<u32>().ok()?))) else {
+            return Ok(None);
+        };
+        Ok(self.store.program_weeks(program)?.into_iter().find(|w| w.week == week).map(|w| ProofItem {
+            title: format!("Week {week}: {}", w.purpose),
+            detail: format!("{} days of training", w.trained),
+            at_ms: Some(badges::noon(w.first_day)),
+            ..blank
+        }))
     }
 
     /// The player went through a game's review to the end. False when that

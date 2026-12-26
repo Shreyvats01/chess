@@ -2,14 +2,16 @@
 //! and is there a quicker way to them than training (CE2)?
 //!
 //! Three players go through the real coach, day by day: its sessions, its
-//! reviews and its habits, with games of their own. How often they train
-//! and play and how well is assumed; everything else is what the app does.
+//! reviews and its habits, with games of their own, on one plan after
+//! another. How often they train and play and how well is assumed;
+//! everything else is what the app does.
 
 use coach_core::{
     badges,
-    coach::{Coach, DrillKind, DrillResult, GameDigest, Level, MoveFact, QuestKind, TrainMode},
+    coach::{Coach, DrillKind, DrillResult, Feel, GameDigest, Level, MoveFact, PlanStatus, QuestKind, TrainMode},
     glicko::Glicko,
     mistakes,
+    program::{Intake, WANTS, weekday},
     util::{Clock, DAY_MS, Rng},
 };
 
@@ -47,10 +49,6 @@ const PLAYERS: [Player; 3] = [
 
 /// The gate: longest wait for a step in each stretch, in days (median).
 const STRETCHES: [(i64, i64, f64); 3] = [(0, 90, 12.0), (90, 365, 22.0), (365, 730, 28.0)];
-/// A casual player gives the coach too little to go by for that, whatever
-/// the ladders. The plan maker closes the gap, with its own badge and the
-/// lessons it schedules, and this goes when it is there.
-const CASUAL_FOR_NOW: [f64; 3] = [12.0, 27.0, 35.0];
 /// The most a cheat may earn, against a player who trains as long.
 const FARMED: f64 = 0.05;
 
@@ -139,10 +137,20 @@ struct Life {
 }
 
 /// A month's badge is for those who keep to their days, and is not a given.
+/// Whoever trains on every day there is may earn them all.
 const MONTHS: std::ops::RangeInclusive<f64> = 0.4..=0.95;
 
 /// How often a player goes on to do a quest the session left open.
 const DOES_QUEST: f64 = 0.5;
+
+/// How often a player trains on a day they chose to. The rest of their days
+/// are others, so that they train as often as without a plan.
+const ON_THE_DAY: f64 = 0.85;
+
+/// Their days, spread over the week.
+fn chosen(days: u32) -> u32 {
+    (0..days).fold(0, |mask, i| mask | 1 << (i * 7 / days))
+}
 
 fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64) -> Result<Life, String> {
     let mut rng = Rng::new(seed);
@@ -158,8 +166,17 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
     let mut played = 0u32;
     // Games owed: one played in the session is one fewer elsewhere.
     let mut owed = 0.0;
+    let mut plans = 0;
+    let mask = chosen(p.days as u32);
     for day in 0..days {
         let clock = at(day);
+        let trains = if p.days >= 7.0 {
+            1.0
+        } else if mask & (1 << weekday(clock.local_day())) != 0 {
+            ON_THE_DAY
+        } else {
+            p.days * (1.0 - ON_THE_DAY) / (7.0 - p.days)
+        };
         owed += p.games / 7.0;
         let mut play = |coach: &mut Coach, l: &Learner, rng: &mut Rng, bot: Option<bool>| -> Result<(), String> {
             played += 1;
@@ -170,7 +187,13 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
             }
             Ok(())
         };
-        if rng.f64() < p.days / 7.0 {
+        if rng.f64() < trains {
+            if coach.current_plan(clock).map_err(err)?.is_none_or(|v| v.status != PlanStatus::Active) {
+                let want = WANTS[(seed as usize + plans) % (WANTS.len() - 1)];
+                plans += 1;
+                let intake = Intake { want, days: mask, minutes: p.minutes, weeks: 4, event_day: None, cue: String::new(), remind_at: None, wish: None };
+                coach.start_plan(&intake, clock).map_err(err)?;
+            }
             coach.quests(clock).map_err(err)?;
             let s = coach.start_session(Some(p.minutes), clock).map_err(err)?;
             while let Some(d) = coach.session_next(s.id, clock).map_err(err)? {
@@ -232,6 +255,9 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
                     coach.record(&d.id, DrillResult { success, ms: 28_000, hints: 0 }, clock).map_err(err)?;
                 }
             }
+        }
+        if coach.current_plan(clock).map_err(err)?.is_some_and(|v| v.check_due) {
+            coach.check_week(Feel::Right, clock).map_err(err)?;
         }
         while owed >= 1.0 {
             owed -= 1.0;
@@ -351,10 +377,10 @@ fn median(mut v: Vec<f64>) -> f64 {
     if n == 0 { 0.0 } else { (v[(n - 1) / 2] + v[n / 2]) / 2.0 }
 }
 
-type Job<'a, T> = Box<dyn Fn() -> Result<T, String> + Send + Sync + 'a>;
+pub type Job<'a, T> = Box<dyn Fn() -> Result<T, String> + Send + Sync + 'a>;
 
 /// Runs every job on all cores, and returns the results in order.
-fn parallel<T: Send>(jobs: Vec<Job<'_, T>>) -> Result<Vec<T>, String> {
+pub fn parallel<T: Send>(jobs: Vec<Job<'_, T>>) -> Result<Vec<T>, String> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let done = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
@@ -413,8 +439,7 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     let mut honest = 0.0;
     for (p, list) in PLAYERS.iter().zip(&by_player) {
         let mut waits = Vec::new();
-        for (i, (from, to, most)) in STRETCHES.into_iter().enumerate().filter(|(_, s)| s.1 <= days) {
-            let most = if p.name == PLAYERS[0].name { CASUAL_FOR_NOW[i] } else { most };
+        for (from, to, most) in STRETCHES.into_iter().filter(|s| s.1 <= days) {
             let wait = median(list.iter().map(|s| longest(s, from, to)).collect());
             if wait > most {
                 failed.push(format!("{} waited {wait:.0} days between day {from} and {to}, not {most:.0}", p.name));
@@ -431,7 +456,8 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     println!("\nShare of whole months whose badge was earned (gate {:.0}% to {:.0}%)", 100.0 * MONTHS.start(), 100.0 * MONTHS.end());
     for (p, share) in PLAYERS.iter().zip(&months) {
         println!("  {:<8} {:.0}%", p.name, 100.0 * share);
-        if days >= 180 && !MONTHS.contains(share) {
+        let most = if p.days >= 7.0 { 1.0 } else { *MONTHS.end() };
+        if days >= 180 && !(*MONTHS.start()..=most).contains(share) {
             failed.push(format!("{} earned the badge of {:.0}% of the months", p.name, 100.0 * share));
         }
     }

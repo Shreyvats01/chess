@@ -21,6 +21,7 @@ pub use coach_core::{
         Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
+        Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, ReportLine, TaskView, WantView, WeekCheck, WeekView,
     },
     badges::{Piece, Proof, Rank},
     habits::Streak,
@@ -31,6 +32,7 @@ pub use coach_core::{
     strength::Strength,
     endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
+    program::{Intake, Purpose, TaskKind, Verdict, Want},
     tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
     util::Clock,
 };
@@ -402,6 +404,81 @@ pub fn due_drills(openings: bool, clock: Clock) -> Result<Vec<Drill>> {
     with(|c| c.due_drills(openings, clock))
 }
 
+// ------------------------------------------------------- the plan maker --
+
+/// What a plan can be for, the coach's own pick first.
+pub fn plan_options(clock: Clock) -> Result<PlanOptions> {
+    with(|c| c.plan_options(clock))
+}
+
+/// The plan these answers make. Nothing is kept.
+pub fn preview_plan(intake: Intake, clock: Clock) -> Result<PlanPreview> {
+    with(|c| c.preview_plan(&intake, clock))
+}
+
+/// Starts a plan. One that was running stops.
+pub fn start_plan(intake: Intake, clock: Clock) -> Result<PlanView> {
+    with(|c| c.start_plan(&intake, clock))
+}
+
+/// The plan that runs, or the last one until its report has been read.
+pub fn current_plan(clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.current_plan(clock))
+}
+
+/// Ends the week with how it was. None when there is nothing to look back on.
+pub fn check_week(feel: Feel, clock: Clock) -> Result<Option<WeekCheck>> {
+    with(|c| c.check_week(feel, clock))
+}
+
+/// Training days: Monday is the lowest of seven bits.
+pub fn set_plan_days(days: u32, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::Days(days), clock))
+}
+
+pub fn set_plan_minutes(minutes: u32, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::Minutes(minutes), clock))
+}
+
+/// What the session follows, and the minute of the day to be reminded at.
+pub fn set_plan_time(cue: String, remind_at: Option<u32>, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::When(cue, remind_at), clock))
+}
+
+pub enum PlanStep {
+    Pause,
+    Resume,
+    /// Ends it, without a report.
+    Stop,
+    /// Takes the smaller plan that was offered, or leaves things as they are.
+    TakeOffer,
+    KeepAsIs,
+    /// The report has been read.
+    Seen,
+}
+
+pub fn move_plan(step: PlanStep, clock: Clock) -> Result<Option<PlanView>> {
+    let change = match step {
+        PlanStep::Pause => PlanChange::Pause,
+        PlanStep::Resume => PlanChange::Resume,
+        PlanStep::Stop => PlanChange::Stop,
+        PlanStep::TakeOffer => PlanChange::TakeOffer,
+        PlanStep::KeepAsIs => PlanChange::KeepAsIs,
+        PlanStep::Seen => PlanChange::Seen,
+    };
+    with(|c| c.change_plan(&change, clock))
+}
+
+/// What a plan came to.
+pub fn plan_report(id: i64, clock: Clock) -> Result<PlanReport> {
+    with(|c| c.plan_report(id, clock))
+}
+
+/// The plans that were finished, the latest first.
+pub fn finished_plans() -> Result<Vec<PastPlan>> {
+    with(|c| c.finished_plans())
+}
+
 /// Today's three quests and the month's badge.
 pub fn quests(clock: Clock) -> Result<Quests> {
     with(|c| c.quests(clock))
@@ -717,6 +794,7 @@ pub enum _BlockKind {
     Endgame,
     Opening,
     Game,
+    Check,
 }
 
 #[frb(mirror(Puzzle))]
@@ -858,6 +936,7 @@ pub enum _Proof {
     Endgame,
     Lesson,
     Day,
+    Week,
 }
 
 #[frb(mirror(BadgeStep))]
@@ -1236,6 +1315,197 @@ pub struct _PathUnit {
     pub complete: bool,
     pub recommended: bool,
     pub rating: f64,
+}
+
+#[frb(mirror(Want))]
+pub enum _Want {
+    WonGames,
+    Blunders,
+    Tactics,
+    Endgames,
+    Openings,
+    Event,
+}
+
+#[frb(mirror(Intake))]
+pub struct _Intake {
+    pub want: Want,
+    pub days: u32,
+    pub minutes: u32,
+    pub weeks: u32,
+    pub event_day: Option<i64>,
+    pub cue: String,
+    pub remind_at: Option<u32>,
+    pub wish: Option<u32>,
+}
+
+#[frb(mirror(Purpose))]
+pub enum _Purpose {
+    Learn,
+    Drill,
+    Apply,
+    Prove,
+}
+
+#[frb(mirror(TaskKind))]
+pub enum _TaskKind {
+    Lesson,
+    Goal,
+    Mixed,
+    Endgames,
+    Games,
+    Alone,
+    Reviews,
+    Check,
+}
+
+#[frb(mirror(Verdict))]
+pub enum _Verdict {
+    Open,
+    Likely,
+    Clear,
+}
+
+#[frb(mirror(Feel))]
+pub enum _Feel {
+    TooEasy,
+    Right,
+    TooHard,
+}
+
+#[frb(mirror(PlanStatus))]
+pub enum _PlanStatus {
+    Active,
+    Paused,
+    Finished,
+    Stopped,
+}
+
+#[frb(mirror(WantView))]
+pub struct _WantView {
+    pub want: Want,
+    pub title: String,
+    pub why: String,
+}
+
+#[frb(mirror(PlanOptions))]
+pub struct _PlanOptions {
+    pub wants: Vec<WantView>,
+    pub informed: bool,
+    pub minutes: u32,
+}
+
+#[frb(mirror(GoalView))]
+pub struct _GoalView {
+    pub id: String,
+    pub title: String,
+    pub main: bool,
+    pub why: String,
+    pub before: String,
+    pub since: String,
+    pub verdict: Verdict,
+    pub over: bool,
+}
+
+#[frb(mirror(TaskView))]
+pub struct _TaskView {
+    pub kind: TaskKind,
+    pub title: String,
+    pub detail: String,
+    pub key: String,
+    pub target: u32,
+    pub progress: u32,
+    pub done: bool,
+}
+
+#[frb(mirror(WeekView))]
+pub struct _WeekView {
+    pub week: u32,
+    pub purpose: Purpose,
+    pub title: String,
+    pub about: String,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub planned: u32,
+    pub trained: u32,
+    pub tasks: Vec<TaskView>,
+    pub begun: bool,
+    pub closed: bool,
+}
+
+#[frb(mirror(PlanPreview))]
+pub struct _PlanPreview {
+    pub intake: Intake,
+    pub goals: Vec<GoalView>,
+    pub weeks: Vec<WeekView>,
+    pub instead: Option<WantView>,
+    pub check: bool,
+    pub wish: String,
+}
+
+#[frb(mirror(PlanNote))]
+pub struct _PlanNote {
+    pub at_ms: i64,
+    pub text: String,
+}
+
+#[frb(mirror(PastPlan))]
+pub struct _PastPlan {
+    pub id: i64,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub title: String,
+}
+
+#[frb(mirror(PlanView))]
+pub struct _PlanView {
+    pub id: i64,
+    pub status: PlanStatus,
+    pub intake: Intake,
+    pub goals: Vec<GoalView>,
+    pub weeks: Vec<WeekView>,
+    pub week: u32,
+    pub trains_today: bool,
+    pub next_day: Option<i64>,
+    pub check_due: bool,
+    pub offer: String,
+    pub changes: Vec<PlanNote>,
+    pub news: String,
+}
+
+#[frb(mirror(WeekCheck))]
+pub struct _WeekCheck {
+    pub week: WeekView,
+    pub moved: String,
+    pub changes: Vec<String>,
+    pub next: Option<WeekView>,
+}
+
+#[frb(mirror(ReportLine))]
+pub struct _ReportLine {
+    pub title: String,
+    pub text: String,
+    pub verdict: Verdict,
+    pub more: Option<u32>,
+    pub rating: Option<(f64, f64)>,
+}
+
+#[frb(mirror(PlanReport))]
+pub struct _PlanReport {
+    pub id: i64,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub planned: u32,
+    pub trained: u32,
+    pub minutes: u32,
+    pub puzzles: u32,
+    pub games: u32,
+    pub reviews: u32,
+    pub lessons: u32,
+    pub lost: Option<ReportLine>,
+    pub goals: Vec<ReportLine>,
+    pub check: Option<(u32, u32)>,
+    pub next: Option<WantView>,
 }
 
 #[frb(mirror(PackInfo))]

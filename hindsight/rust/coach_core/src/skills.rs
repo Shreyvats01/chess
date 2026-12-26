@@ -28,6 +28,14 @@ impl SkillDef {
     pub fn has_drills(&self) -> bool {
         !self.drill_any.is_empty() || !self.drill_all.is_empty()
     }
+
+    /// Whether a puzzle with `themes` trains the skill: it shows the idea,
+    /// or it is of the kind the skill is drilled with.
+    pub fn trained_by(&self, themes: &[String]) -> bool {
+        let has = |t: &&str| themes.iter().any(|x| x == t);
+        self.evidence.iter().any(has)
+            || (self.has_drills() && (self.drill_any.is_empty() || self.drill_any.iter().any(has)) && self.drill_all.iter().all(has))
+    }
 }
 
 const MATES: &[&str] = &[
@@ -287,5 +295,14 @@ mod tests {
         assert_eq!(ids, vec!["forks"]);
         let ids: Vec<_> = skills_for_themes(["backRankMate", "mateIn2"]).iter().map(|s| s.id).collect();
         assert_eq!(ids, vec!["mates", "back_rank"]);
+    }
+
+    #[test]
+    fn skills_without_themes_of_their_own_are_trained_by_their_drills() {
+        let trained = |id: &str, themes: &[&str]| skill(id).unwrap().trained_by(&themes.iter().map(|t| t.to_string()).collect::<Vec<_>>());
+        assert!(trained("forks", &["fork", "short"]) && !trained("forks", &["pin"]));
+        assert!(trained("blunder_check", &["defensiveMove"]));
+        assert!(trained("conversion", &["endgame", "crushing"]) && !trained("conversion", &["endgame"]));
+        assert!(trained("strategy", &["middlegame", "quietMove"]) && !trained("strategy", &["middlegame"]));
     }
 }

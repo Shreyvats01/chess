@@ -102,8 +102,12 @@ fn month_target(per_week: f64, left: i64, length: i64) -> u32 {
 impl Coach {
     /// Today's quests and the month. Makes them if the day has none yet.
     pub fn quests(&mut self, clock: Clock) -> Result<Quests> {
+        self.settle_program(clock)?;
         let today = clock.local_day();
-        if self.store.quests(today)?.is_empty() && !self.store.daily(today)?.rest {
+        // A day off asks for nothing. Trained on all the same, it is a day
+        // like any other: days may be swapped.
+        let asks = !self.store.daily(today)?.rest || self.store.session_for_day(today)?.is_some();
+        if asks && self.store.quests(today)?.is_empty() {
             for (slot, pick) in [(0, Some((QuestKind::Session, String::new(), 1))), (1, self.skill_quest(&[], clock)?), (2, self.stretch_quest(&[], clock)?)] {
                 if let Some((kind, key, target)) = pick {
                     self.store.save_quest(&QuestRow { day: today, slot, kind: tag(kind), key, target, progress: 0, done_ms: None })?;
@@ -149,8 +153,8 @@ impl Coach {
         Ok(self.store.quests(clock.local_day())?.into_iter().find(|q| q.kind == skill && q.done_ms.is_none()).map(|q| q.key))
     }
 
-    /// The skill of the habit in training, or the one the planner would
-    /// choose for the session.
+    /// The skill of the plan's goal, of the habit in training, or the one
+    /// the planner would choose for the session.
     fn skill_quest(&mut self, not: &[(&str, &str)], clock: Clock) -> Result<Option<(QuestKind, String, u32)>> {
         if !self.has_puzzles() || !self.placement_done()? {
             return Ok(None);
@@ -159,23 +163,48 @@ impl Coach {
         // The session has few of any one skill: the rest is to fit in five minutes.
         let target = (1.0 + f64::from(budget) / 10.0).round().clamp(2.0, 5.0) as u32;
         let taken = |s: &str| not.iter().any(|(_, key)| *key == s);
-        if let Some(h) = self.pick_habit(clock)?
+        let day = self.program_day(clock)?;
+        if let Some(d) = &day {
+            let goals = if d.owed { [&d.main, &d.side] } else { [&d.side, &d.main] };
+            for s in goals.into_iter().flatten().filter(|s| !taken(s)) {
+                if self.can_ask(s, clock)? {
+                    return Ok(Some((QuestKind::Skill, s.clone(), target)));
+                }
+            }
+        }
+        if let Some(h) = self.pick_habit(day.as_ref(), clock)?
             && !taken(&h.skill)
-            && skills::skill(&h.skill).is_some_and(|s| s.has_drills())
+            && self.can_ask(&h.skill, clock)?
         {
             return Ok(Some((QuestKind::Skill, h.skill, target)));
         }
-        let skill = self.with_inputs(budget, clock, |inputs, rng| {
+        let choices = self.with_inputs(budget, clock, |inputs, rng| {
             inputs.focus = None;
-            (0..20).find_map(|_| planner::choose_focus(inputs, rng).map(|f| f.skill.id).filter(|s| !taken(s)))
+            (0..20).filter_map(|_| planner::choose_focus(inputs, rng).map(|f| f.skill.id)).collect::<Vec<_>>()
         })?;
-        Ok(skill.map(|s| (QuestKind::Skill, s.to_string(), target)))
+        let mut tried = HashSet::new();
+        for s in choices.into_iter().filter(|s| !taken(s)) {
+            if tried.insert(s) && self.can_ask(s, clock)? {
+                return Ok(Some((QuestKind::Skill, s.to_string(), target)));
+            }
+        }
+        Ok(None)
     }
 
-    /// Something beside the session, or a part of it worth naming: what was
-    /// asked for longest ago among what makes sense today.
+    /// Whether the puzzles have something for the skill: no quest asks for
+    /// what cannot be done.
+    fn can_ask(&mut self, skill: &str, clock: Clock) -> Result<bool> {
+        let Some(def) = skills::skill(skill).filter(|s| s.has_drills()) else { return Ok(false) };
+        let level = self.skill_rating(Some(def), clock)?.rating;
+        Ok(self.find_puzzle(level, Some(def), None, &[])?.is_some())
+    }
+
+    /// Something beside the session, or a part of it worth naming: what the
+    /// week of the plan still wants, then what was asked for longest ago
+    /// among what makes sense today.
     fn stretch_quest(&mut self, not: &[(&str, &str)], clock: Clock) -> Result<Option<(QuestKind, String, u32)>> {
         let today = clock.local_day();
+        let (wants, lesson) = self.week_wants(clock)?;
         let mut open: Vec<(QuestKind, String, u32)> = Vec::new();
         if let Some(g) = self.store.unreviewed_game(clock.now_ms - REVIEW_WITHIN_DAYS * DAY_MS, crate::badges::GAME_MOVES)? {
             open.push((QuestKind::Review, g, 1));
@@ -193,22 +222,26 @@ impl Coach {
                 lessons::units().iter().filter(|u| !lessons.get(&u.skill).is_some_and(|l| lessons::is_complete(l.step))).collect();
             units.sort_by_key(|u| u.tier);
             if self.has_puzzles()
-                && let Some(u) = units.first()
+                && let Some(skill) = lesson.or_else(|| units.first().map(|u| u.skill.clone()))
             {
-                open.push((QuestKind::Lesson, u.skill.clone(), 1));
+                open.push((QuestKind::Lesson, skill, 1));
             }
             let lines = self.store.waiting(CardKind::Opening, clock.now_ms)?.due;
             if lines >= 3 {
                 open.push((QuestKind::Opening, String::new(), 3));
             }
-            if self.budget_min()? >= GAME_BUDGET && self.game_wait(clock)?.is_none_or(|d| d >= 2) {
+            let room = self.budget_min()? >= GAME_BUDGET || wants.contains(&QuestKind::Game);
+            if room && self.game_wait(clock)?.is_none_or(|d| d >= 2) {
                 open.push((QuestKind::Game, String::new(), 1));
             }
         }
         open.retain(|(kind, _, _)| !not.iter().any(|(k, _)| *k == tag(*kind)));
         let last = self.store.last_quest_days()?;
         // The first of equals: the list is in order of worth.
-        open.sort_by_key(|(kind, _, _)| last.get(&tag(*kind)).map_or(i64::MIN, |d| if *d == today { i64::MAX } else { *d }));
+        open.sort_by_key(|(kind, _, _)| {
+            let asked = last.get(&tag(*kind)).map_or(i64::MIN, |d| if *d == today { i64::MAX } else { *d });
+            (asked == i64::MAX || !wants.contains(kind), asked)
+        });
         Ok(open.into_iter().next())
     }
 
@@ -223,8 +256,9 @@ impl Coach {
                 QuestKind::Session => u32::from(self.store.session_done(q.day)?),
                 QuestKind::Skill => {
                     let (mut solved, mut tried) = (0, HashSet::new());
+                    let skill = skills::skill(&q.key);
                     for a in self.store.attempts_on(q.day)? {
-                        let of_skill = skills::skills_for_themes(a.themes.iter().map(String::as_str)).iter().any(|s| s.id == q.key);
+                        let of_skill = skill.is_some_and(|s| s.trained_by(&a.themes));
                         let first = tried.insert(a.pid);
                         solved += u32::from(first && a.success && a.hints == 0 && a.mode != "rush" && of_skill);
                     }
@@ -293,6 +327,9 @@ impl Coach {
     /// How often the player trains, in days a week.
     fn days_a_week(&self, today: i64) -> Result<f64> {
         const WEEKS: i64 = 4;
+        if let Some(days) = self.planned_days()? {
+            return Ok(f64::from(days));
+        }
         let from = today - 7 * WEEKS;
         let seen = self.store.daily_range(from, today - 1)?.first().map_or(0, |d| today - d.day);
         if seen < 14 {
@@ -461,6 +498,10 @@ mod tests {
         let mut c = coach("rest");
         c.store.save_daily(&DailyRow { day: at(0).local_day(), rest: true, ..DailyRow::default() }).unwrap();
         assert!(c.quests(at(0)).unwrap().quests.is_empty());
+        c.today(at(0)).unwrap();
+        assert!(c.quests(at(0)).unwrap().quests.is_empty(), "looking in is not training");
+        c.start_session(None, at(0)).unwrap();
+        assert_eq!(c.quests(at(0)).unwrap().quests.len(), 3, "trained on all the same");
     }
 
     #[test]

@@ -100,6 +100,9 @@ impl Coach {
         if t.goal_met {
             return Ok("Goal done for today. Anything more is a bonus.".into());
         }
+        if let Some(line) = self.program_line(clock)? {
+            return Ok(line);
+        }
         if let Some(line) = self.habit_news(clock)? {
             return Ok(line);
         }
@@ -118,6 +121,7 @@ impl Coach {
 
     /// Everything the Today tab shows.
     pub fn today(&mut self, clock: Clock) -> Result<Today> {
+        self.settle_program(clock)?;
         self.settle_days(clock)?;
         let day = clock.local_day();
         let daily = self.store.daily(day)?;

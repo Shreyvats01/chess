@@ -249,6 +249,65 @@ Future<List<Drill>> dueDrills({required bool openings, required Clock clock}) =>
       clock: clock,
     );
 
+/// What a plan can be for, the coach's own pick first.
+Future<PlanOptions> planOptions({required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachPlanOptions(clock: clock);
+
+/// The plan these answers make. Nothing is kept.
+Future<PlanPreview> previewPlan({
+  required Intake intake,
+  required Clock clock,
+}) =>
+    RustLib.instance.api.crateApiCoachPreviewPlan(intake: intake, clock: clock);
+
+/// Starts a plan. One that was running stops.
+Future<PlanView> startPlan({required Intake intake, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachStartPlan(intake: intake, clock: clock);
+
+/// The plan that runs, or the last one until its report has been read.
+Future<PlanView?> currentPlan({required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachCurrentPlan(clock: clock);
+
+/// Ends the week with how it was. None when there is nothing to look back on.
+Future<WeekCheck?> checkWeek({required Feel feel, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachCheckWeek(feel: feel, clock: clock);
+
+/// Training days: Monday is the lowest of seven bits.
+Future<PlanView?> setPlanDays({required int days, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachSetPlanDays(days: days, clock: clock);
+
+Future<PlanView?> setPlanMinutes({
+  required int minutes,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachSetPlanMinutes(
+  minutes: minutes,
+  clock: clock,
+);
+
+/// What the session follows, and the minute of the day to be reminded at.
+Future<PlanView?> setPlanTime({
+  required String cue,
+  int? remindAt,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachSetPlanTime(
+  cue: cue,
+  remindAt: remindAt,
+  clock: clock,
+);
+
+Future<PlanView?> movePlan({required PlanStep step, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachMovePlan(step: step, clock: clock);
+
+/// What a plan came to.
+Future<PlanReport> planReport({
+  required PlatformInt64 id,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachPlanReport(id: id, clock: clock);
+
+/// The plans that were finished, the latest first.
+Future<List<PastPlan>> finishedPlans() =>
+    RustLib.instance.api.crateApiCoachFinishedPlans();
+
 /// Today's three quests and the month's badge.
 Future<Quests> quests({required Clock clock}) =>
     RustLib.instance.api.crateApiCoachQuests(clock: clock);
@@ -456,6 +515,7 @@ enum BlockKind {
   endgame,
   opening,
   game,
+  check,
 }
 
 class BlockView {
@@ -825,6 +885,8 @@ class EndgameView {
 
 enum Ending { kqk, krk, kpk }
 
+enum Feel { tooEasy, right, tooHard }
+
 class Find {
   final String id;
   final String title;
@@ -1059,6 +1121,53 @@ class GamesSummary {
           accuracyByPhase == other.accuracyByPhase &&
           timeTroubleMistakes == other.timeTroubleMistakes &&
           timeTroubleShare == other.timeTroubleShare;
+}
+
+class GoalView {
+  final String id;
+  final String title;
+  final bool main;
+  final String why;
+  final String before;
+  final String since;
+  final Verdict verdict;
+  final bool over;
+
+  const GoalView({
+    required this.id,
+    required this.title,
+    required this.main,
+    required this.why,
+    required this.before,
+    required this.since,
+    required this.verdict,
+    required this.over,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      main.hashCode ^
+      why.hashCode ^
+      before.hashCode ^
+      since.hashCode ^
+      verdict.hashCode ^
+      over.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GoalView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          main == other.main &&
+          why == other.why &&
+          before == other.before &&
+          since == other.since &&
+          verdict == other.verdict &&
+          over == other.over;
 }
 
 class Habit {
@@ -1383,6 +1492,53 @@ class IngestReport {
           costs == other.costs &&
           skills == other.skills &&
           xp == other.xp;
+}
+
+class Intake {
+  final Want want;
+  final int days;
+  final int minutes;
+  final int weeks;
+  final PlatformInt64? eventDay;
+  final String cue;
+  final int? remindAt;
+  final int? wish;
+
+  const Intake({
+    required this.want,
+    required this.days,
+    required this.minutes,
+    required this.weeks,
+    this.eventDay,
+    required this.cue,
+    this.remindAt,
+    this.wish,
+  });
+
+  @override
+  int get hashCode =>
+      want.hashCode ^
+      days.hashCode ^
+      minutes.hashCode ^
+      weeks.hashCode ^
+      eventDay.hashCode ^
+      cue.hashCode ^
+      remindAt.hashCode ^
+      wish.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Intake &&
+          runtimeType == other.runtimeType &&
+          want == other.want &&
+          days == other.days &&
+          minutes == other.minutes &&
+          weeks == other.weeks &&
+          eventDay == other.eventDay &&
+          cue == other.cue &&
+          remindAt == other.remindAt &&
+          wish == other.wish;
 }
 
 class KnowledgeReport {
@@ -1854,6 +2010,34 @@ class PackInfo {
           builtAt == other.builtAt;
 }
 
+class PastPlan {
+  final PlatformInt64 id;
+  final PlatformInt64 firstDay;
+  final PlatformInt64 lastDay;
+  final String title;
+
+  const PastPlan({
+    required this.id,
+    required this.firstDay,
+    required this.lastDay,
+    required this.title,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ firstDay.hashCode ^ lastDay.hashCode ^ title.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PastPlan &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          firstDay == other.firstDay &&
+          lastDay == other.lastDay &&
+          title == other.title;
+}
+
 class PathUnit {
   final LessonUnit unit;
   final String skillName;
@@ -1898,6 +2082,238 @@ class PathUnit {
 }
 
 enum Piece { pawn, knight, bishop, rook, queen, king }
+
+class PlanNote {
+  final PlatformInt64 atMs;
+  final String text;
+
+  const PlanNote({required this.atMs, required this.text});
+
+  @override
+  int get hashCode => atMs.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanNote &&
+          runtimeType == other.runtimeType &&
+          atMs == other.atMs &&
+          text == other.text;
+}
+
+class PlanOptions {
+  final List<WantView> wants;
+  final bool informed;
+  final int minutes;
+
+  const PlanOptions({
+    required this.wants,
+    required this.informed,
+    required this.minutes,
+  });
+
+  @override
+  int get hashCode => wants.hashCode ^ informed.hashCode ^ minutes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanOptions &&
+          runtimeType == other.runtimeType &&
+          wants == other.wants &&
+          informed == other.informed &&
+          minutes == other.minutes;
+}
+
+class PlanPreview {
+  final Intake intake;
+  final List<GoalView> goals;
+  final List<WeekView> weeks;
+  final WantView? instead;
+  final bool check;
+  final String wish;
+
+  const PlanPreview({
+    required this.intake,
+    required this.goals,
+    required this.weeks,
+    this.instead,
+    required this.check,
+    required this.wish,
+  });
+
+  @override
+  int get hashCode =>
+      intake.hashCode ^
+      goals.hashCode ^
+      weeks.hashCode ^
+      instead.hashCode ^
+      check.hashCode ^
+      wish.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanPreview &&
+          runtimeType == other.runtimeType &&
+          intake == other.intake &&
+          goals == other.goals &&
+          weeks == other.weeks &&
+          instead == other.instead &&
+          check == other.check &&
+          wish == other.wish;
+}
+
+class PlanReport {
+  final PlatformInt64 id;
+  final PlatformInt64 firstDay;
+  final PlatformInt64 lastDay;
+  final int planned;
+  final int trained;
+  final int minutes;
+  final int puzzles;
+  final int games;
+  final int reviews;
+  final int lessons;
+  final ReportLine? lost;
+  final List<ReportLine> goals;
+  final (int, int)? check;
+  final WantView? next;
+
+  const PlanReport({
+    required this.id,
+    required this.firstDay,
+    required this.lastDay,
+    required this.planned,
+    required this.trained,
+    required this.minutes,
+    required this.puzzles,
+    required this.games,
+    required this.reviews,
+    required this.lessons,
+    this.lost,
+    required this.goals,
+    this.check,
+    this.next,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      firstDay.hashCode ^
+      lastDay.hashCode ^
+      planned.hashCode ^
+      trained.hashCode ^
+      minutes.hashCode ^
+      puzzles.hashCode ^
+      games.hashCode ^
+      reviews.hashCode ^
+      lessons.hashCode ^
+      lost.hashCode ^
+      goals.hashCode ^
+      check.hashCode ^
+      next.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanReport &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          firstDay == other.firstDay &&
+          lastDay == other.lastDay &&
+          planned == other.planned &&
+          trained == other.trained &&
+          minutes == other.minutes &&
+          puzzles == other.puzzles &&
+          games == other.games &&
+          reviews == other.reviews &&
+          lessons == other.lessons &&
+          lost == other.lost &&
+          goals == other.goals &&
+          check == other.check &&
+          next == other.next;
+}
+
+enum PlanStatus { active, paused, finished, stopped }
+
+enum PlanStep {
+  pause,
+  resume,
+
+  /// Ends it, without a report.
+  stop,
+
+  /// Takes the smaller plan that was offered, or leaves things as they are.
+  takeOffer,
+  keepAsIs,
+
+  /// The report has been read.
+  seen,
+}
+
+class PlanView {
+  final PlatformInt64 id;
+  final PlanStatus status;
+  final Intake intake;
+  final List<GoalView> goals;
+  final List<WeekView> weeks;
+  final int week;
+  final bool trainsToday;
+  final PlatformInt64? nextDay;
+  final bool checkDue;
+  final String offer;
+  final List<PlanNote> changes;
+  final String news;
+
+  const PlanView({
+    required this.id,
+    required this.status,
+    required this.intake,
+    required this.goals,
+    required this.weeks,
+    required this.week,
+    required this.trainsToday,
+    this.nextDay,
+    required this.checkDue,
+    required this.offer,
+    required this.changes,
+    required this.news,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      status.hashCode ^
+      intake.hashCode ^
+      goals.hashCode ^
+      weeks.hashCode ^
+      week.hashCode ^
+      trainsToday.hashCode ^
+      nextDay.hashCode ^
+      checkDue.hashCode ^
+      offer.hashCode ^
+      changes.hashCode ^
+      news.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlanView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          status == other.status &&
+          intake == other.intake &&
+          goals == other.goals &&
+          weeks == other.weeks &&
+          week == other.week &&
+          trainsToday == other.trainsToday &&
+          nextDay == other.nextDay &&
+          checkDue == other.checkDue &&
+          offer == other.offer &&
+          changes == other.changes &&
+          news == other.news;
+}
 
 class Progress {
   final double rating;
@@ -1986,7 +2402,7 @@ class Progress {
           suggestedBot == other.suggestedBot;
 }
 
-enum Proof { game, puzzle, card, habit, endgame, lesson, day }
+enum Proof { game, puzzle, card, habit, endgame, lesson, day, week }
 
 class ProofItem {
   final Proof kind;
@@ -2030,6 +2446,8 @@ class ProofItem {
           fen == other.fen &&
           game == other.game;
 }
+
+enum Purpose { learn, drill, apply, prove }
 
 class Puzzle {
   final String id;
@@ -2322,6 +2740,41 @@ class RepertoireMove {
           accepted == other.accepted &&
           leak == other.leak &&
           lastMs == other.lastMs;
+}
+
+class ReportLine {
+  final String title;
+  final String text;
+  final Verdict verdict;
+  final int? more;
+  final (double, double)? rating;
+
+  const ReportLine({
+    required this.title,
+    required this.text,
+    required this.verdict,
+    this.more,
+    this.rating,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^
+      text.hashCode ^
+      verdict.hashCode ^
+      more.hashCode ^
+      rating.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReportLine &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          text == other.text &&
+          verdict == other.verdict &&
+          more == other.more &&
+          rating == other.rating;
 }
 
 class SessionView {
@@ -2635,6 +3088,51 @@ class Strength {
           line == other.line;
 }
 
+enum TaskKind { lesson, goal, mixed, endgames, games, alone, reviews, check }
+
+class TaskView {
+  final TaskKind kind;
+  final String title;
+  final String detail;
+  final String key;
+  final int target;
+  final int progress;
+  final bool done;
+
+  const TaskView({
+    required this.kind,
+    required this.title,
+    required this.detail,
+    required this.key,
+    required this.target,
+    required this.progress,
+    required this.done,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      title.hashCode ^
+      detail.hashCode ^
+      key.hashCode ^
+      target.hashCode ^
+      progress.hashCode ^
+      done.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskView &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          title == other.title &&
+          detail == other.detail &&
+          key == other.key &&
+          target == other.target &&
+          progress == other.progress &&
+          done == other.done;
+}
+
 class TbMove {
   final String uci;
   final TbOutcome outcome;
@@ -2820,6 +3318,117 @@ enum TrainKind {
 
   /// Failed puzzles and mistakes, due ones first.
   review,
+}
+
+enum Verdict { open, likely, clear }
+
+enum Want { wonGames, blunders, tactics, endgames, openings, event }
+
+class WantView {
+  final Want want;
+  final String title;
+  final String why;
+
+  const WantView({required this.want, required this.title, required this.why});
+
+  @override
+  int get hashCode => want.hashCode ^ title.hashCode ^ why.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WantView &&
+          runtimeType == other.runtimeType &&
+          want == other.want &&
+          title == other.title &&
+          why == other.why;
+}
+
+class WeekCheck {
+  final WeekView week;
+  final String moved;
+  final List<String> changes;
+  final WeekView? next;
+
+  const WeekCheck({
+    required this.week,
+    required this.moved,
+    required this.changes,
+    this.next,
+  });
+
+  @override
+  int get hashCode =>
+      week.hashCode ^ moved.hashCode ^ changes.hashCode ^ next.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WeekCheck &&
+          runtimeType == other.runtimeType &&
+          week == other.week &&
+          moved == other.moved &&
+          changes == other.changes &&
+          next == other.next;
+}
+
+class WeekView {
+  final int week;
+  final Purpose purpose;
+  final String title;
+  final String about;
+  final PlatformInt64 firstDay;
+  final PlatformInt64 lastDay;
+  final int planned;
+  final int trained;
+  final List<TaskView> tasks;
+  final bool begun;
+  final bool closed;
+
+  const WeekView({
+    required this.week,
+    required this.purpose,
+    required this.title,
+    required this.about,
+    required this.firstDay,
+    required this.lastDay,
+    required this.planned,
+    required this.trained,
+    required this.tasks,
+    required this.begun,
+    required this.closed,
+  });
+
+  @override
+  int get hashCode =>
+      week.hashCode ^
+      purpose.hashCode ^
+      title.hashCode ^
+      about.hashCode ^
+      firstDay.hashCode ^
+      lastDay.hashCode ^
+      planned.hashCode ^
+      trained.hashCode ^
+      tasks.hashCode ^
+      begun.hashCode ^
+      closed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WeekView &&
+          runtimeType == other.runtimeType &&
+          week == other.week &&
+          purpose == other.purpose &&
+          title == other.title &&
+          about == other.about &&
+          firstDay == other.firstDay &&
+          lastDay == other.lastDay &&
+          planned == other.planned &&
+          trained == other.trained &&
+          tasks == other.tasks &&
+          begun == other.begun &&
+          closed == other.closed;
 }
 
 class Weekly {

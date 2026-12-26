@@ -42,6 +42,8 @@ pub const PUZZLE_BELOW: f64 = 250.0;
 /// Expected points at which a game is being won, or lost.
 pub const WINNING: f64 = 0.8;
 pub const LOSING: f64 = 0.2;
+/// Days of training for a week of the plan to count, however small the plan.
+const WEEK_DAYS: u32 = 2;
 /// A mistake solved again within a day of the game proves little.
 const NEXT_DAY_MS: i64 = 20 * 3_600_000;
 const MONTH_MS: i64 = 30 * DAY_MS;
@@ -61,6 +63,7 @@ pub enum Proof {
     Endgame,
     Lesson,
     Day,
+    Week,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -301,6 +304,15 @@ pub fn evidence(store: &Store, id: &str, kept: &[(String, i64)]) -> Result<Vec<E
             count(done)
         }
         "regular" => count(store.daily_range(0, i64::MAX)?.into_iter().filter(|d| d.goal_met).map(|d| (noon(d.day), d.day.to_string()))),
+        "plan_keeper" => {
+            // One a week, however many plans are begun and stopped.
+            let mut next = i64::MIN;
+            count(store.kept_weeks()?.into_iter().filter_map(|w| {
+                let counts = w.trained >= WEEK_DAYS && w.first_day >= next;
+                next = if counts { w.first_day + 7 } else { next };
+                counts.then(|| (w.closed_ms.unwrap_or_else(|| noon(w.first_day + 6)), format!("{}:{}", w.program, w.week)))
+            }))
+        }
         _ => Vec::new(),
     })
 }
@@ -324,7 +336,7 @@ pub fn award(store: &Store, kept: &[(String, i64)]) -> Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::{AttemptRow, CardRow};
+    use crate::store::{AttemptRow, CardRow, ProgramWeekRow};
 
     #[test]
     fn every_ladder_climbs_eighteen_steps() {
@@ -342,6 +354,7 @@ mod tests {
         }
         let king = |id| badge(id).unwrap().threshold(KING_STEPS).unwrap();
         assert_eq!(["clean_game", "closer", "escape_artist", "habit_breaker", "ladder", "sharp_eye"].map(king), [44, 70, 43, 18, 2200, 220]);
+        assert_eq!(king("plan_keeper"), 56);
         assert_eq!(["second_look", "long_memory", "reviewer", "endgame_technique", "scholar", "regular"].map(king), [210, 260, 82, 36, 21, 200]);
         // The two that end do so with the last star and the last lesson.
         assert_eq!(king("endgame_technique"), 3 * crate::endgames::catalogue().len() as u32);
@@ -390,6 +403,23 @@ mod tests {
         add("low", 1250, true, 0, "session");
         let items: Vec<String> = evidence(&s, "sharp_eye", &[]).unwrap().into_iter().map(|e| e.item).collect();
         assert_eq!(items, ["good", "low"]);
+    }
+
+    #[test]
+    fn a_plan_is_kept_a_week_at_a_time() {
+        let s = Store::open_in_memory().unwrap();
+        let week = |week, first_day, trained, kept| {
+            let w = ProgramWeekRow { program: 1, week, first_day, trained, kept, closed_ms: Some(noon(first_day + 6)), ..ProgramWeekRow::default() };
+            s.save_program_week(&w).unwrap();
+        };
+        week(1, 100, 4, true);
+        week(2, 107, 2, false);
+        week(3, 114, 1, true); // one day is not a week's work
+        week(4, 121, 3, true);
+        week(5, 123, 3, true); // begun again within the week
+        week(6, 128, 3, true);
+        let items: Vec<String> = evidence(&s, "plan_keeper", &[]).unwrap().into_iter().map(|e| e.item).collect();
+        assert_eq!(items, ["1:1", "1:4", "1:6"]);
     }
 
     #[test]

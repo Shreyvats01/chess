@@ -327,7 +327,7 @@ void main() {
     );
     expect(await markReviewed(game: 'won', clock: now), isTrue);
     final all = await badges();
-    expect(all, hasLength(12));
+    expect(all, hasLength(13));
     expect(all.every((b) => b.ladder.length == 18), isTrue);
     final clean = all.firstWhere((b) => b.id == 'clean_game');
     expect((clean.value, clean.step, clean.rank?.piece, clean.rank?.thirds), (1, 1, Piece.pawn, 1));
@@ -345,6 +345,33 @@ void main() {
     expect(await badgesShown(), isFalse);
     final proof = await badgeProof(id: 'clean_game', step: 1);
     expect((proof.single.title, proof.single.detail, proof.single.game), ('Anna', 'Won', 'won'));
+  });
+
+  test('a plan: asked for, seen first, started, changed and stopped', () async {
+    final now = _at(DateTime.utc(2026, 11, 2, 9));
+    await openCoach(dbPath: '${dir.path}/plan.sqlite', seed: 1);
+    final asked = await planOptions(clock: now);
+    expect(asked.wants.map((w) => w.want), unorderedEquals(Want.values));
+    expect(asked.informed, isFalse);
+    const intake = Intake(want: Want.endgames, days: 0x15, minutes: 20, weeks: 4, cue: 'After dinner', remindAt: 1170);
+    final seen = await previewPlan(intake: intake, clock: now);
+    expect(seen.weeks.map((w) => w.purpose), Purpose.values);
+    expect((seen.goals.first.main, seen.check), (true, true));
+    expect(await currentPlan(clock: now), isNull);
+
+    final plan = await startPlan(intake: intake, clock: now);
+    expect((plan.status, plan.week, plan.trainsToday, plan.checkDue), (PlanStatus.active, 1, true, false));
+    expect(plan.weeks.first.tasks, isNotEmpty);
+    expect(await checkWeek(feel: Feel.right, clock: now), isNull);
+    expect((await setPlanDays(days: 0x1F, clock: now))!.intake.days, 0x1F);
+    expect((await setPlanMinutes(minutes: 10, clock: now))!.intake.minutes, 10);
+    final at = await setPlanTime(cue: 'Before bed', clock: now);
+    expect((at!.intake.cue, at.intake.remindAt), ('Before bed', null));
+    expect((await movePlan(step: PlanStep.pause, clock: now))!.status, PlanStatus.paused);
+    expect((await movePlan(step: PlanStep.resume, clock: now))!.status, PlanStatus.active);
+    expect((await planReport(id: plan.id, clock: now)).trained, 0);
+    expect(await movePlan(step: PlanStep.stop, clock: now), isNull);
+    expect(await finishedPlans(), isEmpty);
   });
 
   test('a backup: the open coach copied, checked, and opened in its place', () async {

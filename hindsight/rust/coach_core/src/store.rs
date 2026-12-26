@@ -158,6 +158,20 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE game_extra ADD COLUMN bot_strength INTEGER;
     ALTER TABLE game_extra ADD COLUMN own_rating INTEGER;
     ",
+    // 10: the plan maker (see `program`): the player's plans, their weeks as
+    // each began, and what was changed on the way and why.
+    "
+    CREATE TABLE program(
+        id INTEGER PRIMARY KEY, created_ms INTEGER NOT NULL, start_day INTEGER NOT NULL, weeks INTEGER NOT NULL,
+        status TEXT NOT NULL, intake TEXT NOT NULL, goals TEXT NOT NULL, baseline TEXT NOT NULL, state TEXT NOT NULL,
+        end_day INTEGER);
+    CREATE TABLE program_week(
+        program INTEGER NOT NULL, week INTEGER NOT NULL, purpose TEXT NOT NULL, first_day INTEGER NOT NULL,
+        days INTEGER NOT NULL, tasks TEXT NOT NULL, done TEXT, trained INTEGER NOT NULL DEFAULT 0,
+        kept INTEGER NOT NULL DEFAULT 0, feel TEXT, closed_ms INTEGER, PRIMARY KEY(program, week)) WITHOUT ROWID;
+    CREATE TABLE program_change(
+        id INTEGER PRIMARY KEY, program INTEGER NOT NULL, at_ms INTEGER NOT NULL, reason TEXT NOT NULL, detail TEXT NOT NULL);
+    ",
 ];
 
 /// The brain's readings are made again once the player's rating is this
@@ -591,6 +605,68 @@ pub struct DailyRow {
     /// breaks it.
     #[serde(default)]
     pub rest: bool,
+}
+
+/// A plan of some weeks (see `program`). What it holds beyond this is the
+/// coach's, as JSON.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgramRow {
+    pub id: i64,
+    pub created_ms: i64,
+    pub start_day: i64,
+    pub weeks: u32,
+    /// "active", "paused", "finished" or "dropped".
+    pub status: String,
+    pub intake: String,
+    pub goals: String,
+    pub baseline: String,
+    pub state: String,
+    pub end_day: Option<i64>,
+}
+
+/// One week of a plan, from the day it began.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProgramWeekRow {
+    pub program: i64,
+    /// The first is 1.
+    pub week: u32,
+    pub purpose: String,
+    pub first_day: i64,
+    /// Its training days, Monday the lowest bit.
+    pub days: u32,
+    pub tasks: String,
+    /// How far each task came, once the week is closed.
+    pub done: Option<String>,
+    pub trained: u32,
+    pub kept: bool,
+    /// What the player said of it.
+    pub feel: Option<String>,
+    pub closed_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProgramChangeRow {
+    pub at_ms: i64,
+    pub reason: String,
+    pub detail: String,
+}
+
+/// A learned game, as a plan counts it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameFact {
+    pub game: String,
+    /// When it was played, or learned when that is not known.
+    pub at_ms: i64,
+    pub bot: bool,
+    pub unaided: Option<bool>,
+    pub own_moves: u32,
+    pub result: Option<f64>,
+    pub best_ep: Option<f64>,
+    pub worst_ep: Option<f64>,
+    pub reviewed_ms: Option<i64>,
+    /// It had a clock.
+    pub timed: bool,
+    pub endgame_moves: u32,
 }
 
 /// Running mean and variance of an activity's reward (Welford).
@@ -2011,8 +2087,159 @@ impl Store {
         Ok(n)
     }
 
+    /// The last day before `day` that was trained on (see
+    /// [`Store::days_trained`]).
+    pub fn last_trained(&self, day: i64) -> Result<Option<i64>> {
+        Ok(self.conn.query_row(
+            "SELECT MAX(day) FROM (SELECT day FROM session WHERE kind = 'daily' AND done = 1 UNION SELECT day FROM daily WHERE goal_met = 1)
+             WHERE day < ?1",
+            [day],
+            |r| r.get(0),
+        )?)
+    }
+
     pub fn days_met(&self) -> Result<u32> {
         Ok(self.conn.query_row("SELECT COUNT(*) FROM daily WHERE goal_met = 1", [], |r| r.get(0))?)
+    }
+
+    // ---------------------------------------------------- the program ---
+
+    /// Every plan, the latest first.
+    pub fn programs(&self) -> Result<Vec<ProgramRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT id, created_ms, start_day, weeks, status, intake, goals, baseline, state, end_day FROM program ORDER BY id DESC",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(ProgramRow {
+                id: r.get(0)?,
+                created_ms: r.get(1)?,
+                start_day: r.get(2)?,
+                weeks: r.get(3)?,
+                status: r.get(4)?,
+                intake: r.get(5)?,
+                goals: r.get(6)?,
+                baseline: r.get(7)?,
+                state: r.get(8)?,
+                end_day: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Adds a plan, or keeps what changed about one. `id` 0 is a new one.
+    pub fn save_program(&self, p: &ProgramRow) -> Result<i64> {
+        let id = (p.id != 0).then_some(p.id);
+        self.conn.execute(
+            "INSERT OR REPLACE INTO program(id, created_ms, start_day, weeks, status, intake, goals, baseline, state, end_day)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![id, p.created_ms, p.start_day, p.weeks, p.status, p.intake, p.goals, p.baseline, p.state, p.end_day],
+        )?;
+        Ok(id.unwrap_or_else(|| self.conn.last_insert_rowid()))
+    }
+
+    /// The weeks of a plan that have begun, in order.
+    pub fn program_weeks(&self, program: i64) -> Result<Vec<ProgramWeekRow>> {
+        self.weeks_where("program = ?1", program)
+    }
+
+    /// Every week of any plan that was kept, in the order they closed.
+    pub fn kept_weeks(&self) -> Result<Vec<ProgramWeekRow>> {
+        let mut all = self.weeks_where("kept = ?1", 1)?;
+        all.sort_by_key(|w| (w.closed_ms, w.program, w.week));
+        Ok(all)
+    }
+
+    fn weeks_where(&self, cond: &str, x: i64) -> Result<Vec<ProgramWeekRow>> {
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT program, week, purpose, first_day, days, tasks, done, trained, kept, feel, closed_ms
+             FROM program_week WHERE {cond} ORDER BY program, week"
+        ))?;
+        let rows = s.query_map([x], |r| {
+            Ok(ProgramWeekRow {
+                program: r.get(0)?,
+                week: r.get(1)?,
+                purpose: r.get(2)?,
+                first_day: r.get(3)?,
+                days: r.get(4)?,
+                tasks: r.get(5)?,
+                done: r.get(6)?,
+                trained: r.get(7)?,
+                kept: r.get(8)?,
+                feel: r.get(9)?,
+                closed_ms: r.get(10)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_program_week(&self, w: &ProgramWeekRow) -> Result<()> {
+        self.conn
+            .prepare_cached(
+                "INSERT OR REPLACE INTO program_week(program, week, purpose, first_day, days, tasks, done, trained, kept, feel, closed_ms)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            )?
+            .execute(params![
+                w.program, w.week, w.purpose, w.first_day, w.days, w.tasks, w.done, w.trained, w.kept, w.feel, w.closed_ms
+            ])?;
+        Ok(())
+    }
+
+    /// What was changed about a plan, the latest first.
+    pub fn program_changes(&self, program: i64) -> Result<Vec<ProgramChangeRow>> {
+        let mut s = self
+            .conn
+            .prepare_cached("SELECT at_ms, reason, detail FROM program_change WHERE program = ?1 ORDER BY id DESC")?;
+        let rows = s.query_map([program], |r| Ok(ProgramChangeRow { at_ms: r.get(0)?, reason: r.get(1)?, detail: r.get(2)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_program_change(&self, program: i64, c: &ProgramChangeRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO program_change(program, at_ms, reason, detail) VALUES(?1, ?2, ?3, ?4)",
+            params![program, c.at_ms, c.reason, c.detail],
+        )?;
+        Ok(())
+    }
+
+    /// Every learned game as a plan counts it, in the order they were played.
+    pub fn game_facts(&self) -> Result<Vec<GameFact>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT g.id, COALESCE(g.played_ms, g.added_ms) AS at, x.mode = 'bot', x.unaided, x.own_moves, g.result,
+               x.best_ep, x.worst_ep, x.reviewed_ms, m.base_ms IS NOT NULL, COALESCE(m.endgame, 0)
+             FROM game g JOIN game_extra x ON x.game = g.id LEFT JOIN moment_game m ON m.game = g.id ORDER BY at, g.id",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(GameFact {
+                game: r.get(0)?,
+                at_ms: r.get(1)?,
+                bot: r.get(2)?,
+                unaided: r.get(3)?,
+                own_moves: r.get(4)?,
+                result: r.get(5)?,
+                best_ep: r.get(6)?,
+                worst_ep: r.get(7)?,
+                reviewed_ms: r.get(8)?,
+                timed: r.get(9)?,
+                endgame_moves: r.get(10)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Puzzles tried from one day to another, oldest first.
+    pub fn attempts_between(&self, first: i64, last: i64) -> Result<Vec<AttemptRow>> {
+        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE day BETWEEN ?1 AND ?2 ORDER BY at_ms")?;
+        let rows = s.query_map([first, last], attempt_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Reviews in a stretch of time: the kind of card, and its skill.
+    pub fn reviews_between(&self, span: std::ops::Range<i64>) -> Result<Vec<(CardKind, Option<String>)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT c.kind, c.skill FROM review_log l JOIN card c ON c.id = l.card WHERE l.at_ms >= ?1 AND l.at_ms < ?2",
+        )?;
+        let rows = s.query_map([span.start, span.end], |r| Ok((CardKind::parse(&r.get::<_, String>(0)?), r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     // ------------------------------------------------------ sessions ---
@@ -2045,13 +2272,13 @@ impl Store {
         Ok(())
     }
 
-    /// The latest daily session started on `day`.
     /// Whether a daily session of this day was finished.
     pub fn session_done(&self, day: i64) -> Result<bool> {
         let n: u32 = self.conn.query_row("SELECT COUNT(*) FROM session WHERE day = ?1 AND kind = 'daily' AND done = 1", [day], |r| r.get(0))?;
         Ok(n > 0)
     }
 
+    /// The latest daily session started on `day`.
     pub fn session_for_day(&self, day: i64) -> Result<Option<i64>> {
         Ok(self
             .conn

@@ -2,6 +2,7 @@
 //! what a game did to them, and training one of them.
 
 use super::*;
+use crate::planner::ProgramDay;
 use crate::mistakes::{
     MOTIFS, Motif,
     habit::{self, GameHabit, Habit, HabitKind, HabitMoment, HabitStatus, Habits},
@@ -136,11 +137,13 @@ impl Coach {
     }
 
     /// The habit to train today: the likely savings of each, with some luck
-    /// so that more than one gets its turn, and rest between turns.
-    pub(super) fn pick_habit(&mut self, clock: Clock) -> Result<Option<planner::HabitPick>> {
-        if !self.habits_enabled()? {
+    /// so that more than one gets its turn, and rest between turns. A plan
+    /// may want none today, or its own goal's first.
+    pub(super) fn pick_habit(&mut self, day: Option<&ProgramDay>, clock: Clock) -> Result<Option<planner::HabitPick>> {
+        if !self.habits_enabled()? || day.is_some_and(|d| !d.wants_habit()) {
             return Ok(None);
         }
+        let goal = |key: &str| day.map_or(1.0, |d| d.habit_weight(key));
         let trained: HashMap<String, i64> = self.store.get_json(TRAINED_KEY)?.unwrap_or_default();
         let mut best: Option<(f64, Habit)> = None;
         for h in self.habits()?.habits {
@@ -152,7 +155,10 @@ impl Coach {
                 continue;
             }
             let spacing = (rested as f64 / (3 * DAY_MS) as f64).clamp(0.3, 1.0);
-            let weight = h.priority() * spacing * (0.4 * self.rng.normal()).exp();
+            let weight = goal(&h.key) * h.priority() * spacing * (0.4 * self.rng.normal()).exp();
+            if weight <= 0.0 {
+                continue;
+            }
             if best.as_ref().is_none_or(|(w, _)| weight > *w) {
                 best = Some((weight, h));
             }

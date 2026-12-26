@@ -107,6 +107,15 @@ impl Rng {
     }
 }
 
+/// P(X <= z) for a standard normal X, to about 1e-7 (Abramowitz and Stegun
+/// 26.2.17).
+pub fn normal_cdf(z: f64) -> f64 {
+    let t = 1.0 / (1.0 + 0.231_641_9 * z.abs());
+    let poly = t * (0.319_381_530 + t * (-0.356_563_782 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
+    let tail = (-0.5 * z * z).exp() / std::f64::consts::TAU.sqrt() * poly;
+    if z >= 0.0 { 1.0 - tail } else { tail }
+}
+
 /// ln Γ(x) for x > 0 (Lanczos, g = 7).
 fn ln_gamma(x: f64) -> f64 {
     const C: [f64; 9] = [
@@ -141,10 +150,12 @@ pub fn beta_cdf(a: f64, b: f64, x: f64) -> f64 {
     if b <= 0.0 {
         return 0.0;
     }
-    // The fraction converges fast on this side of the mean.
-    if x > (a + 1.0) / (a + b + 2.0) {
-        return 1.0 - beta_cdf(b, a, 1.0 - x);
-    }
+    // The fraction converges fast on this side of the mean. On the line
+    // between them either will do, and rounding must not send it to and fro.
+    if x > (a + 1.0) / (a + b + 2.0) { 1.0 - beta_fraction(b, a, 1.0 - x) } else { beta_fraction(a, b, x) }
+}
+
+fn beta_fraction(a: f64, b: f64, x: f64) -> f64 {
     const TINY: f64 = 1e-300;
     let front = (ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln()).exp() / a;
     let guard = |v: f64| if v.abs() < TINY { TINY } else { v };
@@ -171,6 +182,29 @@ pub fn beta_cdf(a: f64, b: f64, x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn beta_ends_on_the_line_between_its_sides() {
+        // x is where the two sides meet, up to rounding, for each of these.
+        for i in 1..400 {
+            for j in 1..60 {
+                let (a, b) = (f64::from(i) * 0.137, f64::from(j) * 0.291);
+                for ulps in -2i64..=2 {
+                    let x = (a + 1.0) / (a + b + 2.0);
+                    let x = f64::from_bits((x.to_bits() as i64 + ulps) as u64);
+                    let p = beta_cdf(a, b, x);
+                    assert!((0.0..=1.0).contains(&p) && (p + beta_cdf(b, a, 1.0 - x) - 1.0).abs() < 1e-6, "{a} {b} {x}: {p}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn normal_probabilities() {
+        for (z, p) in [(0.0, 0.5), (1.0, 0.841_345), (-1.96, 0.024_998), (3.0, 0.998_650)] {
+            assert!((normal_cdf(z) - p).abs() < 1e-5, "{z}");
+        }
+    }
 
     #[test]
     fn dates_go_there_and_back() {

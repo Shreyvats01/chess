@@ -286,6 +286,6 @@ Run `selftest` after changing either implementation.
 | `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone |
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
 | `tool/fetch_puzzles.sh` | Downloads the Lichess puzzle export and builds `assets/puzzles/core.sqlite` with `coach-tools build-core` (`PUZZLE_CSV=` uses a file you have) |
-| `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `synth` (test rows) |
+| `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `simulate-habits`, `simulate-training`, `simulate-badges`, `simulate-program`, `synth` (test rows) |
 | `tool/make_icons.py` | Draws the launcher icons (Android legacy and adaptive, iOS): the ivory mark on graphite, the same glyph the app paints in `HindsightMark` |
 | `tool/make_sounds.py` | Synthesises the four sound effects |

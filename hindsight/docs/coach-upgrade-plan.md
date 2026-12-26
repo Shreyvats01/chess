@@ -14,7 +14,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU4 Badge engine | Built |
 | CU5 Badges in the app | Built, and tried in the desktop build with four simulated months of training |
 | CU6 Strength | Built, and tried in the desktop build |
-| CU7 to CU15 | Not started |
+| CU7 Program engine | Built. Its screens come with CU8 |
+| CU8 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -51,7 +52,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 
 *CU4, badge engine*
 
-- **Twelve badges now, the thirteenth with the plan maker.** Plan Keeper needs a plan to keep, so it comes with CU7.
+- **Twelve badges first, the thirteenth with the plan maker.** Plan Keeper needs a plan to keep, so it came with CU7.
 - **Shorter ladders than in section 5.3.** The numbers there came from a script that guessed how much a player does. The real coach, run for two simulated years, serves fewer puzzles, because a session also holds lessons, endgames and games. The steps are now 3 clean games, 15 puzzles or 20 positions apart after the six quick ones, and a crown takes twice a step. The current numbers are in `rust/coach_core/data/badges.json`.
 - **The pacing gate is met by two players of three.** Longest wait for a step, in days (first 90 / rest of year 1 / year 2):
 
@@ -59,9 +60,9 @@ The rest of this document is the plan as approved. This section is kept up to da
   | --- | --- | --- | --- | --- |
   | CU4 alone | 10 / 23 / 32 | 10 / 15 / 20 | 4 / 11 / 12 | 12 / 22 / 28 |
   | With the quests of CU5 | 9 / 19 / 30 | 6 / 12 / 16 | 5 / 12 / 12 | 12 / 22 / 28 |
-  | With the plan maker, estimated | 8 / 18 / 24 | 7 / 14 / 20 | 4 / 10 / 12 | 12 / 22 / 28 |
+  | With the plan maker of CU7 | 6 / 15 / 24 | 6 / 10 / 14 | 4 / 8 / 11 | 12 / 22 / 28 |
 
-  No ladder I tried closes the gap for the casual player, who does too little for it. Plan Keeper and the lessons a plan schedules do. Until then the simulator holds that player to 12 / 27 / 35, and **CU7 has to remove that exception**.
+  No ladder I tried closes the gap for the casual player, who does too little for it. Plan Keeper and the lessons a plan schedules do, and since CU7 the gate holds for all three.
 - **Fair play holds.** Puzzle Rush, weak bots, one game's mistakes and one endgame again and again earn at most 1% of what training earns (gate: 5%). Throwing a rating away for easy puzzles earns less than solving puzzles without doing so (56 steps against 75).
 - **Sharp Eye allows puzzles 250 below you, not 150.** The coach pitches most about 190 below, where they are solved three times out of four. It compares with your rating for that skill, so training a weak one counts.
 - **How strong you are, for a fair bot,** is the strongest bot you beat without help, or your puzzle rating less 300. CU6 brings a better measure.
@@ -100,8 +101,37 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Nothing is stored for strength.** There is no `strength` table: the line is worked out from the games. The `game_extra` table got two columns instead, the bot's strength and your own rating at the site.
 - **Chess.com and Lichess ratings are taken from the games,** not worked out again. The sites know all your games; the app knows some.
 - **Bot games from before this version** do not count for strength, because the bots were mislabelled. Your own games do, from the first launch.
+- **CE8 passes for all 24 steps from 400 to 2800.** At every step the bot that is 100 higher wins the match, by 58 to 184 points (200 games a step up to 2100, 120 above). The coach brain's bots play within 47 points of the table. The top levels were corrected by these matches and by matches between Skill Levels 6 to 12.
 - **Play suggests a bot from your results** once there are 10 games without help. Until then your puzzle rating less 300 fills in.
 - **The gate** (CE8) is `test/play/bot_levels_test.dart`, and a workflow runs it whenever a bot or Stockfish changes.
+
+*CU7, program engine*
+
+- **A plan has its own session builder** (`planner::program_session`). Weighting today's planner towards the goal, as section 4.6 says, left the goal about three positions a day: reviews, the warm-up and the extras took the time. Now the goal's share is set aside first. Without a plan the planner is unchanged.
+- **Weeks are made when they open,** not all at the start, so each one fits what happened before it. The preview shows how they would look today.
+- **The plan schedules one lesson a week,** the goal's first and then the next on the path. There is none in the last week, and none on the day someone comes back after a break.
+- **Goals after the first round.** A goal that holds makes way, and the side goal moves up. When an eight-week plan goes round again, the coach chooses by what costs most *now*, which may be the same goal. Always taking a new one lost 13% more points in the simulator.
+- **The five shares became rules for each day:** the goal's share comes from the table, reviews get at most 30% of a session, endgames keep to their number for the week. Games are counted, not timed.
+- **"Too easy" and "too hard"** move the success target. Only "too hard" after a week with missed days also takes the minutes down a step.
+- **Days off begin the day after** a plan starts or changes, so no plan can rescue a streak. Training on a day off instead is fine: it counts for the week and brings its quests.
+- **A week is kept** with all of its days but one (all of them, when there are only two). A week the player looks in on but does not train starts again.
+- **Not in it yet:** play-outs (CU9) and focus cards (CU8). Until then an Apply week has mixed drills and games.
+- **Plan Keeper** counts one week a week, and needs two days of training in it, however small the plan or often it is started again.
+- **CE3 passes:** the same 120 simulated learners with a plan and without, at the end of the plan.
+
+  | Plan | Points lost in all | To the goal |
+  | --- | --- | --- |
+  | 4 weeks, 5 × 10 min | 4.8% fewer (± 0.3) | 14% fewer |
+  | 4 weeks, 5 × 15 min | 1.7% fewer (± 0.3) | 15% fewer |
+  | 4 weeks, 5 × 30 min | 2.4% fewer (± 0.3) | 16% fewer |
+  | 8 weeks, 5 × 15 min | the same (+0.2% ± 0.6) | 27% fewer |
+
+  So a plan mostly moves the work to where it was asked for. The daily coach was already good at finding what costs most. The gate allows 1% more points lost, or two standard errors.
+- **CE4 passes:** with up to 60% of the days missed, no week asks for more than 84% of the chosen time, and the goal keeps its third of the positions. Whoever misses no day can do every task of every week.
+- **CE5 passes:** with 600 goals in each row, players who did not change at all are told "Clear" for 3% of goals (3 games a week), 5% (one a day), 5% (eight weeks later) and 8% (three a day). That took one more guard against the trap in 4.4: a stretch that was *better* than usual is not drawn up to the usual. The price: of players who did improve, 33% are told "Clear" after four weeks at 3 games a week, and 57% at one a day.
+- **CE6, reported:** with half the goal's share, the goal gains up to 6% less and up to 5% fewer points are lost in all; with half as much again, the goal gains 3 to 5% more and up to 7% more points are lost in all. The table stays as it is.
+- **Fixed on the way:** quests about Blunder check, Opening, Middlegame plans, Converting a win and Time management could never be finished, because their puzzles were not recognised; a lesson could never end when the puzzle library had no positions for it; and no quest now asks for puzzles the library does not have.
+- **The simulators are models.** They show that the plan does what it says with learners who learn as assumed. Only players can show that it helps.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

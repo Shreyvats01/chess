@@ -131,8 +131,9 @@ jobs:
       - name: Simulate the mistake memory
         working-directory: hindsight/rust
         # Planted habits: is "fixed" true, are relapses noticed, and do
-        # sessions with habits beat the same coach without them? Fails when a
-        # gate in docs/memory-manager-plan.md is missed.
+        # sessions with habits beat the same coach without them? Then the
+        # badges and the plan maker. Fails when a gate in
+        # docs/memory-manager-plan.md or docs/coach-upgrade-plan.md is missed.
         run: |
           tools="cargo run --quiet --release --locked -p coach_tools --"
           {
@@ -143,6 +144,8 @@ jobs:
             $tools simulate-training
             echo
             $tools simulate-badges
+            echo
+            $tools simulate-program
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

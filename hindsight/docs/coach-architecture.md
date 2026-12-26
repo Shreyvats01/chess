@@ -29,7 +29,7 @@ Flutter UI (Dart): Today · Train · Play · Review · Progress
   ├── review_core       move classes, accuracy, explanations, motifs, training moments
   ├── stockfish_bridge  Stockfish 19 over FFI (C++)
   └── coach_bridge      flutter_rust_bridge plugin ──► rust/coach_api ──► rust/coach_core
-rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, simulate-badges, synth, bench-pack, probes
+rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, simulate-badges, simulate-program, synth, bench-pack, probes
 ```
 
 **Why Rust for the coach.** The same crate serves two jobs:
@@ -154,6 +154,7 @@ The coach's own database lives in the app's support folder.
 | `daily` | XP, minutes, puzzles, goal met (streaks), days of rest |
 | `badge_step` | Every badge step earned: when, at what value, the games or positions that earned it, and whether you were told |
 | `quest`, `month_badge`, `record` | Daily quests, the month's badge, and your records and finds (a find is a record named `find.<id>`) |
+| `program`, `program_week`, `program_change` | Your plan: what you asked for, its goals with what was counted before, its state; each week's tasks, days, and what came of it; every change with its reason (migration 10) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
 | `lesson_progress` | Step and stars per path unit |
 
@@ -341,6 +342,19 @@ Three smaller things sit beside the badges:
 In the app, `lib/ui/badges/` holds the pictures (`emblem.dart`), the news (`moments.dart`), the badge pages, the quests card, and what each quest and badge starts (`training.dart`). `lib/session/review_track.dart` decides when a review was gone through to the end.
 
 A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come, the month's badge is out of reach or a given, or cheating pays.
+
+## The plan maker
+
+A plan of two to eight weeks is a **program** in the code, because `planner::Plan` is one day's session. `program.rs` holds the rules and no state, `data/program.json` the shares of time by level, and `coach/program.rs` everything that reads or writes the store.
+
+- **Making one.** `candidates` lists what the plan could be about (habits, skills, games won and thrown away, endgames, openings, the clock), each with its cost in points a game. `choose` doubles what the player asked for and takes the best two. `preview_plan` and `start_plan` make the same draft; only the second keeps it.
+- **Weeks.** Learn, Drill, Apply, Prove. A week's tasks are made when it opens, with as many as fit the days and minutes. Their progress is counted from attempts, reviews, lessons and games, as with quests.
+- **A day.** `program_day` tells the planner what today is about (`planner::ProgramDay`): the goal's skills and share, and whether a lesson, a game, an endgame or the closing check is due. `planner::program_session` sets the goal's share aside and fills the rest from what is due. The plan never picks positions.
+- **Settling.** `settle_program` runs before anything reads the plan. It marks days off in `daily.rest`, closes weeks that are over, opens the next, and starts a week again for someone who was away for more than seven days.
+- **Adapting.** `close_week` keeps what was done, and `adapt` and `review_goals` make the changes. Every change is a sentence in `program_change`.
+- **Verdicts.** `program::verdict` compares what was counted before the goal was chosen with everything since: a beta distribution for chances, a normal one for points. "Before" is drawn towards the player's usual, because a goal is chosen when it looks its worst. A verdict goes on counting after the plan has ended.
+
+After a change to any of this, run `simulate-program` and `simulate-badges`; CI runs both.
 
 ## Device memory
 
@@ -537,6 +551,7 @@ cargo run -p coach_tools -- simulate-planner        # planner on synthetic learn
 cargo run --release -p coach_tools -- simulate-habits   # is "fixed" true, are relapses noticed
 cargo run --release -p coach_tools -- simulate-training [--pack <puzzles.sqlite>]   # the coach with habits against without
 cargo run --release -p coach_tools -- simulate-badges [--runs N]   # how long until the next badge step, and whether cheating pays
+cargo run --release -p coach_tools -- simulate-program [--learners N] [--only 3|4|5]   # a plan against no plan, missed days, and false verdicts (--show SEED prints every session)
 cargo run --release -p coach_tools -- eval-motifs <puzzles.sqlite> [--examples 8]   # habit names vs Lichess's tags
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments

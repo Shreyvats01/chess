@@ -17,6 +17,19 @@ fn put_off_key(kind: BlockKind) -> String {
     format!("put_off.{kind:?}")
 }
 
+/// Puts the cards about a plan's goals before the others.
+fn goals_first(cards: &mut [CardRow], goals: &[String]) {
+    cards.sort_by_key(|c| !c.skill.as_ref().is_some_and(|s| goals.contains(s)));
+}
+
+/// How puzzles of a plan's closing check are kept.
+pub(super) const CHECK_MODE: &str = "check";
+
+/// When a lesson was last gone through to its end, for the first time or not.
+pub(super) fn lesson_key(skill: &str) -> String {
+    format!("lesson.done.{skill}")
+}
+
 impl Coach {
     /// Today's plan, about what the quests named.
     pub(super) fn plan_inputs_and_plan(&mut self, budget: u32, clock: Clock) -> Result<Plan> {
@@ -29,21 +42,22 @@ impl Coach {
         let overall = skills.get(OVERALL).map(|r| r.glicko).unwrap_or_default();
         let lessons = self.store.lessons()?;
         let arms = self.store.arms()?;
-        let habit = self.pick_habit(clock)?;
+        let program = self.program_day(clock)?;
+        let habit = self.pick_habit(program.as_ref(), clock)?;
         let lines = self.store.waiting(CardKind::Opening, clock.now_ms)?;
         let (lines_wait, lines_last) = self.wait(BlockKind::Opening, lines, clock)?;
         let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
         let (endgame_wait, endgame_last) = self.wait(BlockKind::Endgame, endgames, clock)?;
         let cards = self.store.count_due(clock.now_ms)?;
         let mut inputs = planner::Inputs {
-            budget_min: budget,
+            budget_min: if program.as_ref().is_some_and(|d| d.easy) { budget.min(planner::EASY_MIN) } else { budget },
             now_ms: clock.now_ms,
             overall,
             skills: &skills,
             due_cards: cards - lines.due.min(cards),
             due_lines: lines.due,
             lines_wait,
-            endgame: self.pick_endgame(overall.rating, endgames.due, endgame_wait, endgame_last, clock)?,
+            endgame: self.pick_endgame(overall.rating, endgames.due, endgame_wait, endgame_last, program.as_ref().is_some_and(|d| d.endgame), clock)?,
             side_yesterday: [lines_last, endgame_last].contains(&Some(1)),
             game_wait: self.game_wait(clock)?,
             new_mistakes: self.store.new_mistake_cards(50)?.len() as u32,
@@ -55,6 +69,7 @@ impl Coach {
             // A habit of that skill has a block of its own.
             focus: self.quest_focus(clock)?.filter(|f| habit.as_ref().is_none_or(|h| h.skill != *f)),
             habit,
+            program,
         };
         Ok(f(&mut inputs, &mut self.rng))
     }
@@ -74,12 +89,12 @@ impl Coach {
         let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
         let rating = self.overall(clock)?.glicko.rating;
         let (wait, last) = self.wait(BlockKind::Endgame, endgames, clock)?;
-        Ok(self.pick_endgame(rating, endgames.due, wait, last, clock)?.map(|p| p.id))
+        Ok(self.pick_endgame(rating, endgames.due, wait, last, false, clock)?.map(|p| p.id))
     }
 
     /// The endgame most overdue, or every few days one that is new and
-    /// about right for the player.
-    fn pick_endgame(&self, rating: f64, due: u32, wait: i64, last: Option<i64>, clock: Clock) -> Result<Option<EndgamePick>> {
+    /// about right for the player: any day when the plan's week `wants` one.
+    fn pick_endgame(&self, rating: f64, due: u32, wait: i64, last: Option<i64>, wants: bool, clock: Clock) -> Result<Option<EndgamePick>> {
         let pick = |d: &EndgameDef, new, wait| EndgamePick { id: d.id.clone(), new, wait };
         if due > 0 {
             for card in self.store.due_of(CardKind::Endgame, clock.now_ms, 20)? {
@@ -88,7 +103,7 @@ impl Coach {
                 }
             }
         }
-        if last.is_some_and(|d| d < NEW_ENDGAME_DAYS) {
+        if last.is_some_and(|d| d < if wants { 1 } else { NEW_ENDGAME_DAYS }) {
             return Ok(None);
         }
         for d in endgames::catalogue() {
@@ -166,6 +181,7 @@ impl Coach {
 
     /// Starts a new session for today with `budget_min` minutes.
     pub fn start_session(&mut self, budget_min: Option<u32>, clock: Clock) -> Result<SessionView> {
+        self.settle_program(clock)?;
         let budget = match budget_min {
             Some(b) => {
                 self.set_budget_min(b)?;
@@ -242,6 +258,9 @@ impl Coach {
                     d.why = plan.blocks[bi].why.clone();
                     d.step = plan.done() + 1;
                     d.steps = plan.total();
+                    if d.block == Some(BlockKind::Check) {
+                        self.modes.insert(d.id.clone(), CHECK_MODE.into());
+                    }
                     plan.served.push(d.id.clone());
                     self.store.save_session(id, &serde_json::to_string(&plan)?, false, plan.xp)?;
                     self.pending.insert(d.id.clone(), d.clone());
@@ -251,6 +270,12 @@ impl Coach {
                     // Nothing left for this block (no cards, no puzzles): skip it.
                     let b = &mut plan.blocks[bi];
                     b.count = b.done;
+                    if let (BlockKind::Lesson, Some(skill)) = (b.kind, b.skill.clone()) {
+                        // There are no positions about it: reading it was all
+                        // there is.
+                        let solved = b.solved;
+                        self.finish_lesson(&skill, solved, clock)?;
+                    }
                 }
             }
         }
@@ -281,7 +306,10 @@ impl Coach {
                 ..Drill::default()
             })),
             BlockKind::Review => {
-                let due = self.store.due_cards(clock.now_ms, 200)?;
+                let mut due = self.store.due_cards(clock.now_ms, 200)?;
+                if block.done.is_multiple_of(2) {
+                    goals_first(&mut due, &plan.goals);
+                }
                 for c in due.into_iter().filter(|c| c.kind != CardKind::Opening) {
                     if !served.contains(&format!("card:{}", c.id))
                         && let Some(d) = self.serve_card(&c, String::new(), &served, clock)?
@@ -292,7 +320,10 @@ impl Coach {
                 Ok(None)
             }
             BlockKind::OwnMistakes => {
-                let cards = self.store.new_mistake_cards(50)?;
+                let mut cards = self.store.new_mistake_cards(50)?;
+                if block.done == 0 {
+                    goals_first(&mut cards, &plan.goals);
+                }
                 Ok(cards
                     .iter()
                     .find(|c| !served.contains(&format!("card:{}", c.id)))
@@ -339,6 +370,17 @@ impl Coach {
                 }))
             }
             BlockKind::Habit => self.habit_drill(plan, bi, clock),
+            BlockKind::Check => {
+                // Like those of the plan's first days, one for one.
+                let (r, def) = match self.check_like(clock)? {
+                    Some((r, themes)) => {
+                        let of = skills::skills_for_themes(themes.iter().map(String::as_str));
+                        (f64::from(r), of.into_iter().find(|s| s.has_drills()))
+                    }
+                    None => (planner::pitch(&self.skill_rating(None, clock)?, planner::TARGET, 0.0), None),
+                };
+                Ok(self.find_puzzle(r, def, None, &served)?.map(|p| self.puzzle_drill(p, def, String::new(), true)))
+            }
             BlockKind::Placement => {
                 const SPREAD: [&str; 10] = [
                     "forks", "mates", "loose_pieces", "pins", "back_rank", "discovered", "defenders", "pawns",
@@ -360,14 +402,17 @@ impl Coach {
                 Ok(self.find_puzzle(r, skill, None, &served)?.map(|p| self.puzzle_drill(p, skill, String::new(), true)))
             }
             BlockKind::Mix => {
-                let pick = if block.mix.is_empty() {
-                    None
-                } else {
-                    skills::skill(&block.mix[block.done as usize % block.mix.len()])
-                };
-                let g = self.skill_rating(pick, clock)?;
-                let r = self.pitch_for(&g, pick, block.target, plan.offset, clock)?;
-                Ok(self.find_puzzle(r, pick, None, &served)?.map(|p| self.puzzle_drill(p, pick, String::new(), true)))
+                // The skill whose turn it is, or the next that has puzzles.
+                let n = block.mix.len();
+                let turn = (0..n).map(|i| skills::skill(&block.mix[(block.done as usize + i) % n]));
+                for pick in turn.chain([None]) {
+                    let g = self.skill_rating(pick, clock)?;
+                    let r = self.pitch_for(&g, pick, block.target, plan.offset, clock)?;
+                    if let Some(p) = self.find_puzzle(r, pick, None, &served)? {
+                        return Ok(Some(self.puzzle_drill(p, pick, String::new(), true)));
+                    }
+                }
+                Ok(None)
             }
         }
     }
@@ -400,7 +445,7 @@ impl Coach {
                 let practice_done = b.done >= b.count;
                 let practice_solved = b.solved;
                 if practice_done {
-                    self.lesson_step(skill, lessons::STEP_PRACTICE, practice_solved.min(3), clock.now_ms)?;
+                    self.finish_lesson(skill, practice_solved, clock)?;
                     fb.xp += habits::XP_LESSON_STEP;
                 } else if examples_done {
                     self.lesson_step(skill, lessons::STEP_EXAMPLES, 0, clock.now_ms)?;
@@ -430,6 +475,11 @@ impl Coach {
         }
         fb.session_xp = plan.xp;
         Ok(())
+    }
+
+    fn finish_lesson(&self, skill: &str, solved: u32, clock: Clock) -> Result<()> {
+        self.lesson_step(skill, lessons::STEP_PRACTICE, solved.min(3), clock.now_ms)?;
+        self.store.set_json(&lesson_key(skill), &clock.now_ms)
     }
 
     pub(super) fn finish_session(&mut self, id: i64, plan: &mut Plan, clock: Clock) -> Result<()> {
@@ -510,6 +560,31 @@ pub(super) mod tests {
             ],
             ..GameDigest::default()
         }
+    }
+
+    #[test]
+    fn a_pack_without_positions_about_something_ends_neither_lesson_nor_mix() {
+        let mut c = coach("missing");
+        // No such puzzles: a pack where nothing is won in an endgame.
+        let dir = std::env::temp_dir().join(format!("coach-sessions-missing2-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (csv, out) = (dir.join("p.csv"), dir.join("core.sqlite"));
+        std::fs::write(&csv, synth::rows(&SynthOptions { rows: 1500, seed: 5, invalid_share: 0.0 }).replace("crushing", "advantage")).unwrap();
+        let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
+        builder::build_core(&csv, &out, &opts, &SourceInfo::default()).unwrap();
+        c.set_packs(Some(&out), None).unwrap();
+        let s = c.start_lesson("conversion", at(0)).unwrap();
+        let d = c.session_next(s.id, at(0)).unwrap().unwrap();
+        c.record(&d.id, DrillResult { success: true, ms: 9_000, hints: 0 }, at(0)).unwrap();
+        assert!(c.session_next(s.id, at(0)).unwrap().is_none());
+        assert!(lessons::is_complete(c.store.lessons().unwrap()["conversion"].step));
+
+        let mut plan = planner::lesson_plan("forks", 1500.0, 0).unwrap();
+        plan.blocks[0] = Block { kind: BlockKind::Mix, skill: None, mix: vec!["conversion".into(), "forks".into()], count: 4, ..plan.blocks[0].clone() };
+        let drill = c.drill_for_block(&mut plan, 0, at(0)).unwrap().unwrap();
+        assert_eq!(drill.skill.as_deref(), Some("forks"));
+        plan.blocks[0].mix = vec!["conversion".into()];
+        assert!(c.drill_for_block(&mut plan, 0, at(0)).unwrap().is_some_and(|d| d.skill.is_none()));
     }
 
     fn kinds(s: &SessionView) -> Vec<BlockKind> {

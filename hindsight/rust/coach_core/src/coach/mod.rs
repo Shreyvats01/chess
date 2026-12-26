@@ -40,6 +40,7 @@ mod games;
 mod habit_memory;
 mod moments;
 mod openings;
+mod program;
 mod quests;
 mod sessions;
 mod views;
@@ -48,6 +49,7 @@ pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use finds::{Find, Record};
+pub use program::{Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, ReportLine, TaskView, WantView, WeekCheck, WeekView};
 pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
@@ -568,6 +570,7 @@ fn block_title(b: &Block) -> String {
         },
         BlockKind::Opening => "Your openings".into(),
         BlockKind::Game => "A game".into(),
+        BlockKind::Check => "The closing check".into(),
         BlockKind::Habit => {
             use mistakes::habit::{HabitKind, parse_key};
             match b.habit.as_deref().and_then(parse_key) {

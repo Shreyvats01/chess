@@ -8,6 +8,7 @@
 //!   coach-tools simulate-habits [--habits N] [--players N] [--games N] [--seed N]   are "fixed" and "came back" true?
 //!   coach-tools eval-motifs <core.sqlite> [--positions N]   the mistake memory's ideas against Lichess's own tags
 //!   coach-tools simulate-training [--learners N] [--days N] [--minutes N] [--pack P]   sessions with habits against without
+//!   coach-tools simulate-program [--learners N] [--pack P]   what a plan of some weeks is worth, and whether its report is true
 //!   coach-tools simulate-badges [--runs N] [--days N] [--pack P]   how long a player waits for a badge, and whether cheating pays
 //!   coach-tools synth <out.csv> [--rows N] [--seed N]
 //!   coach-tools bench-pack <pack.sqlite> [--queries N] [--budget-p95-ms MS]
@@ -21,6 +22,7 @@
 mod badge_sim;
 mod habit_sim;
 mod mind_tools;
+mod program_sim;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -545,7 +547,7 @@ fn peak_rss() -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|simulate-habits|simulate-training|simulate-badges|eval-motifs|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes|probe-concepts> …\n\
+    "usage: coach-tools <build-core|import|inspect|eval-tagger|simulate-planner|simulate-habits|simulate-training|simulate-program|simulate-badges|eval-motifs|synth|bench-pack|probe|bench-mind|fingerprint|compare-mind|probe-codes|probe-concepts> …\n\
      see the comment at the top of coach_tools/src/main.rs"
 }
 
@@ -560,6 +562,7 @@ fn main() -> ExitCode {
         Some("simulate-habits") => habit_sim::simulate_habits(&args),
         Some("eval-motifs") => habit_sim::eval_motifs(&args),
         Some("simulate-training") => habit_sim::simulate_training(&args),
+        Some("simulate-program") => program_sim::simulate_program(&args),
         Some("simulate-badges") => badge_sim::simulate_badges(&args),
         Some("synth") => synth_csv(&args),
         Some("bench-pack") => bench_pack(&args),

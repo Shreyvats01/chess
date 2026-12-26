@@ -4,6 +4,7 @@ import 'analysis.dart';
 import 'classification.dart';
 import 'eval.dart';
 import 'game.dart';
+import 'reasons.dart';
 import 'tactics.dart';
 
 /// The pattern a coach comment is about, for training. Set when a detector
@@ -98,7 +99,8 @@ String _article(String word) => RegExp(r'^[aeiou]').hasMatch(word) ? 'an' : 'a';
 
 /// Builds the coach comment: the first detector that fires wins (mate,
 /// hanging piece, missed material, fork, pin/skewer, back rank,
-/// simplification, then a plain description of the eval change).
+/// simplification, what differs between the two lines, then a plain
+/// description of the eval change).
 Explanation explainMove(ExplainInput x) {
   final san = x.ply.san;
   final cls = x.moveClass;
@@ -133,6 +135,7 @@ Explanation explainMove(ExplainInput x) {
       named(Motif.pin, d.lineTactics()) ??
       named(Motif.backRank, d.backRank()) ??
       named(Motif.simplification, d.simplification()) ??
+      d.comparison() ??
       d.fallback();
   // Line tactics are pins or skewers; the comment says which.
   if (motif == Motif.pin && !found.$1.contains('pin')) motif = Motif.skewer;
@@ -376,7 +379,15 @@ class _Detectors {
     return null;
   }
 
-  // 8. Fallback -----------------------------------------------------------------
+  // 8. What is different at the end of the two lines --------------------------
+  (String, String?)? comparison() {
+    if ((!isError && x.moveClass != MoveClass.miss) || playedBest) return null;
+    // It says why, not how much: the evaluation is beside it.
+    final r = whyWorse(before, x.ply.move, x.after.best?.pv ?? const [], x.before.best?.pv ?? const []);
+    return r == null ? null : (r.text, r.phrase);
+  }
+
+  // 9. Fallback -----------------------------------------------------------------
   (String, String?) fallback() {
     final change = '${formatEvalShort(x.evalBefore)} → ${formatEvalShort(x.evalAfter)}';
     final bs = bestSan;

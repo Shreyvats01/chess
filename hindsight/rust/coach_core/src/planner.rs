@@ -5,6 +5,9 @@
 //! one skill (picked by Thompson sampling over the training priority), and
 //! an interleaved mix. Inside the focus block a small bandit decides between
 //! a lesson and plain practice, rewarded by rating gained per minute.
+//! Endgames to play out and moves from the player's openings take turns for
+//! a place beside the tactics, so neither waits long, and in a longer
+//! session every other day a game is the main thing.
 //! Every block says why it is there, with the numbers behind it.
 
 use std::collections::HashMap;
@@ -29,6 +32,14 @@ pub const PLACEMENT_PUZZLES: u32 = 10;
 const MIN_PER_PUZZLE: f64 = 1.0;
 const MIN_PER_REVIEW: f64 = 0.8;
 const MIN_PER_LESSON: f64 = 6.0;
+const MIN_PER_ENDGAME: f64 = 3.0;
+/// A session this long has room for a game,
+const GAME_BUDGET: f64 = 20.0;
+/// which it gets when the last one was this many days ago.
+const GAME_EVERY_DAYS: i64 = 2;
+/// Games to choose from: minutes on each clock, and what the game takes in
+/// all (the bot is quick).
+const GAMES: [(u32, f64); 2] = [(15, 20.0), (10, 13.0)];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BlockKind {
@@ -41,6 +52,19 @@ pub enum BlockKind {
     Mix,
     /// One habit from the mistake memory (see [`HabitStep`]).
     Habit,
+    /// An endgame to play out on its own board ([`Block::item`]).
+    Endgame,
+    /// Moves from the player's own openings.
+    Opening,
+    /// A game ([`Block::base_min`]). Any game played that day will do.
+    Game,
+}
+
+impl BlockKind {
+    /// Whether the block can be put off: it asks for more than a drill does.
+    pub fn can_wait(self) -> bool {
+        matches!(self, BlockKind::Endgame | BlockKind::Opening | BlockKind::Game)
+    }
 }
 
 /// One drill of a habit block.
@@ -86,11 +110,44 @@ pub struct Block {
     pub habit: Option<String>,
     #[serde(default)]
     pub steps: Vec<HabitStep>,
+    /// For an endgame: which one.
+    #[serde(default)]
+    pub item: Option<String>,
+    /// For a game: the minutes on each clock.
+    #[serde(default)]
+    pub base_min: Option<u32>,
 }
 
 impl Block {
     fn new(kind: BlockKind, count: u32, target: f64, why: String) -> Self {
-        Self { kind, skill: None, mix: Vec::new(), count, done: 0, solved: 0, ms: 0, target, why, rating_before: None, habit: None, steps: Vec::new() }
+        Self {
+            kind,
+            skill: None,
+            mix: Vec::new(),
+            count,
+            done: 0,
+            solved: 0,
+            ms: 0,
+            target,
+            why,
+            rating_before: None,
+            habit: None,
+            steps: Vec::new(),
+            item: None,
+            base_min: None,
+        }
+    }
+
+    /// Roughly how long the block takes.
+    pub fn minutes(&self) -> f64 {
+        let n = f64::from(self.count);
+        match self.kind {
+            BlockKind::Review | BlockKind::Opening => n * MIN_PER_REVIEW,
+            BlockKind::Lesson => MIN_PER_LESSON,
+            BlockKind::Endgame => n * MIN_PER_ENDGAME,
+            BlockKind::Game => GAMES.iter().find(|g| Some(g.0) == self.base_min).map_or(GAMES[1].1, |g| g.1),
+            _ => n * MIN_PER_PUZZLE,
+        }
     }
 
     pub fn finished(&self) -> bool {
@@ -139,6 +196,11 @@ impl Plan {
         self.blocks.iter().map(|b| b.done.min(b.count)).sum()
     }
 
+    /// Roughly how long the session takes.
+    pub fn minutes(&self) -> f64 {
+        self.blocks.iter().map(Block::minutes).sum()
+    }
+
     pub fn is_finished(&self) -> bool {
         self.blocks.iter().all(Block::finished)
     }
@@ -168,13 +230,33 @@ impl Plan {
     }
 }
 
+/// The endgame to play next: one that is due, or one not tried yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EndgamePick {
+    pub id: String,
+    pub new: bool,
+    /// Days it has waited: since it came due, or since the last endgame,
+    /// whichever is less.
+    pub wait: i64,
+}
+
 /// Everything the planner looks at.
 pub struct Inputs<'a> {
     pub budget_min: u32,
     pub now_ms: i64,
     pub overall: Glicko,
     pub skills: &'a HashMap<String, SkillRow>,
+    /// Tactics due for review. The openings and endgames count for themselves.
     pub due_cards: u32,
+    /// Moves from the player's openings that are due, and the days they have
+    /// waited (as in [`EndgamePick::wait`]).
+    pub due_lines: u32,
+    pub lines_wait: i64,
+    pub endgame: Option<EndgamePick>,
+    /// One of the two was practised yesterday.
+    pub side_yesterday: bool,
+    /// Days since the player's last game, None before the first.
+    pub game_wait: Option<i64>,
     pub new_mistakes: u32,
     pub lessons: &'a HashMap<String, LessonRow>,
     pub arms: &'a HashMap<String, ArmRow>,
@@ -308,6 +390,56 @@ fn mix_skills(inputs: &Inputs<'_>, focus: Option<&str>) -> Vec<String> {
         .collect()
 }
 
+/// What stands beside the tactics today: an endgame, opening moves, or
+/// both. The one that has waited longer goes first, so they take turns, and
+/// something new waits for what is due.
+fn side_blocks(inputs: &Inputs<'_>, budget: f64, game: bool) -> Vec<Block> {
+    // In a very short session either would be most of it. It gets that on
+    // two days out of three at most, and still never waits over three days.
+    let patience = match (budget < 10.0, inputs.side_yesterday) {
+        (false, _) => 0,
+        (true, false) => 2,
+        (true, true) => 3,
+    };
+    let mut side = Vec::new();
+    if let Some(e) = &inputs.endgame {
+        let why = if e.new {
+            "An ending worth knowing. You play it out against the best defence."
+        } else {
+            "This ending is due again. Playing it out now and then keeps the method."
+        };
+        let mut b = Block::new(BlockKind::Endgame, 1, TARGET, why.into());
+        b.item = Some(e.id.clone());
+        side.push((e.new, e.wait, b));
+    }
+    if inputs.due_lines > 0 {
+        let most = if budget < 10.0 { 2 } else if budget < 20.0 { 3 } else { 5 };
+        let n = inputs.due_lines.min(most);
+        let why = if n == 1 {
+            "One move from your openings is due. It cost you points before.".to_string()
+        } else {
+            format!("{n} moves from your openings are due. Each cost you points before.")
+        };
+        side.push((false, inputs.lines_wait, Block::new(BlockKind::Opening, n, TARGET, why)));
+    }
+    side.retain(|(_, wait, _)| *wait >= patience);
+    side.sort_by_key(|(new, wait, _)| (*new, -wait));
+    side.truncate(if budget >= 15.0 && !game { 2 } else { 1 });
+    side.into_iter().map(|(_, _, b)| b).collect()
+}
+
+/// The game of a longer session, the longest that fits `minutes`.
+fn game_block(wait: Option<i64>, minutes: f64) -> Block {
+    let (base, _) = GAMES.into_iter().find(|(_, takes)| *takes <= minutes).unwrap_or(GAMES[1]);
+    let why = match wait {
+        None => "A game shows what to work on. Play one, and your coach takes it from there.".to_string(),
+        Some(d) => format!("Your last game was {d} days ago. What you practise only counts once it shows in a game."),
+    };
+    let mut b = Block::new(BlockKind::Game, 1, TARGET, why);
+    b.base_min = Some(base);
+    b
+}
+
 /// Builds today's plan.
 pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
     let mut p = Plan::new(inputs.budget_min, inputs.now_ms);
@@ -323,15 +455,22 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
 
     let budget = f64::from(inputs.budget_min.max(3));
     let mut left = budget;
+    let game = budget >= GAME_BUDGET && inputs.game_wait.is_none_or(|d| d >= GAME_EVERY_DAYS);
+    let side = side_blocks(inputs, budget, game);
+    // Under a quarter of an hour, something beside the tactics takes the
+    // place of the warm-up and the separate mistakes.
+    let beside = !side.is_empty();
+    let tight = beside && budget < 15.0;
 
-    if inputs.has_puzzles && budget >= 10.0 {
+    if inputs.has_puzzles && budget >= 10.0 && !tight && !game {
         let n = 2;
         p.blocks.push(Block::new(BlockKind::Warmup, n, WARMUP_TARGET, "Two easier puzzles to warm up.".into()));
         left -= f64::from(n) * MIN_PER_PUZZLE;
     }
 
     if inputs.due_cards > 0 {
-        let fit = ((budget * 0.35) / MIN_PER_REVIEW).floor().max(1.0) as u32;
+        let share = if game { 0.25 } else { 0.35 };
+        let fit = ((budget * share) / MIN_PER_REVIEW).floor().max(1.0) as u32;
         let n = inputs.due_cards.min(fit);
         let why = if n == 1 {
             "One position is due for review. Seeing it again just as you'd start to forget makes it stick.".to_string()
@@ -342,9 +481,29 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
         left -= f64::from(n) * MIN_PER_REVIEW;
     }
 
+    for b in side {
+        left -= b.minutes();
+        p.blocks.push(b);
+    }
+    let game = game.then(|| game_block(inputs.game_wait, left));
+    left -= game.as_ref().map_or(0.0, Block::minutes);
+    if !((tight || game.is_some()) && left < 3.0) {
+        practice(&mut p, inputs, left, beside || game.is_some(), rng);
+    }
+    // The game comes last, with everything practised fresh in mind.
+    p.blocks.extend(game);
+    p
+}
+
+/// Fills what is `left` of a session with the player's own mistakes, a
+/// habit, the focus skill and a mix. `beside`: something else already has a
+/// place in it, so there is no running over.
+fn practice(p: &mut Plan, inputs: &Inputs<'_>, mut left: f64, beside: bool, rng: &mut Rng) {
+    let budget = f64::from(inputs.budget_min.max(3));
+    let tight = beside && budget < 15.0;
     // A habit starts with the player's own mistakes; a short session has no
     // time for both.
-    if inputs.new_mistakes > 0 && (inputs.habit.is_none() || budget >= 10.0) {
+    if inputs.new_mistakes > 0 && (inputs.habit.is_none() || (budget >= 10.0 && !tight)) {
         let n = inputs.new_mistakes.min(((budget * 0.15) as u32).max(1));
         p.blocks.push(Block::new(
             BlockKind::OwnMistakes,
@@ -365,11 +524,17 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
 
     // A short session that has a habit to fix needs no second subject.
     if !inputs.has_puzzles || (inputs.habit.is_some() && left < 3.0) {
-        return p;
+        return;
     }
 
     if let Some(focus) = choose_focus(inputs, rng) {
         let activity = choose_activity(inputs, focus.skill.id, rng);
+        if beside && activity == "lesson" && budget - left + MIN_PER_LESSON > budget * 1.25 {
+            // A new idea deserves its time: a few mixed puzzles today.
+            let n = left.floor().max(2.0) as u32;
+            p.blocks.push(mix_block(mix_skills(inputs, None), n));
+            return;
+        }
         p.focus = Some(focus.skill.id.to_string());
         p.activity = Some(activity.to_string());
         let mut focus_minutes = (left * 0.6).max(3.0);
@@ -399,21 +564,14 @@ pub fn plan(inputs: &Inputs<'_>, rng: &mut Rng) -> Plan {
 
     let n = (left / MIN_PER_PUZZLE).floor() as u32;
     if n >= 2 {
-        let mix = mix_skills(inputs, p.focus.as_deref());
-        let names: Vec<String> = mix
-            .iter()
-            .filter_map(|id| skills::skill(id).map(|s| s.name.to_lowercase()))
-            .collect();
-        let mut b = Block::new(
-            BlockKind::Mix,
-            n.min(15),
-            TARGET,
-            format!("A mix of {}: telling which idea fits is a skill of its own.", names.join(", ")),
-        );
-        b.mix = mix;
-        p.blocks.push(b);
+        p.blocks.push(mix_block(mix_skills(inputs, p.focus.as_deref()), n.min(15)));
     }
-    p
+}
+
+fn mix_block(mix: Vec<String>, n: u32) -> Block {
+    let names: Vec<String> = mix.iter().filter_map(|id| skills::skill(id).map(|s| s.name.to_lowercase())).collect();
+    let why = format!("A mix of {}: telling which idea fits is a skill of its own.", names.join(", "));
+    Block { mix, ..Block::new(BlockKind::Mix, n, TARGET, why) }
 }
 
 #[cfg(test)]
@@ -431,6 +589,11 @@ mod tests {
             overall: Glicko::new(1500.0, 80.0),
             skills,
             due_cards: 4,
+            due_lines: 0,
+            lines_wait: 0,
+            endgame: None,
+            side_yesterday: false,
+            game_wait: Some(0),
             new_mistakes: 2,
             lessons,
             arms,
@@ -468,15 +631,7 @@ mod tests {
             let p = plan(&i, &mut Rng::new(seed));
             let kinds: Vec<_> = p.blocks.iter().map(|b| b.kind).collect();
             assert!(kinds.contains(&BlockKind::Review) && kinds.contains(&BlockKind::OwnMistakes));
-            let minutes: f64 = p
-                .blocks
-                .iter()
-                .map(|b| match b.kind {
-                    BlockKind::Review => f64::from(b.count) * MIN_PER_REVIEW,
-                    BlockKind::Lesson => MIN_PER_LESSON,
-                    _ => f64::from(b.count) * MIN_PER_PUZZLE,
-                })
-                .sum();
+            let minutes = p.minutes();
             assert!(minutes <= 12.5, "{minutes} minutes: {kinds:?}");
             assert!(p.blocks.iter().all(|b| !b.why.is_empty()));
             if p.focus.as_deref() == Some("forks") {
@@ -486,6 +641,92 @@ mod tests {
             }
         }
         assert!(focus_forks > 35, "forks focused {focus_forks}/50");
+    }
+
+    fn lucena(new: bool, wait: i64) -> Option<EndgamePick> {
+        Some(EndgamePick { id: "lucena".into(), new, wait })
+    }
+
+    fn kinds(p: &Plan) -> Vec<BlockKind> {
+        p.blocks.iter().map(|b| b.kind).collect()
+    }
+
+    #[test]
+    fn endgames_and_openings_take_turns_beside_the_tactics() {
+        let (s, l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let mut i = inputs(&s, &l, &a);
+        i.endgame = lucena(false, 1);
+        i.due_lines = 9;
+        i.lines_wait = 2;
+        let p = plan(&i, &mut Rng::new(1));
+        assert_eq!(kinds(&p)[..2], [BlockKind::Review, BlockKind::Opening]);
+        assert!(!kinds(&p).contains(&BlockKind::Endgame) && !kinds(&p).contains(&BlockKind::Warmup), "{:?}", kinds(&p));
+        assert_eq!(p.blocks[1].count, 3);
+        // The other one's turn; something new waits for what is due.
+        i.lines_wait = 0;
+        assert_eq!(plan(&i, &mut Rng::new(1)).blocks[1].item.as_deref(), Some("lucena"));
+        i.endgame = lucena(true, 5);
+        assert_eq!(kinds(&plan(&i, &mut Rng::new(1)))[1], BlockKind::Opening);
+        // Room for both.
+        i.budget_min = 15;
+        let k = kinds(&plan(&i, &mut Rng::new(1)));
+        assert!(k.contains(&BlockKind::Opening) && k.contains(&BlockKind::Endgame) && k.contains(&BlockKind::Warmup), "{k:?}");
+        // Five minutes: not every day, and never put off for long.
+        i.budget_min = 5;
+        i.endgame = None;
+        for (wait, yesterday, served) in [(1, false, false), (2, false, true), (2, true, false), (3, true, true)] {
+            (i.lines_wait, i.side_yesterday) = (wait, yesterday);
+            assert_eq!(kinds(&plan(&i, &mut Rng::new(1))).contains(&BlockKind::Opening), served, "after {wait} days");
+        }
+    }
+
+    #[test]
+    fn a_game_is_the_main_thing_of_a_longer_session_every_other_day() {
+        let (s, l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let mut i = inputs(&s, &l, &a);
+        i.endgame = lucena(false, 1);
+        i.due_lines = 2;
+        for (budget, wait, base) in [(10, Some(9), None), (20, Some(1), None), (20, Some(2), Some(10)), (20, None, Some(10)), (30, Some(5), Some(15))] {
+            (i.budget_min, i.game_wait) = (budget, wait);
+            let p = plan(&i, &mut Rng::new(1));
+            let game = p.blocks.last().filter(|b| b.kind == BlockKind::Game);
+            assert_eq!(game.map(|b| b.base_min), base.map(Some), "{budget} minutes, {wait:?} days: {:?}", kinds(&p));
+            if base == Some(10) {
+                assert_eq!(kinds(&p), [BlockKind::Review, BlockKind::Endgame, BlockKind::Game]);
+            }
+        }
+    }
+
+    #[test]
+    fn whatever_is_due_the_session_keeps_to_its_time() {
+        let (s, mut l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let habit = HabitPick { key: "missed:fork".into(), skill: "forks".into(), label: "You miss forks".into(), why: "Why.".into() };
+        for learned in [false, true] {
+            if learned {
+                for def in skills::SKILLS {
+                    l.insert(def.id.to_string(), LessonRow { step: 1, stars: 0, updated_ms: 0 });
+                }
+            }
+            for n in 0..512u32 {
+                let bit = |b: u32| n >> b & 1 == 1;
+                let mut i = inputs(&s, &l, &a);
+                i.due_cards = if bit(0) { 40 } else { 0 };
+                i.due_lines = if bit(1) { 40 } else { 0 };
+                i.lines_wait = 3;
+                i.endgame = lucena(bit(2), 4);
+                i.new_mistakes = if bit(3) { 9 } else { 0 };
+                i.habit = bit(4).then(|| habit.clone());
+                i.game_wait = bit(5).then_some(1);
+                i.budget_min = [5, 10, 15, 20, 30, 25, 8, 12][(n >> 6) as usize];
+                let p = plan(&i, &mut Rng::new(u64::from(n)));
+                let budget = f64::from(i.budget_min);
+                // A lesson takes six minutes, also when only five were asked for.
+                let alone = budget < 10.0 && !p.blocks.iter().any(|b| b.kind.can_wait());
+                assert!(alone || p.minutes() <= budget * 1.25, "{} of {budget} minutes: {:?}", p.minutes(), kinds(&p));
+                assert!(p.minutes() >= budget * 0.6, "{} of {budget} minutes: {:?}", p.minutes(), kinds(&p));
+                assert!(p.blocks.iter().all(|b| b.count > 0 && !b.why.is_empty()));
+            }
+        }
     }
 
     #[test]

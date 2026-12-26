@@ -168,6 +168,24 @@ Future<SessionView> session({required PlatformInt64 id}) =>
 Future<Drill?> sessionNext({required PlatformInt64 id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachSessionNext(id: id, clock: clock);
 
+/// "Not today" for the session's endgame, openings or game: what is left of
+/// that block is dropped, and comes back when its turn does.
+Future<SessionView> putOff({required PlatformInt64 id, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachPutOff(id: id, clock: clock);
+
+/// A game against the coach has ended after `plies` moves and `ms` of play.
+/// It completes the game in today's session. None when it was too short to
+/// count.
+Future<DrillFeedback?> gamePlayed({
+  required int plies,
+  required int ms,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachGamePlayed(
+  plies: plies,
+  ms: ms,
+  clock: clock,
+);
+
 /// A lesson from the skill path as its own short session (concept, two
 /// examples, practice); drive it with [`session_next`].
 Future<SessionView> startLesson({
@@ -240,6 +258,9 @@ enum BlockKind {
   focus,
   mix,
   habit,
+  endgame,
+  opening,
+  game,
 }
 
 class BlockView {
@@ -356,6 +377,7 @@ class Drill {
   final String? skillName;
   final String idea;
   final String why;
+  final int? baseMin;
   final PlatformInt64? session;
   final BlockKind? block;
   final bool rated;
@@ -375,6 +397,7 @@ class Drill {
     this.skillName,
     required this.idea,
     required this.why,
+    this.baseMin,
     this.session,
     this.block,
     required this.rated,
@@ -396,6 +419,7 @@ class Drill {
       skillName.hashCode ^
       idea.hashCode ^
       why.hashCode ^
+      baseMin.hashCode ^
       session.hashCode ^
       block.hashCode ^
       rated.hashCode ^
@@ -419,6 +443,7 @@ class Drill {
           skillName == other.skillName &&
           idea == other.idea &&
           why == other.why &&
+          baseMin == other.baseMin &&
           session == other.session &&
           block == other.block &&
           rated == other.rated &&
@@ -481,7 +506,16 @@ class DrillFeedback {
           sessionXp == other.sessionXp;
 }
 
-enum DrillKind { puzzle, card, concept, example, endgame, moment, question }
+enum DrillKind {
+  puzzle,
+  card,
+  concept,
+  example,
+  endgame,
+  moment,
+  question,
+  game,
+}
 
 class DrillResult {
   final bool success;

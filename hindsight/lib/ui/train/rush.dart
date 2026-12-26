@@ -101,6 +101,7 @@ class RunSummary extends StatelessWidget {
     final title = rush
         ? '$solved solved'
         : switch (done) {
+            0 when xp > 0 => 'Session done',
             0 => 'Nothing to train right now',
             _ when solved >= done * 0.7 => 'Great work',
             _ when solved == 0 => 'Done. These will come back.',
@@ -108,14 +109,16 @@ class RunSummary extends StatelessWidget {
           };
     final subtitle = rush
         ? (best != null && solved >= best! && solved > 0 ? 'A new best.' : 'Best: ${best ?? 0}')
-        : (done == 0
-            ? 'Come back later, or try another mode.'
-            : '$solved of $done solved  ·  +$xp XP');
+        : switch (done) {
+            0 when xp > 0 => '+$xp XP',
+            0 => 'Come back later, or try another mode.',
+            _ => '$solved of $done solved  ·  +$xp XP',
+          };
     return Padding(
       padding: EdgeInsets.all(margin),
       child: Column(children: [
         const Spacer(),
-        Icon(rush ? HIcons.trophy : HIcons.checkCircle, size: 56, color: done == 0 ? HColors.textTertiary : HColors.win),
+        Icon(rush ? HIcons.trophy : HIcons.checkCircle, size: 56, color: done == 0 && xp == 0 ? HColors.textTertiary : HColors.win),
         const SizedBox(height: HSpace.x4),
         Text(title, style: HType.title1, textAlign: TextAlign.center),
         const SizedBox(height: HSpace.x2),

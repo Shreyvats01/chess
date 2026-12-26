@@ -273,6 +273,12 @@ impl Coach {
         let mut fb = self.apply_result(drill, result, mode, clock)?;
         if let Some(sid) = drill.session {
             self.advance_session(sid, drill, result, clock, &mut fb)?;
+        } else if matches!(drill.kind, DrillKind::Endgame | DrillKind::Game)
+            && let Some((sid, block)) = self.open_block(drill, clock)?
+        {
+            // Done outside the session, it still counts for today's.
+            let d = Drill { block: Some(block), ..drill.clone() };
+            self.advance_session(sid, &d, result, clock, &mut fb)?;
         }
         Ok(fb)
     }
@@ -283,7 +289,8 @@ impl Coach {
         let mut fb = Feedback::default();
         let mut daily = self.store.daily(day)?;
         let was_met = daily.goal_met;
-        daily.ms += i64::from(r.ms.min(10 * 60_000));
+        let longest = if d.kind == DrillKind::Game { 60 } else { 10 };
+        daily.ms += i64::from(r.ms.min(longest * 60_000));
 
         match d.kind {
             DrillKind::Concept => {
@@ -345,6 +352,8 @@ impl Coach {
                 fb.xp = habits::xp_for_review(grade);
                 daily.reviews += 1;
             }
+            // The game itself is rewarded when the coach has learned from it.
+            DrillKind::Game => {}
             DrillKind::Question => {
                 fb.xp = if r.success { habits::XP_QUESTION } else { 0 };
             }

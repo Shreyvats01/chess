@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
 import 'concept_view.dart';
 import 'drill_widgets.dart';
+import 'hand_over.dart';
 import 'question_view.dart';
 import 'rush.dart';
 
@@ -150,7 +152,8 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         _finishRun();
         return;
       }
-      final pz = d.puzzle;
+      // An endgame has a position but no moves: it is played on its own board.
+      final pz = d.kind == DrillKind.endgame ? null : d.puzzle;
       setState(() {
         _drill = d;
         _loading = false;
@@ -176,6 +179,33 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
           _loading = false;
         });
       }
+    }
+  }
+
+  /// Back from the endgame's or the game's own screen, which told the coach
+  /// if it was finished. If it was not, it is offered again.
+  Future<void> _handedBack() async {
+    final id = _drill?.session?.toInt();
+    if (id != null) {
+      try {
+        // What the session earned there.
+        final xp = (await _coach.session(id)).xp.toInt();
+        if (mounted) setState(() => _xp = math.max(_xp, xp));
+      } catch (e) {
+        debugPrint('No news of the session: $e');
+      }
+    }
+    if (mounted) await _next();
+  }
+
+  Future<void> _putOff() async {
+    final id = _drill?.session?.toInt();
+    if (id == null) return;
+    try {
+      await _coach.putOff(id);
+      if (mounted) await _next();
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
     }
   }
 
@@ -373,6 +403,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
       ),
       DrillKind.question when d.question != null => _questionView(d, d.question!),
+      DrillKind.endgame || DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
       _ => _puzzleView(d),
     };
   }

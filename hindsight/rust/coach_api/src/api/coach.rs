@@ -307,6 +307,19 @@ pub fn session_next(id: i64, clock: Clock) -> Result<Option<Drill>> {
     with(|c| c.session_next(id, clock))
 }
 
+/// "Not today" for the session's endgame, openings or game: what is left of
+/// that block is dropped, and comes back when its turn does.
+pub fn put_off(id: i64, clock: Clock) -> Result<SessionView> {
+    with(|c| c.put_off(id, clock))
+}
+
+/// A game against the coach has ended after `plies` moves and `ms` of play.
+/// It completes the game in today's session. None when it was too short to
+/// count.
+pub fn game_played(plies: u32, ms: u32, clock: Clock) -> Result<Option<DrillFeedback>> {
+    with(|c| c.game_played(plies, ms, clock))
+}
+
 /// A lesson from the skill path as its own short session (concept, two
 /// examples, practice); drive it with [`session_next`].
 pub fn start_lesson(skill: String, clock: Clock) -> Result<SessionView> {
@@ -419,6 +432,7 @@ pub enum _DrillKind {
     Endgame,
     Moment,
     Question,
+    Game,
 }
 
 #[frb(mirror(Question))]
@@ -624,6 +638,9 @@ pub enum _BlockKind {
     Focus,
     Mix,
     Habit,
+    Endgame,
+    Opening,
+    Game,
 }
 
 #[frb(mirror(Puzzle))]
@@ -663,6 +680,7 @@ pub struct _Drill {
     pub skill_name: Option<String>,
     pub idea: String,
     pub why: String,
+    pub base_min: Option<u32>,
     pub session: Option<i64>,
     pub block: Option<BlockKind>,
     pub rated: bool,

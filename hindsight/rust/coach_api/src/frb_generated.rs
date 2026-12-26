@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1066491363;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1308464894;
 
 // Section: executor
 
@@ -387,6 +387,44 @@ fn wire__crate__api__coach__game_habits_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::coach::game_habits(api_game)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__coach__game_played_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "game_played",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_plies = <u32>::sse_decode(&mut deserializer);
+            let api_ms = <u32>::sse_decode(&mut deserializer);
+            let api_clock = <crate::api::coach::Clock>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::coach::game_played(api_plies, api_ms, api_clock)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -1769,6 +1807,42 @@ fn wire__crate__api__coach__progress_impl(
         },
     )
 }
+fn wire__crate__api__coach__put_off_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "put_off",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <i64>::sse_decode(&mut deserializer);
+            let api_clock = <crate::api::coach::Clock>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::put_off(api_id, api_clock)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__coach__record_drill_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2517,6 +2591,7 @@ const _: fn() = || {
         let _: Option<String> = Drill.skill_name;
         let _: String = Drill.idea;
         let _: String = Drill.why;
+        let _: Option<u32> = Drill.base_min;
         let _: Option<i64> = Drill.session;
         let _: Option<crate::api::coach::BlockKind> = Drill.block;
         let _: bool = Drill.rated;
@@ -2992,6 +3067,9 @@ impl SseDecode for crate::api::coach::BlockKind {
             5 => crate::api::coach::BlockKind::Focus,
             6 => crate::api::coach::BlockKind::Mix,
             7 => crate::api::coach::BlockKind::Habit,
+            8 => crate::api::coach::BlockKind::Endgame,
+            9 => crate::api::coach::BlockKind::Opening,
+            10 => crate::api::coach::BlockKind::Game,
             _ => unreachable!("Invalid variant for BlockKind: {}", inner),
         };
     }
@@ -3093,6 +3171,7 @@ impl SseDecode for crate::api::coach::Drill {
         let mut var_skillName = <Option<String>>::sse_decode(deserializer);
         let mut var_idea = <String>::sse_decode(deserializer);
         let mut var_why = <String>::sse_decode(deserializer);
+        let mut var_baseMin = <Option<u32>>::sse_decode(deserializer);
         let mut var_session = <Option<i64>>::sse_decode(deserializer);
         let mut var_block = <Option<crate::api::coach::BlockKind>>::sse_decode(deserializer);
         let mut var_rated = <bool>::sse_decode(deserializer);
@@ -3111,6 +3190,7 @@ impl SseDecode for crate::api::coach::Drill {
             skill_name: var_skillName,
             idea: var_idea,
             why: var_why,
+            base_min: var_baseMin,
             session: var_session,
             block: var_block,
             rated: var_rated,
@@ -3160,6 +3240,7 @@ impl SseDecode for crate::api::coach::DrillKind {
             4 => crate::api::coach::DrillKind::Endgame,
             5 => crate::api::coach::DrillKind::Moment,
             6 => crate::api::coach::DrillKind::Question,
+            7 => crate::api::coach::DrillKind::Game,
             _ => unreachable!("Invalid variant for DrillKind: {}", inner),
         };
     }
@@ -4516,6 +4597,17 @@ impl SseDecode for Option<crate::api::coach::Drill> {
     }
 }
 
+impl SseDecode for Option<crate::api::coach::DrillFeedback> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::coach::DrillFeedback>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5211,66 +5303,68 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__coach__forget_habit_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__coach__game_drills_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__coach__game_habits_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__coach__goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__coach__habits_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__coach__habits_enabled_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__puzzles__import_library_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__coach__ingest_game_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__coach__known_chance_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
-        34 => {
+        11 => wire__crate__api__coach__game_played_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__coach__goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__coach__habits_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__coach__habits_enabled_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__puzzles__import_library_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__coach__ingest_game_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__coach__known_chance_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
             wire__crate__api__mind__mind_saved_fingerprint_impl(port, ptr, rust_vec_len, data_len)
         }
-        35 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
-        56 => {
+        36 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__coach__put_off_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
+        58 => {
             wire__crate__api__coach__set_knowledge_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5284,7 +5378,7 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         3 => wire__crate__api__puzzles__cancel_import_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5303,6 +5397,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::BlockKind> 
             crate::api::coach::BlockKind::Focus => 5.into_dart(),
             crate::api::coach::BlockKind::Mix => 6.into_dart(),
             crate::api::coach::BlockKind::Habit => 7.into_dart(),
+            crate::api::coach::BlockKind::Endgame => 8.into_dart(),
+            crate::api::coach::BlockKind::Opening => 9.into_dart(),
+            crate::api::coach::BlockKind::Game => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5447,6 +5544,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Drill> {
             self.0.skill_name.into_into_dart().into_dart(),
             self.0.idea.into_into_dart().into_dart(),
             self.0.why.into_into_dart().into_dart(),
+            self.0.base_min.into_into_dart().into_dart(),
             self.0.session.into_into_dart().into_dart(),
             self.0.block.into_into_dart().into_dart(),
             self.0.rated.into_into_dart().into_dart(),
@@ -5507,6 +5605,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::DrillKind> 
             crate::api::coach::DrillKind::Endgame => 4.into_dart(),
             crate::api::coach::DrillKind::Moment => 5.into_dart(),
             crate::api::coach::DrillKind::Question => 6.into_dart(),
+            crate::api::coach::DrillKind::Game => 7.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -7074,6 +7173,9 @@ impl SseEncode for crate::api::coach::BlockKind {
                 crate::api::coach::BlockKind::Focus => 5,
                 crate::api::coach::BlockKind::Mix => 6,
                 crate::api::coach::BlockKind::Habit => 7,
+                crate::api::coach::BlockKind::Endgame => 8,
+                crate::api::coach::BlockKind::Opening => 9,
+                crate::api::coach::BlockKind::Game => 10,
                 _ => {
                     unimplemented!("");
                 }
@@ -7161,6 +7263,7 @@ impl SseEncode for crate::api::coach::Drill {
         <Option<String>>::sse_encode(self.skill_name, serializer);
         <String>::sse_encode(self.idea, serializer);
         <String>::sse_encode(self.why, serializer);
+        <Option<u32>>::sse_encode(self.base_min, serializer);
         <Option<i64>>::sse_encode(self.session, serializer);
         <Option<crate::api::coach::BlockKind>>::sse_encode(self.block, serializer);
         <bool>::sse_encode(self.rated, serializer);
@@ -7197,6 +7300,7 @@ impl SseEncode for crate::api::coach::DrillKind {
                 crate::api::coach::DrillKind::Endgame => 4,
                 crate::api::coach::DrillKind::Moment => 5,
                 crate::api::coach::DrillKind::Question => 6,
+                crate::api::coach::DrillKind::Game => 7,
                 _ => {
                     unimplemented!("");
                 }
@@ -8183,6 +8287,16 @@ impl SseEncode for Option<crate::api::coach::Drill> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::coach::Drill>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::coach::DrillFeedback> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::coach::DrillFeedback>::sse_encode(value, serializer);
         }
     }
 }

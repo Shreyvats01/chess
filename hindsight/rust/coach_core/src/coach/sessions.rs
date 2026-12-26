@@ -1,6 +1,21 @@
 //! Planned sessions and lessons, block by block.
 
 use super::*;
+use crate::{
+    endgames::{self, EndgameDef},
+    planner::EndgamePick,
+    store::Waiting,
+};
+
+/// At most one new endgame in this many days.
+const NEW_ENDGAME_DAYS: i64 = 3;
+/// Eight moves each: anything less is a slip or a trial.
+const MIN_GAME_PLIES: u32 = 16;
+
+/// The local day on which a kind of block was last put off.
+fn put_off_key(kind: BlockKind) -> String {
+    format!("put_off.{kind:?}")
+}
 
 impl Coach {
     pub(super) fn plan_inputs_and_plan(&mut self, budget: u32, clock: Clock) -> Result<Plan> {
@@ -9,12 +24,22 @@ impl Coach {
         let lessons = self.store.lessons()?;
         let arms = self.store.arms()?;
         let habit = self.pick_habit(clock)?;
+        let lines = self.store.waiting(CardKind::Opening, clock.now_ms)?;
+        let (lines_wait, lines_last) = self.wait(BlockKind::Opening, lines, clock)?;
+        let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
+        let (endgame_wait, endgame_last) = self.wait(BlockKind::Endgame, endgames, clock)?;
+        let cards = self.store.count_due(clock.now_ms)?;
         let inputs = planner::Inputs {
             budget_min: budget,
             now_ms: clock.now_ms,
             overall,
             skills: &skills,
-            due_cards: self.store.count_due(clock.now_ms)?,
+            due_cards: cards - lines.due.min(cards),
+            due_lines: lines.due,
+            lines_wait,
+            endgame: self.pick_endgame(overall.rating, endgames.due, endgame_wait, endgame_last, clock)?,
+            side_yesterday: [lines_last, endgame_last].contains(&Some(1)),
+            game_wait: self.game_wait(clock)?,
             new_mistakes: self.store.new_mistake_cards(50)?.len() as u32,
             lessons: &lessons,
             arms: &arms,
@@ -24,6 +49,103 @@ impl Coach {
             habit,
         };
         Ok(planner::plan(&inputs, &mut self.rng))
+    }
+
+    /// Days a kind of block has waited (since it came due, or since it was
+    /// last done or put off, whichever is less), and days since the latter.
+    fn wait(&self, kind: BlockKind, w: Waiting, clock: Clock) -> Result<(i64, Option<i64>)> {
+        let today = clock.local_day();
+        let day = |ms: i64| Clock { now_ms: ms, ..clock }.local_day();
+        let last = w.last_ms.map(day).max(self.store.get_json(&put_off_key(kind))?);
+        let from = w.since_ms.map(day).max(last).unwrap_or(today);
+        Ok(((today - from).max(0), last.map(|d| today - d)))
+    }
+
+    /// The endgame most overdue, or every few days one that is new and
+    /// about right for the player.
+    fn pick_endgame(&self, rating: f64, due: u32, wait: i64, last: Option<i64>, clock: Clock) -> Result<Option<EndgamePick>> {
+        let pick = |d: &EndgameDef, new, wait| EndgamePick { id: d.id.clone(), new, wait };
+        if due > 0 {
+            for card in self.store.due_of(CardKind::Endgame, clock.now_ms, 20)? {
+                if let Some(d) = card.reference.strip_prefix("endgame:").and_then(endgames::get) {
+                    return Ok(Some(pick(d, false, wait)));
+                }
+            }
+        }
+        if last.is_some_and(|d| d < NEW_ENDGAME_DAYS) {
+            return Ok(None);
+        }
+        for d in endgames::catalogue() {
+            let near = (rating - 500.0..=rating + 300.0).contains(&f64::from(d.rating));
+            if near && self.store.card_by_ref(&format!("endgame:{}", d.id))?.is_none_or(|c| c.reps == 0) {
+                return Ok(Some(pick(d, true, last.unwrap_or(NEW_ENDGAME_DAYS))));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Days since the player's last game, here or imported, or since they
+    /// put one off.
+    fn game_wait(&self, clock: Clock) -> Result<Option<i64>> {
+        let last = self.store.last_game_ms()?.max(self.store.get_json("game_played_ms")?);
+        let w = Waiting { last_ms: last, ..Waiting::default() };
+        Ok(self.wait(BlockKind::Game, w, clock)?.1)
+    }
+
+    /// The block of today's session that `d`, done outside it, was for.
+    pub(super) fn open_block(&self, d: &Drill, clock: Clock) -> Result<Option<(i64, BlockKind)>> {
+        let Some(id) = self.store.session_for_day(clock.local_day())? else { return Ok(None) };
+        let (plan, done) = self.load_plan(id)?;
+        if done {
+            return Ok(None);
+        }
+        let item = d.puzzle.as_ref().and_then(|p| p.id.strip_prefix("endgame:"));
+        let open = plan.blocks.iter().find(|b| {
+            !b.finished()
+                && match b.kind {
+                    BlockKind::Endgame => d.kind == DrillKind::Endgame && b.item.as_deref() == item,
+                    BlockKind::Game => d.kind == DrillKind::Game,
+                    _ => false,
+                }
+        });
+        Ok(open.map(|b| (id, b.kind)))
+    }
+
+    /// A game against the coach has ended, wherever it was started. It
+    /// counts for today's session; what it teaches comes with its review.
+    /// Too short a game is none.
+    pub fn game_played(&mut self, plies: u32, ms: u32, clock: Clock) -> Result<Option<Feedback>> {
+        if plies < MIN_GAME_PLIES {
+            return Ok(None);
+        }
+        self.store.begin()?;
+        let d = Drill { id: "game".into(), kind: DrillKind::Game, ..Drill::default() };
+        let done = self.store.set_json("game_played_ms", &clock.now_ms).and_then(|()| {
+            self.record_inner(&d, DrillResult { success: true, ms, hints: 0 }, "game", clock)
+        });
+        match done {
+            Ok(fb) => {
+                self.store.commit()?;
+                Ok(Some(fb))
+            }
+            Err(e) => {
+                self.store.rollback();
+                Err(e)
+            }
+        }
+    }
+
+    /// "Not today": drops what is left of the session's current block, if it
+    /// is one that can wait. It comes back when its turn does.
+    pub fn put_off(&mut self, session: i64, clock: Clock) -> Result<SessionView> {
+        let (mut plan, done) = self.load_plan(session)?;
+        if let Some(bi) = plan.current().filter(|&bi| !done && plan.blocks[bi].kind.can_wait()) {
+            let b = &mut plan.blocks[bi];
+            b.count = b.done;
+            self.store.set_json(&put_off_key(b.kind), &clock.local_day())?;
+            self.store.save_session(session, &serde_json::to_string(&plan)?, false, plan.xp)?;
+        }
+        Ok(self.session_view(session, &plan, done))
     }
 
     /// Starts a new session for today with `budget_min` minutes.
@@ -123,8 +245,28 @@ impl Coach {
         let served = plan.served.clone();
         let skill = block.skill.as_deref().and_then(skills::skill);
         match block.kind {
+            BlockKind::Endgame => {
+                let Some(id) = &block.item else { return Ok(None) };
+                let card = self.store.card_by_ref(&format!("endgame:{id}"))?;
+                // Played meanwhile, outside the session.
+                if card.is_some_and(|c| c.last_ms.is_some_and(|ms| ms >= plan.started_ms)) {
+                    return Ok(None);
+                }
+                self.endgame_drill(id, clock).map(Some)
+            }
+            BlockKind::Opening => {
+                let due = self.store.due_of(CardKind::Opening, clock.now_ms, 50)?;
+                Ok(due.iter().find(|c| !served.contains(&format!("card:{}", c.id))).map(|c| self.card_drill(c, String::new())))
+            }
+            BlockKind::Game => Ok(Some(Drill {
+                id: format!("game:{}", clock.now_ms),
+                kind: DrillKind::Game,
+                base_min: block.base_min,
+                ..Drill::default()
+            })),
             BlockKind::Review => {
-                for c in self.store.due_cards(clock.now_ms, 50)? {
+                let due = self.store.due_cards(clock.now_ms, 200)?;
+                for c in due.into_iter().filter(|c| c.kind != CardKind::Opening) {
                     if !served.contains(&format!("card:{}", c.id))
                         && let Some(d) = self.serve_card(&c, String::new(), &served, clock)?
                     {
@@ -297,5 +439,201 @@ impl Coach {
         self.store.save_session(id, &serde_json::to_string(plan)?, true, plan.xp)?;
         let _ = clock;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::builder::{self, CoreOptions, Quality, SourceInfo};
+    use crate::synth::{self, SynthOptions};
+
+    fn at(day: i64) -> Clock {
+        Clock::new(1_765_000_000_000 + day * DAY_MS, 0)
+    }
+
+    /// A coach with a small puzzle library, past the placement.
+    fn coach(name: &str) -> Coach {
+        let dir = std::env::temp_dir().join(format!("coach-sessions-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (csv, out) = (dir.join("p.csv"), dir.join("core.sqlite"));
+        std::fs::write(&csv, synth::rows(&SynthOptions { rows: 6000, seed: 5, invalid_share: 0.0 })).unwrap();
+        let opts = CoreOptions {
+            quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 },
+            per_theme_band: 50,
+            per_band: 200,
+            ..CoreOptions::default()
+        };
+        builder::build_core(&csv, &out, &opts, &SourceInfo::default()).unwrap();
+        let mut c = Coach::in_memory(4).unwrap();
+        c.set_packs(Some(&out), None).unwrap();
+        c.set_level(Level::Casual, at(0)).unwrap();
+        c.store.set_json("placement_done", &true).unwrap();
+        c
+    }
+
+    /// A game with a move of the player's in the opening that cost points,
+    /// a different one for each `n`.
+    fn leak(n: i64) -> GameDigest {
+        const PAWNS: [&str; 6] = ["a2a3", "h2h3", "a2a4", "h2h4", "g2g3", "b2b3"];
+        let after = ["rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"];
+        let (reply, fen) = [("e7e5", after[0]), ("c7c5", after[1])][(n / 6 % 2) as usize];
+        let ply = |ply, fen: &str, uci: &str, mine| OpeningPly { ply, fen: fen.into(), uci: uci.into(), san: uci.into(), mine, ..OpeningPly::default() };
+        GameDigest {
+            id: format!("leak-{n}"),
+            site: "test".into(),
+            side: "white".into(),
+            played_ms: Some(at(-30).now_ms),
+            plies: 40,
+            opening_plies: vec![
+                ply(1, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e2e4", true),
+                ply(2, "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", reply, false),
+                OpeningPly { ep_loss: Some(0.07), best: Some("g1f3".into()), ..ply(3, fen, PAWNS[(n % 6) as usize], true) },
+            ],
+            ..GameDigest::default()
+        }
+    }
+
+    fn kinds(s: &SessionView) -> Vec<BlockKind> {
+        s.blocks.iter().map(|b| b.kind).collect()
+    }
+
+    /// Does everything before the game, and returns that.
+    fn until_the_game(c: &mut Coach, session: i64) -> Drill {
+        loop {
+            let d = c.session_next(session, at(0)).unwrap().unwrap();
+            if d.kind == DrillKind::Game {
+                return d;
+            }
+            c.record(&d.id, DrillResult { success: true, ms: 9_000, hints: 0 }, at(0)).unwrap();
+        }
+    }
+
+    /// Done when (CU3): over 30 days every kind of due work is served within
+    /// three days, and no session runs over the planner's limit.
+    #[test]
+    fn nothing_due_waits_longer_than_three_days() {
+        for budget in [5, 10, 20] {
+            let mut c = coach(&format!("wait{budget}"));
+            let mut rng = Rng::new(u64::from(budget));
+            // Two endgames and an opening already on the go.
+            for id in ["kqk-centre", "krk-centre"] {
+                let d = c.endgame_drill(id, at(-3)).unwrap();
+                c.record(&d.id, DrillResult { success: false, ms: 60_000, hints: 0 }, at(-3)).unwrap();
+            }
+            let mut waited: HashMap<BlockKind, i64> = HashMap::new();
+            let mut served: HashMap<BlockKind, u32> = HashMap::new();
+            let mut most: HashMap<BlockKind, i64> = HashMap::new();
+            for day in 0..30 {
+                let now = at(day);
+                if day % 4 == 0 {
+                    c.record_opening(&leak(day / 4), now).unwrap();
+                }
+                let due = |c: &Coach, k| c.store.waiting(k, now.now_ms).unwrap().due > 0;
+                let tactics = c.store.due_cards(now.now_ms, 500).unwrap().iter().any(|x| x.kind != CardKind::Opening);
+                let mut open = vec![
+                    (BlockKind::Review, tactics),
+                    (BlockKind::Endgame, due(&c, CardKind::Endgame)),
+                    (BlockKind::Opening, due(&c, CardKind::Opening)),
+                ];
+                if budget >= 20 {
+                    open.push((BlockKind::Game, true));
+                }
+                let s = c.start_session(Some(budget), now).unwrap();
+                let (plan, _) = c.load_plan(s.id).unwrap();
+                // As before, a five-minute session may hold one six-minute lesson.
+                let lesson = budget < 10 && kinds(&s).contains(&BlockKind::Lesson);
+                assert!(lesson || plan.minutes() <= f64::from(budget) * 1.25, "day {day}: {} of {budget} minutes, {:?}", plan.minutes(), kinds(&s));
+                for (kind, waits) in open {
+                    let w = waited.entry(kind).or_default();
+                    if kinds(&s).contains(&kind) {
+                        *w = 0;
+                        *served.entry(kind).or_default() += 1;
+                    } else if waits {
+                        *w += 1;
+                        let m = most.entry(kind).or_default();
+                        *m = (*m).max(*w);
+                    } else {
+                        *w = 0;
+                    }
+                }
+                let mut n = 0;
+                while let Some(d) = c.session_next(s.id, now).unwrap() {
+                    let success = rng.f64() < 0.7;
+                    c.record(&d.id, DrillResult { success, ms: 20_000, hints: 0 }, now).unwrap();
+                    if d.kind == DrillKind::Game {
+                        c.store.set_json("game_played_ms", &now.now_ms).unwrap();
+                    }
+                    n += 1;
+                    assert!(n < 100);
+                }
+                assert!(c.session(s.id).unwrap().done);
+            }
+            assert!(most.values().all(|&d| d <= 3), "{budget} minutes: waited {most:?}, served {served:?}");
+            assert!(served[&BlockKind::Endgame] >= 5 && served[&BlockKind::Opening] >= 5, "{budget} minutes: served {served:?}");
+        }
+    }
+
+    #[test]
+    fn an_endgame_or_a_game_counts_wherever_it_is_played() {
+        let mut c = coach("outside");
+        let s = c.start_session(Some(20), at(0)).unwrap();
+        assert_eq!(kinds(&s), [BlockKind::Endgame, BlockKind::Lesson, BlockKind::Game], "{:?}", s.blocks);
+        // A new one, about right for 1300.
+        assert_eq!(s.blocks[0].title, "Endgame · Queen mate from the centre");
+        let d = c.session_next(s.id, at(0)).unwrap().unwrap();
+        assert_eq!((d.kind, d.block), (DrillKind::Endgame, Some(BlockKind::Endgame)));
+        // From the list of endgames: another one does not count, this one does.
+        for (id, done) in [("kpk-front", 0), ("kqk-centre", 1)] {
+            let d = c.endgame_drill(id, at(0)).unwrap();
+            c.record(&d.id, DrillResult { success: true, ms: 60_000, hints: 0 }, at(0)).unwrap();
+            assert_eq!(c.session(s.id).unwrap().blocks[0].done, done, "{id}");
+        }
+        let d = until_the_game(&mut c, s.id);
+        assert_eq!((d.kind, d.base_min), (DrillKind::Game, Some(10)));
+        assert_eq!(c.game_played(9, 30_000, at(0)).unwrap(), None, "too short");
+        assert!(!c.session(s.id).unwrap().done);
+        let before = c.today(at(0)).unwrap().xp_today;
+        let fb = c.game_played(60, 700_000, at(0)).unwrap().unwrap();
+        assert!(fb.session_done);
+        assert!(c.session(s.id).unwrap().done);
+        assert_eq!(c.today(at(0)).unwrap().xp_today, before + habits::XP_SESSION_DONE);
+        // Not tomorrow again, but the day after.
+        for (day, game) in [(1, false), (2, true)] {
+            let s = c.start_session(Some(20), at(day)).unwrap();
+            assert_eq!(kinds(&s).contains(&BlockKind::Game), game, "day {day}");
+        }
+        // With no session open, a game is just a game.
+        assert!(!c.game_played(60, 700_000, at(9)).unwrap().unwrap().session_done);
+    }
+
+    #[test]
+    fn what_can_wait_can_be_put_off() {
+        let mut c = coach("later");
+        c.record_opening(&leak(0), at(0)).unwrap();
+        let s = c.start_session(Some(20), at(0)).unwrap();
+        assert_eq!(kinds(&s), [BlockKind::Opening, BlockKind::Lesson, BlockKind::Game]);
+        let s = c.put_off(s.id, at(0)).unwrap();
+        assert_eq!(s.blocks[0].count, 0);
+        // Puzzles cannot be: nothing changes.
+        assert_eq!(c.put_off(s.id, at(0)).unwrap().blocks, s.blocks);
+        until_the_game(&mut c, s.id);
+        c.put_off(s.id, at(0)).unwrap();
+        assert_eq!(c.session_next(s.id, at(0)).unwrap(), None);
+        assert!(c.session(s.id).unwrap().done);
+        // Asked again tomorrow it is still too soon, then its turn comes.
+        for (day, game) in [(1, false), (2, true)] {
+            let s = c.start_session(Some(20), at(day)).unwrap();
+            assert_eq!(kinds(&s).contains(&BlockKind::Game), game, "day {day}");
+        }
+    }
+
+    #[test]
+    fn a_session_from_before_still_opens() {
+        let mut c = coach("old");
+        let old = r#"{"budget_min":10,"blocks":[{"kind":"Mix","skill":null,"mix":["forks"],"count":1,"done":0,"solved":0,"ms":0,"target":0.75,"why":"w","rating_before":null,"habit":null,"steps":[]}],"offset":0.0,"miss_run":0,"win_run":0,"served":[],"started_ms":0,"xp":0,"focus":null,"activity":null}"#;
+        let id = c.store.add_session(at(0).local_day(), at(0).now_ms, old, "daily").unwrap();
+        assert_eq!(c.session_next(id, at(0)).unwrap().unwrap().kind, DrillKind::Puzzle);
     }
 }

@@ -101,6 +101,9 @@ pub enum DrillKind {
     Moment,
     /// A question about the position just solved ([`Drill::question`]).
     Question,
+    /// A game to play ([`Drill::base_min`] on each clock). Playing one is
+    /// told to [`Coach::game_played`].
+    Game,
 }
 
 /// A question with one right answer.
@@ -132,6 +135,9 @@ pub struct Drill {
     /// First-level hint: the idea.
     pub idea: String,
     pub why: String,
+    /// For a game: the minutes on each clock.
+    #[serde(default)]
+    pub base_min: Option<u32>,
     pub session: Option<i64>,
     pub block: Option<BlockKind>,
     pub rated: bool,
@@ -516,6 +522,12 @@ fn block_title(b: &Block) -> String {
         BlockKind::Lesson => format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str())),
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
+        BlockKind::Endgame => match b.item.as_deref().and_then(crate::endgames::get) {
+            Some(e) => format!("Endgame · {}", e.title),
+            None => "Endgame".into(),
+        },
+        BlockKind::Opening => "Your openings".into(),
+        BlockKind::Game => "A game".into(),
         BlockKind::Habit => {
             use mistakes::habit::{HabitKind, parse_key};
             match b.habit.as_deref().and_then(parse_key) {

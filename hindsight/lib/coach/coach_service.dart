@@ -196,6 +196,13 @@ class CoachService {
   Future<cb.SessionView> session(int id) => cb.session(id: id);
   Future<cb.Drill?> sessionNext(int id) => cb.sessionNext(id: id, clock: clock);
 
+  /// "Not today": drops the session's endgame, openings or game.
+  Future<cb.SessionView> putOff(int id) => cb.putOff(id: id, clock: clock);
+
+  /// A game against the coach has ended. Null when it was too short to count.
+  Future<cb.DrillFeedback?> gamePlayed({required int plies, required int ms}) =>
+      cb.gamePlayed(plies: plies, ms: ms.clamp(0, 0x7fffffff), clock: clock);
+
   // ------------------------------------------------------------- endgames
 
   Future<List<cb.EndgameView>> endgames() => cb.endgames(clock: clock);

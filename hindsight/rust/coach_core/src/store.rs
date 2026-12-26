@@ -247,6 +247,14 @@ impl CardKind {
     }
 }
 
+/// See [`Store::waiting`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Waiting {
+    pub due: u32,
+    pub since_ms: Option<i64>,
+    pub last_ms: Option<i64>,
+}
+
 /// One move of a game's opening, as the repertoire stores it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RepertoireEntry {
@@ -1322,6 +1330,33 @@ impl Store {
             [now_ms],
             |r| r.get(0),
         )?)
+    }
+
+    /// What waits of one kind of card: how many are due, since when, and when
+    /// the kind was last practised. An endgame that was only looked at does
+    /// not count.
+    pub fn waiting(&self, kind: CardKind, now_ms: i64) -> Result<Waiting> {
+        Ok(self.conn.query_row(
+            "SELECT COALESCE(SUM(due), 0), MIN(CASE WHEN due THEN due_ms END), MAX(last_ms)
+             FROM (SELECT *, suspended = 0 AND due_ms <= ?2 AND (kind != 'endgame' OR reps > 0) AS due FROM card WHERE kind = ?1)",
+            params![kind.as_str(), now_ms],
+            |r| Ok(Waiting { due: r.get(0)?, since_ms: r.get(1)?, last_ms: r.get(2)? }),
+        )?)
+    }
+
+    /// Due cards of one kind, most overdue first.
+    pub fn due_of(&self, kind: CardKind, now_ms: i64, limit: usize) -> Result<Vec<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 AND due_ms <= ?2 AND (kind != 'endgame' OR reps > 0)
+             ORDER BY due_ms LIMIT ?3"
+        ))?;
+        let rows = s.query_map(params![kind.as_str(), now_ms, limit as i64], card_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// When the player's latest known game was played.
+    pub fn last_game_ms(&self) -> Result<Option<i64>> {
+        Ok(self.conn.query_row("SELECT MAX(COALESCE(played_ms, added_ms)) FROM game", [], |r| r.get(0))?)
     }
 
     pub fn count_cards(&self) -> Result<u32> {

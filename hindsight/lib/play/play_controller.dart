@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
@@ -814,6 +815,19 @@ class PlayController extends Notifier<PlayState?> {
     state = _copy(botThinking: false, outcome: outcome, pending: null, hint: null, hintLevel: 0, hintLoading: false);
     final assists = GameAssists(helped: {..._helped}, caught: [..._caught], hints: _hints);
     unawaited(_save(record, s.setup, outcome, assists));
+    unawaited(_tellCoach(record.length));
+  }
+
+  /// Today's session may be waiting for a game.
+  Future<void> _tellCoach(int plies) async {
+    try {
+      // A game that was put down and resumed is not as long as it looks.
+      final ms = math.min(DateTime.now().difference(_startedAt).inMilliseconds, plies * 60000);
+      await ref.read(coachProvider).gamePlayed(plies: plies, ms: ms);
+      if (ref.mounted) refreshCoachFrom(ref);
+    } catch (e) {
+      debugPrint('The coach was not told of the game: $e');
+    }
   }
 
   Future<void> _save(GameRecord record, PlaySetup setup, GameResult outcome, GameAssists assists) async {

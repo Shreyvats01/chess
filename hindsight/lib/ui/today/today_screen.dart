@@ -254,7 +254,9 @@ class _SessionCardState extends State<_SessionCard> {
             backgroundColor: HColors.overlay,
           ),
           const SizedBox(height: HSpace.x3),
-          for (final b in s.blocks) BlockRow(block: b),
+          // One put off for today is gone from the list.
+          for (final b in s.blocks)
+            if (b.count > 0) BlockRow(block: b),
           const SizedBox(height: HSpace.x3),
           HButton('Continue', icon: HIcons.play, expand: true, onPressed: () => widget.onContinue(s.id.toInt())),
         ]),
@@ -272,9 +274,12 @@ class _SessionCardState extends State<_SessionCard> {
         Text(
           done
               ? 'Want more? Your coach can build another one.'
-              : (t.placementDone
-                  ? 'Built for you: reviews, your own mistakes, one skill to focus on, and a mix.'
-                  : 'First, ten puzzles to find your level. Then your coach builds sessions for you.'),
+              : switch (t.placementDone) {
+                  false => 'First, ten puzzles to find your level. Then your coach builds sessions for you.',
+                  // Long enough for a game (the planner's GAME_BUDGET).
+                  _ when _minutes >= 20 => 'Reviews, one skill, endgames and openings. Every other day, a game.',
+                  _ => 'Built for you: reviews, one skill to focus on, endgames and openings.',
+                },
           style: HType.body.copyWith(color: HColors.textSecondary),
         ),
         const SizedBox(height: HSpace.x4),
@@ -341,6 +346,9 @@ class BlockRow extends StatelessWidget {
     BlockKind.focus => HIcons.target,
     BlockKind.mix => HIcons.sparkle,
     BlockKind.habit => HIcons.repeat,
+    BlockKind.endgame => HIcons.crown,
+    BlockKind.opening => HIcons.book,
+    BlockKind.game => HIcons.sword,
   };
 }
 

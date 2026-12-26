@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +7,7 @@ import '../../coach/coach_providers.dart';
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../play/human_bot.dart';
+import '../../play/last_setup.dart';
 import '../../play/play_controller.dart';
 import '../../play/play_setup.dart';
 import '../../play/position_judge.dart';
@@ -17,11 +16,6 @@ import '../../play/time_control.dart';
 import '../../settings/settings_controller.dart';
 import 'game_screen.dart';
 import 'rival_study.dart';
-
-enum _SideChoice { white, random, black }
-
-/// The last setup, kept between games.
-const _setupKey = 'play.setup';
 
 /// Play: a game against the coach bot at a rating you choose, with as much
 /// help as you want. Finished games go to your reviews and your training.
@@ -34,37 +28,26 @@ class PlayScreen extends ConsumerStatefulWidget {
 
 class _PlayScreenState extends ConsumerState<PlayScreen> {
   int? _rating;
-  _SideChoice _side = _SideChoice.white;
-  TimeControl _control = TimeControl.presets[2];
-  Guidance _guidance = Guidance.blunderCheck;
-  bool _fade = true;
-  Opponent _opponent = Opponent.coach;
+  late SideChoice _side;
+  late TimeControl _control;
+  late Guidance _guidance;
+  late bool _fade;
+  late Opponent _opponent;
   bool _starting = false;
 
   @override
   void initState() {
     super.initState();
-    final raw = ref.read(sharedPreferencesProvider).getString(_setupKey);
-    if (raw == null) return;
-    try {
-      final parts = raw.split('|');
-      _rating = int.parse(parts[0]);
-      _side = _SideChoice.values.byName(parts[1]);
-      _control = TimeControl.fromJson({'base': int.tryParse(parts[2]), 'inc': int.parse(parts[3])});
-      _guidance = Guidance.values.byName(parts[4]);
-      if (parts.length > 5) _fade = parts[5] != '0';
-      if (parts.length > 6) _opponent = Opponent.values.asNameMap()[parts[6]] ?? Opponent.coach;
-    } catch (_) {
-      // An old or damaged setup: start from the defaults.
-    }
+    final last = LastSetup.load(ref.read(sharedPreferencesProvider));
+    _rating = last.rating;
+    _side = last.side;
+    _control = last.control;
+    _guidance = last.guidance;
+    _fade = last.fade;
+    _opponent = last.opponent;
   }
 
-  /// About your level: the coach's rating, to the nearest 50.
-  int _suggested() {
-    final r = ref.watch(progressProvider).value?.rating;
-    if (r == null) return 1200;
-    return ((r / 50).round() * 50).clamp(PlaySetup.minRating, PlaySetup.maxRating);
-  }
+  int _suggested() => suggestedBotRating(ref.watch(progressProvider).value?.rating);
 
   int? _rivalRating() =>
       ref.read(mindRivalProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
@@ -91,18 +74,14 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   Future<void> _open() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
 
   Future<void> _start(int rating, Opponent opponent) async {
-    final side = switch (_side) {
-      _SideChoice.white => Side.white,
-      _SideChoice.black => Side.black,
-      _SideChoice.random => math.Random().nextBool() ? Side.white : Side.black,
-    };
-    final base = _control.base?.inMilliseconds;
-    await ref
-        .read(sharedPreferencesProvider)
-        .setString(
-          _setupKey,
-          '$rating|${_side.name}|${base ?? ''}|${_control.increment.inMilliseconds}|${_guidance.name}|${_fade ? 1 : 0}|${opponent.name}',
-        );
+    await LastSetup(
+      rating: rating,
+      side: _side,
+      control: _control,
+      guidance: _guidance,
+      fade: _fade,
+      opponent: opponent,
+    ).save(ref.read(sharedPreferencesProvider));
     setState(() => _starting = true);
     try {
       final play = ref.read(playControllerProvider.notifier);
@@ -116,7 +95,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             Opponent.nemesis => rating.clamp(HumanBot.minRating, HumanBot.maxRating),
             Opponent.rival => _rivalRating() ?? rating,
           },
-          side: side,
+          side: _side.pick(),
           control: _control,
           guidance: _guidance,
           fade: _fade,
@@ -261,19 +240,19 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             const HOverline('You play'),
             const SizedBox(height: HSpace.x2),
             Row(children: [
-              for (final c in _SideChoice.values) ...[
+              for (final c in SideChoice.values) ...[
                 Expanded(
                   child: ChoiceChip(
                     label: Center(child: Text(switch (c) {
-                      _SideChoice.white => 'White',
-                      _SideChoice.random => 'Random',
-                      _SideChoice.black => 'Black',
+                      SideChoice.white => 'White',
+                      SideChoice.random => 'Random',
+                      SideChoice.black => 'Black',
                     })),
                     selected: _side == c,
                     onSelected: (_) => setState(() => _side = c),
                   ),
                 ),
-                if (c != _SideChoice.black) const SizedBox(width: HSpace.x2),
+                if (c != SideChoice.black) const SizedBox(width: HSpace.x2),
               ],
             ]),
             const SizedBox(height: HSpace.x6),

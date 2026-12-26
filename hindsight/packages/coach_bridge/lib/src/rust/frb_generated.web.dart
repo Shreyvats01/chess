@@ -52,6 +52,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Drill dco_decode_box_autoadd_drill(dynamic raw);
 
   @protected
+  DrillFeedback dco_decode_box_autoadd_drill_feedback(dynamic raw);
+
+  @protected
   DrillResult dco_decode_box_autoadd_drill_result(dynamic raw);
 
   @protected
@@ -379,6 +382,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Drill? dco_decode_opt_box_autoadd_drill(dynamic raw);
 
   @protected
+  DrillFeedback? dco_decode_opt_box_autoadd_drill_feedback(dynamic raw);
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
 
   @protected
@@ -538,6 +544,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Drill sse_decode_box_autoadd_drill(SseDeserializer deserializer);
+
+  @protected
+  DrillFeedback sse_decode_box_autoadd_drill_feedback(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DrillResult sse_decode_box_autoadd_drill_result(SseDeserializer deserializer);
@@ -881,6 +892,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Drill? sse_decode_opt_box_autoadd_drill(SseDeserializer deserializer);
 
   @protected
+  DrillFeedback? sse_decode_opt_box_autoadd_drill_feedback(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
@@ -1065,6 +1081,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_drill(Drill self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_drill_feedback(
+    DrillFeedback self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_drill_result(
@@ -1512,6 +1534,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_drill(Drill? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_drill_feedback(
+    DrillFeedback? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);

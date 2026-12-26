@@ -10,7 +10,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | --- | --- |
 | CU1 Backup | Built, and tried in the desktop build. Not tried on a phone (see below) |
 | CU2 Punishment | Built, and tried in the desktop build. Checked on synthetic puzzles; real ones and a phone are still to come (see below) |
-| CU3 to CU15 | Not started |
+| CU3 Whole-game session | Built, and tried in the desktop build |
+| CU4 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -33,6 +34,17 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Checked by a test** (`test/coach/punishment_sample_test.dart`), which plays wrong moves in sampled puzzles and holds each sentence against a much longer look. The last 180 synthetic puzzles: no wrong sentence, no leak. The answer took 0.31 seconds at the 95th percentile on the build machine, and is shown with the move's own 0.32 second slide.
 - **Found on the way:** after a puzzle's result, "Try again" put the pieces back but the board took no moves. Fixed.
 - **Not checked:** 200 real Lichess puzzles, and the time on a mid-range phone.
+
+*CU3, whole-game session*
+
+- **Endgames and openings take turns.** Sessions of 10 minutes hold one of the two, in place of the warm-up. From 15 minutes there is room for both, and on a game day for one. Whichever has waited longer goes first. In 5 minutes either would be most of the session, so there it comes at most two days out of three.
+- **A new endgame** is offered when none is due and the last one was three days ago. It is the first untried one rated about right for you.
+- **A game comes in sessions of 20 minutes or more,** when the last one was two days ago or longer: 10 + 5, or 15 + 10 when that much time is left. It stands last in the session. Imported games count as games too.
+- **Played anywhere, it counts.** An endgame from the Endgames list, or any game of eight moves or more from the Play tab, completes that part of today's session.
+- **"Not today"** drops the endgame or the game until its turn comes again. Nothing is lost by it.
+- **Checked by a test** over 30 days with 5, 10 and 20 minutes: no kind of due work waits longer than three days, and no session is planned over its time by more than a quarter. The exception is older than this change: a 5-minute session can still hold one 6-minute lesson.
+- **The simulators agree:** the weak skill still ends in the bottom three for 12 of 12 simulated learners, and habits still cost 56% fewer points with training (55% before).
+- **Not in it yet:** play-outs of your own positions, which are CU9.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

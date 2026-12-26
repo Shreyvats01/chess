@@ -80,10 +80,14 @@ All of it is small, explainable models, not a black box. Every number the UI sho
 6. **Planner.** It builds a session for your time budget:
    - warm-up (target 85% success);
    - due reviews;
+   - an endgame to play out, or moves from your openings: the two take turns, so neither waits over three days;
    - your own recent mistakes;
    - the habit most worth fixing (see "The mistake memory");
    - a focus block on the chosen skill;
-   - a mix.
+   - a mix;
+   - in 20 minutes or more, every other day, a game.
+
+   The endgame and the game open their own screens from the session. Played from anywhere else in the app they complete the same block (`Coach::record`, `Coach::game_played`), and "Not today" (`Coach::put_off`) leaves them for another day.
 
    Puzzles are picked where your expected score is about 75%. Three misses in a row lower the pitch, and three quick clean solves raise it. Inside the focus block, a small bandit chooses between a lesson and plain practice, rewarded by rating gained per minute. Every block carries a "Why this?" with the numbers behind it.
 7. **Habits.** XP, a daily goal (20, 50 or 100 XP), and a streak that counts days the goal is met. A freeze is earned every 7 days, up to 2.

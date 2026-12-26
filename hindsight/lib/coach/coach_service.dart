@@ -203,6 +203,20 @@ class CoachService {
   Future<cb.DrillFeedback?> gamePlayed({required int plies, required int ms}) =>
       cb.gamePlayed(plies: plies, ms: ms.clamp(0, 0x7fffffff), clock: clock);
 
+  // --------------------------------------------------------------- badges
+
+  Future<List<cb.BadgeView>> badges() => cb.badges();
+
+  /// The badge steps earned since the last call. The first call ever tells
+  /// what the history had already earned.
+  Future<cb.Moments> takeMoments() => cb.takeMoments();
+
+  /// The games, puzzles or positions that earned a step.
+  Future<List<cb.ProofItem>> badgeProof(String id, int step) => cb.badgeProof(id: id, step: step);
+
+  /// The player went through a game's review to the end.
+  Future<bool> markReviewed(String game) => cb.markReviewed(game: game, clock: clock);
+
   // ------------------------------------------------------------- endgames
 
   Future<List<cb.EndgameView>> endgames() => cb.endgames(clock: clock);

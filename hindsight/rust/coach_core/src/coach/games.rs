@@ -127,6 +127,7 @@ impl Coach {
         }
 
         let day = clock.local_day();
+        let extra = self.game_extra(g, player)?;
         let game_row = GameRow {
             id: g.id.clone(),
             site: g.site.clone(),
@@ -159,6 +160,7 @@ impl Coach {
         let cards = fresh;
         self.store.tx(|s| {
             s.add_game(&game_row)?;
+            s.add_game_extra(&extra)?;
             for e in &events {
                 s.add_event(e)?;
             }

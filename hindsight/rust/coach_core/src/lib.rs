@@ -15,6 +15,7 @@
 //! - [`backup`]: a copy of that database, and checking one.
 
 pub mod backup;
+pub mod badges;
 pub mod builder;
 pub mod chess;
 pub mod coach;

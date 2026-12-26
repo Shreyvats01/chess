@@ -11,7 +11,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU1 Backup | Built, and tried in the desktop build. Not tried on a phone (see below) |
 | CU2 Punishment | Built, and tried in the desktop build. Checked on synthetic puzzles; real ones and a phone are still to come (see below) |
 | CU3 Whole-game session | Built, and tried in the desktop build |
-| CU4 to CU15 | Not started |
+| CU4 Badge engine | Built. Nothing of it shows in the app until CU5 |
+| CU5 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -45,6 +46,26 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Checked by a test** over 30 days with 5, 10 and 20 minutes: no kind of due work waits longer than three days, and no session is planned over its time by more than a quarter. The exception is older than this change: a 5-minute session can still hold one 6-minute lesson.
 - **The simulators agree:** the weak skill still ends in the bottom three for 12 of 12 simulated learners, and habits still cost 56% fewer points with training (55% before).
 - **Not in it yet:** play-outs of your own positions, which are CU9.
+
+*CU4, badge engine*
+
+- **Twelve badges now, the thirteenth with the plan maker.** Plan Keeper needs a plan to keep, so it comes with CU7.
+- **Shorter ladders than in section 5.3.** The numbers there came from a script that guessed how much a player does. The real coach, run for two simulated years, serves fewer puzzles, because a session also holds lessons, endgames and games. The steps are now 3 clean games, 15 puzzles or 20 positions apart after the six quick ones, and a crown takes twice a step. The current numbers are in `rust/coach_core/data/badges.json`.
+- **The pacing gate is met by two players of three.** Longest wait for a step, in days (first 90 / rest of year 1 / year 2):
+
+  | | Casual | Regular | Keen | Gate |
+  | --- | --- | --- | --- | --- |
+  | Now | 10 / 23 / 32 | 10 / 15 / 20 | 4 / 11 / 12 | 12 / 22 / 28 |
+  | With the plan maker, estimated | 8 / 18 / 24 | 7 / 14 / 20 | 4 / 10 / 12 | 12 / 22 / 28 |
+
+  No ladder I tried closes the gap for the casual player, who does too little for it. Plan Keeper and the lessons a plan schedules do. Until then the simulator holds that player to 12 / 27 / 35, and **CU7 has to remove that exception**.
+- **Fair play holds.** Puzzle Rush, weak bots, one game's mistakes and one endgame again and again earn at most 1% of what training earns (gate: 5%). Throwing a rating away for easy puzzles earns less than solving puzzles without doing so (56 steps against 75).
+- **Sharp Eye allows puzzles 250 below you, not 150.** The coach pitches most about 190 below, where they are solved three times out of four. It compares with your rating for that skill, so training a weak one counts.
+- **How strong you are, for a fair bot,** is the strongest bot you beat without help, or your puzzle rating less 300. CU6 brings a better measure.
+- **Ladder counts any win without help,** however short. The bot's rating says enough.
+- **Bot games from before this version count for nothing,** because they never recorded whether there was help. Your other games all count, from the first launch.
+- **A game's step is dated when the coach learned the game,** not when it was played.
+- **A step stays earned,** whatever happens to the games, the rating or the rules.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

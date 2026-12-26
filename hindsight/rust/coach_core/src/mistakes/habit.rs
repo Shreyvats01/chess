@@ -129,6 +129,9 @@ pub struct Rules {
 pub const FORM_DAYS: i64 = 120;
 /// Chances since forming (or coming back) before a habit's course is told.
 const SETTLE: u32 = 3;
+/// Chances after which a fixed habit counts as gone for good. A few that
+/// had not changed are called fixed by luck, and most show it by then.
+const KEPT_CHANCES: u32 = 5;
 /// "Improving": below this share of the rate it formed at, with
 /// [`Rules::improving_p`].
 const IMPROVING_SHARE: f64 = 0.8;
@@ -192,6 +195,10 @@ pub struct Tracker {
     games: u32,
     last_game: u32,
     misses_since_fixed: u32,
+    /// Chances since it was fixed, and when it had first stayed so for
+    /// [`KEPT_CHANCES`] of them.
+    fixed_for: u32,
+    kept: Option<i64>,
     /// The first misses, for forming.
     early: Vec<(i64, u32)>,
 }
@@ -211,6 +218,8 @@ impl Tracker {
             games: 0,
             last_game: u32::MAX,
             misses_since_fixed: 0,
+            fixed_for: 0,
+            kept: None,
             early: Vec::new(),
         }
     }
@@ -283,11 +292,16 @@ impl Tracker {
             if self.misses_since_fixed >= 2 && p_fixed < self.rules.returned_p {
                 (self.chances, self.games) = (0, 0);
                 self.set(at_ms, HabitStatus::Returned);
+                return;
+            }
+            self.fixed_for += 1;
+            if self.fixed_for >= KEPT_CHANCES {
+                self.kept.get_or_insert(at_ms);
             }
             return;
         }
         if self.chances >= self.rules.fixed_chances && self.games >= self.rules.fixed_games && p_fixed >= self.rules.fixed_p {
-            self.misses_since_fixed = 0;
+            (self.misses_since_fixed, self.fixed_for) = (0, 0);
             self.set(at_ms, HabitStatus::Fixed);
         } else if self.chances >= self.rules.improving_chances
             && self.p_below(formed_rate * IMPROVING_SHARE) >= self.rules.improving_p
@@ -412,6 +426,10 @@ pub struct Habit {
     pub formed_ms: i64,
     /// Since when it has its status.
     pub status_ms: i64,
+    /// When it had first been fixed for a while. It stays, even if the
+    /// habit comes back.
+    #[serde(default)]
+    pub kept_ms: Option<i64>,
     pub last_ms: i64,
     /// The share of the last few chances that went wrong, at each chance
     /// since it formed (the latest). Plain counts, so that it agrees with
@@ -800,6 +818,7 @@ fn replay(
             causes: causes.into_iter().map(|(cause, count)| CauseCount { cause, count }).collect(),
             formed_ms,
             status_ms: t.changes.last().map_or(formed_ms, |(at, _)| *at),
+            kept_ms: t.kept,
             last_ms,
             curve,
             moments: c.moments,
@@ -893,6 +912,21 @@ mod tests {
         let h = of(next + 4, &rows).habits.remove(0);
         assert_eq!(h.status, HabitStatus::Returned);
         assert!(h.needed.is_some());
+    }
+
+    #[test]
+    fn a_habit_is_kept_off_after_five_more_chances() {
+        let mut rows = vec![fork(0, 11, "mistake"), fork(1, 11, "mistake"), fork(2, 11, "mistake")];
+        let needed = i64::from(of(3, &rows).habits[0].needed.unwrap());
+        rows.extend((0..needed + 5).map(|n| fork(3 + n, 11, "found")));
+        let fixed = 3 + needed;
+        assert_eq!(of(fixed, &rows[..fixed as usize]).habits[0].status, HabitStatus::Fixed);
+        assert_eq!(of(fixed + 4, &rows[..rows.len() - 1]).habits[0].kept_ms, None);
+        assert_eq!(of(fixed + 5, &rows).habits[0].kept_ms, Some((fixed + 4) * DAY));
+        // Coming back does not undo it.
+        rows.extend((0..12).map(|n| fork(fixed + 5 + n, 11, "mistake")));
+        let h = of(fixed + 17, &rows).habits.remove(0);
+        assert_eq!((h.status, h.kept_ms), (HabitStatus::Returned, Some((fixed + 4) * DAY)));
     }
 
     #[test]

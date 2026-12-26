@@ -303,6 +303,42 @@ void main() {
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);
 
+  test('badges: a ladder each, news once, and the proof of a step', () async {
+    final now = _at(DateTime.utc(2026, 7, 26, 9));
+    await openCoach(dbPath: '${dir.path}/badges.sqlite', seed: 1);
+    final before = await takeMoments();
+    expect(before.first, isTrue);
+    expect(before.news, isEmpty);
+    final played = _missedFork('won', opponent: 'Anna');
+    await ingestGame(
+      game: GameDigest(
+        id: 'won',
+        site: 'lichess',
+        side: 'white',
+        opponent: 'Anna',
+        result: 1,
+        plies: 60,
+        openingPlies: const [],
+        moves: const [],
+        moments: played.moments,
+        mode: 'own',
+      ),
+      clock: now,
+    );
+    expect(await markReviewed(game: 'won', clock: now), isTrue);
+    final all = await badges();
+    expect(all, hasLength(12));
+    expect(all.every((b) => b.ladder.length == 18), isTrue);
+    final clean = all.firstWhere((b) => b.id == 'clean_game');
+    expect((clean.value, clean.step, clean.rank?.piece, clean.rank?.thirds), (1, 1, Piece.pawn, 1));
+    final news = await takeMoments();
+    expect(news.first, isFalse);
+    expect(news.news.map((n) => n.id), unorderedEquals(['clean_game', 'reviewer']));
+    expect((await takeMoments()).news, isEmpty);
+    final proof = await badgeProof(id: 'clean_game', step: 1);
+    expect((proof.single.title, proof.single.detail, proof.single.game), ('Anna', 'Won', 'won'));
+  });
+
   test('a backup: the open coach copied, checked, and opened in its place', () async {
     final live = '${dir.path}/backup_live.sqlite', copy = '${dir.path}/backup_copy.sqlite';
     await openCoach(dbPath: live, seed: 1);

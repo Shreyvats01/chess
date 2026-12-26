@@ -29,7 +29,7 @@ Flutter UI (Dart): Today · Train · Play · Review · Progress
   ├── review_core       move classes, accuracy, explanations, motifs, training moments
   ├── stockfish_bridge  Stockfish 19 over FFI (C++)
   └── coach_bridge      flutter_rust_bridge plugin ──► rust/coach_api ──► rust/coach_core
-rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, synth, bench-pack, probes
+rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, simulate-badges, synth, bench-pack, probes
 ```
 
 **Why Rust for the coach.** The same crate serves two jobs:
@@ -141,16 +141,19 @@ The coach's own database lives in the app's support folder.
 | --- | --- |
 | `profile` | Key/values: goal, budget, level, onboarding, Rush best, learned games |
 | `skill`, `skill_history` | Glicko-2 per skill, impact, daily snapshots for trends |
-| `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after |
+| `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after, and the rating it was chosen by |
 | `game`, `game_event` | Digests of learned games and their moments |
-| `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
+| `game_extra` | What a game was, for badges: against a bot or not, played without help, your own moves, the best and worst you stood, whether it counts, and when you reviewed it (migration 8) |
+| `card`, `review_log` | FSRS cards and every grade (the optimiser's input), and whether the card was due |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
 | `moment`, `moment_game` | Every chance and mistake of your games, read: the idea, the piece, what it cost, think time, whether you had help. The newest 20,000 are kept (migration 6) |
 | `moment_mind` | Per model and moment: the position code (2 KB) and the share of players at your level who find the move. Derived; the newest 3,000 (migration 7) |
 | `mind_score` | Per model and recorded move: its log-probability at each fingerprint anchor and which anchors had it first. Derived; dropped with its move |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
-| `daily` | XP, minutes, puzzles, goal met (streaks) |
+| `daily` | XP, minutes, puzzles, goal met (streaks), days of rest |
+| `badge_step` | Every badge step earned: when, at what value, the games or positions that earned it, and whether you were told |
+| `quest`, `month_badge`, `record` | Daily quests, the month's badge and your records. Made in migration 8, used from CU5 |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
 | `lesson_progress` | Step and stars per path unit |
 
@@ -306,6 +309,16 @@ A mistake you make again and again is a **habit**: "You miss forks", "You leave 
 | Points lost per game after 60 days, against the same coach without habits | 55% fewer on made-up positions, 24% fewer on real Lichess puzzles |
 
 The last line assumes that practising an idea makes you better at it. It shows that the coach finds the right habits and spends the time on them. It does not show how much a person will improve; only your own later games can, and Progress › Your habits is where you see that.
+
+## Badges
+
+`badges.rs` holds the rules, `data/badges.json` the names, texts and ladders, `coach/badges.rs` what the app asks for.
+
+- **Evidence.** Each badge is a list of what counts, in order: a clean game, a habit that stayed fixed, a puzzle solved at the first try. `evidence()` reads it from the tables above and changes nothing. What is easy, repeated or helped is never on the list.
+- **Steps.** The ladder says how much evidence each step takes, so a step knows its date and its proof, and an old history counts at once. `award()` adds new steps to `badge_step` and never removes one.
+- **When.** Nothing runs in the background. Opening the badges (`badges`) or asking for news (`take_moments`, after a session or game) awards first. After two years of daily training that takes about 30 ms on a desktop.
+
+A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come or cheating pays.
 
 ## Device memory
 
@@ -501,6 +514,7 @@ cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -
 cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners (add --forget 1 --tire 2 --days 60 --learners 24 for the knowledge memory)
 cargo run --release -p coach_tools -- simulate-habits   # is "fixed" true, are relapses noticed
 cargo run --release -p coach_tools -- simulate-training [--pack <puzzles.sqlite>]   # the coach with habits against without
+cargo run --release -p coach_tools -- simulate-badges [--runs N]   # how long until the next badge step, and whether cheating pays
 cargo run --release -p coach_tools -- eval-motifs <puzzles.sqlite> [--examples 8]   # habit names vs Lichess's tags
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/coach/game_digest.dart';
 import 'package:hindsight/play/assists.dart';
+import 'package:hindsight/play/game_record.dart';
 import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -108,16 +109,41 @@ void main() {
     expect(all.where((m) => m.extra).every((m) => m.kind == 'found'), isTrue);
   });
 
+  test('a game against a bot says so, and whether it was played without help', () {
+    expect((digest(Side.white, null).mode, digest(Side.white, null).unaided), ('own', null));
+    final bot = ImportedGame(
+      headers: {...game.headers, hindsightPlayerTag: 'White'},
+      start: game.start,
+      plies: game.plies,
+      pgn: game.pgn,
+    );
+    GameDigest of(GameAssists? assists) => digestGame(
+      id: 'g',
+      game: bot,
+      review: review,
+      analysis: analysis,
+      side: Side.white,
+      config: config,
+      assists: assists,
+    );
+    expect((of(null).mode, of(null).unaided), ('bot', null));
+    expect(of(const GameAssists(unaided: true)).unaided, isTrue);
+    expect(of(const GameAssists(unaided: false)).unaided, isFalse);
+  });
+
   test('the help record round-trips and is kept per game', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     expect(GameAssists.load(prefs, 'x'), isNull);
     await const GameAssists().save(prefs, 'x');
     expect(GameAssists.load(prefs, 'x'), isNull, reason: 'nothing to keep');
+    await const GameAssists(unaided: true).save(prefs, 'y');
+    expect(GameAssists.load(prefs, 'y')!.unaided, isTrue, reason: 'no help at all is worth knowing');
     await GameAssists(helped: {3, 9}, caught: [caught(10)], hints: 2).save(prefs, 'x');
     final back = GameAssists.load(prefs, 'x')!;
     expect(back.helped, {3, 9});
     expect(back.hints, 2);
+    expect(back.unaided, isNull);
     expect(back.caught.single.toJson(), caught(10).toJson());
     await GameAssists.clear(prefs, 'x');
     expect(GameAssists.load(prefs, 'x'), isNull);

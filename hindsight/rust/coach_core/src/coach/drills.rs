@@ -187,6 +187,7 @@ impl Coach {
 
     /// Schedules a card after a review. Returns the days until the next.
     pub(super) fn review_card(&mut self, card: &mut CardRow, grade: Grade, ms: u64, clock: Clock) -> Result<f32> {
+        let due = card.due_ms <= clock.now_ms;
         let s = self.memory.review(card.memory.zip(card.last_ms), grade, clock.now_ms)?;
         if grade == Grade::Again && card.reps > 0 {
             card.lapses += 1;
@@ -196,7 +197,7 @@ impl Coach {
         card.last_ms = Some(clock.now_ms);
         card.reps += 1;
         self.store.update_card_schedule(card)?;
-        self.store.log_review(card.id, clock.now_ms, grade as u32, ms)?;
+        self.store.log_review(card.id, clock.now_ms, grade as u32, ms, due)?;
         Ok(s.interval_days)
     }
 
@@ -329,6 +330,7 @@ impl Coach {
                     fb.skills = self.update_skills(&[def.id], f64::from(rating), rd, score, clock)?;
                 }
                 if let Some(p) = served {
+                    let level = self.skill_rating(card.skill.as_deref().and_then(skills::skill), clock)?.rating;
                     // Seen, so that it is not served again as new.
                     let overall = self.overall(clock)?.glicko.rating;
                     self.seen.insert(p.id.clone());
@@ -344,6 +346,7 @@ impl Coach {
                         mode: "habit".into(),
                         before: overall,
                         after: overall,
+                        level: Some(level),
                     })?;
                 }
             }
@@ -360,11 +363,12 @@ impl Coach {
             DrillKind::Puzzle => {
                 let p = d.puzzle.as_ref().expect("puzzle drill");
                 self.seen.insert(p.id.clone());
+                let skill = d.skill.as_deref().and_then(skills::skill);
+                let level = self.skill_rating(skill, clock)?;
                 if d.rated {
                     // The knowledge memory predicts first (judged in shadow
                     // against the ratings), then learns.
-                    let skill = d.skill.as_deref().and_then(skills::skill);
-                    let base = self.skill_rating(skill, clock)?.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
+                    let base = level.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
                     let ctx = self.knowledge_context(skill, base, clock)?;
                     let mut k = self.knowledge()?;
                     k.observe(&ctx, r.success && r.hints == 0);
@@ -400,6 +404,7 @@ impl Coach {
                     mode: mode.to_string(),
                     before,
                     after: overall.glicko.rating,
+                    level: Some(level.rating),
                 })?;
                 daily.puzzles += 1;
                 if r.success {
@@ -484,7 +489,7 @@ impl Coach {
             c.last_ms = Some(clock.now_ms);
             c.reps = 1;
             self.store.update_card_schedule(&c)?;
-            self.store.log_review(id, clock.now_ms, Grade::Again as u32, 0)?;
+            self.store.log_review(id, clock.now_ms, Grade::Again as u32, 0, false)?;
             #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
             return Ok(Some((c.due_ms - clock.now_ms) as f32 / DAY_MS as f32));
         }

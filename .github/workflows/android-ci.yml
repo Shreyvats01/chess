@@ -141,6 +141,8 @@ jobs:
             $tools simulate-habits
             echo
             $tools simulate-training
+            echo
+            $tools simulate-badges
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

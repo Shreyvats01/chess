@@ -10,7 +10,7 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Result, backup::SnapshotInfo, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
+use crate::{Result, backup::SnapshotInfo, badges::StepRow, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
 
 const MIGRATIONS: &[&str] = &[
     // 1: the first schema.
@@ -119,6 +119,36 @@ const MIGRATIONS: &[&str] = &[
         game TEXT NOT NULL, ply INTEGER NOT NULL, model TEXT NOT NULL, elo INTEGER NOT NULL,
         p_best REAL, code BLOB, PRIMARY KEY(game, ply));
     ",
+    // 8: badges, daily quests and the month, and what they need to know
+    // that was not kept before: whether a game was against a bot, played
+    // without help, ever won or lost, and reviewed; whether a review was
+    // due; and days of rest. Bot games from before never said whether there
+    // was help, so they count for nothing. A puzzle now also keeps the
+    // rating it was chosen by, which for a weak skill is below the overall one.
+    "
+    CREATE TABLE game_extra(
+        game TEXT PRIMARY KEY, mode TEXT NOT NULL, unaided INTEGER, own_moves INTEGER NOT NULL,
+        best_ep REAL, worst_ep REAL, counts INTEGER NOT NULL, reviewed_ms INTEGER) WITHOUT ROWID;
+    INSERT INTO game_extra
+        SELECT id, mode, NULL, own,
+            (SELECT MAX(ep_before) FROM move_fact WHERE game = id), (SELECT MIN(ep_before) FROM move_fact WHERE game = id),
+            mode = 'own' AND own >= 20, NULL
+        FROM (SELECT id, (plies + (side = 'white')) / 2 AS own,
+            CASE WHEN site = 'pgn' AND opponent_rating IS NOT NULL AND opponent LIKE '% ' || opponent_rating
+                THEN 'bot' ELSE 'own' END AS mode FROM game);
+    CREATE TABLE badge_step(
+        badge TEXT NOT NULL, step INTEGER NOT NULL, at_ms INTEGER NOT NULL, value INTEGER NOT NULL,
+        proof TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(badge, step)) WITHOUT ROWID;
+    CREATE TABLE quest(
+        day INTEGER NOT NULL, slot INTEGER NOT NULL, kind TEXT NOT NULL, params TEXT NOT NULL,
+        target INTEGER NOT NULL, progress INTEGER NOT NULL, done_ms INTEGER, PRIMARY KEY(day, slot)) WITHOUT ROWID;
+    CREATE TABLE month_badge(
+        month INTEGER PRIMARY KEY, target INTEGER NOT NULL, points INTEGER NOT NULL, earned_ms INTEGER);
+    CREATE TABLE record(id TEXT PRIMARY KEY, value REAL NOT NULL, ref TEXT, at_ms INTEGER NOT NULL) WITHOUT ROWID;
+    ALTER TABLE daily ADD COLUMN rest INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE review_log ADD COLUMN due INTEGER;
+    ALTER TABLE puzzle_attempt ADD COLUMN level REAL;
+    ",
 ];
 
 /// The brain's readings are made again once the player's rating is this
@@ -164,6 +194,9 @@ pub struct AttemptRow {
     pub mode: String,
     pub before: f64,
     pub after: f64,
+    /// The player's rating the puzzle was chosen by: the skill's, or the
+    /// overall one. None for attempts from before this was kept.
+    pub level: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -208,9 +241,10 @@ pub struct EventRow {
     pub at_ms: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CardKind {
     /// A position from the player's own game.
+    #[default]
     Mistake,
     /// A puzzle they failed.
     Puzzle,
@@ -245,6 +279,63 @@ impl CardKind {
             _ => CardKind::Puzzle,
         }
     }
+}
+
+/// What a learned game was, for counting it fairly.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GameExtra {
+    pub game: String,
+    /// When the coach learned it.
+    pub at_ms: i64,
+    /// "own", or "bot" for one played in the app.
+    pub mode: String,
+    /// Played without any help. None when that was not kept.
+    pub unaided: Option<bool>,
+    /// Moves the player made.
+    pub own_moves: u32,
+    /// The most and the least the player could expect to score, on their
+    /// own moves. None when the moves were not kept.
+    pub best_ep: Option<f64>,
+    pub worst_ep: Option<f64>,
+    /// Long enough, and against a fair opponent. Decided when it was
+    /// learned, so that growing stronger never takes a game away.
+    pub counts: bool,
+    pub reviewed_ms: Option<i64>,
+    /// From the game itself.
+    pub result: Option<f64>,
+    pub blunders: u32,
+    pub opponent_rating: Option<i32>,
+}
+
+impl GameExtra {
+    pub fn beat_bot(&self) -> bool {
+        self.mode == "bot" && self.unaided == Some(true) && self.result == Some(1.0)
+    }
+}
+
+/// See [`Store::attempt_marks`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttemptMark {
+    pub pid: String,
+    pub at_ms: i64,
+    /// At the first try, without a hint.
+    pub solved: bool,
+    pub rating: i32,
+    /// The player's rating it was chosen by (see [`AttemptRow::level`]).
+    pub level: f64,
+    pub mode: String,
+}
+
+/// See [`Store::reviews`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReviewMark {
+    pub card: i64,
+    pub at_ms: i64,
+    pub grade: u32,
+    /// None for reviews from before this was kept.
+    pub due: Option<bool>,
+    pub kind: CardKind,
+    pub created_ms: i64,
 }
 
 /// See [`Store::waiting`].
@@ -384,7 +475,7 @@ pub struct CodedMistake {
     pub code: Code,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CardRow {
     pub id: i64,
     pub kind: CardKind,
@@ -421,6 +512,10 @@ pub struct DailyRow {
     pub reviews: u32,
     pub goal_met: bool,
     pub freeze_used: bool,
+    /// A day off in the player's plan: it neither adds to the streak nor
+    /// breaks it.
+    #[serde(default)]
+    pub rest: bool,
 }
 
 /// Running mean and variance of an activity's reward (Welford).
@@ -501,6 +596,7 @@ fn attempt_from_row(r: &Row<'_>) -> rusqlite::Result<AttemptRow> {
         mode: r.get("mode")?,
         before: r.get("before")?,
         after: r.get("after")?,
+        level: r.get("level")?,
     })
 }
 
@@ -514,6 +610,31 @@ fn daily_from_row(r: &Row<'_>) -> rusqlite::Result<DailyRow> {
         reviews: r.get("reviews")?,
         goal_met: r.get("goal_met")?,
         freeze_used: r.get("freeze_used")?,
+        rest: r.get("rest")?,
+    })
+}
+
+const GAME_COLUMNS: &str = "id, site, played_ms, added_ms, side, result, accuracy, opponent, opponent_rating, opening, \
+     time_control, plies, mistakes, blunders, ep_lost, accuracy_by_phase";
+
+fn game_from_row(r: &Row<'_>) -> rusqlite::Result<GameRow> {
+    Ok(GameRow {
+        id: r.get(0)?,
+        site: r.get(1)?,
+        played_ms: r.get(2)?,
+        added_ms: r.get(3)?,
+        side: r.get(4)?,
+        result: r.get(5)?,
+        accuracy: r.get(6)?,
+        opponent: r.get(7)?,
+        opponent_rating: r.get(8)?,
+        opening: r.get(9)?,
+        time_control: r.get(10)?,
+        plies: r.get(11)?,
+        mistakes: r.get(12)?,
+        blunders: r.get(13)?,
+        ep_lost: r.get(14)?,
+        accuracy_by_phase: from_json(&r.get::<_, String>(15)?),
     })
 }
 
@@ -703,8 +824,8 @@ impl Store {
     pub fn add_attempt(&self, a: &AttemptRow) -> Result<()> {
         self.conn
             .prepare_cached(
-                "INSERT INTO puzzle_attempt(pid, at_ms, day, rating, themes, success, ms, hints, mode, before, after)
-                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                "INSERT INTO puzzle_attempt(pid, at_ms, day, rating, themes, success, ms, hints, mode, before, after, level)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             )?
             .execute(params![
                 a.pid,
@@ -717,7 +838,8 @@ impl Store {
                 a.hints,
                 a.mode,
                 a.before,
-                a.after
+                a.after,
+                a.level
             ])?;
         Ok(())
     }
@@ -728,9 +850,26 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The first attempt at a puzzle.
+    pub fn first_attempt(&self, pid: &str) -> Result<Option<AttemptRow>> {
+        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE pid = ?1 ORDER BY at_ms, id LIMIT 1")?;
+        Ok(s.query_row([pid], attempt_from_row).optional()?)
+    }
+
     pub fn attempted_since(&self, from_ms: i64) -> Result<HashSet<String>> {
         let mut s = self.conn.prepare_cached("SELECT DISTINCT pid FROM puzzle_attempt WHERE at_ms >= ?1")?;
         let rows = s.query_map([from_ms], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Every attempt without its details, oldest first.
+    pub fn attempt_marks(&self) -> Result<Vec<AttemptMark>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT pid, at_ms, success AND hints = 0, rating, COALESCE(level, before), mode FROM puzzle_attempt ORDER BY at_ms, id",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(AttemptMark { pid: r.get(0)?, at_ms: r.get(1)?, solved: r.get(2)?, rating: r.get(3)?, level: r.get(4)?, mode: r.get(5)? })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -784,31 +923,113 @@ impl Store {
 
     /// Games, most recent first (by when they were played, else added).
     pub fn games(&self, limit: usize) -> Result<Vec<GameRow>> {
-        let mut s = self.conn.prepare_cached(
-            "SELECT id, site, played_ms, added_ms, side, result, accuracy, opponent, opponent_rating, opening,
-               time_control, plies, mistakes, blunders, ep_lost, accuracy_by_phase
-             FROM game ORDER BY COALESCE(played_ms, added_ms) DESC LIMIT ?1",
+        let mut s = self
+            .conn
+            .prepare_cached(&format!("SELECT {GAME_COLUMNS} FROM game ORDER BY COALESCE(played_ms, added_ms) DESC LIMIT ?1"))?;
+        let rows = s.query_map([limit as i64], game_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn game(&self, id: &str) -> Result<Option<GameRow>> {
+        let mut s = self.conn.prepare_cached(&format!("SELECT {GAME_COLUMNS} FROM game WHERE id = ?1"))?;
+        Ok(s.query_row([id], game_from_row).optional()?)
+    }
+
+    /// Keeps what a game was, once. A review of it that is already marked
+    /// stays.
+    pub fn add_game_extra(&self, g: &GameExtra) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO game_extra(game, mode, unaided, own_moves, best_ep, worst_ep, counts)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![g.game, g.mode, g.unaided, g.own_moves, g.best_ep, g.worst_ep, g.counts],
         )?;
-        let rows = s.query_map([limit as i64], |r| {
-            Ok(GameRow {
-                id: r.get(0)?,
-                site: r.get(1)?,
-                played_ms: r.get(2)?,
-                added_ms: r.get(3)?,
-                side: r.get(4)?,
-                result: r.get(5)?,
-                accuracy: r.get(6)?,
-                opponent: r.get(7)?,
-                opponent_rating: r.get(8)?,
-                opening: r.get(9)?,
-                time_control: r.get(10)?,
-                plies: r.get(11)?,
-                mistakes: r.get(12)?,
-                blunders: r.get(13)?,
-                ep_lost: r.get(14)?,
-                accuracy_by_phase: from_json(&r.get::<_, String>(15)?),
+        Ok(())
+    }
+
+    /// What every learned game was, in the order the coach learned them.
+    pub fn game_extras(&self) -> Result<Vec<GameExtra>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT x.game, g.added_ms, x.mode, x.unaided, x.own_moves, x.best_ep, x.worst_ep, x.counts, x.reviewed_ms,
+               g.result, g.blunders, g.opponent_rating
+             FROM game_extra x JOIN game g ON g.id = x.game ORDER BY g.added_ms, g.id",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(GameExtra {
+                game: r.get(0)?,
+                at_ms: r.get(1)?,
+                mode: r.get(2)?,
+                unaided: r.get(3)?,
+                own_moves: r.get(4)?,
+                best_ep: r.get(5)?,
+                worst_ep: r.get(6)?,
+                counts: r.get(7)?,
+                reviewed_ms: r.get(8)?,
+                result: r.get(9)?,
+                blunders: r.get(10)?,
+                opponent_rating: r.get(11)?,
             })
         })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The strongest bot the player beat without help.
+    pub fn best_bot_beaten(&self) -> Result<Option<i32>> {
+        Ok(self.conn.query_row(
+            "SELECT MAX(g.opponent_rating) FROM game_extra x JOIN game g ON g.id = x.game
+             WHERE x.mode = 'bot' AND x.unaided = 1 AND g.result = 1",
+            [],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Marks a game as reviewed to the end. False when it already was, or
+    /// the coach does not know it.
+    pub fn mark_reviewed(&self, game: &str, at_ms: i64) -> Result<bool> {
+        let n = self.conn.execute("UPDATE game_extra SET reviewed_ms = ?2 WHERE game = ?1 AND reviewed_ms IS NULL", params![game, at_ms])?;
+        Ok(n > 0)
+    }
+
+    // -------------------------------------------------------- badges ---
+
+    /// Adds an earned step. False if the player already had it.
+    pub fn add_step(&self, s: &StepRow) -> Result<bool> {
+        let n = self
+            .conn
+            .prepare_cached("INSERT OR IGNORE INTO badge_step(badge, step, at_ms, value, proof, seen) VALUES(?1, ?2, ?3, ?4, ?5, ?6)")?
+            .execute(params![s.badge, s.step, s.at_ms, s.value, to_json(&s.proof), s.seen])?;
+        Ok(n > 0)
+    }
+
+    /// Every step the player earned.
+    pub fn steps(&self) -> Result<Vec<StepRow>> {
+        let mut s = self.conn.prepare_cached("SELECT badge, step, at_ms, value, proof, seen FROM badge_step ORDER BY badge, step")?;
+        let rows = s.query_map([], |r| {
+            Ok(StepRow {
+                badge: r.get(0)?,
+                step: r.get(1)?,
+                at_ms: r.get(2)?,
+                value: r.get(3)?,
+                proof: from_json(r.get_ref(4)?.as_str()?),
+                seen: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Marks every step as shown to the player.
+    pub fn see_steps(&self) -> Result<()> {
+        self.conn.execute("UPDATE badge_step SET seen = 1 WHERE seen = 0", [])?;
+        Ok(())
+    }
+
+    /// The stars of each endgame drill, and when it was last played.
+    pub fn endgame_stars(&self) -> Result<Vec<(i64, String, u32)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT COALESCE(c.last_ms, 0), substr(c.ref, 9), CAST(p.value AS INTEGER)
+             FROM card c JOIN profile p ON p.key = 'app.endgame.stars.' || substr(c.ref, 9)
+             WHERE c.kind = 'endgame' AND CAST(p.value AS INTEGER) > 0 ORDER BY 1, 2",
+        )?;
+        let rows = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -1433,11 +1654,31 @@ impl Store {
         Ok(())
     }
 
-    pub fn log_review(&self, card: i64, at_ms: i64, grade: u32, ms: u64) -> Result<()> {
+    /// `due`: the card had come due, rather than being practised early.
+    pub fn log_review(&self, card: i64, at_ms: i64, grade: u32, ms: u64, due: bool) -> Result<()> {
         self.conn
-            .prepare_cached("INSERT INTO review_log(card, at_ms, grade, ms) VALUES(?1, ?2, ?3, ?4)")?
-            .execute(params![card, at_ms, grade, ms as i64])?;
+            .prepare_cached("INSERT INTO review_log(card, at_ms, grade, ms, due) VALUES(?1, ?2, ?3, ?4, ?5)")?
+            .execute(params![card, at_ms, grade, ms as i64, due])?;
         Ok(())
+    }
+
+    /// Every logged review of a card that still exists, oldest first.
+    pub fn reviews(&self) -> Result<Vec<ReviewMark>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT l.card, l.at_ms, l.grade, l.due, c.kind, c.created_ms
+             FROM review_log l JOIN card c ON c.id = l.card ORDER BY l.at_ms, l.id",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(ReviewMark {
+                card: r.get(0)?,
+                at_ms: r.get(1)?,
+                grade: r.get(2)?,
+                due: r.get(3)?,
+                kind: CardKind::parse(r.get_ref(4)?.as_str()?),
+                created_ms: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// (card, at_ms, grade) for every logged review.
@@ -1464,10 +1705,10 @@ impl Store {
     pub fn save_daily(&self, d: &DailyRow) -> Result<()> {
         self.conn
             .prepare_cached(
-                "INSERT OR REPLACE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used)
-                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT OR REPLACE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used, rest)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?
-            .execute(params![d.day, d.xp, d.ms, d.puzzles, d.solved, d.reviews, d.goal_met, d.freeze_used])?;
+            .execute(params![d.day, d.xp, d.ms, d.puzzles, d.solved, d.reviews, d.goal_met, d.freeze_used, d.rest])?;
         Ok(())
     }
 
@@ -1669,6 +1910,37 @@ mod tests {
         m.reading = Reading { allowed: Some("pin".into()), ..Reading::default() };
         s.save_reading(&m).unwrap();
         assert_eq!(s.moments(Some("c")).unwrap()[0], m);
+    }
+
+    #[test]
+    fn games_from_before_badges_are_told_apart() {
+        let conn = Connection::open_in_memory().unwrap();
+        for (i, sql) in MIGRATIONS.iter().take(7).enumerate() {
+            conn.execute_batch(sql).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {}", i + 1)).unwrap();
+        }
+        let game = |id: &str, site: &str, opponent: &str, side: &str, plies: u32| {
+            conn.execute(
+                "INSERT INTO game VALUES(?1, ?2, NULL, 5, ?3, 1, 90, ?4, 1500, NULL, NULL, ?5, 0, 0, 0, '[]')",
+                params![id, site, side, opponent, plies],
+            )
+            .unwrap();
+        };
+        game("lichess", "lichess", "Coach bot 1500", "white", 39);
+        game("bot", "pgn", "Coach bot 1500", "white", 60);
+        game("club", "pgn", "Anna", "black", 39);
+        for (ply, ep) in [(11, 0.4), (13, 0.85), (15, 0.7)] {
+            conn.execute("INSERT INTO move_fact VALUES('lichess', ?1, '', '', NULL, ?2, 0, 'good', 'opening', NULL, NULL, 5)", params![ply, ep]).unwrap();
+        }
+        conn.execute("INSERT INTO card VALUES(1, 'mistake', 'r', '', '', '[]', '[]', NULL, 1500, '', NULL, 1, 1, 1, 9, 5, 1, 0, 5, 0)", []).unwrap();
+        conn.execute("INSERT INTO review_log(card, at_ms, grade, ms) VALUES(1, 5, 3, 1000)", []).unwrap();
+        let s = Store::init(conn).unwrap();
+        let all: HashMap<String, GameExtra> = s.game_extras().unwrap().into_iter().map(|g| (g.game.clone(), g)).collect();
+        let l = &all["lichess"];
+        assert_eq!((l.mode.as_str(), l.own_moves, l.counts, l.best_ep, l.worst_ep), ("own", 20, true, Some(0.85), Some(0.4)));
+        assert_eq!((all["bot"].mode.as_str(), all["bot"].unaided, all["bot"].counts), ("bot", None, false));
+        assert_eq!((all["club"].mode.as_str(), all["club"].own_moves, all["club"].counts, all["club"].best_ep), ("own", 19, false, None));
+        assert_eq!(s.reviews().unwrap()[0].due, None);
     }
 
     #[test]

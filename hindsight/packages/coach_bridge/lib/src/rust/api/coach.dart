@@ -220,6 +220,23 @@ Future<Drill?> openingDrill({required String side, required String fen}) =>
 Future<int> backfillGame({required GameDigest game, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachBackfillGame(game: game, clock: clock);
 
+/// Every badge with its ladder and how far the player is.
+Future<List<BadgeView>> badges() => RustLib.instance.api.crateApiCoachBadges();
+
+/// The badge steps earned since the last call, each badge once. The first
+/// call ever tells what the history had already earned.
+Future<Moments> takeMoments() =>
+    RustLib.instance.api.crateApiCoachTakeMoments();
+
+/// The games, puzzles or positions that earned a step.
+Future<List<ProofItem>> badgeProof({required String id, required int step}) =>
+    RustLib.instance.api.crateApiCoachBadgeProof(id: id, step: step);
+
+/// The player went through a game's review to the end. False when that was
+/// known, or the coach has not learned the game.
+Future<bool> markReviewed({required String game, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachMarkReviewed(game: game, clock: clock);
+
 /// The endgame drills with the player's stars and what is due again.
 Future<List<EndgameView>> endgames({required Clock clock}) =>
     RustLib.instance.api.crateApiCoachEndgames(clock: clock);
@@ -248,6 +265,144 @@ Future<List<PathUnit>> path({required Clock clock}) =>
 /// Short text for theme keys (chips on a puzzle), in the order given.
 List<ThemeChoice> themeTexts({required List<String> keys}) =>
     RustLib.instance.api.crateApiCoachThemeTexts(keys: keys);
+
+class BadgeNews {
+  final String id;
+  final String name;
+  final int step;
+  final Rank rank;
+  final bool newPiece;
+  final int value;
+  final String said;
+  final String toNext;
+
+  const BadgeNews({
+    required this.id,
+    required this.name,
+    required this.step,
+    required this.rank,
+    required this.newPiece,
+    required this.value,
+    required this.said,
+    required this.toNext,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      step.hashCode ^
+      rank.hashCode ^
+      newPiece.hashCode ^
+      value.hashCode ^
+      said.hashCode ^
+      toNext.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BadgeNews &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          step == other.step &&
+          rank == other.rank &&
+          newPiece == other.newPiece &&
+          value == other.value &&
+          said == other.said &&
+          toNext == other.toNext;
+}
+
+class BadgeStep {
+  final int step;
+  final PlatformInt64 atMs;
+  final int value;
+
+  const BadgeStep({
+    required this.step,
+    required this.atMs,
+    required this.value,
+  });
+
+  @override
+  int get hashCode => step.hashCode ^ atMs.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BadgeStep &&
+          runtimeType == other.runtimeType &&
+          step == other.step &&
+          atMs == other.atMs &&
+          value == other.value;
+}
+
+class BadgeView {
+  final String id;
+  final String name;
+  final String what;
+  final String rule;
+  final int value;
+  final int step;
+  final Rank? rank;
+  final int? next;
+  final int left;
+  final String said;
+  final String toNext;
+  final List<BadgeStep> earned;
+  final Uint32List ladder;
+
+  const BadgeView({
+    required this.id,
+    required this.name,
+    required this.what,
+    required this.rule,
+    required this.value,
+    required this.step,
+    this.rank,
+    this.next,
+    required this.left,
+    required this.said,
+    required this.toNext,
+    required this.earned,
+    required this.ladder,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      what.hashCode ^
+      rule.hashCode ^
+      value.hashCode ^
+      step.hashCode ^
+      rank.hashCode ^
+      next.hashCode ^
+      left.hashCode ^
+      said.hashCode ^
+      toNext.hashCode ^
+      earned.hashCode ^
+      ladder.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BadgeView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          what == other.what &&
+          rule == other.rule &&
+          value == other.value &&
+          step == other.step &&
+          rank == other.rank &&
+          next == other.next &&
+          left == other.left &&
+          said == other.said &&
+          toNext == other.toNext &&
+          earned == other.earned &&
+          ladder == other.ladder;
+}
 
 enum BlockKind {
   placement,
@@ -650,6 +805,8 @@ class GameDigest {
   final List<Moment> moments;
   final List<OpeningPly> openingPlies;
   final List<MoveFact> moves;
+  final String? mode;
+  final bool? unaided;
 
   const GameDigest({
     required this.id,
@@ -671,6 +828,8 @@ class GameDigest {
     required this.moments,
     required this.openingPlies,
     required this.moves,
+    this.mode,
+    this.unaided,
   });
 
   @override
@@ -693,7 +852,9 @@ class GameDigest {
       usualThinkMs.hashCode ^
       moments.hashCode ^
       openingPlies.hashCode ^
-      moves.hashCode;
+      moves.hashCode ^
+      mode.hashCode ^
+      unaided.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -718,7 +879,9 @@ class GameDigest {
           usualThinkMs == other.usualThinkMs &&
           moments == other.moments &&
           openingPlies == other.openingPlies &&
-          moves == other.moves;
+          moves == other.moves &&
+          mode == other.mode &&
+          unaided == other.unaided;
 }
 
 class GameHabit {
@@ -837,6 +1000,7 @@ class Habit {
   final List<CauseCount> causes;
   final PlatformInt64 formedMs;
   final PlatformInt64 statusMs;
+  final PlatformInt64? keptMs;
   final PlatformInt64 lastMs;
   final Float64List curve;
   final List<HabitMoment> moments;
@@ -868,6 +1032,7 @@ class Habit {
     required this.causes,
     required this.formedMs,
     required this.statusMs,
+    this.keptMs,
     required this.lastMs,
     required this.curve,
     required this.moments,
@@ -901,6 +1066,7 @@ class Habit {
       causes.hashCode ^
       formedMs.hashCode ^
       statusMs.hashCode ^
+      keptMs.hashCode ^
       lastMs.hashCode ^
       curve.hashCode ^
       moments.hashCode ^
@@ -936,6 +1102,7 @@ class Habit {
           causes == other.causes &&
           formedMs == other.formedMs &&
           statusMs == other.statusMs &&
+          keptMs == other.keptMs &&
           lastMs == other.lastMs &&
           curve == other.curve &&
           moments == other.moments &&
@@ -1361,6 +1528,24 @@ class Moment {
           extra == other.extra;
 }
 
+class Moments {
+  final bool first;
+  final List<BadgeNews> news;
+
+  const Moments({required this.first, required this.news});
+
+  @override
+  int get hashCode => first.hashCode ^ news.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Moments &&
+          runtimeType == other.runtimeType &&
+          first == other.first &&
+          news == other.news;
+}
+
 class MoveFact {
   final int ply;
   final String fen;
@@ -1569,6 +1754,8 @@ class PathUnit {
           rating == other.rating;
 }
 
+enum Piece { pawn, knight, bishop, rook, queen, king }
+
 class Progress {
   final double rating;
   final double ratingRd;
@@ -1648,6 +1835,51 @@ class Progress {
           knowledgeOff == other.knowledgeOff;
 }
 
+enum Proof { game, puzzle, card, habit, endgame, lesson, day }
+
+class ProofItem {
+  final Proof kind;
+  final String id;
+  final String title;
+  final String detail;
+  final PlatformInt64? atMs;
+  final String? fen;
+  final String? game;
+
+  const ProofItem({
+    required this.kind,
+    required this.id,
+    required this.title,
+    required this.detail,
+    this.atMs,
+    this.fen,
+    this.game,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      id.hashCode ^
+      title.hashCode ^
+      detail.hashCode ^
+      atMs.hashCode ^
+      fen.hashCode ^
+      game.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProofItem &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          id == other.id &&
+          title == other.title &&
+          detail == other.detail &&
+          atMs == other.atMs &&
+          fen == other.fen &&
+          game == other.game;
+}
+
 class Puzzle {
   final String id;
   final String fen;
@@ -1725,6 +1957,26 @@ class Question {
           options == other.options &&
           answer == other.answer &&
           explain == other.explain;
+}
+
+class Rank {
+  final Piece piece;
+  final int thirds;
+  final int crowns;
+
+  const Rank({required this.piece, required this.thirds, required this.crowns});
+
+  @override
+  int get hashCode => piece.hashCode ^ thirds.hashCode ^ crowns.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Rank &&
+          runtimeType == other.runtimeType &&
+          piece == other.piece &&
+          thirds == other.thirds &&
+          crowns == other.crowns;
 }
 
 class RepertoireMove {

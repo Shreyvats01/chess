@@ -813,7 +813,12 @@ class PlayController extends Notifier<PlayState?> {
     _releaseEngine();
     _pendingEvals = null;
     state = _copy(botThinking: false, outcome: outcome, pending: null, hint: null, hintLevel: 0, hintLoading: false);
-    final assists = GameAssists(helped: {..._helped}, caught: [..._caught], hints: _hints);
+    final assists = GameAssists(
+      helped: {..._helped},
+      caught: [..._caught],
+      hints: _hints,
+      unaided: s.setup.guidance == Guidance.off && s.takebacks == 0 && _hints == 0,
+    );
     unawaited(_save(record, s.setup, outcome, assists));
     unawaited(_tellCoach(record.length));
   }

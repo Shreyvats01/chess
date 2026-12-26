@@ -17,11 +17,12 @@ use anyhow::{Result, anyhow};
 pub use coach_core::{
     backup::SnapshotInfo,
     coach::{
-        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        GamesSummary, IngestReport, Lookalike,
+        BadgeNews, BadgeStep, BadgeView, BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
+        GamesSummary, IngestReport, Lookalike, Moments, ProofItem,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
+    badges::{Piece, Proof, Rank},
     habits::Streak,
     mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits},
     knowledge::KnowledgeReport,
@@ -363,6 +364,30 @@ pub fn backfill_game(game: GameDigest, clock: Clock) -> Result<u32> {
     with(|c| c.backfill_game(&game, clock))
 }
 
+// --------------------------------------------------------------- badges --
+
+/// Every badge with its ladder and how far the player is.
+pub fn badges() -> Result<Vec<BadgeView>> {
+    with(Coach::badges)
+}
+
+/// The badge steps earned since the last call, each badge once. The first
+/// call ever tells what the history had already earned.
+pub fn take_moments() -> Result<Moments> {
+    with(Coach::take_moments)
+}
+
+/// The games, puzzles or positions that earned a step.
+pub fn badge_proof(id: String, step: u32) -> Result<Vec<ProofItem>> {
+    with(|c| c.badge_proof(&id, step))
+}
+
+/// The player went through a game's review to the end. False when that was
+/// known, or the coach has not learned the game.
+pub fn mark_reviewed(game: String, clock: Clock) -> Result<bool> {
+    with(|c| c.mark_reviewed(&game, clock))
+}
+
 // ------------------------------------------------------------- endgames --
 
 /// The endgame drills with the player's stars and what is due again.
@@ -538,6 +563,7 @@ pub struct _Habit {
     pub causes: Vec<CauseCount>,
     pub formed_ms: i64,
     pub status_ms: i64,
+    pub kept_ms: Option<i64>,
     pub last_ms: i64,
     pub curve: Vec<f64>,
     pub moments: Vec<HabitMoment>,
@@ -756,6 +782,87 @@ pub struct _Moment {
     pub extra: bool,
 }
 
+#[frb(mirror(Piece))]
+pub enum _Piece {
+    Pawn,
+    Knight,
+    Bishop,
+    Rook,
+    Queen,
+    King,
+}
+
+#[frb(mirror(Rank))]
+pub struct _Rank {
+    pub piece: Piece,
+    pub thirds: u32,
+    pub crowns: u32,
+}
+
+#[frb(mirror(Proof))]
+pub enum _Proof {
+    Game,
+    Puzzle,
+    Card,
+    Habit,
+    Endgame,
+    Lesson,
+    Day,
+}
+
+#[frb(mirror(BadgeStep))]
+pub struct _BadgeStep {
+    pub step: u32,
+    pub at_ms: i64,
+    pub value: u32,
+}
+
+#[frb(mirror(BadgeView))]
+pub struct _BadgeView {
+    pub id: String,
+    pub name: String,
+    pub what: String,
+    pub rule: String,
+    pub value: u32,
+    pub step: u32,
+    pub rank: Option<Rank>,
+    pub next: Option<u32>,
+    pub left: u32,
+    pub said: String,
+    pub to_next: String,
+    pub earned: Vec<BadgeStep>,
+    pub ladder: Vec<u32>,
+}
+
+#[frb(mirror(BadgeNews))]
+pub struct _BadgeNews {
+    pub id: String,
+    pub name: String,
+    pub step: u32,
+    pub rank: Rank,
+    pub new_piece: bool,
+    pub value: u32,
+    pub said: String,
+    pub to_next: String,
+}
+
+#[frb(mirror(Moments))]
+pub struct _Moments {
+    pub first: bool,
+    pub news: Vec<BadgeNews>,
+}
+
+#[frb(mirror(ProofItem))]
+pub struct _ProofItem {
+    pub kind: Proof,
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    pub at_ms: Option<i64>,
+    pub fen: Option<String>,
+    pub game: Option<String>,
+}
+
 #[frb(mirror(GameDigest))]
 pub struct _GameDigest {
     pub id: String,
@@ -777,6 +884,8 @@ pub struct _GameDigest {
     pub moments: Vec<Moment>,
     pub opening_plies: Vec<OpeningPly>,
     pub moves: Vec<MoveFact>,
+    pub mode: Option<String>,
+    pub unaided: Option<bool>,
 }
 
 #[frb(mirror(MoveFact))]

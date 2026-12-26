@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1308464894;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -713062121;
 
 // Section: executor
 
@@ -76,6 +76,76 @@ fn wire__crate__api__coach__backfill_game_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::coach::backfill_game(api_game, api_clock)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__coach__badge_proof_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "badge_proof",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_id = <String>::sse_decode(&mut deserializer);
+            let api_step = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::badge_proof(api_id, api_step)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__coach__badges_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "badges",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::badges()?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -765,6 +835,42 @@ fn wire__crate__api__coach__lookalikes_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::coach::lookalikes(api_game, api_ply)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__coach__mark_reviewed_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "mark_reviewed",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_game = <String>::sse_decode(&mut deserializer);
+            let api_clock = <crate::api::coach::Clock>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::mark_reviewed(api_game, api_clock)?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -2447,6 +2553,40 @@ fn wire__crate__api__coach__tablebase_probe_impl(
         },
     )
 }
+fn wire__crate__api__coach__take_moments_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "take_moments",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::take_moments()?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__coach__theme_texts_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2551,6 +2691,39 @@ fn wire__crate__api__coach__train_themes_impl(
 
 #[allow(clippy::unnecessary_literal_unwrap)]
 const _: fn() = || {
+    {
+        let BadgeNews = None::<crate::api::coach::BadgeNews>.unwrap();
+        let _: String = BadgeNews.id;
+        let _: String = BadgeNews.name;
+        let _: u32 = BadgeNews.step;
+        let _: crate::api::coach::Rank = BadgeNews.rank;
+        let _: bool = BadgeNews.new_piece;
+        let _: u32 = BadgeNews.value;
+        let _: String = BadgeNews.said;
+        let _: String = BadgeNews.to_next;
+    }
+    {
+        let BadgeStep = None::<crate::api::coach::BadgeStep>.unwrap();
+        let _: u32 = BadgeStep.step;
+        let _: i64 = BadgeStep.at_ms;
+        let _: u32 = BadgeStep.value;
+    }
+    {
+        let BadgeView = None::<crate::api::coach::BadgeView>.unwrap();
+        let _: String = BadgeView.id;
+        let _: String = BadgeView.name;
+        let _: String = BadgeView.what;
+        let _: String = BadgeView.rule;
+        let _: u32 = BadgeView.value;
+        let _: u32 = BadgeView.step;
+        let _: Option<crate::api::coach::Rank> = BadgeView.rank;
+        let _: Option<u32> = BadgeView.next;
+        let _: u32 = BadgeView.left;
+        let _: String = BadgeView.said;
+        let _: String = BadgeView.to_next;
+        let _: Vec<crate::api::coach::BadgeStep> = BadgeView.earned;
+        let _: Vec<u32> = BadgeView.ladder;
+    }
     {
         let BlockView = None::<crate::api::coach::BlockView>.unwrap();
         let _: crate::api::coach::BlockKind = BlockView.kind;
@@ -2658,6 +2831,8 @@ const _: fn() = || {
         let _: Vec<crate::api::coach::Moment> = GameDigest.moments;
         let _: Vec<crate::api::coach::OpeningPly> = GameDigest.opening_plies;
         let _: Vec<crate::api::coach::MoveFact> = GameDigest.moves;
+        let _: Option<String> = GameDigest.mode;
+        let _: Option<bool> = GameDigest.unaided;
     }
     {
         let GameHabit = None::<crate::api::coach::GameHabit>.unwrap();
@@ -2707,6 +2882,7 @@ const _: fn() = || {
         let _: Vec<crate::api::coach::CauseCount> = Habit.causes;
         let _: i64 = Habit.formed_ms;
         let _: i64 = Habit.status_ms;
+        let _: Option<i64> = Habit.kept_ms;
         let _: i64 = Habit.last_ms;
         let _: Vec<f64> = Habit.curve;
         let _: Vec<crate::api::coach::HabitMoment> = Habit.moments;
@@ -2811,6 +2987,11 @@ const _: fn() = || {
         let _: bool = Moment.extra;
     }
     {
+        let Moments = None::<crate::api::coach::Moments>.unwrap();
+        let _: bool = Moments.first;
+        let _: Vec<crate::api::coach::BadgeNews> = Moments.news;
+    }
+    {
         let MoveFact = None::<crate::api::coach::MoveFact>.unwrap();
         let _: u32 = MoveFact.ply;
         let _: String = MoveFact.fen;
@@ -2879,6 +3060,16 @@ const _: fn() = || {
         let _: bool = Progress.knowledge_off;
     }
     {
+        let ProofItem = None::<crate::api::coach::ProofItem>.unwrap();
+        let _: crate::api::coach::Proof = ProofItem.kind;
+        let _: String = ProofItem.id;
+        let _: String = ProofItem.title;
+        let _: String = ProofItem.detail;
+        let _: Option<i64> = ProofItem.at_ms;
+        let _: Option<String> = ProofItem.fen;
+        let _: Option<String> = ProofItem.game;
+    }
+    {
         let Puzzle = None::<crate::api::coach::Puzzle>.unwrap();
         let _: String = Puzzle.id;
         let _: String = Puzzle.fen;
@@ -2896,6 +3087,12 @@ const _: fn() = || {
         let _: Vec<String> = Question.options;
         let _: u32 = Question.answer;
         let _: String = Question.explain;
+    }
+    {
+        let Rank = None::<crate::api::coach::Rank>.unwrap();
+        let _: crate::api::coach::Piece = Rank.piece;
+        let _: u32 = Rank.thirds;
+        let _: u32 = Rank.crowns;
     }
     {
         let RepertoireMove = None::<crate::api::coach::RepertoireMove>.unwrap();
@@ -3051,6 +3248,78 @@ impl SseDecode for String {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <Vec<u8>>::sse_decode(deserializer);
         return String::from_utf8(inner).unwrap();
+    }
+}
+
+impl SseDecode for crate::api::coach::BadgeNews {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_step = <u32>::sse_decode(deserializer);
+        let mut var_rank = <crate::api::coach::Rank>::sse_decode(deserializer);
+        let mut var_newPiece = <bool>::sse_decode(deserializer);
+        let mut var_value = <u32>::sse_decode(deserializer);
+        let mut var_said = <String>::sse_decode(deserializer);
+        let mut var_toNext = <String>::sse_decode(deserializer);
+        return crate::api::coach::BadgeNews {
+            id: var_id,
+            name: var_name,
+            step: var_step,
+            rank: var_rank,
+            new_piece: var_newPiece,
+            value: var_value,
+            said: var_said,
+            to_next: var_toNext,
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::BadgeStep {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_step = <u32>::sse_decode(deserializer);
+        let mut var_atMs = <i64>::sse_decode(deserializer);
+        let mut var_value = <u32>::sse_decode(deserializer);
+        return crate::api::coach::BadgeStep {
+            step: var_step,
+            at_ms: var_atMs,
+            value: var_value,
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::BadgeView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_what = <String>::sse_decode(deserializer);
+        let mut var_rule = <String>::sse_decode(deserializer);
+        let mut var_value = <u32>::sse_decode(deserializer);
+        let mut var_step = <u32>::sse_decode(deserializer);
+        let mut var_rank = <Option<crate::api::coach::Rank>>::sse_decode(deserializer);
+        let mut var_next = <Option<u32>>::sse_decode(deserializer);
+        let mut var_left = <u32>::sse_decode(deserializer);
+        let mut var_said = <String>::sse_decode(deserializer);
+        let mut var_toNext = <String>::sse_decode(deserializer);
+        let mut var_earned = <Vec<crate::api::coach::BadgeStep>>::sse_decode(deserializer);
+        let mut var_ladder = <Vec<u32>>::sse_decode(deserializer);
+        return crate::api::coach::BadgeView {
+            id: var_id,
+            name: var_name,
+            what: var_what,
+            rule: var_rule,
+            value: var_value,
+            step: var_step,
+            rank: var_rank,
+            next: var_next,
+            left: var_left,
+            said: var_said,
+            to_next: var_toNext,
+            earned: var_earned,
+            ladder: var_ladder,
+        };
     }
 }
 
@@ -3375,6 +3644,8 @@ impl SseDecode for crate::api::coach::GameDigest {
         let mut var_moments = <Vec<crate::api::coach::Moment>>::sse_decode(deserializer);
         let mut var_openingPlies = <Vec<crate::api::coach::OpeningPly>>::sse_decode(deserializer);
         let mut var_moves = <Vec<crate::api::coach::MoveFact>>::sse_decode(deserializer);
+        let mut var_mode = <Option<String>>::sse_decode(deserializer);
+        let mut var_unaided = <Option<bool>>::sse_decode(deserializer);
         return crate::api::coach::GameDigest {
             id: var_id,
             site: var_site,
@@ -3395,6 +3666,8 @@ impl SseDecode for crate::api::coach::GameDigest {
             moments: var_moments,
             opening_plies: var_openingPlies,
             moves: var_moves,
+            mode: var_mode,
+            unaided: var_unaided,
         };
     }
 }
@@ -3473,6 +3746,7 @@ impl SseDecode for crate::api::coach::Habit {
         let mut var_causes = <Vec<crate::api::coach::CauseCount>>::sse_decode(deserializer);
         let mut var_formedMs = <i64>::sse_decode(deserializer);
         let mut var_statusMs = <i64>::sse_decode(deserializer);
+        let mut var_keptMs = <Option<i64>>::sse_decode(deserializer);
         let mut var_lastMs = <i64>::sse_decode(deserializer);
         let mut var_curve = <Vec<f64>>::sse_decode(deserializer);
         let mut var_moments = <Vec<crate::api::coach::HabitMoment>>::sse_decode(deserializer);
@@ -3503,6 +3777,7 @@ impl SseDecode for crate::api::coach::Habit {
             causes: var_causes,
             formed_ms: var_formedMs,
             status_ms: var_statusMs,
+            kept_ms: var_keptMs,
             last_ms: var_lastMs,
             curve: var_curve,
             moments: var_moments,
@@ -3741,6 +4016,42 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::coach::BadgeNews> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::BadgeNews>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::coach::BadgeStep> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::BadgeStep>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::coach::BadgeView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::BadgeView>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -4058,6 +4369,18 @@ impl SseDecode for Vec<f64> {
     }
 }
 
+impl SseDecode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<u32>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4065,6 +4388,18 @@ impl SseDecode for Vec<u8> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<u8>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::coach::ProofItem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::ProofItem>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -4496,6 +4831,18 @@ impl SseDecode for crate::api::coach::Moment {
     }
 }
 
+impl SseDecode for crate::api::coach::Moments {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_first = <bool>::sse_decode(deserializer);
+        let mut var_news = <Vec<crate::api::coach::BadgeNews>>::sse_decode(deserializer);
+        return crate::api::coach::Moments {
+            first: var_first,
+            news: var_news,
+        };
+    }
+}
+
 impl SseDecode for crate::api::coach::MoveFact {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4580,6 +4927,17 @@ impl SseDecode for Option<crate::api::coach::BlockKind> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::coach::BlockKind>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -4764,6 +5122,17 @@ impl SseDecode for Option<crate::api::coach::Question> {
     }
 }
 
+impl SseDecode for Option<crate::api::coach::Rank> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::coach::Rank>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::coach::SessionView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4859,6 +5228,22 @@ impl SseDecode for crate::api::coach::PathUnit {
     }
 }
 
+impl SseDecode for crate::api::coach::Piece {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::coach::Piece::Pawn,
+            1 => crate::api::coach::Piece::Knight,
+            2 => crate::api::coach::Piece::Bishop,
+            3 => crate::api::coach::Piece::Rook,
+            4 => crate::api::coach::Piece::Queen,
+            5 => crate::api::coach::Piece::King,
+            _ => unreachable!("Invalid variant for Piece: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::coach::Progress {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4895,6 +5280,45 @@ impl SseDecode for crate::api::coach::Progress {
             slips: var_slips,
             knowledge: var_knowledge,
             knowledge_off: var_knowledgeOff,
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::Proof {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::coach::Proof::Game,
+            1 => crate::api::coach::Proof::Puzzle,
+            2 => crate::api::coach::Proof::Card,
+            3 => crate::api::coach::Proof::Habit,
+            4 => crate::api::coach::Proof::Endgame,
+            5 => crate::api::coach::Proof::Lesson,
+            6 => crate::api::coach::Proof::Day,
+            _ => unreachable!("Invalid variant for Proof: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::ProofItem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::coach::Proof>::sse_decode(deserializer);
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_detail = <String>::sse_decode(deserializer);
+        let mut var_atMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_fen = <Option<String>>::sse_decode(deserializer);
+        let mut var_game = <Option<String>>::sse_decode(deserializer);
+        return crate::api::coach::ProofItem {
+            kind: var_kind,
+            id: var_id,
+            title: var_title,
+            detail: var_detail,
+            at_ms: var_atMs,
+            fen: var_fen,
+            game: var_game,
         };
     }
 }
@@ -4937,6 +5361,20 @@ impl SseDecode for crate::api::coach::Question {
             options: var_options,
             answer: var_answer,
             explain: var_explain,
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::Rank {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_piece = <crate::api::coach::Piece>::sse_decode(deserializer);
+        let mut var_thirds = <u32>::sse_decode(deserializer);
+        let mut var_crowns = <u32>::sse_decode(deserializer);
+        return crate::api::coach::Rank {
+            piece: var_piece,
+            thirds: var_thirds,
+            crowns: var_crowns,
         };
     }
 }
@@ -5295,76 +5733,80 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__coach__backfill_game_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__coach__budget_min_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__coach__check_snapshot_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__coach__close_coach_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__coach__endgame_drill_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__coach__endgames_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__coach__forget_habit_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__coach__game_drills_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__coach__game_habits_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__coach__game_played_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__coach__goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__coach__habits_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__coach__habits_enabled_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__puzzles__import_library_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__coach__ingest_game_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__coach__known_chance_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
-        35 => {
+        2 => wire__crate__api__coach__badge_proof_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__coach__badges_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__coach__budget_min_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__coach__check_snapshot_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__coach__close_coach_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__coach__endgame_drill_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__coach__endgames_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__coach__forget_habit_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__coach__game_drills_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__coach__game_habits_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__coach__game_played_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__coach__goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__coach__habits_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__coach__habits_enabled_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__puzzles__import_library_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__coach__ingest_game_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__coach__known_chance_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__coach__mark_reviewed_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__mind__mind_saved_fingerprint_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__coach__put_off_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
-        58 => {
+        39 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__coach__put_off_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
+        61 => {
             wire__crate__api__coach__set_knowledge_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        59 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__coach__take_moments_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5377,14 +5819,95 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        3 => wire__crate__api__puzzles__cancel_import_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__puzzles__cancel_import_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
 
 // Section: rust2dart
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::BadgeNews> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.step.into_into_dart().into_dart(),
+            self.0.rank.into_into_dart().into_dart(),
+            self.0.new_piece.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+            self.0.said.into_into_dart().into_dart(),
+            self.0.to_next.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::BadgeNews>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::BadgeNews>>
+    for crate::api::coach::BadgeNews
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::BadgeNews> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::BadgeStep> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.step.into_into_dart().into_dart(),
+            self.0.at_ms.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::BadgeStep>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::BadgeStep>>
+    for crate::api::coach::BadgeStep
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::BadgeStep> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::BadgeView> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.what.into_into_dart().into_dart(),
+            self.0.rule.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+            self.0.step.into_into_dart().into_dart(),
+            self.0.rank.into_into_dart().into_dart(),
+            self.0.next.into_into_dart().into_dart(),
+            self.0.left.into_into_dart().into_dart(),
+            self.0.said.into_into_dart().into_dart(),
+            self.0.to_next.into_into_dart().into_dart(),
+            self.0.earned.into_into_dart().into_dart(),
+            self.0.ladder.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::BadgeView>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::BadgeView>>
+    for crate::api::coach::BadgeView
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::BadgeView> {
+        self.into()
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::BlockKind> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -5766,6 +6289,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::GameDigest>
             self.0.moments.into_into_dart().into_dart(),
             self.0.opening_plies.into_into_dart().into_dart(),
             self.0.moves.into_into_dart().into_dart(),
+            self.0.mode.into_into_dart().into_dart(),
+            self.0.unaided.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5863,6 +6388,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Habit> {
             self.0.causes.into_into_dart().into_dart(),
             self.0.formed_ms.into_into_dart().into_dart(),
             self.0.status_ms.into_into_dart().into_dart(),
+            self.0.kept_ms.into_into_dart().into_dart(),
             self.0.last_ms.into_into_dart().into_dart(),
             self.0.curve.into_into_dart().into_dart(),
             self.0.moments.into_into_dart().into_dart(),
@@ -6544,6 +7070,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Moment>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Moments> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.first.into_into_dart().into_dart(),
+            self.0.news.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::Moments>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Moments>>
+    for crate::api::coach::Moments
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Moments> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::MoveFact> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6673,6 +7220,31 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::PathUnit>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Piece> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::coach::Piece::Pawn => 0.into_dart(),
+            crate::api::coach::Piece::Knight => 1.into_dart(),
+            crate::api::coach::Piece::Bishop => 2.into_dart(),
+            crate::api::coach::Piece::Rook => 3.into_dart(),
+            crate::api::coach::Piece::Queen => 4.into_dart(),
+            crate::api::coach::Piece::King => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::Piece>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Piece>>
+    for crate::api::coach::Piece
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Piece> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Progress> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6704,6 +7276,58 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Progress>>
     for crate::api::coach::Progress
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Progress> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Proof> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::coach::Proof::Game => 0.into_dart(),
+            crate::api::coach::Proof::Puzzle => 1.into_dart(),
+            crate::api::coach::Proof::Card => 2.into_dart(),
+            crate::api::coach::Proof::Habit => 3.into_dart(),
+            crate::api::coach::Proof::Endgame => 4.into_dart(),
+            crate::api::coach::Proof::Lesson => 5.into_dart(),
+            crate::api::coach::Proof::Day => 6.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::Proof>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Proof>>
+    for crate::api::coach::Proof
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Proof> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::ProofItem> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.id.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.detail.into_into_dart().into_dart(),
+            self.0.at_ms.into_into_dart().into_dart(),
+            self.0.fen.into_into_dart().into_dart(),
+            self.0.game.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::ProofItem>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::ProofItem>>
+    for crate::api::coach::ProofItem
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::ProofItem> {
         self.into()
     }
 }
@@ -6755,6 +7379,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Question>>
     for crate::api::coach::Question
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Question> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Rank> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.piece.into_into_dart().into_dart(),
+            self.0.thirds.into_into_dart().into_dart(),
+            self.0.crowns.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::Rank>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Rank>>
+    for crate::api::coach::Rank
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Rank> {
         self.into()
     }
 }
@@ -7160,6 +7806,48 @@ impl SseEncode for String {
     }
 }
 
+impl SseEncode for crate::api::coach::BadgeNews {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u32>::sse_encode(self.step, serializer);
+        <crate::api::coach::Rank>::sse_encode(self.rank, serializer);
+        <bool>::sse_encode(self.new_piece, serializer);
+        <u32>::sse_encode(self.value, serializer);
+        <String>::sse_encode(self.said, serializer);
+        <String>::sse_encode(self.to_next, serializer);
+    }
+}
+
+impl SseEncode for crate::api::coach::BadgeStep {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.step, serializer);
+        <i64>::sse_encode(self.at_ms, serializer);
+        <u32>::sse_encode(self.value, serializer);
+    }
+}
+
+impl SseEncode for crate::api::coach::BadgeView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.what, serializer);
+        <String>::sse_encode(self.rule, serializer);
+        <u32>::sse_encode(self.value, serializer);
+        <u32>::sse_encode(self.step, serializer);
+        <Option<crate::api::coach::Rank>>::sse_encode(self.rank, serializer);
+        <Option<u32>>::sse_encode(self.next, serializer);
+        <u32>::sse_encode(self.left, serializer);
+        <String>::sse_encode(self.said, serializer);
+        <String>::sse_encode(self.to_next, serializer);
+        <Vec<crate::api::coach::BadgeStep>>::sse_encode(self.earned, serializer);
+        <Vec<u32>>::sse_encode(self.ladder, serializer);
+    }
+}
+
 impl SseEncode for crate::api::coach::BlockKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7427,6 +8115,8 @@ impl SseEncode for crate::api::coach::GameDigest {
         <Vec<crate::api::coach::Moment>>::sse_encode(self.moments, serializer);
         <Vec<crate::api::coach::OpeningPly>>::sse_encode(self.opening_plies, serializer);
         <Vec<crate::api::coach::MoveFact>>::sse_encode(self.moves, serializer);
+        <Option<String>>::sse_encode(self.mode, serializer);
+        <Option<bool>>::sse_encode(self.unaided, serializer);
     }
 }
 
@@ -7485,6 +8175,7 @@ impl SseEncode for crate::api::coach::Habit {
         <Vec<crate::api::coach::CauseCount>>::sse_encode(self.causes, serializer);
         <i64>::sse_encode(self.formed_ms, serializer);
         <i64>::sse_encode(self.status_ms, serializer);
+        <Option<i64>>::sse_encode(self.kept_ms, serializer);
         <i64>::sse_encode(self.last_ms, serializer);
         <Vec<f64>>::sse_encode(self.curve, serializer);
         <Vec<crate::api::coach::HabitMoment>>::sse_encode(self.moments, serializer);
@@ -7675,6 +8366,36 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::coach::BadgeNews> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::BadgeNews>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::coach::BadgeStep> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::BadgeStep>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::coach::BadgeView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::BadgeView>::sse_encode(item, serializer);
         }
     }
 }
@@ -7939,12 +8660,32 @@ impl SseEncode for Vec<f64> {
     }
 }
 
+impl SseEncode for Vec<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <u32>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <u8>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::coach::ProofItem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::ProofItem>::sse_encode(item, serializer);
         }
     }
 }
@@ -8221,6 +8962,14 @@ impl SseEncode for crate::api::coach::Moment {
     }
 }
 
+impl SseEncode for crate::api::coach::Moments {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.first, serializer);
+        <Vec<crate::api::coach::BadgeNews>>::sse_encode(self.news, serializer);
+    }
+}
+
 impl SseEncode for crate::api::coach::MoveFact {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8277,6 +9026,16 @@ impl SseEncode for Option<crate::api::coach::BlockKind> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::coach::BlockKind>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
         }
     }
 }
@@ -8441,6 +9200,16 @@ impl SseEncode for Option<crate::api::coach::Question> {
     }
 }
 
+impl SseEncode for Option<crate::api::coach::Rank> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::coach::Rank>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::coach::SessionView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8515,6 +9284,26 @@ impl SseEncode for crate::api::coach::PathUnit {
     }
 }
 
+impl SseEncode for crate::api::coach::Piece {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::coach::Piece::Pawn => 0,
+                crate::api::coach::Piece::Knight => 1,
+                crate::api::coach::Piece::Bishop => 2,
+                crate::api::coach::Piece::Rook => 3,
+                crate::api::coach::Piece::Queen => 4,
+                crate::api::coach::Piece::King => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::coach::Progress {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8534,6 +9323,40 @@ impl SseEncode for crate::api::coach::Progress {
         <crate::api::coach::SlipReport>::sse_encode(self.slips, serializer);
         <crate::api::coach::KnowledgeReport>::sse_encode(self.knowledge, serializer);
         <bool>::sse_encode(self.knowledge_off, serializer);
+    }
+}
+
+impl SseEncode for crate::api::coach::Proof {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::coach::Proof::Game => 0,
+                crate::api::coach::Proof::Puzzle => 1,
+                crate::api::coach::Proof::Card => 2,
+                crate::api::coach::Proof::Habit => 3,
+                crate::api::coach::Proof::Endgame => 4,
+                crate::api::coach::Proof::Lesson => 5,
+                crate::api::coach::Proof::Day => 6,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::coach::ProofItem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::coach::Proof>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.detail, serializer);
+        <Option<i64>>::sse_encode(self.at_ms, serializer);
+        <Option<String>>::sse_encode(self.fen, serializer);
+        <Option<String>>::sse_encode(self.game, serializer);
     }
 }
 
@@ -8559,6 +9382,15 @@ impl SseEncode for crate::api::coach::Question {
         <Vec<String>>::sse_encode(self.options, serializer);
         <u32>::sse_encode(self.answer, serializer);
         <String>::sse_encode(self.explain, serializer);
+    }
+}
+
+impl SseEncode for crate::api::coach::Rank {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::coach::Piece>::sse_encode(self.piece, serializer);
+        <u32>::sse_encode(self.thirds, serializer);
+        <u32>::sse_encode(self.crowns, serializer);
     }
 }
 

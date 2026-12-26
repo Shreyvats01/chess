@@ -34,6 +34,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  BadgeNews dco_decode_badge_news(dynamic raw);
+
+  @protected
+  BadgeStep dco_decode_badge_step(dynamic raw);
+
+  @protected
+  BadgeView dco_decode_badge_view(dynamic raw);
+
+  @protected
   BlockKind dco_decode_block_kind(dynamic raw);
 
   @protected
@@ -44,6 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BlockKind dco_decode_box_autoadd_block_kind(dynamic raw);
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
   Clock dco_decode_box_autoadd_clock(dynamic raw);
@@ -101,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Question dco_decode_box_autoadd_question(dynamic raw);
+
+  @protected
+  Rank dco_decode_box_autoadd_rank(dynamic raw);
 
   @protected
   SessionView dco_decode_box_autoadd_session_view(dynamic raw);
@@ -214,6 +229,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<BadgeNews> dco_decode_list_badge_news(dynamic raw);
+
+  @protected
+  List<BadgeStep> dco_decode_list_badge_step(dynamic raw);
+
+  @protected
+  List<BadgeView> dco_decode_list_badge_view(dynamic raw);
+
+  @protected
   List<BlockView> dco_decode_list_block_view(dynamic raw);
 
   @protected
@@ -292,7 +316,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
 
   @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<ProofItem> dco_decode_list_proof_item(dynamic raw);
 
   @protected
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
@@ -364,6 +394,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Moment dco_decode_moment(dynamic raw);
 
   @protected
+  Moments dco_decode_moments(dynamic raw);
+
+  @protected
   MoveFact dco_decode_move_fact(dynamic raw);
 
   @protected
@@ -377,6 +410,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BlockKind? dco_decode_opt_box_autoadd_block_kind(dynamic raw);
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
   Drill? dco_decode_opt_box_autoadd_drill(dynamic raw);
@@ -427,6 +463,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Question? dco_decode_opt_box_autoadd_question(dynamic raw);
 
   @protected
+  Rank? dco_decode_opt_box_autoadd_rank(dynamic raw);
+
+  @protected
   SessionView? dco_decode_opt_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -448,13 +487,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PathUnit dco_decode_path_unit(dynamic raw);
 
   @protected
+  Piece dco_decode_piece(dynamic raw);
+
+  @protected
   Progress dco_decode_progress(dynamic raw);
+
+  @protected
+  Proof dco_decode_proof(dynamic raw);
+
+  @protected
+  ProofItem dco_decode_proof_item(dynamic raw);
 
   @protected
   Puzzle dco_decode_puzzle(dynamic raw);
 
   @protected
   Question dco_decode_question(dynamic raw);
+
+  @protected
+  Rank dco_decode_rank(dynamic raw);
 
   @protected
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
@@ -528,6 +579,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  BadgeNews sse_decode_badge_news(SseDeserializer deserializer);
+
+  @protected
+  BadgeStep sse_decode_badge_step(SseDeserializer deserializer);
+
+  @protected
+  BadgeView sse_decode_badge_view(SseDeserializer deserializer);
+
+  @protected
   BlockKind sse_decode_block_kind(SseDeserializer deserializer);
 
   @protected
@@ -538,6 +598,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BlockKind sse_decode_box_autoadd_block_kind(SseDeserializer deserializer);
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   Clock sse_decode_box_autoadd_clock(SseDeserializer deserializer);
@@ -599,6 +662,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Question sse_decode_box_autoadd_question(SseDeserializer deserializer);
+
+  @protected
+  Rank sse_decode_box_autoadd_rank(SseDeserializer deserializer);
 
   @protected
   SessionView sse_decode_box_autoadd_session_view(SseDeserializer deserializer);
@@ -712,6 +778,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<BadgeNews> sse_decode_list_badge_news(SseDeserializer deserializer);
+
+  @protected
+  List<BadgeStep> sse_decode_list_badge_step(SseDeserializer deserializer);
+
+  @protected
+  List<BadgeView> sse_decode_list_badge_view(SseDeserializer deserializer);
+
+  @protected
   List<BlockView> sse_decode_list_block_view(SseDeserializer deserializer);
 
   @protected
@@ -796,7 +871,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
 
   @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ProofItem> sse_decode_list_proof_item(SseDeserializer deserializer);
 
   @protected
   List<(PlatformInt64, double)> sse_decode_list_record_i_64_f_64(
@@ -872,6 +953,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Moment sse_decode_moment(SseDeserializer deserializer);
 
   @protected
+  Moments sse_decode_moments(SseDeserializer deserializer);
+
+  @protected
   MoveFact sse_decode_move_fact(SseDeserializer deserializer);
 
   @protected
@@ -887,6 +971,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockKind? sse_decode_opt_box_autoadd_block_kind(
     SseDeserializer deserializer,
   );
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   Drill? sse_decode_opt_box_autoadd_drill(SseDeserializer deserializer);
@@ -951,6 +1038,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Question? sse_decode_opt_box_autoadd_question(SseDeserializer deserializer);
 
   @protected
+  Rank? sse_decode_opt_box_autoadd_rank(SseDeserializer deserializer);
+
+  @protected
   SessionView? sse_decode_opt_box_autoadd_session_view(
     SseDeserializer deserializer,
   );
@@ -976,13 +1066,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PathUnit sse_decode_path_unit(SseDeserializer deserializer);
 
   @protected
+  Piece sse_decode_piece(SseDeserializer deserializer);
+
+  @protected
   Progress sse_decode_progress(SseDeserializer deserializer);
+
+  @protected
+  Proof sse_decode_proof(SseDeserializer deserializer);
+
+  @protected
+  ProofItem sse_decode_proof_item(SseDeserializer deserializer);
 
   @protected
   Puzzle sse_decode_puzzle(SseDeserializer deserializer);
 
   @protected
   Question sse_decode_question(SseDeserializer deserializer);
+
+  @protected
+  Rank sse_decode_rank(SseDeserializer deserializer);
 
   @protected
   (PlatformInt64, double) sse_decode_record_i_64_f_64(
@@ -1062,6 +1164,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_badge_news(BadgeNews self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_badge_step(BadgeStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_badge_view(BadgeView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_block_kind(BlockKind self, SseSerializer serializer);
 
   @protected
@@ -1075,6 +1186,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     BlockKind self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_clock(Clock self, SseSerializer serializer);
@@ -1168,6 +1282,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_question(Question self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_rank(Rank self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_session_view(
@@ -1288,6 +1405,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_badge_news(
+    List<BadgeNews> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_badge_step(
+    List<BadgeStep> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_badge_view(
+    List<BadgeView> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_block_view(
@@ -1416,8 +1551,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_proof_item(
+    List<ProofItem> self,
     SseSerializer serializer,
   );
 
@@ -1515,6 +1662,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_moment(Moment self, SseSerializer serializer);
 
   @protected
+  void sse_encode_moments(Moments self, SseSerializer serializer);
+
+  @protected
   void sse_encode_move_fact(MoveFact self, SseSerializer serializer);
 
   @protected
@@ -1531,6 +1681,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     BlockKind? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_drill(Drill? self, SseSerializer serializer);
@@ -1617,6 +1770,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_rank(Rank? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_session_view(
     SessionView? self,
     SseSerializer serializer,
@@ -1650,13 +1806,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_path_unit(PathUnit self, SseSerializer serializer);
 
   @protected
+  void sse_encode_piece(Piece self, SseSerializer serializer);
+
+  @protected
   void sse_encode_progress(Progress self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_proof(Proof self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_proof_item(ProofItem self, SseSerializer serializer);
 
   @protected
   void sse_encode_puzzle(Puzzle self, SseSerializer serializer);
 
   @protected
   void sse_encode_question(Question self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rank(Rank self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_i_64_f_64(

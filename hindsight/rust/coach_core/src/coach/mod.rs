@@ -28,6 +28,7 @@ use crate::{
     util::{Clock, DAY_MS, Rng},
 };
 
+mod badges;
 mod deja_vu;
 mod drills;
 mod endgames;
@@ -40,6 +41,7 @@ mod openings;
 mod sessions;
 mod views;
 
+pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
@@ -252,6 +254,13 @@ pub struct GameDigest {
     /// personal record of how they play.
     #[serde(default)]
     pub moves: Vec<MoveFact>,
+    /// "bot" for a game played in the app, else the player's own from
+    /// elsewhere.
+    #[serde(default)]
+    pub mode: Option<String>,
+    /// Against a bot: played without any help. None when that is not known.
+    #[serde(default)]
+    pub unaided: Option<bool>,
 }
 
 /// One of the player's own moves: the position, the move, what it cost and

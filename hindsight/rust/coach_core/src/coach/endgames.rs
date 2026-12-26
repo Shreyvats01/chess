@@ -134,6 +134,7 @@ impl Coach {
         let moves = def.and_then(|d| d.par.or(d.limit).or(d.hold)).unwrap_or(10);
         let target = 20_000 * u64::from(moves);
         let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), target);
+        let due = card.due_ms <= clock.now_ms;
         let s = self.memory.review(card.memory.zip(card.last_ms), grade, clock.now_ms)?;
         if grade == Grade::Again && card.reps > 0 {
             card.lapses += 1;
@@ -143,7 +144,7 @@ impl Coach {
         card.last_ms = Some(clock.now_ms);
         card.reps += 1;
         self.store.update_card_schedule(&card)?;
-        self.store.log_review(id, clock.now_ms, grade as u32, u64::from(r.ms))?;
+        self.store.log_review(id, clock.now_ms, grade as u32, u64::from(r.ms), due)?;
         fb.next_review_days = Some(s.interval_days);
         fb.xp = habits::xp_for_review(grade);
         if let Some(def) = card.skill.as_deref().and_then(skills::skill) {

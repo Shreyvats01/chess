@@ -83,7 +83,7 @@ class CaughtBlunder {
 
 /// The help a player had in a game against a bot.
 class GameAssists {
-  const GameAssists({this.helped = const {}, this.caught = const [], this.hints = 0});
+  const GameAssists({this.helped = const {}, this.caught = const [], this.hints = 0, this.unaided});
 
   /// The player's plies where they saw a hint or the blunder check stopped
   /// a move: what they then found is not credited to them.
@@ -93,13 +93,18 @@ class GameAssists {
   /// Hints shown (each level counts).
   final int hints;
 
-  bool get isEmpty => helped.isEmpty && caught.isEmpty && hints == 0;
+  /// Whether the whole game was played with guidance off and no move taken
+  /// back. Null when that was not recorded.
+  final bool? unaided;
+
+  bool get isEmpty => helped.isEmpty && caught.isEmpty && hints == 0 && unaided == null;
 
   Map<String, Object?> toJson() => {
     'v': 1,
     'helped': helped.toList()..sort(),
     'caught': [for (final c in caught) c.toJson()],
     'hints': hints,
+    'unaided': ?unaided,
   };
 
   static GameAssists fromJson(Map<String, Object?> j) => GameAssists(
@@ -108,6 +113,7 @@ class GameAssists {
       for (final c in (j['caught'] as List? ?? const [])) CaughtBlunder.fromJson((c as Map).cast<String, Object?>()),
     ],
     hints: j['hints'] as int? ?? 0,
+    unaided: j['unaided'] as bool?,
   );
 
   static String _key(String reviewId) => 'play.assists.$reviewId';

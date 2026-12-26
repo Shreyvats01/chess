@@ -269,20 +269,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final k = config.winProbability.kFor(rating, ratingAware: _settings.ratingAware);
     double ep(Eval e) => e.expectedPoints(m.side, k: k, cpClamp: config.winProbability.cpClamp);
 
-    Eval? userEval;
+    // The verdict on the move, with the reply to it.
+    PositionEval? answer;
     if (uci == m.bestUci) {
-      userEval = m.evalBefore;
+      answer = PositionEval(eval: m.evalBefore);
     } else {
       for (final pe in [s.analysis.full[_base], s.analysis.quick[_base]]) {
-        final hit = pe?.lineFor(uci);
-        if (hit != null) {
-          userEval = hit.eval;
+        if (pe?.lineFor(uci) case EngineLine(:final eval, pv: [_, final reply, ...final rest])) {
+          answer = PositionEval(eval: eval, lines: [EngineLine(uci: reply, eval: eval, pv: [reply, ...rest])]);
           break;
         }
       }
-      userEval ??= (await _engine.evaluate(after, startFen: _startFen, moves: [..._ucisTo(_base), uci]))?.eval;
+      answer ??= await _engine.evaluate(after, startFen: _startFen, moves: [..._ucisTo(_base), uci]);
       _engine.stop();
     }
+    final userEval = answer?.eval;
     if (!mounted || _mode != _Mode.retry) return;
     if (userEval == null) {
       setState(() => _retryMessage = 'Could not evaluate that move.');
@@ -292,15 +293,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final correct = loss <= config.classification.excellent;
     if (_settings.sound) correct ? Sounds.instance.correct() : Sounds.instance.wrong();
     correct ? Haptics.brilliant() : Haptics.error();
+    final best = m.bestUci == null ? null : parseUciMove(before, m.bestUci!);
+    final punishment = correct ? null : punish(before: before, played: move, after: answer!, solutions: [?best]);
     setState(() {
       _retryCorrect = correct;
       _live = LiveAnalysis(eval: userEval);
+      if (punishment?.reply case final reply?) _line = [move, reply];
       _retryMessage = correct
-          ? '${sanOfUci(before, uci)} keeps ${formatEvalShort(userEval!)}.'
-          : '${sanOfUci(before, uci)} gives ${formatEvalShort(userEval!)}. Try again.';
+          ? '${sanOfUci(before, uci)} keeps ${formatEvalShort(userEval)}.'
+          : '${punishment?.text ?? '${sanOfUci(before, uci)} gives ${formatEvalShort(userEval)}.'} Try again.';
     });
     if (!correct) {
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await Future<void>.delayed(Duration(milliseconds: punishment?.reply == null ? 900 : 1600));
       if (mounted && _mode == _Mode.retry) {
         setState(() {
           _line = [];

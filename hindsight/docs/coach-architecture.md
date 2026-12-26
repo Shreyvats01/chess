@@ -174,6 +174,12 @@ Onboarding asks for your level, your daily goal, and optionally a Chess.com or L
 - a quick pass at depth 12 with MultiPV 3;
 - it waits whenever a review on screen is using the engine.
 
+### A wrong answer
+
+A wrong move in a puzzle, or in Review's Retry, is played on the board, answered with the engine's best reply, explained in one sentence and taken back. `Refuter` (`lib/coach/refuter.dart`) runs the shared Stockfish for 0.3 seconds, with background reviews paused, and gives up after 1.5 seconds: then the move is simply taken back. `punish()` (`packages/review_core/lib/src/punish.dart`) turns the engine's line into the sentence. It names a piece only when the piece falls at once and stays lost to the end of the line, and it hides a reply that would point at the solution. A rush has no time for this and skips it.
+
+`test/coach/punishment_sample_test.dart` checks the sentences on sampled puzzles with the real engine. It is skipped unless the engine library and a puzzle file are given.
+
 ## Playing the coach
 
 The Play tab sets up a game: the bot's rating (the coach suggests your own), your colour, a time control, and how much the coach helps. A game survives an app restart, and a finished game goes to your reviews and through the background review, so the coach learns from it like any of your games.

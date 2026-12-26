@@ -13,6 +13,7 @@ export 'src/game.dart';
 export 'src/game_rating.dart';
 export 'src/openings.dart';
 export 'src/polyglot.dart';
+export 'src/punish.dart';
 export 'src/review.dart';
 export 'src/summary.dart';
 export 'src/tactics.dart';

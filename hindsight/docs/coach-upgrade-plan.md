@@ -9,9 +9,12 @@ The rest of this document is the plan as approved. This section is kept up to da
 | Milestone | State |
 | --- | --- |
 | CU1 Backup | Built, and tried in the desktop build. Not tried on a phone (see below) |
-| CU2 to CU15 | Not started |
+| CU2 Punishment | Built, and tried in the desktop build. Checked on synthetic puzzles; real ones and a phone are still to come (see below) |
+| CU3 to CU15 | Not started |
 
 **What changed, and why**
+
+*CU1, backup*
 
 - **A restore needs no restart by hand.** The app closes everything, puts the backup in place and starts again on the spot. If it is ended on the way, the next launch carries on from the same step, or goes back.
 - **The review database is copied table by table,** not with `VACUUM INTO`: Android 10 and older ship an SQLite that lacks it. The coach's own database brings its SQLite with it and does use it.
@@ -20,6 +23,16 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Found on the way,** by running the whole thing in the desktop build: leaving Settings always failed, so a changed strictness or strength never reached the open review; leaving Review while exploring a line failed too, and left the background analysis paused; and Settings could not be drawn when the coach had not opened, which is when Backup is needed most. All three are fixed and tested (`test/leaving_screens_test.dart`).
 - **Not checked:** the file dialogs of Android and iOS, and copying the reviews with Android's own SQLite.
 - **Left to the phone's own system:** Android's phone-to-phone copy during set-up, and iPhone device backups. Neither is ours; both can be switched off in the same way if you want only the file.
+
+*CU2, punishment*
+
+- **The engine answers every wrong move,** also in positions from your own games. The stored `punish_line` only covers the one move you played there, and the engine needs 0.3 seconds for any move.
+- **A piece is named only when it falls at once,** by the reply or the capture after it. Deeper in the engine's short look the material is often won back, so there the sentence says "material". Late pawns are not mentioned at all.
+- **"Loses" must agree with the evaluation.** When the position makes up for the material, the sentence says where the move leaves you instead: "Bc4 is met by gxf4, which leaves you only a small edge."
+- **Hidden replies:** one that moves the target away, lands on the solution's square or takes the piece the solution moves is not shown, and not named.
+- **Checked by a test** (`test/coach/punishment_sample_test.dart`), which plays wrong moves in sampled puzzles and holds each sentence against a much longer look. The last 180 synthetic puzzles: no wrong sentence, no leak. The answer took 0.31 seconds at the 95th percentile on the build machine, and is shown with the move's own 0.32 second slide.
+- **Found on the way:** after a puzzle's result, "Try again" put the pieces back but the board took no moves. Fixed.
+- **Not checked:** 200 real Lichess puzzles, and the time on a mid-range phone.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

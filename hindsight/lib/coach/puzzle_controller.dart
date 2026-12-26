@@ -1,5 +1,5 @@
 import 'package:dartchess/dartchess.dart';
-import 'package:review_core/review_core.dart' show parseUciMove, standardUci;
+import 'package:review_core/review_core.dart' show Punishment, parseUciMove, standardUci;
 
 enum PuzzleStatus {
   /// The starting position, before the opponent's move.
@@ -45,6 +45,12 @@ class PuzzleController {
   /// The player went wrong at least once (the attempt counts as failed).
   bool missed = false;
 
+  /// What the last wrong move ran into, once it is known.
+  Punishment? punishment;
+
+  /// A wrong move, and then the reply to it, while they are on the board.
+  ({Position position, NormalMove move})? _tried;
+
   /// Hints used: 1 the idea, 2 the piece, 3 the move.
   int hints = 0;
 
@@ -55,10 +61,23 @@ class PuzzleController {
   Side get solver => start.turn.opposite;
 
   /// The player is to move.
-  bool get awaitingPlayer => status == PuzzleStatus.playing && index.isOdd;
+  bool get awaitingPlayer => status == PuzzleStatus.playing && index.isOdd && _tried == null;
+
+  /// A wrong move is on the board, for its reply to be seen. The puzzle
+  /// itself waits at [position].
+  bool get answering => _tried != null;
+
+  /// What the board shows: [position], or the wrong move being answered.
+  Position get boardPosition => _tried?.position ?? position;
+  NormalMove? get boardMove => _tried?.move ?? lastMove;
 
   /// The opponent's reply is due.
   bool get replyDue => status == PuzzleStatus.playing && index.isEven && index < moves.length;
+
+  /// The moves that would be right now.
+  List<NormalMove> get solutions => [
+    if (awaitingPlayer) ...[?expected, if (index == 1) for (final m in accepted) ?parseUciMove(position, m)],
+  ];
 
   /// The player's move the solution expects now.
   NormalMove? get expected => awaitingPlayer ? parseUciMove(position, moves[index]) : null;
@@ -75,6 +94,23 @@ class PuzzleController {
     status = PuzzleStatus.playing;
   }
 
+  /// Puts a wrong move on the board, to be answered and taken back.
+  void tryOut(NormalMove move) {
+    punishment = null;
+    if (awaitingPlayer && position.isLegal(move)) _tried = (position: position.play(move), move: move);
+  }
+
+  /// Answers the move on the board.
+  void answer(Punishment? p) {
+    final tried = _tried;
+    if (tried == null) return;
+    punishment = p;
+    if (p?.reply case final reply?) _tried = (position: tried.position.play(reply), move: reply);
+  }
+
+  /// Takes the wrong move back; what was said about it stays.
+  void takeBack() => _tried = null;
+
   /// The player's move, in dartchess form (castling as king takes rook).
   MoveOutcome play(NormalMove move) {
     if (!awaitingPlayer) return MoveOutcome.wrong;
@@ -88,6 +124,7 @@ class PuzzleController {
       missed = true;
       return MoveOutcome.wrong;
     }
+    punishment = null;
     position = after!;
     lastMove = move;
     index++;
@@ -113,6 +150,8 @@ class PuzzleController {
       return;
     }
     if (status != PuzzleStatus.playing || index >= moves.length) return;
+    takeBack();
+    punishment = null;
     if (awaitingPlayer) revealed = true;
     _play(moves[index]);
     index++;
@@ -121,6 +160,8 @@ class PuzzleController {
 
   /// Back to the start, for another go (the first result stands).
   void restart() {
+    takeBack();
+    punishment = null;
     position = start;
     lastMove = null;
     index = 0;

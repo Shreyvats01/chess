@@ -22,7 +22,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU12 Offline start | Built, and walked through in the desktop build on a fresh install, from the first screen to a reviewed game |
 | CU13 Strategy lessons | Built: twelve lessons, every move answer checked with Stockfish 19 |
 | CU14 Openings | Built: nine openings to choose from, and your own lines from a PGN; tried in the desktop build |
-| CU15 | Not started |
+| CU15 Report | Written: the table below |
 
 **What changed, and why**
 
@@ -197,7 +197,29 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Or paste your own lines,** a PGN with variations. It must start from the usual position.
 - **Practice asks for these lines only.** A move you miss becomes a review card, and later answers at that position count as its review.
 - **Checked with Stockfish 19** at depth 15, 365 positions: no move the lines teach costs 0.08 expected points or more, which is what a review calls a mistake.
+- **A PGN of 495 lines** is read in 0.12 seconds on the test computer (the plan asked for under 2).
 - **Left out:** answers to 1.c4, 1.Nf3 and other first moves, and explanations inside the lines. The openings from your own games work as before.
+
+*CU15, the gates on the finished code*
+
+| Gate | Result |
+| --- | --- |
+| CE1 next badge step | **Passes.** Longest median wait of the three players: 7 days in the first 90, 14 in the rest of year 1, 26 in year 2 |
+| CE2 farming | **Passes for five of six ways:** rush only, weak bots, repeats of a game or an endgame earn 0 to 1% of an honest player's steps. **Not within 5% for the sixth:** throwing a rating away and then solving easy puzzles earns 54%. The same training without the trick earns 72%, so the trick does not pay, and that is what the simulator checks |
+| CE3 plan against planner | **Passes.** 8 to 27% fewer points lost overall, 22 to 47% fewer to the goal |
+| CE4 missed days | **Passes.** No week asks for more than 89% of the chosen time, with up to 60% of days missed |
+| CE5 honest verdicts | **Passes,** with little room: "Clear" for 2 to 9% of goals of players who did not change (gate 10%) |
+| CE6 shares | Reported in CU7 above |
+| CE7 explanations | **Not measured.** It needs 200 labelled Lichess mistakes |
+| CE8 bot order | **Passed** in CU6, for all 24 steps from 400 to 2800. Not run again, because the bots have not changed |
+
+These are simulated players. They test the machinery, and say nothing about whether people train more or play better.
+
+**Not checked by anything so far:**
+- a real phone: Android or iPhone, real reminders, speed on a mid-range phone, a screen reader, moving a backup between phones. iOS has never been built;
+- the punishment sentences on 200 real puzzles (CU2) and the reasons on 200 labelled mistakes (CU10). Both need `database.lichess.org`.
+
+**Left out of the small versions, from CU10 on:** detectors for ignored threats and overloaded defenders; "Stop or go?" and a rating for the drills; classic games and lessons that branch; answers to first moves other than 1.e4 and 1.d4; and the badges Safe Hands, Clock Sense, Student of the Masters and Repertoire.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

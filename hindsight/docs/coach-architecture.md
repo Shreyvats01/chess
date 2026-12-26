@@ -275,11 +275,21 @@ Train › Play it out holds positions from your own games, from the move where t
 
 Train › Blunder check asks whether a move is safe, or which of two is (`coach::checks`). Questions come from the player's recorded moves (`check_moves`: at least 0.15 lost, or at most 0.02) and from puzzles. `Refuter` shows the answer to a wrong move. The count and the best timed round are kept under `checks` in `coach.sqlite`.
 
+## Strategy lessons
+
+Train › Strategy has twelve lessons in `assets/lessons/strategy.json`. A step says something about a position, asks for a move, or asks a question with choices. `Coach::strategy_done` records a finished lesson, as practice only the first time. `test/coach/strategy_test.dart` checks with the engine that each accepted move is within 0.05 expected points of the best. The questions with choices are not checked by anything.
+
 ## Openings
 
-Train › Your openings is built from your own games. Nothing is typed in.
+Train › Your openings has two parts: lines you choose to learn, and the openings of your own games.
 
-**The repertoire** (`coach_core::coach::openings`, migration 3):
+**Lines to learn** (`lib/coach/chosen_lines.dart`):
+- There are three slots: as White, against 1.e4 and against 1.d4. Each holds one of the openings in `assets/openings/systems.json`, or the player's own PGN with variations. The choice is kept in the profile (`repertoire.chosen`), so a backup has it.
+- `LineBook` merges the lines by position. The same trainer as below asks for them, without the book and without your games.
+- A miss becomes a card (`opening:<side>-line:<position>`, `Coach::line_missed`), apart from the leak cards.
+- `test/coach/chosen_lines_test.dart` checks that the lines are legal and, with the engine, that no move costs 0.08 or more.
+
+**The repertoire of your games** (`coach_core::coach::openings`, migration 3):
 - Every game the coach learns from adds its first 24 plies, both sides', to a tree keyed by position (a FEN without move counters, so transpositions meet). Each game counts once.
 - Each of your moves keeps:
   - how often you played it;

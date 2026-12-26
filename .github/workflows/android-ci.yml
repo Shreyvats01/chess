@@ -111,6 +111,8 @@ jobs:
           export COACH_API_LIB="$PWD/rust/target/debug/libcoach_api.so"
           export MAIA3_DIR="$HOME/.cache/hindsight/maia3"
           (cd packages/stockfish_bridge && flutter test)
+          # The moves the lessons and openings teach, checked by the engine.
+          flutter test test/coach/strategy_test.dart test/coach/chosen_lines_test.dart
           SOAK_SECONDS=60 flutter test test/memory/soak_test.dart | tee "$RUNNER_TEMP/soak.txt"
           out=$(grep '^maia3.* within ' "$RUNNER_TEMP/soak.txt")
           printf '### Memory\n```\n%s\n```\n' "$out" >> "$GITHUB_STEP_SUMMARY"

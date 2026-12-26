@@ -19,7 +19,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU9 Play-outs | Built, and tried in the desktop build |
 | CU10 Reasons | Built, in a small version. Read over on the fixture games; not checked on 200 labelled mistakes (see below) |
 | CU11 Blunder and clock drills | Built, in a small version, and tried in the desktop build (see below) |
-| CU12 to CU15 | Not started |
+| CU12 Offline start | Built, and walked through in the desktop build on a fresh install, from the first screen to a reviewed game |
+| CU13 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -173,6 +174,13 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Two questions, one screen:** "Is it safe?" and "Which of these two?", eight to a round. "Against the clock" is five of them in 90 seconds.
 - **Where they come from:** your own moves that cost 0.15 or more are the wrong ones and those that cost at most 0.02 the sound ones; moves in between are never asked about. The rest come from puzzles, whose first move is the blunder. The engine shows what answers a wrong move.
 - **Left out:** "Stop or go?", because the size of the gap to the second-best move is not kept for every move; the badges Safe Hands and Clock Sense; and the drill rating in shadow. A round earns XP, but no skill rating moves with it yet.
+
+*CU12, offline start*
+
+- **The Light coach brain (10.8 MB) comes with the app,** by decision 2. It is unpacked and checked the first time something needs it. Removing it in Settings keeps it removed; "Use Light" brings it back without a connection. The Full model is still a download.
+- **A game can be entered on the board:** both sides' moves, undo, result, your side, the opponent's name. Mate and other endings set the result by themselves.
+- **The first screens offer four equal starts:** a bot, a game on the board, Chess.com or Lichess, or puzzles. The two sites say that they need a connection.
+- **Builds:** `tool/fetch_maia3.sh` puts the file into `assets/mind/`, which is not committed. A build without it works, and downloads as before.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

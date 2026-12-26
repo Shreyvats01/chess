@@ -161,6 +161,8 @@ void main() {
     expect(find.byType(LibraryNeededCard), findsOneWidget);
     await tester.scrollUntilVisible(find.text('LEARN FROM YOUR GAMES'), 300);
     await tester.scrollUntilVisible(find.text('From Lichess'), 200);
+    await tester.ensureVisible(find.text('From Lichess'));
+    await tester.pump();
     await tester.tap(find.text('From Lichess'));
     expect(site, GameSite.lichess);
   });

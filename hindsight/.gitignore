@@ -49,6 +49,8 @@ app.*.map.json
 
 # Stockfish network: fetched by tool/fetch_nnue.sh (98 MB, not committed)
 /assets/nnue/*.nnue
+# Coach brain, Light: fetched by tool/fetch_maia3.sh (11 MB, not committed)
+/assets/mind/*.onnx
 # Puzzle pack: built by tool/fetch_puzzles.sh (not committed)
 /assets/puzzles/*.sqlite*
 /assets/puzzles/core.json

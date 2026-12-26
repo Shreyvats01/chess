@@ -47,6 +47,7 @@ The name, logo, icons, palette and piece sets are original. The review screens a
 | `assets/book/book.sqlite` | Opening book (built by `tool/build_book.py`) |
 | `assets/openings/` | Named opening lines from lichess-org/chess-openings (CC0) |
 | `assets/nnue/` | Stockfish's network; downloaded, not committed |
+| `assets/mind/` | The coach brain's Light model; downloaded, not committed |
 | `tool/` | Data and calibration scripts (Python) |
 
 ## Building
@@ -61,6 +62,7 @@ You need:
 
 ```sh
 tool/fetch_nnue.sh          # Stockfish 19's network, ~98 MB, checked by SHA-256
+tool/fetch_maia3.sh         # the coach brain, from this repository's release (needs gh)
 tool/fetch_puzzles.sh       # the bundled puzzle pack (~270 MB download, optional)
 flutter pub get
 flutter run                 # a connected phone or emulator

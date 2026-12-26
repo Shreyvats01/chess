@@ -5,6 +5,7 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../data/online_games.dart';
 import '../../design/design.dart';
+import '../import/enter_game_screen.dart';
 import '../import/fetch_games_screen.dart';
 import '../shell/shell.dart';
 import '../widgets/eval_widgets.dart' show HindsightMark;
@@ -54,7 +55,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (100, 'Serious', 'About 20 minutes a day'),
   ];
 
-  Future<void> _finish({GameSite? fetch}) async {
+  /// Ends it, on the tab [tab] and with [screen] open, if one is given.
+  Future<void> _finish({int tab = Tabs.today, Widget? screen}) async {
     final coach = ref.read(coachProvider);
     await coach.setLevel(_level);
     await coach.setGoalXp(_goal);
@@ -62,11 +64,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     await coach.setProfile('onboarded', '1');
     refreshCoach(ref);
     ref.invalidate(onboardedProvider);
-    if (fetch != null) {
-      ref.read(shellTabProvider.notifier).show(Tabs.today);
-      if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: fetch)));
-    }
+    ref.read(shellTabProvider.notifier).show(tab);
+    if (screen == null || !mounted) return;
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   @override
@@ -174,15 +174,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   );
 
   Widget _gamesPage() => _page(
-    title: 'Bring your games',
-    body: 'Review games you played and your coach learns what to work on. Your username is only '
-        'used to fetch your public games.',
+    title: 'Start with a game',
+    body: 'Your coach learns from the games you play. Here, over the board or online: any of them will do.',
     children: [
       HGroup(children: [
-        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => _finish(fetch: GameSite.chessCom)),
-        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => _finish(fetch: GameSite.lichess)),
+        HRow(leading: const Icon(HIcons.sword, color: HColors.text), title: 'Play a bot now', onTap: () => _finish(tab: Tabs.play)),
+        HRow(leading: const Icon(HIcons.horse, color: HColors.text), title: 'Enter a game on the board', onTap: () => _finish(screen: const EnterGameScreen())),
+      ]),
+      const SizedBox(height: HSpace.x4),
+      HGroup(label: 'With a connection', footer: 'Your username is only used to fetch your public games.', children: [
+        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.chessCom))),
+        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.lichess))),
       ]),
     ],
-    action: HButton('Later', kind: HButtonKind.ghost, expand: true, onPressed: _finish),
+    action: HButton('Start with puzzles', kind: HButtonKind.ghost, expand: true, onPressed: _finish),
   );
 }

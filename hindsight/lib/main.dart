@@ -99,7 +99,11 @@ Future<void> _start() async {
       bookRepositoryProvider.overrideWithValue(book),
       reviewStoreProvider.overrideWithValue(store),
       engineHostProvider.overrideWithValue(EngineHost(support, memory: memory)),
-      mindProvider.overrideWithValue(MindService(Directory(p.join(support.path, 'mind')), memory: memory)),
+      mindProvider.overrideWithValue(MindService(
+        Directory(p.join(support.path, 'mind')),
+        bundled: (file) => rootBundle.load('assets/mind/$file'),
+        memory: memory,
+      )),
       memoryProvider.overrideWithValue(memory),
       deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(device)),
       backupProvider.overrideWithValue(BackupService(support: support, prefs: prefs, reviews: store, factory: factory)),

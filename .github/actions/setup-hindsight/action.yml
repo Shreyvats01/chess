@@ -81,6 +81,15 @@ runs:
       shell: bash
       run: hindsight/tool/fetch_nnue.sh
 
+    # The coach brain's Light model, bundled with the app.
+    - name: Fetch the coach brain
+      if: inputs.android == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MAIA3_LIGHT_ONLY: '1'
+      run: hindsight/tool/fetch_maia3.sh
+
     # The pack is rebuilt from Lichess's monthly export once a month, and
     # whenever the code that builds it changes.
     - name: Name the puzzle pack

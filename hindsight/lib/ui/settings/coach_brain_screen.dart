@@ -96,6 +96,19 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
     );
   }
 
+  /// Back to the one that came with the app; without it, downloads it.
+  Future<void> _unpack(MindTier tier) async {
+    setState(() {
+      _stage = _Stage.checking;
+      _fraction = null;
+      _detail = 'Checking the file…';
+      _error = null;
+    });
+    final got = await _mind.unpack(tier);
+    if (!mounted) return;
+    got == null ? _download(tier) : _installed('${tier.name} is ready.');
+  }
+
   Future<void> _measure() async {
     setState(() {
       _stage = _Stage.measuring;
@@ -216,7 +229,10 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
                       })
                   : null)
             else ...[
-              if (MindService.downloadBase.isNotEmpty && chosen != null && chosen.id != installed?.id) ...[
+              if (chosen != null && chosen.id == 'maia3-5m' && chosen.id != installed?.id && _mind.bundled != null) ...[
+                HButton('Use ${chosen.name}', expand: true, onPressed: () => _unpack(chosen)),
+                const SizedBox(height: HSpace.x2),
+              ] else if (MindService.downloadBase.isNotEmpty && chosen != null && chosen.id != installed?.id) ...[
                 HButton('Download ${chosen.name}', icon: HIcons.database, expand: true, onPressed: () => _download(chosen)),
                 const SizedBox(height: HSpace.x1),
                 Text(
@@ -242,10 +258,9 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
             const SizedBox(height: HSpace.x8),
             Text(
               'Maia-3 comes from the Computational Social Science Lab at the University of Toronto '
-              '(Monroe et al., 2026). Its weights are not part of Hindsight: their authors have not stated '
-              'a licence for them, so they are not bundled with the app: you download them or add the file '
-              'yourself (maia3-23m.fp16.onnx or maia3-5m.fp16.onnx). Hindsight checks it is exactly one of the '
-              'published files before using it.',
+              '(Monroe et al., 2026). The Light model comes with the app and is used with permission. The Full '
+              'one you download, or add as a file yourself (maia3-23m.fp16.onnx). Hindsight checks that it is '
+              'exactly the published file before using it.',
               style: HType.caption.copyWith(color: HColors.textSecondary),
             ),
           ]),

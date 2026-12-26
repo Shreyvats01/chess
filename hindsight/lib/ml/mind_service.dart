@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:coach_bridge/coach_bridge.dart' as cb;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -30,17 +32,21 @@ export 'package:coach_bridge/coach_bridge.dart'
 /// something needs it and unloaded after a few idle minutes, or sooner when
 /// the memory is needed.
 ///
-/// The weights are never bundled with the app: their authors have not stated
-/// a licence for them. The player imports the file, or downloads it from a
-/// URL the build was given ([downloadBase]). Every file is checked against
-/// the two published files' size and SHA-256 before it is kept, and again
-/// each time it is loaded.
+/// The Light model comes with the app ([bundled]) and is unpacked when it is
+/// first needed. The player can download the Full one from a URL the build
+/// was given ([downloadBase]), or import either file. Every file is checked
+/// against the two published files' size and SHA-256 before it is kept, and
+/// again each time it is loaded.
 class MindService implements HeavyPart {
-  MindService(this.dir, {MemoryGovernor? memory, this.keep = const Duration(minutes: 3)}) : _memory = memory ?? MemoryGovernor();
+  MindService(this.dir, {this.bundled, MemoryGovernor? memory, this.keep = const Duration(minutes: 3)}) : _memory = memory ?? MemoryGovernor();
 
   /// Where the model file lives (`<app support>/mind`).
   final Directory dir;
   final MemoryGovernor _memory;
+
+  /// Reads a model file that came with the app; throws when it did not.
+  final Future<ByteData> Function(String file)? bundled;
+  Future<cb.MindTier?>? _unpacking;
   Future<cb.MindTier>? _loading;
 
   @override
@@ -73,13 +79,40 @@ class MindService implements HeavyPart {
 
   File _fileOf(cb.MindTier t) => File(p.join(dir.path, t.file));
 
-  /// The model on the phone, if any. A file is only ever kept after its
-  /// checksum matched, so its name is enough here.
+  /// The model on the phone, if any: the one that came with the app, unless
+  /// the player has another or removed it. A file is only ever kept after
+  /// its checksum matched, so its name is enough here.
   Future<cb.MindTier?> installed() async {
-    for (final t in (await tiers()).reversed) {
+    final all = await tiers();
+    for (final t in all.reversed) {
       if (_fileOf(t).existsSync()) return t;
     }
-    return null;
+    if (_removed.existsSync()) return null;
+    return _unpacking ??= unpack(all.first);
+  }
+
+  /// Marks that the player does not want the model that came with the app.
+  File get _removed => File(p.join(dir.path, 'removed'));
+
+  /// Puts the model that came with the app in place. Null when this build
+  /// has none of that kind.
+  Future<cb.MindTier?> unpack(cb.MindTier tier) async {
+    final read = bundled;
+    if (read == null) return null;
+    final part = File('${_fileOf(tier).path}.part');
+    try {
+      final data = await read(tier.file);
+      await dir.create(recursive: true);
+      await part.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+      final got = await cb.mindIdentify(path: part.path);
+      if (got.id != tier.id) return null;
+      await _keep(part, got);
+      return got;
+    } catch (e) {
+      debugPrint('No coach brain came with this build: $e');
+      if (part.existsSync()) await part.delete();
+      return null;
+    }
   }
 
   /// Checks the file at [source] and keeps a copy, replacing any other model.
@@ -134,6 +167,7 @@ class MindService implements HeavyPart {
   Future<void> _keep(File part, cb.MindTier tier) async {
     await unload();
     await part.rename(_fileOf(tier).path);
+    if (_removed.existsSync()) await _removed.delete();
     for (final t in await tiers()) {
       if (t.id != tier.id && _fileOf(t).existsSync()) await _fileOf(t).delete();
     }
@@ -145,6 +179,9 @@ class MindService implements HeavyPart {
     for (final t in await tiers()) {
       if (_fileOf(t).existsSync()) await _fileOf(t).delete();
     }
+    await dir.create(recursive: true);
+    await _removed.create();
+    _unpacking = null;
   }
 
   Future<void> unload() async {

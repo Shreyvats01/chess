@@ -9,9 +9,12 @@ import '../../data/online_games.dart';
 import '../../design/design.dart';
 import '../badges/moments.dart';
 import '../badges/quests_card.dart';
+import '../import/enter_game_screen.dart';
 import '../import/fetch_games_screen.dart';
 import '../plan/plan_card.dart';
 import '../settings/settings_screen.dart';
+import '../shell/shell.dart';
+import '../badges/training.dart';
 import '../train/drill_screen.dart';
 import '../train/train_screen.dart';
 import '../widgets/eval_widgets.dart' show HindsightMark;
@@ -68,6 +71,7 @@ class TodayScreen extends ConsumerWidget {
             onContinue: (id) => openDrills(context, ref, SessionDrills(id, 'Today')),
             onReview: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
             onImport: (site) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
+            onPlay: () => showTab(context, ref, Tabs.play),
             news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
             quests: const QuestsCard(),
             plan: switch (plan.value) {
@@ -91,6 +95,7 @@ class TodayView extends StatelessWidget {
     required this.onContinue,
     required this.onReview,
     required this.onImport,
+    this.onPlay,
     this.news,
     this.quests,
     this.plan,
@@ -102,6 +107,7 @@ class TodayView extends StatelessWidget {
   final void Function(int sessionId) onContinue;
   final VoidCallback onReview;
   final void Function(GameSite site) onImport;
+  final VoidCallback? onPlay;
 
   /// Something that was earned, and today's quests.
   final Widget? news, quests;
@@ -153,7 +159,7 @@ class TodayView extends StatelessWidget {
             const SizedBox(height: HSpace.x8),
           ],
           if (t.games == 0) ...[
-            _GamesCard(onImport: onImport),
+            _GamesCard(onImport: onImport, onPlay: onPlay),
             const SizedBox(height: HSpace.x8),
           ],
           _WeeklyCard(weekly: t.weekly, games: t.games),
@@ -415,15 +421,18 @@ class BlockRow extends StatelessWidget {
 }
 
 class _GamesCard extends StatelessWidget {
-  const _GamesCard({required this.onImport});
+  const _GamesCard({required this.onImport, required this.onPlay});
   final void Function(GameSite site) onImport;
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context) => HGroup(
     label: 'Learn from your games',
     footer: 'Review a game you played and your coach turns your mistakes into training. '
-        'Games you fetch by username count as yours.',
+        'Games you fetch by username count as yours. Only Chess.com and Lichess need a connection.',
     children: [
+      if (onPlay != null) HRow(leading: const Icon(HIcons.sword, color: HColors.text), title: 'Play a first game here', onTap: onPlay),
+      HRow(leading: const Icon(HIcons.horse, color: HColors.text), title: 'Enter one on the board', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen()))),
       HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => onImport(GameSite.chessCom)),
       HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => onImport(GameSite.lichess)),
     ],

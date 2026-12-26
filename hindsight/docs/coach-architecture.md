@@ -397,7 +397,7 @@ The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human ga
 
 The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use, when the memory governor has room for it, and unloads it after three idle minutes.
 
-**Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it. Downloads come from this repository's public "Important-files" release unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
+**Where it comes from.** The Light model is bundled with the app, used with permission (decision 2 of the upgrade plan): `tool/fetch_maia3.sh` puts it into `assets/mind/`, and `MindService.installed` unpacks it when it is first needed, unless the player removed it. The Full model is a download from this repository's public "Important-files" release, unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none), or a file on the phone. A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token.
 
 ### Runtime: tract, fp16 widened to fp32
 

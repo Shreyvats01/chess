@@ -82,6 +82,7 @@ flutter:
     - assets/book/book.sqlite
     - assets/sounds/
     - assets/nnue/
+    - assets/mind/
     - assets/puzzles/
 
   # Geist (SIL Open Font License 1.1, assets/fonts/OFL.txt).

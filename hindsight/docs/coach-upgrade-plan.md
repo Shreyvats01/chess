@@ -28,19 +28,21 @@ Contents: [1 Rules](#1-ground-rules) · [2 Today](#2-what-exists-and-what-is-mis
 
 ## 3. What the research says, and what it changes
 
-**How to read this table.** Items marked † were read as abstracts or summaries, not in full. Effect sizes come from classrooms, shops and online courses, not from this app, so they choose the design and the gates in section 9 judge it.
+**How to read this table.** Items marked † were read as abstracts or summaries, not in full. For the three badge papers without a mark I read the paper itself: the findings, design and conclusion sections, not the mathematics. Effect sizes come from classrooms, shops and online courses, not from this app, so they choose the design and the gates in section 9 judge it.
 
 ### Badges and motivation
 
 | Finding | Source | What it changes here |
 | --- | --- | --- |
-| Badges steer people: effort rises as a badge gets near and falls back to normal once it is won | Anderson, Huttenlocher, Kleinberg & Leskovec 2013 (Cornell, Stanford)† | Reward what we want more of. Always have a next step near |
-| In a randomised trial in a large online course, making badges and progress more visible raised activity | Anderson et al. 2014 (Stanford, Cornell)† | Show the nearest badge at the end of a session, not only on its own page |
+| On Stack Overflow, effort rose as a badge got near and fell back almost at once when it was won. In the authors' model, several badges for one activity work best evenly spaced and of equal value | Anderson, Huttenlocher, Kleinberg & Leskovec 2013 (Cornell, Stanford) | Equal steps (5.3), and the next one always in sight |
+| The same data showed a side effect: people voted more generously just before a voting badge than after it | The same | Count quality, and test for farming (CE2) |
+| In a randomised trial in a large online course, the version that worked best showed the locked badges, what each needs, and how many more to go after each win (p = 0.036). Only showing badges already won did less (p = 0.095). It measured forum activity, not learning | Anderson et al. 2014 (Stanford, Cornell) | Every badge page shows the whole ladder; every win names the next step and the number left |
+| They gave simple counting badges only for safe actions, and quality badges for writing, so that nobody wrote junk to win | The same | The same split: showing up is counted, chess is judged |
 | Gamified learning helps on average: g = 0.49 for learning, 0.36 for motivation. The motivation result is less stable in the stricter studies | Sailer & Homner 2020† | Worth doing, with measured expectations |
 | Badges, coins and a leaderboard **lowered** motivation and, through it, exam scores over 16 weeks (71 students) | Hanus & Fox 2015 (Ohio State)† | No leaderboard, no coins, no shop |
 | Tangible rewards for taking part, finishing or performing reduce later free-choice interest (d = −0.40, −0.36, −0.28; 128 studies). A badge is not a tangible reward, so this is a warning, not a measurement of badges | Deci, Koestner & Ryan 1999 (Rochester)† | A badge carries *information about your chess*, with the evidence attached. It never buys anything |
 | Points and levels raised quantity, not quality | Mekler et al. 2017 (Basel)† | Count quality: first-try solves at your level, clean games, wins converted |
-| Duolingo learners who chased points reported losing the wish to learn | Hadi Mogavi et al. 2022 (HKUST)† | Fair-play rules (5.5), and XP is not a badge |
+| Duolingo learners who chased points reported less interest and confidence in learning. The commonest cause was competing with others. All 15 people interviewed wanted game features to be optional, and one who can only learn at weekends called the daily streak "completely unusable". Forum posts and interviews, so no effect size | Hadi Mogavi et al. 2022 (HKUST) | No leaderboard; badges can be switched off from the start; rest days (5.7); rewards follow difficulty (5.5) |
 | The effect of gamification dropped after about 4 weeks, for 2 to 6 weeks, then partly recovered (756 students, 14 weeks) | Rodrigues et al. 2022† | Something new each month, and new badge families arriving with later releases |
 | Which badges help depends on the kind of badge and the learner's level | Abramovich, Schunn & Higashi 2013 (Pittsburgh, Carnegie Mellon)† | Mix effort badges with skill badges |
 | People speed up near a goal, and a small head start raises completion (34% against 19% in a car-wash card trial) | Kivetz et al. 2006 (Columbia)†; Nunes & Drèze 2006 (USC)† | History counts from the first launch, so no badge starts at zero without cause |
@@ -265,51 +267,52 @@ A badge says something true about your chess, shows the games or positions that 
 | **Daily quests** | Each training day | A reason to start today |
 | **Monthly badge** | Each month | Something new, and a fresh start |
 | **Mastery badges** | Weeks to years | The long climb |
-| **Records and finds** | Any time | Surprise and memory: your best game, your first smothered mate |
+| **Records and finds** | Any time | Surprise and memory: your best game, your longest streak, your first smothered mate |
 
-### 5.3 Mastery badges: six pieces, eighteen steps
+### 5.3 Mastery badges: six pieces, eighteen steps, then crowns
 
-Each badge climbs **Pawn, Knight, Bishop, Rook, Queen, King**, with three steps in each piece. The pieces are the app's own, drawn on a plain disc whose rim fills in thirds. No bronze, silver and gold: colour in this app means move classification.
+Each badge climbs **Pawn, Knight, Bishop, Rook, Queen, King**, with three steps in each piece. After the King, ten of the thirteen go on: each further step adds a crown. The pieces are the app's own, drawn on a plain disc whose rim fills in thirds. No bronze, silver and gold: colour in this app means move classification.
 
-Thirteen badges at launch. The numbers are where each piece begins, and the last step of the King.
+Thirteen badges at launch. The numbers are where each piece begins, the last step of the King, and how far apart the crowns are.
 
-| Badge | What counts | Pawn | Knight | Bishop | Rook | Queen | King | Last |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Clean Game** | Games without a blunder, 20+ of your own moves | 1 | 4 | 7 | 19 | 49 | 131 | 250 |
-| **Closer** | Winning positions you won | 1 | 4 | 7 | 20 | 56 | 153 | 300 |
-| **Escape Artist** | Lost positions you saved | 1 | 4 | 7 | 11 | 26 | 58 | 100 |
-| **Habit Breaker** | Habits fixed, and still fixed 5 chances later | 1 | 4 | 7 | 10 | 13 | 16 | 18 |
-| **Ladder** | Strongest bot beaten without help | 500 | 800 | 1100 | 1400 | 1700 | 2000 | 2200 |
-| **Sharp Eye** | Puzzles near your level, first try, no hint | 10 | 31 | 96 | 296 | 914 | 2827 | 6000 |
-| **Second Look** | Your own past mistakes solved when due | 5 | 14 | 37 | 102 | 280 | 767 | 1500 |
-| **Long Memory** | Positions remembered after 30 days or more | 3 | 8 | 23 | 65 | 181 | 505 | 1000 |
-| **Reviewer** | Games reviewed to the end, mistakes retried | 1 | 4 | 8 | 24 | 69 | 198 | 400 |
-| **Endgame Technique** | Stars over the 12 endgame drills | 2 | 8 | 14 | 20 | 26 | 32 | 36 |
-| **Scholar** | Lessons finished with their practice | 1 | 4 | 7 | 10 | 13 | 17 | 21 |
-| **Streak** | Best run of training days | 3 | 10 | 30 | 75 | 150 | 300 | 365 |
-| **Plan Keeper** | Weeks of a plan kept | 1 | 4 | 10 | 20 | 39 | 65 | 104 |
+| Badge | What counts | Pawn | Knight | Bishop | Rook | Queen | King | Last | Crowns |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Clean Game** | Games without a blunder, 20+ of your own moves | 1 | 5 | 18 | 42 | 66 | 90 | 106 | +8 |
+| **Closer** | Winning positions you won | 1 | 6 | 22 | 52 | 82 | 112 | 132 | +10 |
+| **Escape Artist** | Lost positions you saved | 1 | 4 | 11 | 23 | 35 | 47 | 55 | +4 |
+| **Habit Breaker** | Habits fixed, and still fixed 5 chances later | 1 | 4 | 7 | 10 | 13 | 16 | 18 | +1 |
+| **Ladder** | Strongest bot beaten without help | 500 | 800 | 1100 | 1400 | 1700 | 2000 | 2200 | ends |
+| **Sharp Eye** | Puzzles near your level, first try, no hint | 10 | 60 | 250 | 610 | 970 | 1330 | 1570 | +120 |
+| **Second Look** | Your own past mistakes solved when due | 5 | 30 | 110 | 260 | 410 | 560 | 660 | +50 |
+| **Long Memory** | Positions remembered after 30 days or more | 3 | 15 | 50 | 110 | 170 | 230 | 270 | +20 |
+| **Reviewer** | Games reviewed to the end, mistakes retried | 1 | 6 | 25 | 61 | 97 | 133 | 157 | +12 |
+| **Endgame Technique** | Stars over the 12 endgame drills | 2 | 8 | 14 | 20 | 26 | 32 | 36 | ends |
+| **Scholar** | Lessons finished with their practice | 1 | 4 | 7 | 10 | 13 | 17 | 21 | ends |
+| **Regular** | Days you met your goal, in all | 3 | 10 | 36 | 81 | 126 | 171 | 201 | +15 |
+| **Plan Keeper** | Weeks of a plan kept | 1 | 4 | 12 | 24 | 36 | 48 | 56 | +4 |
+
+**How the steps are spaced.** Six quick ones first, so a new player gets going, then **equal steps**. The Cornell and Stanford model found that several badges for one activity work best when they are about evenly spaced and of about equal value.
 
 Later releases bring their own, which also answers the novelty dip: **Safe Hands** (blunder-check drills), **Clock Sense** (timed games without time trouble), **Explainer** ("why" questions), **Repertoire** (opening lines known) and **Student of the Masters** (guess the move).
 
-Five of the thirteen are won only in games, and Long Memory needs a position remembered a month later. None counts minutes or games played.
+Five of the thirteen are won only in games, and Long Memory needs a position remembered a month later. One, Regular, rewards showing up: it counts all your training days, so nothing can break it. None counts minutes or games played.
 
-### 5.4 Pacing: checked, then changed
+### 5.4 Pacing: simulated, and changed twice
 
-My first draft had five levels per badge. A quick simulation of three players showed it would fail, so I changed it to eighteen steps.
+I simulated three players over three years. Two drafts failed before this one.
 
-| | Casual (3 × 10 min, 2 games a week) | Regular (5 × 15 min, 5 games) | Keen (7 × 30 min, 10 games) |
+| Longest wait for a step, in days: first 90 / rest of year 1 / year 2 | Casual (3 × 10 min, 2 games a week) | Regular (5 × 15 min, 5 games) | Keen (7 × 30 min, 10 games) |
 | --- | --- | --- | --- |
-| **Five levels:** longest wait in days, first 90 / rest of year 1 / year 2 | 21 / 54 / 116 | 17 / 46 / 140 | 14 / 57 / 200 |
-| **Eighteen steps:** the same | 8 / 22 / 38 | 7 / 22 / 46 | 6 / 25 / 70 |
-| **With the monthly badge:** year 1 / year 2 | 20 / 28 | 18 / 30 | 20 / 30 |
-| Steps earned by day 7 / 30 / 90 / 365, of 234 | 4 / 28 / 57 / 117 | 17 / 50 / 90 / 160 | 31 / 73 / 128 / 190 |
+| Draft 1: five levels per badge | 21 / 54 / 116 | 17 / 46 / 140 | 14 / 57 / 200 |
+| Draft 2: eighteen steps, each about 1.4 times the last | 8 / 22 / 38 | 7 / 22 / 46 | 6 / 25 / 70 |
+| **This plan: eighteen even steps, then crowns** | **10 / 20 / 25** | **8 / 12 / 16** | **4 / 9 / 10** |
+| Steps earned by day 7 / 30 / 90 / 365 | 4 / 22 / 45 / 107 | 14 / 40 / 74 / 171 | 24 / 60 / 114 / 256 |
 
 *The rates behind it are assumptions, not data:* 0.55 puzzles and 0.30 reviews a minute, 68 to 72% solved first try, 12 to 30% of games without a blunder, 65 to 78% of winning positions won. CU4 replaces the script with `coach-tools simulate-badges`, and the ladders live in a JSON file so they can be retuned.
 
-Two lessons went into the design:
+The last draft also swapped a best-streak badge, which stops growing, for Regular; part of the gain comes from that.
 
-- **Early steps come fast**, about 50 in a regular player's first month. So a step gets one quiet line, and only a **new piece** gets a moment.
-- **After a year the ladders thin out.** The monthly badge, not the ladder, carries year two.
+Early steps come fast, about 40 in a regular player's first month. So a step gets one quiet line, and only a **new piece** gets a moment.
 
 ### 5.5 Fair play
 
@@ -346,8 +349,8 @@ Two lessons went into the design:
 
 | Event | What happens |
 | --- | --- |
-| A step | One line at the end of the session: "Closer: 6 of 7 to Bishop." |
-| A new piece | One full screen, once: the piece, one sentence, the proof. "Closer: Bishop. You have won 7 games you were winning. Show them." A light haptic and one sound |
+| A step | One line at the end of the session, always with what is left: "Closer: 12. Ten more to Bishop." |
+| A new piece | One full screen, once: the piece, one sentence, the proof. "Closer: Bishop. You have won 22 games you were winning. The next step is 32." With a link to the games, a light haptic and one sound |
 | Several at once | One screen lists them. Never a queue of pop-ups |
 | First launch after the update | "What you had already earned": all of history in one screen |
 | A find | Only after it happens: "Found in this game: an underpromotion that wins." Never listed in advance |
@@ -490,7 +493,7 @@ CREATE TABLE strength(scale TEXT NOT NULL, game TEXT NOT NULL, at_ms INTEGER NOT
 
 | New | Job |
 | --- | --- |
-| `badges.rs`, `data/badges.json` | Ladders and rules. `values(&Store)` is a pure read; `award()` writes new steps |
+| `badges.rs`, `data/badges.json` | Ladders (`first` steps, then `every` so many) and rules. `values(&Store)` is a pure read; `award()` writes new steps |
 | `quests.rs` | Picks the day's three, tracks them, keeps the month |
 | `program.rs`, `data/program.json` | Goals, weeks, quotas, adapting, report |
 | `strength.rs` | Rating per scale |
@@ -532,22 +535,22 @@ New: `lib/ui/plan/`, `lib/ui/badges/`, `lib/reminders/`, `lib/data/backup.dart`.
 
 ```
  Nearest
- ♗ Closer        ▓▓▓▓▓▓▓▓░░   6 of 7
- ♘ Long Memory   ▓▓▓▓▓▓░░░░   19 of 23
+ ♘ Closer        ▓▓▓▓▓▓▓▓░░   20 of 22, then Bishop
+ ♘ Long Memory   ▓▓▓▓▓▓▓░░░   44 of 50, then Bishop
  All badges  ♙ ♙ ♘ ♗ ♖ ♙ …       2026  [Oct][Nov][Dec]
 ```
 
-**A badge:** piece and steps, what counts in one sentence, the proof as a list of games or positions, how to get the next one, and a button that starts exactly that.
+**A badge:** the whole ladder with the steps still to come, what counts in one sentence, the proof as a list of games or positions, how many more to the next step, and a button that starts exactly that.
 
-**Settings** gains Backup, Reminders, and one switch that hides quests, badges and streaks. The plan works without them.
+**Settings** gains Backup, Reminders, and one switch that hides quests, badges and streaks. The first badge screen offers the same switch, with one line: "Badges here measure your chess, not your time." The plan works without them.
 
-**Accessibility:** each badge has a spoken label ("Closer, Bishop, step one of three, 6 of 7 to the next"); progress is never shown by colour alone; moments respect reduced motion.
+**Accessibility:** each badge has a spoken label ("Closer, Knight, step three of three, 20 of 22 to Bishop"); progress is never shown by colour alone; moments respect reduced motion.
 
 ## 9. Experiments and their gates
 
 | # | Question | Method | Gate |
 | --- | --- | --- | --- |
-| CE1 | Is there always a next badge step? | `simulate-badges`: 3 players, 200 runs, 2 years | Longest wait, median: 10 days in the first 90, 25 in year 1, 32 after, with the monthly badge |
+| CE1 | Is there always a next badge step? | `simulate-badges`: 3 players, 200 runs, 2 years | Longest wait for a badge step, median: 12 days in the first 90, 22 in the rest of year 1, 28 in year 2, without counting the monthly badge |
 | CE2 | Can badges be farmed? | A simulated farmer: easy puzzles, short games, weak bots, repeats | No more than 5% of an honest player's quality steps for the same time |
 | CE3 | Does the plan beat today's planner? | `simulate-planner` with a plan, planted weaknesses, 28 and 56 days | At least as few points lost per game overall, and 10% fewer on the main goal |
 | CE4 | Does the plan survive real life? | Simulated players who miss 20, 40 and 60% of days | Weekly load never above the chosen minutes + 10%; the goal still gets its share |
@@ -608,16 +611,16 @@ If you want the largest gain for the least work, build CU1 to CU5 and stop to lo
 
 ## References
 
-Read as abstracts or summaries unless noted.
+The three papers marked ‡ were read directly; the rest as abstracts or summaries. Springer and the self-determination theory site refuse automated reading, so those papers stay unread in full.
 
 **Motivation.**
-Anderson, Huttenlocher, Kleinberg & Leskovec (2013), Steering user behavior with badges, WWW, [doi:10.1145/2488388.2488398](https://dl.acm.org/doi/10.1145/2488388.2488398).
-Anderson et al. (2014), Engaging with massive online courses, WWW, [arXiv:1403.3100](https://arxiv.org/abs/1403.3100).
+‡ Anderson, Huttenlocher, Kleinberg & Leskovec (2013), Steering user behavior with badges, WWW, [PDF](https://www.cs.cornell.edu/home/kleinber/www13-badges.pdf).
+‡ Anderson et al. (2014), Engaging with massive online courses, WWW, [arXiv:1403.3100](https://arxiv.org/abs/1403.3100).
 Sailer & Homner (2020), The gamification of learning, *Educational Psychology Review*, [doi:10.1007/s10648-019-09498-w](https://link.springer.com/article/10.1007/s10648-019-09498-w).
 Hanus & Fox (2015), Assessing the effects of gamification in the classroom, *Computers & Education* 80.
 Deci, Koestner & Ryan (1999), *Psychological Bulletin*, [PubMed 10589297](https://pubmed.ncbi.nlm.nih.gov/10589297/).
 Mekler et al. (2017), *Computers in Human Behavior* 71, [PDF](https://glassmanlab.seas.harvard.edu/annotated_works/mekler17.pdf).
-Hadi Mogavi et al. (2022), When gamification spoils your learning, Learning @ Scale, [arXiv:2203.16175](https://arxiv.org/abs/2203.16175).
+‡ Hadi Mogavi et al. (2022), When gamification spoils your learning, Learning @ Scale, [arXiv:2203.16175](https://arxiv.org/abs/2203.16175).
 Rodrigues et al. (2022), Gamification suffers from the novelty effect but benefits from the familiarization effect, [doi:10.1186/s41239-021-00314-6](https://link.springer.com/article/10.1186/s41239-021-00314-6).
 Abramovich, Schunn & Higashi (2013), Are badges useful in education?, [PDF](https://www.lrdc.pitt.edu/Schunn/papers/Abramovich-Schunn-Higashi.pdf).
 Kivetz, Urminsky & Zheng (2006), The goal-gradient hypothesis resurrected, *Journal of Marketing Research* 43, [PDF](https://business.columbia.edu/sites/default/files-efs/pubfiles/1200/goalgradient.pdf).

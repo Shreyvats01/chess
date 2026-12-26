@@ -150,6 +150,16 @@ The coach's own database lives in the app's support folder.
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
 | `lesson_progress` | Step and stars per path unit |
 
+### Backup
+
+Settings › Backup saves one file and restores from one (`lib/data/backup.dart`). There is no other copy: nothing runs on its own, and Android's own backup is off.
+
+- **The file** (`.hindsight`) is a zip: `coach.sqlite` (a `VACUUM INTO` copy, `coach_core::backup`), `reviews.sqlite`, `settings.json`, and `manifest.json` with versions, counts, and the size and SHA-256 of each. The engine, the puzzle packs, the brain and the phone's own memory limit are left out.
+- **Checked before anything changes:** the checksums, SQLite's own integrity check, no triggers or views, and a version this app knows. An older coach database is brought up to date.
+- **Put in place** by `PendingRestore` at a start of the app, before anything is opened, with the old data set aside until the restored data has opened. `restart` in `main.dart` closes everything and starts again, so the player does not have to.
+
+A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_up_to_date` covers it. A new file with the player's data has to be added to `backup.dart`.
+
 ## The app
 
 | Tab | What it does |

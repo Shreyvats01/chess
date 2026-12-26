@@ -1,4 +1,4 @@
-import 'package:dartchess/dartchess.dart';
+import 'package:dartchess/dartchess.dart' hide File;
 import 'dart:convert';
 import 'dart:io';
 
@@ -63,6 +63,8 @@ class StoredReview {
   );
 }
 
+int _int(List<Map<String, Object?>> rows) => rows.first.values.first! as int;
+
 /// The local cache of analysed games (SQLite). A review is keyed by a hash
 /// of the game's moves and start position; the engine settings it was
 /// analysed with are stored alongside, so a change marks it stale.
@@ -71,34 +73,77 @@ class ReviewStore {
 
   final Database _db;
 
+  /// The version of the database.
+  static const version = 1;
+
+  static const _table = '''
+    reviews(
+      id TEXT PRIMARY KEY,
+      pgn TEXT NOT NULL,
+      white TEXT NOT NULL,
+      black TEXT NOT NULL,
+      white_rating INTEGER,
+      black_rating INTEGER,
+      result TEXT NOT NULL,
+      date TEXT,
+      white_accuracy REAL,
+      black_accuracy REAL,
+      engine_key TEXT NOT NULL,
+      complete INTEGER NOT NULL,
+      review_side TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      analysis TEXT
+    )''';
+
   static Future<ReviewStore> open(DatabaseFactory factory, Directory supportDir) async {
     final db = await factory.openDatabase(
       p.join(supportDir.path, 'reviews.sqlite'),
       options: OpenDatabaseOptions(
-        version: 1,
-        onCreate: (db, _) async {
-          await db.execute('''
-            CREATE TABLE reviews(
-              id TEXT PRIMARY KEY,
-              pgn TEXT NOT NULL,
-              white TEXT NOT NULL,
-              black TEXT NOT NULL,
-              white_rating INTEGER,
-              black_rating INTEGER,
-              result TEXT NOT NULL,
-              date TEXT,
-              white_accuracy REAL,
-              black_accuracy REAL,
-              engine_key TEXT NOT NULL,
-              complete INTEGER NOT NULL,
-              review_side TEXT NOT NULL,
-              updated_at INTEGER NOT NULL,
-              analysis TEXT
-            )''');
-        },
+        version: version,
+        onCreate: (db, _) => db.execute('CREATE TABLE $_table'),
       ),
     );
     return ReviewStore._(db);
+  }
+
+  Future<void> close() => _db.close();
+
+  /// Writes a complete copy to [path], for a backup; how many reviews it has.
+  /// Copied table to table: `VACUUM INTO` needs a newer SQLite than
+  /// Android 10 has.
+  Future<int> copyTo(String path) async {
+    final f = File(path);
+    if (f.existsSync()) await f.delete();
+    await _db.execute('ATTACH DATABASE ? AS copy', [path]);
+    try {
+      await _db.execute('CREATE TABLE copy.$_table');
+      await _db.execute('INSERT INTO copy.reviews SELECT * FROM main.reviews');
+      await _db.execute('PRAGMA copy.user_version = $version');
+      return _int(await _db.rawQuery('SELECT COUNT(*) FROM copy.reviews'));
+    } finally {
+      await _db.execute('DETACH DATABASE copy');
+    }
+  }
+
+  /// How many reviews the copy at [path] has, or null if this version cannot
+  /// use it.
+  static Future<int?> check(DatabaseFactory factory, String path) async {
+    try {
+      final db = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      try {
+        final made = _int(await db.rawQuery('PRAGMA user_version'));
+        // The app's own database has this one table; anything else in it
+        // was put there by someone.
+        final rest = _int(await db.rawQuery("SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view')"));
+        final state = (await db.rawQuery('PRAGMA integrity_check(1)')).first.values.first;
+        if (made < 1 || made > version || rest != 0 || state != 'ok') return null;
+        return _int(await db.rawQuery('SELECT COUNT(id) FROM reviews WHERE pgn IS NOT NULL'));
+      } finally {
+        await db.close();
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Cache key: the start position and the mainline moves.

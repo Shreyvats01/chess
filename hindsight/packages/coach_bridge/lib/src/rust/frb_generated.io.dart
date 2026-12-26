@@ -470,6 +470,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SlipReport dco_decode_slip_report(dynamic raw);
 
   @protected
+  SnapshotInfo dco_decode_snapshot_info(dynamic raw);
+
+  @protected
   Streak dco_decode_streak(dynamic raw);
 
   @protected
@@ -985,6 +988,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SlipReport sse_decode_slip_report(SseDeserializer deserializer);
+
+  @protected
+  SnapshotInfo sse_decode_snapshot_info(SseDeserializer deserializer);
 
   @protected
   Streak sse_decode_streak(SseDeserializer deserializer);
@@ -1648,6 +1654,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_slip_report(SlipReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_snapshot_info(SnapshotInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_streak(Streak self, SseSerializer serializer);

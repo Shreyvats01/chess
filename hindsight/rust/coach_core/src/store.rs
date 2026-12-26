@@ -10,7 +10,7 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Result, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
+use crate::{Result, backup::SnapshotInfo, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
 
 const MIGRATIONS: &[&str] = &[
     // 1: the first schema.
@@ -534,6 +534,40 @@ impl Store {
             tx.commit()?;
         }
         Ok(Self { conn })
+    }
+
+    /// The newest version of the database this code knows.
+    pub const VERSION: u32 = MIGRATIONS.len() as u32;
+
+    /// Writes a complete copy to `to`, replacing any file there. The copy is
+    /// of one moment, whatever is still in the write-ahead log.
+    pub fn snapshot(&self, to: &Path) -> Result<SnapshotInfo> {
+        if to.exists() {
+            std::fs::remove_file(to)?;
+        }
+        let path = to.to_str().ok_or_else(|| crate::Error::Other(format!("cannot write to {}", to.display())))?;
+        self.conn.execute("VACUUM INTO ?1", [path])?;
+        crate::backup::info(&self.conn)
+    }
+
+    /// Closes the database with everything in its main file: no write-ahead
+    /// log is left beside it.
+    pub(crate) fn close_as_one_file(self) -> Result<SnapshotInfo> {
+        let info = crate::backup::info(&self.conn)?;
+        self.conn.query_row("PRAGMA journal_mode=DELETE", [], |_| Ok(()))?;
+        self.conn.close().map_err(|(_, e)| e)?;
+        Ok(info)
+    }
+
+    /// A database as version `version` left it.
+    #[cfg(test)]
+    pub(crate) fn create_at_version(path: &Path, version: u32) -> Result<Connection> {
+        let conn = Connection::open(path)?;
+        for (i, sql) in MIGRATIONS.iter().take(version as usize).enumerate() {
+            conn.execute_batch(sql)?;
+            conn.execute_batch(&format!("PRAGMA user_version = {}", i + 1))?;
+        }
+        Ok(conn)
     }
 
     /// Explicit transactions, for callers that need `&mut` access to other

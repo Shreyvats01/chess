@@ -52,6 +52,7 @@ dependencies:
   coach_bridge:
     path: packages/coach_bridge
   dartchess: ^0.15.0
+  archive: ^4.8.0
 
 dev_dependencies:
   flutter_test:

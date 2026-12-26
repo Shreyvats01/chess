@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/backup.dart';
 import 'memory/memory_governor.dart';
 import 'ml/mind_service.dart';
 import 'ml/moment_reader.dart';
@@ -52,6 +53,13 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
       _reading?.cancel();
       _reading = Timer(const Duration(seconds: 5), () => unawaited(ref.read(momentReaderProvider).run()));
     });
+    final notice = ref.read(startNoticeProvider);
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = navigatorKey.currentContext;
+        if (context != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+      });
+    }
     _incoming = IncomingFiles.instance.pgnTexts.listen(_openIncoming);
     unawaited(IncomingFiles.instance.initialPgn().then((pgn) {
       if (pgn != null) _openIncoming(pgn);

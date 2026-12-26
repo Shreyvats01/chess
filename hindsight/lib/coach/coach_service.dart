@@ -88,7 +88,7 @@ class CoachService {
   /// Loads the library, installs the bundled puzzle pack if this build has
   /// one, and opens coach.sqlite in [support].
   static Future<CoachService> open(Directory support) async {
-    await cb.RustLib.init();
+    await cb.initCoachBridge();
     final dir = Directory(p.join(support.path, 'coach'));
     await dir.create(recursive: true);
     final service = CoachService._(dir);
@@ -101,6 +101,9 @@ class CoachService {
     );
     return service;
   }
+
+  /// Closes the coach, if one is open.
+  static Future<void> close() => cb.closeCoach();
 
   /// SQLite needs a real file: copy the pack out of the app bundle once per
   /// build of it (core.json stamps each build).

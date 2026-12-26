@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `lock`, `mode`, `optimise_in_background`, `with`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `eq`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// Opens (or creates) coach.sqlite and the puzzle packs that exist.
 /// Calling it again reopens everything.
@@ -25,6 +25,15 @@ Future<void> openCoach({
 
 /// Closes the coach (for tests and before replacing a pack file).
 Future<void> closeCoach() => RustLib.instance.api.crateApiCoachCloseCoach();
+
+/// Writes a copy of everything the coach knows to `to`, for a backup.
+Future<SnapshotInfo> snapshotCoach({required String to}) =>
+    RustLib.instance.api.crateApiCoachSnapshotCoach(to: to);
+
+/// Checks that the file at `path` is a coach's memory this version can use
+/// and brings it up to date. Does not touch the open coach.
+Future<SnapshotInfo> checkSnapshot({required String path}) =>
+    RustLib.instance.api.crateApiCoachCheckSnapshot(path: path);
 
 Future<void> setPacks({String? corePack, String? fullPack}) => RustLib
     .instance
@@ -1953,6 +1962,34 @@ class SlipReport {
           needed == other.needed &&
           mistakeRate == other.mistakeRate &&
           patterns == other.patterns;
+}
+
+class SnapshotInfo {
+  final int schema;
+  final int games;
+  final int puzzles;
+  final int days;
+
+  const SnapshotInfo({
+    required this.schema,
+    required this.games,
+    required this.puzzles,
+    required this.days,
+  });
+
+  @override
+  int get hashCode =>
+      schema.hashCode ^ games.hashCode ^ puzzles.hashCode ^ days.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SnapshotInfo &&
+          runtimeType == other.runtimeType &&
+          schema == other.schema &&
+          games == other.games &&
+          puzzles == other.puzzles &&
+          days == other.days;
 }
 
 class Streak {

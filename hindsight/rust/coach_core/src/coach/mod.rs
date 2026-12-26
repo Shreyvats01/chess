@@ -579,6 +579,11 @@ impl Coach {
         Self::with_store(Store::open(db)?, seed)
     }
 
+    /// Writes a copy of everything the coach knows to `to`.
+    pub fn snapshot(&self, to: &Path) -> Result<crate::backup::SnapshotInfo> {
+        self.store.snapshot(to)
+    }
+
     pub fn in_memory(seed: u64) -> Result<Self> {
         Self::with_store(Store::open_in_memory()?, seed)
     }

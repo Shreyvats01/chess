@@ -15,6 +15,7 @@ use std::{
 
 use anyhow::{Result, anyhow};
 pub use coach_core::{
+    backup::SnapshotInfo,
     coach::{
         BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         GamesSummary, IngestReport, Lookalike,
@@ -78,6 +79,17 @@ pub fn close_coach() {
     let mut guard = lock();
     GENERATION.fetch_add(1, Ordering::SeqCst);
     *guard = None;
+}
+
+/// Writes a copy of everything the coach knows to `to`, for a backup.
+pub fn snapshot_coach(to: String) -> Result<SnapshotInfo> {
+    with(|c| c.snapshot(Path::new(&to)))
+}
+
+/// Checks that the file at `path` is a coach's memory this version can use
+/// and brings it up to date. Does not touch the open coach.
+pub fn check_snapshot(path: String) -> Result<SnapshotInfo> {
+    Ok(coach_core::backup::check_snapshot(Path::new(&path))?)
 }
 
 /// Refits FSRS on its own thread when enough new reviews have come in. The
@@ -671,6 +683,14 @@ pub struct _SkillChange {
     pub name: String,
     pub before: f64,
     pub after: f64,
+}
+
+#[frb(mirror(SnapshotInfo))]
+pub struct _SnapshotInfo {
+    pub schema: u32,
+    pub games: u32,
+    pub puzzles: u32,
+    pub days: u32,
 }
 
 #[frb(mirror(Streak))]

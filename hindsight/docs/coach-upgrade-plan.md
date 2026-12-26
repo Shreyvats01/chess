@@ -1,10 +1,29 @@
 # Plan: the coach upgrade
 
-Status: proposed, nothing built. Written 2026-12-26 against `main` at dd23bb1.
+Status: approved, being built (December 2026). Written 2026-12-26 against `main` at dd23bb1.
+
+## What is built, and where it differs from this plan
+
+The rest of this document is the plan as approved. This section is kept up to date with what the code does. Where the two disagree, this section is right.
+
+| Milestone | State |
+| --- | --- |
+| CU1 Backup | Built, and tried in the desktop build. Not tried on a phone (see below) |
+| CU2 to CU15 | Not started |
+
+**What changed, and why**
+
+- **A restore needs no restart by hand.** The app closes everything, puts the backup in place and starts again on the spot. If it is ended on the way, the next launch carries on from the same step, or goes back.
+- **The review database is copied table by table,** not with `VACUUM INTO`: Android 10 and older ship an SQLite that lacks it. The coach's own database brings its SQLite with it and does use it.
+- **Some settings stay with the phone:** its memory limit, and when it last saved a backup. A Polyglot book is a file outside the backup, so on another phone it has to be chosen again; until then the built-in openings are used.
+- **Checked by a test at every step:** the app is ended before each rename and delete of a restore and of an undo, and the next start always finds either all of the old data or all of the restored data. Bytes altered all over a backup are either refused or make no difference to what comes out.
+- **Found on the way,** by running the whole thing in the desktop build: leaving Settings always failed, so a changed strictness or strength never reached the open review; leaving Review while exploring a line failed too, and left the background analysis paused; and Settings could not be drawn when the coach had not opened, which is when Backup is needed most. All three are fixed and tested (`test/leaving_screens_test.dart`).
+- **Not checked:** the file dialogs of Android and iOS, and copying the reviews with Android's own SQLite.
+- **Left to the phone's own system:** Android's phone-to-phone copy during set-up, and iPhone device backups. Neither is ours; both can be switched off in the same way if you want only the file.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 
-Contents: [1 Rules](#1-ground-rules) · [2 Today](#2-what-exists-and-what-is-missing) · [3 Research](#3-what-the-research-says-and-what-it-changes) · [4 Plan maker](#4-the-plan-maker) · [5 Badges](#5-badges) · [6 Ten improvements](#6-the-ten-improvements) · [7 Data and code](#7-data-and-code) · [8 Screens](#8-screens) · [9 Gates](#9-experiments-and-their-gates) · [10 Milestones](#10-milestones) · [11 Risks](#11-risks) · [12 Decisions](#12-decisions-for-you) · [References](#references)
+Contents: [1 Rules](#1-ground-rules) · [2 Today](#2-what-exists-and-what-is-missing) · [3 Research](#3-what-the-research-says-and-what-it-changes) · [4 Plan maker](#4-the-plan-maker) · [5 Badges](#5-badges) · [6 Ten improvements](#6-the-ten-improvements) · [7 Data and code](#7-data-and-code) · [8 Screens](#8-screens) · [9 Gates](#9-experiments-and-their-gates) · [10 Milestones](#10-milestones) · [11 Risks](#11-risks) · [12 Decisions](#12-decisions) · [References](#references)
 
 ## 1. Ground rules
 
@@ -85,7 +104,7 @@ Spacing, interleaving, self-explanation and the 0.75 target are covered in [memo
 
 | Fact | Where it matters |
 | --- | --- |
-| Android Auto Backup holds 25 MB per app. Over that, nothing is backed up. The engine network alone is about 98 MB and sits in the same folder as the coach's memory | Improvement 7: today the automatic backup very likely saves nothing |
+| Android Auto Backup holds 25 MB per app. Over that, nothing is backed up. The engine network alone is about 98 MB and sits in the same folder as the coach's memory | Improvement 7: the automatic backup very likely saved nothing. It is now off (decision 1) |
 | Android 13+ needs `POST_NOTIFICATIONS`, and apps should ask in context | Asked only after the player picks a reminder time |
 | Inexact alarms need no special permission; their window is at least 10 minutes | Reminders are inexact |
 | iOS keeps only 64 scheduled notifications | Schedule 14 days ahead, renewed at each launch |
@@ -420,7 +439,7 @@ Section 4.
 
 - **Save:** Settings › Backup writes one `.hindsight` file, a zip of consistent copies of both databases (`VACUUM INTO`), the settings and a manifest with versions and checksums. The player chooses where, through `FilePicker.saveFile`. The engine, puzzles and brain are left out; they can be fetched again.
 - **Restore:** check the checksums and `PRAGMA integrity_check`, refuse a newer schema, swap at the next launch before anything opens, and keep the old data until the restored one has opened.
-- **Automatic:** once a day of use, write the same file to `backup/`. `dataExtractionRules` and `fullBackupContent` include only that folder and the settings, so Android's own backup fits in 25 MB. If it would not, position codes go first, then stored analyses; both can be recomputed. See decision 1.
+- **Nothing automatic** (decision 1): no daily copy, and Android's own backup is switched off (`android:allowBackup="false"`).
 - **Done when:** a round trip gives identical tables, backups from every schema version from now on restore, and a cut-off or altered file is refused with the old data untouched.
 
 ### 8. Fully offline from the first launch (M)
@@ -428,7 +447,7 @@ Section 4.
 - **Enter a game on the board,** beside Paste PGN and Open a file: legal moves, undo, result and names, then the normal review.
 - Onboarding offers that, a first bot game and placement puzzles as equals to Chess.com and Lichess import.
 - Every online button says what it needs and what still works without it.
-- The small brain (about 11 MB) goes into the app **only if its licence allows** (decision 2).
+- The small brain (about 11 MB) goes into the app (decision 2).
 - **Done when:** a fresh install in flight mode reaches a reviewed game and a first plan.
 
 ### 9. Strategy you play, not read (L)
@@ -603,11 +622,13 @@ If you want the largest gain for the least work, build CU1 to CU5 and stop to lo
 - **Content is the slow part.** Lessons, openings and classic games need careful writing, more than code. They are last, and each can ship in pieces.
 - **iOS** is untested throughout, as in earlier plans.
 
-## 12. Decisions for you
+## 12. Decisions
 
-1. **Android's own backup.** It would copy the coach's memory to the player's *own* Google account. That is not a backend of ours, but it does leave the phone. I recommend yes, with a switch, because losing a phone would otherwise lose months of coaching. If no, only the manual file remains.
-2. **The brain inside the app.** Improvement 8 can bundle it only under a suitable licence. The project's notes say none is stated, and second-hand reports point to AGPL-3.0. Please ask the Maia authors. The same answer matters for the download the project already hosts.
-3. **Order.** I recommend A to E as written. If the plan maker matters most to you, CU6 to CU8 can go before CU4 and CU5; the quests then arrive later.
+Answered by the project's owner on 2026-12-26.
+
+1. **Android's own backup: no.** There is one backup, the file the player saves by hand. Nothing copies on its own.
+2. **The brain inside the app: yes.** The owner has permission to use Maia, so the small brain is bundled (CU12). The notes in the code and the README that say it is never bundled change with it.
+3. **Order: as written,** A to E, badges before the plan maker.
 
 ## References
 

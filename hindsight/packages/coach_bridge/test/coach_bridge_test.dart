@@ -302,4 +302,26 @@ void main() {
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('a backup: the open coach copied, checked, and opened in its place', () async {
+    final live = '${dir.path}/backup_live.sqlite', copy = '${dir.path}/backup_copy.sqlite';
+    await openCoach(dbPath: live, seed: 1);
+    await setGoalXp(xp: 100);
+    await ingestGame(game: _missedFork('b1'), clock: _at(DateTime.utc(2026, 3, 1)));
+    final info = await snapshotCoach(to: copy);
+    expect(info.games, 1);
+    expect(info.schema, greaterThan(6));
+    await setGoalXp(xp: 20);
+
+    // Checked while the coach stays open, then put in its place.
+    expect((await checkSnapshot(path: copy)).games, 1);
+    expect(await goalXp(), 20);
+    await closeCoach();
+    await openCoach(dbPath: copy, seed: 1);
+    expect(await goalXp(), 100);
+    expect((await habits()).games, 1);
+
+    final other = File('${dir.path}/other')..writeAsStringSync('1. e4 e5 *');
+    await expectLater(checkSnapshot(path: other.path), throwsA(predicate((e) => '$e'.contains('not a Hindsight backup'))));
+  }, skip: lib == null ? 'libcoach_api not built' : false);
 }

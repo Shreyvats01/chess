@@ -12,7 +12,9 @@
 //! - [`mistakes`]: repeated mistakes, and the ideas they turn on.
 //! - [`planner`]: the daily session.
 //! - [`coach`]: the facade the app talks to, over [`store`] (coach.sqlite).
+//! - [`backup`]: a copy of that database, and checking one.
 
+pub mod backup;
 pub mod builder;
 pub mod chess;
 pub mod coach;

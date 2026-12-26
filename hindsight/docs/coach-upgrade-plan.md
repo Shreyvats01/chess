@@ -1,0 +1,657 @@
+# Plan: the coach upgrade
+
+Status: proposed, nothing built. Written 2026-12-26 against `main` at dd23bb1.
+
+Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
+
+Contents: [1 Rules](#1-ground-rules) · [2 Today](#2-what-exists-and-what-is-missing) · [3 Research](#3-what-the-research-says-and-what-it-changes) · [4 Plan maker](#4-the-plan-maker) · [5 Badges](#5-badges) · [6 Ten improvements](#6-the-ten-improvements) · [7 Data and code](#7-data-and-code) · [8 Screens](#8-screens) · [9 Gates](#9-experiments-and-their-gates) · [10 Milestones](#10-milestones) · [11 Risks](#11-risks) · [12 Decisions](#12-decisions-for-you) · [References](#references)
+
+## 1. Ground rules
+
+- **No backend of any kind.** No server, account, online play, leaderboard or analytics.
+- **What exists stays:** Chess.com and Lichess import, rival study, the puzzle library and coach brain downloads. All of it stays optional, and everything else works in flight mode.
+- **Proof comes from games.** Practice earns progress; only games show improvement. The mistake memory already works this way.
+- **No invented promises.** The coach never forecasts a rating by a date.
+- **House style:** calm second-person copy, no exclamation marks, colour means classification, one focal point per screen.
+
+## 2. What exists and what is missing
+
+| Part | Today | Missing |
+| --- | --- | --- |
+| Daily planning | `planner.rs` builds one day's session from skills, habits and due cards | Any horizon past today: no goal, no weeks, no check of whether it worked |
+| Whole-game training | Puzzles, reviews, habits, lessons | Endgame drills, opening lines and practice games are never in the daily session (`due_cards` leaves endgames out) |
+| Motivation | XP, daily goal, streak, up to 2 freezes, a weekly card | Badges, quests, records. A player who trains 4 days a week cannot keep a streak |
+| Strength | Puzzle rating per skill; "Played like" for one game | A playing rating over time |
+| Explanations | 7 tactical detectors, then a sentence that restates the evaluation | A reason. On the three fixture games, **12 of 20 mistakes got none** |
+| Safety of data | Everything is in `coach.sqlite` and `reviews.sqlite` on one phone | Any backup |
+| Reminders | None; the manifest asks only for `INTERNET` | Local reminders |
+
+## 3. What the research says, and what it changes
+
+**How to read this table.** Items marked † were read as abstracts or summaries, not in full. Effect sizes come from classrooms, shops and online courses, not from this app, so they choose the design and the gates in section 9 judge it.
+
+### Badges and motivation
+
+| Finding | Source | What it changes here |
+| --- | --- | --- |
+| Badges steer people: effort rises as a badge gets near and falls back to normal once it is won | Anderson, Huttenlocher, Kleinberg & Leskovec 2013 (Cornell, Stanford)† | Reward what we want more of. Always have a next step near |
+| In a randomised trial in a large online course, making badges and progress more visible raised activity | Anderson et al. 2014 (Stanford, Cornell)† | Show the nearest badge at the end of a session, not only on its own page |
+| Gamified learning helps on average: g = 0.49 for learning, 0.36 for motivation. The motivation result is less stable in the stricter studies | Sailer & Homner 2020† | Worth doing, with measured expectations |
+| Badges, coins and a leaderboard **lowered** motivation and, through it, exam scores over 16 weeks (71 students) | Hanus & Fox 2015 (Ohio State)† | No leaderboard, no coins, no shop |
+| Tangible rewards for taking part, finishing or performing reduce later free-choice interest (d = −0.40, −0.36, −0.28; 128 studies). A badge is not a tangible reward, so this is a warning, not a measurement of badges | Deci, Koestner & Ryan 1999 (Rochester)† | A badge carries *information about your chess*, with the evidence attached. It never buys anything |
+| Points and levels raised quantity, not quality | Mekler et al. 2017 (Basel)† | Count quality: first-try solves at your level, clean games, wins converted |
+| Duolingo learners who chased points reported losing the wish to learn | Hadi Mogavi et al. 2022 (HKUST)† | Fair-play rules (5.5), and XP is not a badge |
+| The effect of gamification dropped after about 4 weeks, for 2 to 6 weeks, then partly recovered (756 students, 14 weeks) | Rodrigues et al. 2022† | Something new each month, and new badge families arriving with later releases |
+| Which badges help depends on the kind of badge and the learner's level | Abramovich, Schunn & Higashi 2013 (Pittsburgh, Carnegie Mellon)† | Mix effort badges with skill badges |
+| People speed up near a goal, and a small head start raises completion (34% against 19% in a car-wash card trial) | Kivetz et al. 2006 (Columbia)†; Nunes & Drèze 2006 (USC)† | History counts from the first launch, so no badge starts at zero without cause |
+
+### Streaks and habits
+
+| Finding | Source | What it changes here |
+| --- | --- | --- |
+| A visible broken streak lowers what people do next; being able to repair it softens that | Silverman & Barasch 2023 (Delaware, INSEAD/Colorado)† | Streak repair, and a broken streak is never displayed as a loss |
+| "Every day with 2 emergency skips" beats "5 days a week", though it is the same work | Sharif & Shu 2017 (UCLA)† | Keep the freezes |
+| A habit took 66 days on average to form, from 18 to 254. One missed day did little harm | Lally et al. 2010 (University College London)† | Judge consistency over weeks, not days |
+| People start more after a new week, month or birthday | Dai, Milkman & Riis 2014 (Wharton)† | Plans begin on a Monday or the 1st when one is near; badges by month |
+| Counting an enjoyable activity raises output and lowers enjoyment, but not when the person is looking for what they can learn | Etkin 2016 (Duke)† | Numbers stay off the board and out of the drill. End screens lead with what was learned |
+
+### Plans and goals
+
+| Finding | Source | What it changes here |
+| --- | --- | --- |
+| Specific, hard goals beat "do your best" | Locke & Latham 2002 (Maryland, Toronto)† | Every goal has a number and a date |
+| On complex tasks a specific *learning* goal beats a performance goal | Seijts & Latham 2004, 2005 (Western Ontario, Toronto)† | The plan's goal is "stop missing knight forks", not "reach 1400" |
+| Near sub-goals built skill, confidence and interest; far goals did not (40 children) | Bandura & Schunk 1981 (Stanford)† | Weekly targets, visible from day one |
+| If-then plans help people reach goals (d = 0.65, 94 tests), but in online courses one such prompt worked in only one of four | Gollwitzer & Sheeran 2006 (Konstanz)†; Rzepka et al.† | Ask "when will you train?" once. Expect a small gain |
+| Checking progress helps (d = 0.40, 138 studies, 19,951 people), more when it is written down | Harkin et al. 2016 (Sheffield)† | A one-minute weekly check, kept in the plan's record |
+| Choice raises motivation, most with 2 to 4 choices in a row | Patall, Cooper & Robinson 2008 (Duke)† | The plan maker asks four questions |
+
+### Learning and chess
+
+| Finding | Source | What it changes here |
+| --- | --- | --- |
+| Among 44,213 Chess.com players, deliberate-practice activities went with 3.61 times the rating gain of the same time spent playing. Observational: players chose what they did | Southwick et al. 2026 (Pennsylvania)† | Lessons and reviewed games get a fixed share of every week |
+| Explained feedback beats "right/wrong" by far (0.49 against 0.05), with the correct answer alone between them (0.32) | Van der Kleij, Feskens & Eggen 2015† | Improvements 1 and 2 |
+| Tutors that respond to each step reach d = 0.76; those that only mark the answer, 0.31 | VanLehn 2011 (Arizona State)† | Feedback on every move of a drill, not at the end |
+| Practice had about six times the learning effect of reading (four courses, over 12,500 students) | Koedinger et al. 2016 (Carnegie Mellon)† | Strategy lessons are played, not read (improvement 9) |
+| Learning to mastery before moving on: 0.52 SD over 108 evaluations | Kulik, Kulik & Bangert-Drowns 1990 (Michigan)† | A goal met early moves the plan on; one not met stays |
+| Reminders lose force when the same one repeats | Yancey & Settles 2020 (Duolingo)† | Rotate the wording, and stop when ignored |
+
+Spacing, interleaving, self-explanation and the 0.75 target are covered in [memory-manager-plan.md](memory-manager-plan.md) and stay as they are.
+
+### Platform documentation (checked at the source)
+
+| Fact | Where it matters |
+| --- | --- |
+| Android Auto Backup holds 25 MB per app. Over that, nothing is backed up. The engine network alone is about 98 MB and sits in the same folder as the coach's memory | Improvement 7: today the automatic backup very likely saves nothing |
+| Android 13+ needs `POST_NOTIFICATIONS`, and apps should ask in context | Asked only after the player picks a reminder time |
+| Inexact alarms need no special permission; their window is at least 10 minutes | Reminders are inexact |
+| iOS keeps only 64 scheduled notifications | Schedule 14 days ahead, renewed at each launch |
+| `flutter_local_notifications` 23.2 needs core library desugaring and a boot receiver | Android build change in CU8 |
+
+## 4. The plan maker
+
+### 4.1 What the player gets
+
+A four-week plan with one main goal, a side goal, weekly targets and named training days. Each day's session comes from it, each week ends with a one-minute check, and the plan ends with an honest report.
+
+In code it is a **program** (`program.rs`), because `planner::Plan` already means one day's session. In the app it is always "your plan".
+
+### 4.2 Making one: four questions, about a minute
+
+1. **What do you want?** Six choices, with the coach's own pick first and its reason:
+   - "Stop losing won games" (*suggested: you were winning in 9 of your last 20 losses*)
+   - Blunder less
+   - See more tactics
+   - Play better endgames
+   - Know my openings
+   - Get ready for an event (asks the date)
+2. **Which days, and how long?** Day chips and 5, 10, 20 or 30 minutes.
+3. **When?** "After breakfast", "On the way to work", "After dinner", "Before bed", or a time. The plan then says it as an if-then: "After dinner, I open Hindsight and do today's session." A reminder is offered here and only here.
+4. **How long a plan?** Two, four (default) or eight weeks, or until the event.
+
+Then one screen shows the whole plan, with **Start** and **Change**. A target rating can be written down as a wish. It is shown with its honest size, for example: "150 points is a real step. It takes about 40 rated games before a change that size can be told from luck."
+
+### 4.3 The starting check
+
+- **Enough history** (20 or more judged games in the last 90 days): none needed. The plan starts at once.
+- **Otherwise** it is spread over the first three training days so it never feels like an exam: the existing 10 placement puzzles, two endgame drills, and one game without help.
+- **At the end** the same kind of check runs again, with fresh positions of the same ratings and themes. Repeating the same ones would measure memory.
+
+### 4.4 Choosing the goals
+
+Each candidate is scored in the currency the coach already uses, expected points lost per game:
+
+> value = points lost per game × chance the problem is still there × how well it responds to training
+
+| Candidate | From | Measured by |
+| --- | --- | --- |
+| A habit ("You miss forks") | `habits.rs` | Missed chances out of chances |
+| A weak skill | `skill.impact` | Points lost per game |
+| Winning games not won | `move_fact`: at least 0.80 expected points, then no win | Won out of winning positions |
+| Lost positions given up | `move_fact`: 0.20 or less | Saved out of lost positions |
+| Clock trouble | Mistakes with a low clock | Points lost per timed game |
+| An endgame type | Endgame cards and phase accuracy | Stars, then games |
+| Openings left early | Repertoire leaks | Leaks per game |
+
+The player's answer to question 1 doubles the value of the matching rows; it does not hide a bigger problem. If something else costs over twice as much, the coach says so once: "Your endgames cost you more than your openings. Shall we start there?"
+
+**A trap to avoid.** A weakness is picked when it looks its worst, so it tends to improve afterwards even if nothing was learned (regression to the mean). The baseline is therefore the *shrunk* estimate, pulled toward the player's own average as the habit model already does, never the raw count at the moment of choosing.
+
+### 4.5 The shape of four weeks
+
+| Week | Purpose | What it contains |
+| --- | --- | --- |
+| 1 Learn | Understand the idea | The goal's lesson, worked examples, drills on that idea alone, your own mistakes with it |
+| 2 Drill | Do it reliably | The same idea at 0.75 difficulty; confusable ideas mixed in; the side goal starts |
+| 3 Apply | Do it when nobody says it is there | Mixed drills without a theme label; positions from your games played out; games with a focus card |
+| 4 Prove | Do it in games | Games without help, each reviewed to the end; the closing check; the report |
+
+Eight-week plans run the cycle twice with a new main goal. Two-week plans use weeks 1 and 4 with a shorter middle. Event plans count back from the date: the last week has no new material.
+
+**Shares of weekly time.** These are my judgement, informed by Southwick. They are config values, and experiment CE6 checks them.
+
+| Level | Games and their review | The goal | Spaced review | Endgames and play-outs | Openings and strategy |
+| --- | --- | --- | --- | --- | --- |
+| Under 800 | 30% | 40% | 10% | 15% | 5% |
+| 800 to 1399 | 35% | 30% | 15% | 15% | 5% |
+| 1400 to 1899 | 35% | 25% | 15% | 15% | 10% |
+| 1900 and up | 35% | 20% | 15% | 15% | 15% |
+
+At least a third of the game time is review. Imported Chess.com and Lichess games count as the plan's games.
+
+### 4.6 From week to day
+
+The plan does **not** fix puzzles in advance. It says what a week must contain; `planner::plan()` still chooses today's content from what is due and what is weak.
+
+- `Inputs` gains `program: Option<ProgramDay>`: goal skills with weights, what is left of each weekly quota, whether today is a game day, and the week's purpose.
+- The focus block multiplies its Thompson sample by the goal weight (2.0 main, 1.4 side), so the planner still explores.
+- Quotas left over roll forward inside the week and expire at its end. Work never piles up.
+- With no plan, the planner behaves exactly as today.
+
+### 4.7 Adapting
+
+Every change is stored with its reason and shown in one line.
+
+| What happened | What the plan does | What it says |
+| --- | --- | --- |
+| One day missed | Moves the most valuable part to the next day | Nothing |
+| Under 60% of a week done | Keeps the goal, drops the lowest-value items | "A busy week. I kept the fork work and dropped the opening lines." |
+| Two such weeks in a row | Offers a smaller plan | "Three days of 10 minutes would fit better. Change it?" |
+| Seven days away | Pauses by itself; the coming day is short and easy | "Good to see you. Ten minutes to get back in." |
+| Goal met early | Moves the side goal up and picks a new one | "Forks are holding: 6 of the last 7 found. Next: back-rank mates." |
+| No movement after 2 weeks and 8 or more chances | Changes the method: back to the lesson, easier drills, then play-outs | "The drills aren't carrying over to your games yet. Let's play it out instead." |
+| Week rated "too hard" or "too easy" | Success target moves by 0.05 and minutes by a step | "A little easier this week." |
+
+The plan never says "behind", and a missed day is never red.
+
+### 4.8 The weekly check and the report
+
+**Weekly check**, on the last training day, under a minute: what you did, one thing that moved, what changes next week, and one question (too easy, about right, too hard).
+
+**The report** closes the plan. For each goal it gives before and after with counts, and one of three verdicts:
+
+- **Clear:** at least 90% likely that the rate is better.
+- **Likely:** 75 to 90%.
+- **Can't tell yet:** anything less, with how many more chances it needs.
+
+It ends with a suggested next plan. The report can be saved as an image and shared by the player.
+
+### 4.9 What four weeks can prove
+
+I worked this out before designing the report, because it limits what the app may claim.
+
+**Rating.** The 95% range of a performance rating at an even score, ignoring draws:
+
+| Games | 5 | 10 | 20 | 40 | 100 | 200 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Range | ±305 | ±215 | ±152 | ±108 | ±68 | ±48 |
+
+A player with 20 games in a plan cannot see even a 100-point gain. Rating is therefore a slow background line, never a plan's verdict.
+
+**A habit.** The chance the report can call a real improvement "clear":
+
+| Chances before / after | Miss rate 60% → 30% | 60% → 15% | Nothing changed, called clear anyway |
+| --- | --- | --- | --- |
+| 6 / 4 | 28% | 53% | 7% |
+| 10 / 8 | 52% | 75% | 12% |
+| 20 / 20 | 74% | 96% | 11% |
+| 30 / 40 | 91% | 100% | 8% |
+
+So one habit in four weeks will often end in "can't tell yet", even when the training worked. Three consequences:
+
+1. The report leads with **points lost per game to all mistakes**, which uses every move, then the goals.
+2. It always shows the work done, which is certain.
+3. A verdict stays open after the plan and is updated as more games arrive: "Now clear: forks, 3 of 14 missed since October."
+
+### 4.10 Playing strength
+
+A new `strength.rs` keeps a Glicko-2 rating **per scale**: games against the app's bots, and imported games per site and time control. The scales are never mixed, because a Chess.com 1200 and a Lichess 1200 are different players.
+
+- Shown as a range ("1130 to 1290 against the bots"), with a line over months. Nothing before 10 games.
+- Only games without help count, using `Guidance.off` and an empty `GameAssists`.
+- **Bot levels need calibrating first.** From 1320 up they use Stockfish's own Elo limit. Below that they are "set by feel" (`bot.dart`). A CI job plays neighbouring levels against each other, 200 games a pair, which places each to within about ±48. The label stays "against the app's bots": engine Elo is not human Elo.
+
+### 4.11 Reminders
+
+- Local only, inexact, at most one a day, only on training days, cancelled when the session is done.
+- Asked for once, after the player picks a time. "Not now" is final until they turn it on in Settings.
+- Wording rotates over about 20 lines, each naming something real: "Three positions are due, and a rook ending." Never guilt, never a threat to the streak.
+- After 5 ignored in a row they stop by themselves, and the app says so at the next launch.
+
+### 4.12 A worked example
+
+Player: 1150 rapid, four days of 15 minutes and a game at the weekend. Goal: stop losing won games. Side goal: back-rank mates.
+
+| Week | Targets shown on day one |
+| --- | --- |
+| 1 Learn | Lesson "Winning a won game" · 12 conversion positions · 2 back-rank examples · 1 game reviewed to the end |
+| 2 Drill | 4 play-outs from your own games, 3 won · 15 mixed puzzles · rook ending drill to 2 stars · 1 game |
+| 3 Apply | 6 play-outs · 20 puzzles without labels · 2 games with the focus card "Ahead: trade pieces, not pawns" |
+| 4 Prove | 3 games without help, reviewed · closing check · report |
+
+A possible report: "You won 7 of the 9 games you were winning (before: 11 of 20). *Likely.* Points lost per game: 1.9, was 2.3. *Clear.* You trained 14 of 16 days."
+
+## 5. Badges
+
+### 5.1 The idea in one sentence
+
+A badge says something true about your chess, shows the games or positions that prove it, and always has a next step you can reach soon.
+
+### 5.2 Four layers
+
+| Layer | Rhythm | Job |
+| --- | --- | --- |
+| **Daily quests** | Each training day | A reason to start today |
+| **Monthly badge** | Each month | Something new, and a fresh start |
+| **Mastery badges** | Weeks to years | The long climb |
+| **Records and finds** | Any time | Surprise and memory: your best game, your first smothered mate |
+
+### 5.3 Mastery badges: six pieces, eighteen steps
+
+Each badge climbs **Pawn, Knight, Bishop, Rook, Queen, King**, with three steps in each piece. The pieces are the app's own, drawn on a plain disc whose rim fills in thirds. No bronze, silver and gold: colour in this app means move classification.
+
+Thirteen badges at launch. The numbers are where each piece begins, and the last step of the King.
+
+| Badge | What counts | Pawn | Knight | Bishop | Rook | Queen | King | Last |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Clean Game** | Games without a blunder, 20+ of your own moves | 1 | 4 | 7 | 19 | 49 | 131 | 250 |
+| **Closer** | Winning positions you won | 1 | 4 | 7 | 20 | 56 | 153 | 300 |
+| **Escape Artist** | Lost positions you saved | 1 | 4 | 7 | 11 | 26 | 58 | 100 |
+| **Habit Breaker** | Habits fixed, and still fixed 5 chances later | 1 | 4 | 7 | 10 | 13 | 16 | 18 |
+| **Ladder** | Strongest bot beaten without help | 500 | 800 | 1100 | 1400 | 1700 | 2000 | 2200 |
+| **Sharp Eye** | Puzzles near your level, first try, no hint | 10 | 31 | 96 | 296 | 914 | 2827 | 6000 |
+| **Second Look** | Your own past mistakes solved when due | 5 | 14 | 37 | 102 | 280 | 767 | 1500 |
+| **Long Memory** | Positions remembered after 30 days or more | 3 | 8 | 23 | 65 | 181 | 505 | 1000 |
+| **Reviewer** | Games reviewed to the end, mistakes retried | 1 | 4 | 8 | 24 | 69 | 198 | 400 |
+| **Endgame Technique** | Stars over the 12 endgame drills | 2 | 8 | 14 | 20 | 26 | 32 | 36 |
+| **Scholar** | Lessons finished with their practice | 1 | 4 | 7 | 10 | 13 | 17 | 21 |
+| **Streak** | Best run of training days | 3 | 10 | 30 | 75 | 150 | 300 | 365 |
+| **Plan Keeper** | Weeks of a plan kept | 1 | 4 | 10 | 20 | 39 | 65 | 104 |
+
+Later releases bring their own, which also answers the novelty dip: **Safe Hands** (blunder-check drills), **Clock Sense** (timed games without time trouble), **Explainer** ("why" questions), **Repertoire** (opening lines known) and **Student of the Masters** (guess the move).
+
+Five of the thirteen are won only in games, and Long Memory needs a position remembered a month later. None counts minutes or games played.
+
+### 5.4 Pacing: checked, then changed
+
+My first draft had five levels per badge. A quick simulation of three players showed it would fail, so I changed it to eighteen steps.
+
+| | Casual (3 × 10 min, 2 games a week) | Regular (5 × 15 min, 5 games) | Keen (7 × 30 min, 10 games) |
+| --- | --- | --- | --- |
+| **Five levels:** longest wait in days, first 90 / rest of year 1 / year 2 | 21 / 54 / 116 | 17 / 46 / 140 | 14 / 57 / 200 |
+| **Eighteen steps:** the same | 8 / 22 / 38 | 7 / 22 / 46 | 6 / 25 / 70 |
+| **With the monthly badge:** year 1 / year 2 | 20 / 28 | 18 / 30 | 20 / 30 |
+| Steps earned by day 7 / 30 / 90 / 365, of 234 | 4 / 28 / 57 / 117 | 17 / 50 / 90 / 160 | 31 / 73 / 128 / 190 |
+
+*The rates behind it are assumptions, not data:* 0.55 puzzles and 0.30 reviews a minute, 68 to 72% solved first try, 12 to 30% of games without a blunder, 65 to 78% of winning positions won. CU4 replaces the script with `coach-tools simulate-badges`, and the ladders live in a JSON file so they can be retuned.
+
+Two lessons went into the design:
+
+- **Early steps come fast**, about 50 in a regular player's first month. So a step gets one quiet line, and only a **new piece** gets a moment.
+- **After a year the ladders thin out.** The monthly badge, not the ladder, carries year two.
+
+### 5.5 Fair play
+
+1. **Near your level.** A puzzle counts for Sharp Eye only if it is rated no more than 150 below you. Puzzle Rush never counts; it has its own record.
+2. **Once each.** A puzzle, position or game counts once per badge. A card counts only when due.
+3. **Real games.** At least 20 of your own moves. Bot games count only without help, against a bot no more than 200 below your strength.
+4. **Never taken away.** If a habit returns, Habit Breaker stays and the habit page tells the truth. The five-chance hold is there because, in the repository's own simulation, 2 to 7% of habits that had not changed were called fixed.
+5. **No XP for badges**, so nothing is paid twice.
+6. **Evidence attached.** Every step links to its games or positions.
+7. **Rules change forward.** New rules never remove a step already earned.
+
+### 5.6 Daily quests and the monthly badge
+
+**Three quests on a training day**, chosen by the plan, together no more than the day's session plus 5 minutes:
+
+| Slot | Example | Chosen from |
+| --- | --- | --- |
+| Start | Finish today's session | Always |
+| Skill | Find 3 forks on the first try | The plan's goal |
+| Stretch | Win a position you once let slip · Review your last game to the end · Hold a rook ending | The week's open quota |
+
+- No quest asks for bad chess ("make 5 captures"), for speed, or for more time than the player chose. One swap a day, no reason needed.
+- **The monthly badge** needs 60% of the quests on that month's planned days, at least 12. Someone who trains 3 days a week needs about 23; 5 days a week, about 39. Starting mid-month scales it down.
+- Its picture is drawn by the app from the month: a piece, a square pattern, the year. Twelve a year, kept on a calendar shelf. An unfinished month is simply absent.
+
+### 5.7 Streaks that fit a real life
+
+- **Rest days are neutral.** With a plan, days off neither add to the streak nor break it. Without this, a 4-day plan would break the streak every week. Without a plan, nothing changes.
+- **Repair.** Within 2 days of a break, one double session restores the streak, once in 30 days. Free, like everything here.
+- **Freezes** stay as they are: one for every 7 days, at most 2.
+- **After a break**, the app shows the best run and total training days, not a zero.
+
+### 5.8 Moments
+
+| Event | What happens |
+| --- | --- |
+| A step | One line at the end of the session: "Closer: 6 of 7 to Bishop." |
+| A new piece | One full screen, once: the piece, one sentence, the proof. "Closer: Bishop. You have won 7 games you were winning. Show them." A light haptic and one sound |
+| Several at once | One screen lists them. Never a queue of pop-ups |
+| First launch after the update | "What you had already earned": all of history in one screen |
+| A find | Only after it happens: "Found in this game: an underpromotion that wins." Never listed in advance |
+
+All moments wait for the end of a session or game. Nothing interrupts a board.
+
+### 5.9 Left out on purpose
+
+- **Leagues and leaderboards:** they need a server, and are part of the mix that backfired at Ohio State.
+- **Hearts, energy, gems, a shop, paid freezes:** they limit practice or put a price on it.
+- **Guilt:** no sad mascot, no "you are about to lose".
+- **Badges for volume alone:** minutes, days since install, games played.
+- **Duolingo's look:** the structure is general; its names, art and characters are not ours to use.
+
+## 6. The ten improvements
+
+Numbers match the December review. Size is relative: S, M or L.
+
+### 1. Say why a move is bad (L)
+
+*Today `explain.dart` runs seven tactical detectors and then `fallback()` restates the evaluation.*
+
+- **Build** `packages/review_core/lib/src/explain/`, one file per detector: a threat that was ignored (found by letting the opponent move twice), king shelter and open lines to the king, a trapped or passive piece, pawn damage (isolated, doubled, backward), a passed pawn allowed, a bad trade (your active piece for a poor one, or trading when behind), castling rights lost, development in the opening, a removed or overloaded defender.
+- **How a reason is chosen:** compare the position at the end of the line you played with the end of the best line. A detector speaks only if its feature differs between the two *and* is large enough. The largest wins. If none is confident, the present sentence stays.
+- **Copy:** cause, then consequence, then what to look for. "This opens the g-file in front of your king, and the rook uses it in three moves. Before you push a pawn there, ask what stands behind it."
+- **Done when:** on a hand-labelled set of 200 mistakes from CC0 Lichess games, at least 80% get a reason (now 8 of 20 on the fixtures) and at least 90% of reasons are judged right.
+
+### 2. Show the punishment (S)
+
+*Today a wrong answer gets "Not quite. Try another move." (`drill_widgets.dart:35`).*
+
+- Play the best reply on the board, then one sentence, then take it back: "Qxd5 loses the queen to Rd1."
+- Moments from games already store `punish_line`. For library puzzles, run the existing engine for up to 300 ms. The same goes for retries in Review.
+- **Never reveal the solution:** if the refutation gives it away, show the result only.
+- **Done when:** the reply appears within 700 ms at the 95th percentile on a mid-range phone, and 200 sampled puzzles show no wrong sentence and no leak.
+
+### 3. Play out your own positions (M)
+
+*`PlaySetup` has no start position, though the saved snapshot already carries `startFen`, and `EndgameController` already judges win-or-hold drills.*
+
+- Take the last position before a won game turned (0.80 expected points or more, then a loss of 0.15 or more, then no win). Mirror it for lost positions worth defending.
+- New card kind `playout`, scheduled by FSRS. Generalise `EndgameController` into `PlayoutController`: play a bot at your level; pass by mating, or by still being at 0.80 after 12 moves.
+- **Done when:** the right positions come out of the fixture games, a play-out survives a restart, and results reach the `conversion` skill in place of puzzles.
+
+### 4. Drills for blunder checks and the clock (M)
+
+*Both skills are trained with ordinary tactics puzzles today (`skills.rs:191`, `:227`).*
+
+- **Is it safe?** A position and a natural move: safe, or what does it lose?
+- **Which of these two?** One holds, one is the blunder you or players like you made.
+- **Stop or go?** Three seconds, then decide: routine move, or time to think. The truth is `only_move_gap`.
+- **Clock budget:** five positions, 90 seconds in all, scored by points kept.
+- **Done when:** answers are engine-checked in CI with a margin of 0.15, and the drill ratings run in shadow until they predict game blunders better than the puzzle-based rating.
+
+### 5. A daily session that covers the whole game (S)
+
+- New `BlockKind`s: `Endgame`, `Opening`, `Playout`, `Game`. `due_cards` stays for tactics; endgames, lines and play-outs get their own counts, so none crowds out another.
+- The session runner hands over to the endgame, opening or game screen and takes the result back.
+- A game is a day's appointment, not an extra on a 10-minute day.
+- **Done when:** over 30 simulated days every due kind is served within 3 days, and time per session stays within the present test's limit.
+
+### 6. The long-term plan (L)
+
+Section 4.
+
+### 7. Never lose the coach's memory (S, first)
+
+- **Save:** Settings › Backup writes one `.hindsight` file, a zip of consistent copies of both databases (`VACUUM INTO`), the settings and a manifest with versions and checksums. The player chooses where, through `FilePicker.saveFile`. The engine, puzzles and brain are left out; they can be fetched again.
+- **Restore:** check the checksums and `PRAGMA integrity_check`, refuse a newer schema, swap at the next launch before anything opens, and keep the old data until the restored one has opened.
+- **Automatic:** once a day of use, write the same file to `backup/`. `dataExtractionRules` and `fullBackupContent` include only that folder and the settings, so Android's own backup fits in 25 MB. If it would not, position codes go first, then stored analyses; both can be recomputed. See decision 1.
+- **Done when:** a round trip gives identical tables, backups from every schema version from now on restore, and a cut-off or altered file is refused with the old data untouched.
+
+### 8. Fully offline from the first launch (M)
+
+- **Enter a game on the board,** beside Paste PGN and Open a file: legal moves, undo, result and names, then the normal review.
+- Onboarding offers that, a first bot game and placement puzzles as equals to Chess.com and Lichess import.
+- Every online button says what it needs and what still works without it.
+- The small brain (about 11 MB) goes into the app **only if its licence allows** (decision 2).
+- **Done when:** a fresh install in flight mode reaches a reviewed game and a first plan.
+
+### 9. Strategy you play, not read (L)
+
+*Today the 21 lessons are three paragraphs and a checklist.*
+
+- A lesson format of steps, in JSON: `say`, `show`, `ask_move` with a reply for each likely wrong move, `ask_choice`, `play_out`.
+- Twelve strategy lessons first: weak pawns, open files, outposts, good and bad bishops, trades, space, pawn breaks, attacking a castled king, defending, isolated queen's pawn, winning a won game, making a plan. Then convert the existing 21.
+- **Guess the move:** about 60 classic games. Move scores are facts; the comments will be our own. Points for engine value, not for copying the master.
+- **Done when:** CI checks every accepted move (within 0.05 of best) and every wrong one (at least 0.10 worse).
+
+### 10. Choose an opening (M)
+
+*Today the repertoire grows only from your own games.*
+
+- Three questions (sharp or calm, how much to learn, what you play now), then one White system and two Black defences from a small set of 6 to 8, each with 30 to 60 positions, its ideas, typical plans and one trap.
+- Import your own lines from PGN with variations; `dartchess` reads them.
+- Lines are cards like any others. Leaks in your games bring a line forward.
+- **Done when:** a chosen repertoire produces its first drill offline, and an import with 500 variations takes under 2 seconds.
+
+## 7. Data and code
+
+### Database
+
+Migration 8, with badges (CU4 and CU5):
+
+```sql
+CREATE TABLE game_extra(            -- what a game was, for fair counting
+  game TEXT PRIMARY KEY, mode TEXT NOT NULL, unaided INTEGER,   -- NULL: not known
+  best_ep REAL, worst_ep REAL, own_moves INTEGER NOT NULL, reviewed_ms INTEGER) WITHOUT ROWID;
+CREATE TABLE badge_step(            -- earned once, never deleted
+  badge TEXT NOT NULL, step INTEGER NOT NULL, at_ms INTEGER NOT NULL,
+  value REAL NOT NULL, proof TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(badge, step)) WITHOUT ROWID;
+CREATE TABLE quest(
+  day INTEGER NOT NULL, slot INTEGER NOT NULL, kind TEXT NOT NULL, params TEXT NOT NULL,
+  target INTEGER NOT NULL, progress INTEGER NOT NULL, done_ms INTEGER,
+  PRIMARY KEY(day, slot)) WITHOUT ROWID;
+CREATE TABLE month_badge(month INTEGER PRIMARY KEY, target INTEGER NOT NULL, points INTEGER NOT NULL, earned_ms INTEGER);
+CREATE TABLE record(id TEXT PRIMARY KEY, value REAL NOT NULL, ref TEXT, at_ms INTEGER NOT NULL) WITHOUT ROWID;
+ALTER TABLE daily ADD COLUMN rest INTEGER NOT NULL DEFAULT 0;
+```
+
+Migration 9, with the plan maker (CU6 and CU7):
+
+```sql
+CREATE TABLE program(
+  id INTEGER PRIMARY KEY, created_ms INTEGER NOT NULL, start_day INTEGER NOT NULL, weeks INTEGER NOT NULL,
+  status TEXT NOT NULL,             -- active, paused, finished, dropped
+  intake TEXT NOT NULL, goals TEXT NOT NULL, baseline TEXT NOT NULL, report TEXT);
+CREATE TABLE program_week(
+  program INTEGER NOT NULL, week INTEGER NOT NULL, purpose TEXT NOT NULL,
+  quotas TEXT NOT NULL, done TEXT NOT NULL, feel INTEGER, checked_ms INTEGER,
+  PRIMARY KEY(program, week)) WITHOUT ROWID;
+CREATE TABLE program_change(id INTEGER PRIMARY KEY, program INTEGER NOT NULL, at_ms INTEGER NOT NULL, reason TEXT NOT NULL, detail TEXT NOT NULL);
+CREATE TABLE strength(scale TEXT NOT NULL, game TEXT NOT NULL, at_ms INTEGER NOT NULL, rating REAL NOT NULL, rd REAL NOT NULL, PRIMARY KEY(scale, game)) WITHOUT ROWID;
+```
+
+**Backfill.** `best_ep`, `worst_ep` and `own_moves` come from `move_fact`, so most badges count the player's whole history. Two things cannot be recovered. Help was never recorded in the coach's database, so an old bot game is "not known" and counts for no game badge. Finished reviews were never recorded either, so Reviewer starts from zero.
+
+### Rust (`coach_core`)
+
+| New | Job |
+| --- | --- |
+| `badges.rs`, `data/badges.json` | Ladders and rules. `values(&Store)` is a pure read; `award()` writes new steps |
+| `quests.rs` | Picks the day's three, tracks them, keeps the month |
+| `program.rs`, `data/program.json` | Goals, weeks, quotas, adapting, report |
+| `strength.rs` | Rating per scale |
+| `coach/badges.rs`, `coach/program.rs` | The facade |
+
+| Changed | How |
+| --- | --- |
+| `planner.rs` | `Inputs.program`, new block kinds |
+| `habits.rs` | `streak()` and `settle()` skip rest days; repair |
+| `coach/drills.rs`, `coach/games.rs`, `coach/sessions.rs` | Call `award()` once, at the end |
+| `GameDigest` | `mode`, `unaided`, both optional so old callers still work |
+
+### Bridge (`coach_api`)
+
+`badges(clock)`, `badge_proof(id, step)`, `take_moments(clock)`, `quests(clock)`, `swap_quest(slot, clock)`, `records()`, `mark_reviewed(game, clock)`, `plan_options(clock)`, `preview_plan(intake, clock)`, `start_plan(intake, clock)`, `current_plan(clock)`, `check_week(feel, clock)`, `change_plan(change, clock)`, `plan_report(id)`, `strength(clock)`, `snapshot(path)`, `check_snapshot(path)`. All day-dependent calls take a `Clock`, as now. `preview_plan` writes nothing.
+
+### Flutter
+
+New: `lib/ui/plan/`, `lib/ui/badges/`, `lib/reminders/`, `lib/data/backup.dart`. New packages: `flutter_local_notifications`, `timezone`, `archive`. No others.
+
+## 8. Screens
+
+**Today** keeps one focal point, the session. The plan is a strip above it and quests a row below.
+
+```
+ Week 2 of 4 · Drill                      ●●●○ days
+ ┌────────────────────────────────────────────┐
+ │  Today, 15 minutes                         │
+ │  Win a won game · 2 play-outs, 6 puzzles   │
+ │  [ Start ]                     Why this?   │
+ └────────────────────────────────────────────┘
+ Quests   ✓ Session   ○ 3 forks first try   ○ Review a game
+ December badge  ▓▓▓▓▓▓▓░░░  27 of 39
+```
+
+**Your plan** (from the strip): goals with their evidence, the four weeks, this week's targets, what changed and why, Pause and Change.
+
+**Badges** (in Progress, below the headline): the two nearest to a new piece first, then all of them, the month shelf, and records.
+
+```
+ Nearest
+ ♗ Closer        ▓▓▓▓▓▓▓▓░░   6 of 7
+ ♘ Long Memory   ▓▓▓▓▓▓░░░░   19 of 23
+ All badges  ♙ ♙ ♘ ♗ ♖ ♙ …       2026  [Oct][Nov][Dec]
+```
+
+**A badge:** piece and steps, what counts in one sentence, the proof as a list of games or positions, how to get the next one, and a button that starts exactly that.
+
+**Settings** gains Backup, Reminders, and one switch that hides quests, badges and streaks. The plan works without them.
+
+**Accessibility:** each badge has a spoken label ("Closer, Bishop, step one of three, 6 of 7 to the next"); progress is never shown by colour alone; moments respect reduced motion.
+
+## 9. Experiments and their gates
+
+| # | Question | Method | Gate |
+| --- | --- | --- | --- |
+| CE1 | Is there always a next badge step? | `simulate-badges`: 3 players, 200 runs, 2 years | Longest wait, median: 10 days in the first 90, 25 in year 1, 32 after, with the monthly badge |
+| CE2 | Can badges be farmed? | A simulated farmer: easy puzzles, short games, weak bots, repeats | No more than 5% of an honest player's quality steps for the same time |
+| CE3 | Does the plan beat today's planner? | `simulate-planner` with a plan, planted weaknesses, 28 and 56 days | At least as few points lost per game overall, and 10% fewer on the main goal |
+| CE4 | Does the plan survive real life? | Simulated players who miss 20, 40 and 60% of days | Weekly load never above the chosen minutes + 10%; the goal still gets its share |
+| CE5 | Are the report's verdicts honest? | Simulated players with no change at all, picked at their worst | "Clear" in at most 10% of goals. My calculation gave 7 to 12% *before* the regression trap, so the threshold will probably rise |
+| CE6 | Are the time shares sensible? | Vary the shares in the simulator | Reported, not gated |
+| CE7 | Are explanations right? | 200 hand-labelled mistakes | 80% covered, 90% right |
+| CE8 | Are the bot levels in order? | 200 games per neighbouring pair | Every level beats the one below, and the 95% range excludes an even score |
+
+**The limit, plainly:** simulation tests the machinery, not people. Whether badges and plans make *people* train more can only be seen in their use, and with no backend that data never reaches us. An optional "Copy my summary" button could let testers send numbers by hand.
+
+## 10. Milestones
+
+Each ends with tests, a review pass, updated docs and green CI before the next begins.
+
+| Milestone | Contents | Size | Done when |
+| --- | --- | --- | --- |
+| **Release A: safe and sharper** | | | |
+| CU1 Backup | Improvement 7 | S | Its "done when" |
+| CU2 Punishment | Improvement 2 | S | Its "done when" |
+| CU3 Whole-game session | Improvement 5; block kinds without play-outs | S | Its "done when" |
+| **Release B: badges** | | | |
+| CU4 Badge engine | Migration 8, backfill, ladders, fair play, `simulate-badges` | M | CE1, CE2; migration tests from every older version |
+| CU5 Badges in the app | Quests, monthly badge, rest days, repair, moments, screens | M | Widget tests for empty, first-launch, many-at-once and full states |
+| **Release C: the plan maker** | | | |
+| CU6 Strength | Rating per scale, bot calibration | M | CE8 |
+| CU7 Program engine | Migration 9, goals, weeks, quotas, adapting, report | L | CE3, CE4, CE5 |
+| CU8 Plan in the app | Questions, plan screen, weekly check, report, reminders | M | A simulated month run through the real app; reminder tests with a fake clock |
+| **Release D: a deeper teacher** | | | |
+| CU9 Play-outs | Improvement 3 | M | Its "done when" |
+| CU10 Reasons | Improvement 1 | L | CE7 |
+| CU11 Blunder and clock drills | Improvement 4; Safe Hands and Clock Sense | M | Its "done when" |
+| **Release E: a full course** | | | |
+| CU12 Offline start | Improvement 8 | M | Its "done when" |
+| CU13 Strategy | Improvement 9; Student of the Masters | L | Its "done when" |
+| CU14 Openings | Improvement 10; Repertoire | M | Its "done when" |
+| CU15 Report | Results in this file and `coach-architecture.md` | S | Every gate reported, failures too |
+
+**Why this order.** Backup comes first because everything after it makes the data more precious. Badges come before the plan maker because they need only data that exists, and the plan maker then has quests to steer. The deeper teaching follows, each part bringing its own badge. Until CU9, the plan's "Apply" week uses endgame drills and focused games in place of play-outs.
+
+If you want the largest gain for the least work, build CU1 to CU5 and stop to look.
+
+## 11. Risks
+
+- **Badges crowd out chess.** The counts are about quality, moments wait for the end, and one switch hides it all. If CE2 fails, the badge is cut rather than patched.
+- **Too much on Today.** One focal point stays. If the quest row competes with the session, it moves to the end screen.
+- **Verdicts disappoint.** "Can't tell yet" will be common for players with few games. The report leads with the work and the all-mistakes figure, and verdicts stay open.
+- **Wrong explanations** are worse than none. Detectors stay silent when unsure.
+- **Rest days change old streaks.** They apply from the first plan on; past days are never re-judged.
+- **Phones that kill alarms.** Some makers delay or drop them, so a reminder is a help and nothing depends on it.
+- **Content is the slow part.** Lessons, openings and classic games need careful writing, more than code. They are last, and each can ship in pieces.
+- **iOS** is untested throughout, as in earlier plans.
+
+## 12. Decisions for you
+
+1. **Android's own backup.** It would copy the coach's memory to the player's *own* Google account. That is not a backend of ours, but it does leave the phone. I recommend yes, with a switch, because losing a phone would otherwise lose months of coaching. If no, only the manual file remains.
+2. **The brain inside the app.** Improvement 8 can bundle it only under a suitable licence. The project's notes say none is stated, and second-hand reports point to AGPL-3.0. Please ask the Maia authors. The same answer matters for the download the project already hosts.
+3. **Order.** I recommend A to E as written. If the plan maker matters most to you, CU6 to CU8 can go before CU4 and CU5; the quests then arrive later.
+
+## References
+
+Read as abstracts or summaries unless noted.
+
+**Motivation.**
+Anderson, Huttenlocher, Kleinberg & Leskovec (2013), Steering user behavior with badges, WWW, [doi:10.1145/2488388.2488398](https://dl.acm.org/doi/10.1145/2488388.2488398).
+Anderson et al. (2014), Engaging with massive online courses, WWW, [arXiv:1403.3100](https://arxiv.org/abs/1403.3100).
+Sailer & Homner (2020), The gamification of learning, *Educational Psychology Review*, [doi:10.1007/s10648-019-09498-w](https://link.springer.com/article/10.1007/s10648-019-09498-w).
+Hanus & Fox (2015), Assessing the effects of gamification in the classroom, *Computers & Education* 80.
+Deci, Koestner & Ryan (1999), *Psychological Bulletin*, [PubMed 10589297](https://pubmed.ncbi.nlm.nih.gov/10589297/).
+Mekler et al. (2017), *Computers in Human Behavior* 71, [PDF](https://glassmanlab.seas.harvard.edu/annotated_works/mekler17.pdf).
+Hadi Mogavi et al. (2022), When gamification spoils your learning, Learning @ Scale, [arXiv:2203.16175](https://arxiv.org/abs/2203.16175).
+Rodrigues et al. (2022), Gamification suffers from the novelty effect but benefits from the familiarization effect, [doi:10.1186/s41239-021-00314-6](https://link.springer.com/article/10.1186/s41239-021-00314-6).
+Abramovich, Schunn & Higashi (2013), Are badges useful in education?, [PDF](https://www.lrdc.pitt.edu/Schunn/papers/Abramovich-Schunn-Higashi.pdf).
+Kivetz, Urminsky & Zheng (2006), The goal-gradient hypothesis resurrected, *Journal of Marketing Research* 43, [PDF](https://business.columbia.edu/sites/default/files-efs/pubfiles/1200/goalgradient.pdf).
+Nunes & Drèze (2006), The endowed progress effect, *Journal of Consumer Research* 32.
+
+**Streaks and habits.**
+Silverman & Barasch (2023), On or off track, *Journal of Consumer Research* 49(6), [record](https://udspace.udel.edu/items/42ce576b-8e1f-429a-8541-e29e48dbcfbb).
+Sharif & Shu (2017), The benefits of emergency reserves, *Journal of Marketing Research* 54, [doi:10.1509/jmr.15.0231](https://journals.sagepub.com/doi/10.1509/jmr.15.0231).
+Lally et al. (2010), [UCL summary](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit).
+Dai, Milkman & Riis (2014), The fresh start effect, *Management Science*, [PDF](https://faculty.wharton.upenn.edu/wp-content/uploads/2014/06/Dai_Fresh_Start_2014_Mgmt_Sci.pdf).
+Etkin (2016), The hidden cost of personal quantification, *Journal of Consumer Research* 42(6), [Duke summary](https://www.fuqua.duke.edu/duke-fuqua-insights/etkin-counting-steps).
+Yancey & Settles (2020), A sleeping, recovering bandit algorithm for optimizing recurring notifications, KDD, [doi:10.1145/3394486.3403351](https://doi.org/10.1145/3394486.3403351).
+
+**Goals and plans.**
+Locke & Latham (2002), *American Psychologist*, [PDF](https://goal-lab.psych.umn.edu/orgpsych/2020/readings/5.%20Motivation/Locke%20&%20Latham%20(2002).pdf).
+Seijts et al. (2004), [PDF](https://leeds-faculty.colorado.edu/dahe7472/Sejits%202004.pdf); Seijts & Latham (2005), [PDF](https://wku.edu/cebs/doctorate/documents/readings/seijts_latham_2005_learning_vs_performance_goals.pdf).
+Bandura & Schunk (1981), *Journal of Personality and Social Psychology* 41(3).
+Gollwitzer & Sheeran (2006), [record](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes).
+Rzepka et al., planning prompts in online courses, [PDF](https://rem.rc.iseg.ulisboa.pt/lese/5e3/files/Papers/planning-prompts_Rzepka.pdf).
+Harkin et al. (2016), *Psychological Bulletin* 142(2), [record](https://eprints.whiterose.ac.uk/id/eprint/87431/).
+Patall, Cooper & Robinson (2008), *Psychological Bulletin* 134, [PubMed 18298272](https://pubmed.ncbi.nlm.nih.gov/18298272/).
+
+**Learning and chess.**
+Southwick et al. (2026), Not all practice is created equal, *Psychological Science* 37(7), [PubMed 42335356](https://pubmed.ncbi.nlm.nih.gov/42335356/).
+Van der Kleij, Feskens & Eggen (2015), *Review of Educational Research* 85(4), [doi:10.3102/0034654314564881](https://doi.org/10.3102/0034654314564881).
+VanLehn (2011), The relative effectiveness of human tutoring, [ERIC EJ946764](https://eric.ed.gov/?id=EJ946764).
+Koedinger, McLaughlin, Jia & Bier (2016), Is the doer effect a causal relationship?, LAK.
+Kulik, Kulik & Bangert-Drowns (1990), Effectiveness of mastery learning programs, *Review of Educational Research*.
+
+**Platform (checked at the source).**
+[Android Auto Backup](https://developer.android.com/identity/data/autobackup),
+[notification permission](https://developer.android.com/develop/ui/compose/notifications/notification-permission),
+[alarms](https://developer.android.com/develop/background-work/services/alarms),
+[flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications),
+[file_picker](https://pub.dev/packages/file_picker),
+[timezone](https://pub.dev/packages/timezone),
+[archive](https://pub.dev/packages/archive).

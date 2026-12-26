@@ -4,7 +4,7 @@
 //! difference that a two-proportion test finds significant after
 //! correcting for the number of situations compared.
 
-use super::*;
+use super::{finds::SCANNED_KEY, *};
 use crate::store::FactRow;
 
 /// Moves recorded before any pattern is claimed.
@@ -198,6 +198,8 @@ impl Coach {
         let cards = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
         self.backfill_moments(g, clock)?;
+        // Its moves may hold a find: look through all games again.
+        self.store.set_json(SCANNED_KEY, &0)?;
         Ok(cards)
     }
 }

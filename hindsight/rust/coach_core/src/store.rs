@@ -305,12 +305,66 @@ pub struct GameExtra {
     pub result: Option<f64>,
     pub blunders: u32,
     pub opponent_rating: Option<i32>,
+    pub accuracy: Option<f64>,
 }
 
 impl GameExtra {
     pub fn beat_bot(&self) -> bool {
         self.mode == "bot" && self.unaided == Some(true) && self.result == Some(1.0)
     }
+}
+
+/// A quest of one day (see `coach::quests`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct QuestRow {
+    pub day: i64,
+    pub slot: u32,
+    pub kind: String,
+    /// What it is about, for its kind.
+    pub key: String,
+    pub target: u32,
+    pub progress: u32,
+    pub done_ms: Option<i64>,
+}
+
+/// The badge of a month, counted in months since year 0.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MonthRow {
+    pub month: i64,
+    pub target: u32,
+    pub points: u32,
+    pub earned_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordRow {
+    pub id: String,
+    pub value: f64,
+    pub game: Option<String>,
+    pub at_ms: i64,
+}
+
+/// Something rare in a game. The ply is 0 when it is the whole game.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FindRow {
+    pub id: String,
+    pub game: String,
+    pub ply: u32,
+    pub at_ms: i64,
+}
+
+/// A move that may be a find (see [`Store::find_candidates`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FindCandidate {
+    pub game: String,
+    pub ply: u32,
+    pub fen: String,
+    pub played: String,
+    pub best: Option<String>,
+    pub ep_loss: f64,
+    pub class: String,
+    /// The last move of a game the player won.
+    pub last: bool,
 }
 
 /// See [`Store::attempt_marks`].
@@ -850,6 +904,12 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn attempts_on(&self, day: i64) -> Result<Vec<AttemptRow>> {
+        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE day = ?1 ORDER BY at_ms, id")?;
+        let rows = s.query_map([day], attempt_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The first attempt at a puzzle.
     pub fn first_attempt(&self, pid: &str) -> Result<Option<AttemptRow>> {
         let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE pid = ?1 ORDER BY at_ms, id LIMIT 1")?;
@@ -950,7 +1010,7 @@ impl Store {
     pub fn game_extras(&self) -> Result<Vec<GameExtra>> {
         let mut s = self.conn.prepare_cached(
             "SELECT x.game, g.added_ms, x.mode, x.unaided, x.own_moves, x.best_ep, x.worst_ep, x.counts, x.reviewed_ms,
-               g.result, g.blunders, g.opponent_rating
+               g.result, g.blunders, g.opponent_rating, g.accuracy
              FROM game_extra x JOIN game g ON g.id = x.game ORDER BY g.added_ms, g.id",
         )?;
         let rows = s.query_map([], |r| {
@@ -967,6 +1027,7 @@ impl Store {
                 result: r.get(9)?,
                 blunders: r.get(10)?,
                 opponent_rating: r.get(11)?,
+                accuracy: r.get(12)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -987,6 +1048,175 @@ impl Store {
     pub fn mark_reviewed(&self, game: &str, at_ms: i64) -> Result<bool> {
         let n = self.conn.execute("UPDATE game_extra SET reviewed_ms = ?2 WHERE game = ?1 AND reviewed_ms IS NULL", params![game, at_ms])?;
         Ok(n > 0)
+    }
+
+    pub fn reviewed_ms(&self, game: &str) -> Result<Option<i64>> {
+        let row = self.conn.query_row("SELECT reviewed_ms FROM game_extra WHERE game = ?1", [game], |r| r.get(0)).optional()?;
+        Ok(row.flatten())
+    }
+
+    /// The player's latest game since `from_ms` that they have not reviewed,
+    /// if it was long enough.
+    pub fn unreviewed_game(&self, from_ms: i64, own_moves: u32) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT g.id FROM game g JOIN game_extra x ON x.game = g.id
+                 WHERE x.reviewed_ms IS NULL AND x.own_moves >= ?2 AND COALESCE(g.played_ms, g.added_ms) >= ?1
+                 ORDER BY COALESCE(g.played_ms, g.added_ms) DESC, g.added_ms DESC LIMIT 1",
+                params![from_ms, own_moves],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    // -------------------------------------------- quests and the month ---
+
+    pub fn quests(&self, day: i64) -> Result<Vec<QuestRow>> {
+        self.quests_where("day = ?1", day)
+    }
+
+    /// Quests since `day` that are not done.
+    pub fn open_quests(&self, day: i64) -> Result<Vec<QuestRow>> {
+        self.quests_where("day >= ?1 AND done_ms IS NULL", day)
+    }
+
+    fn quests_where(&self, cond: &str, day: i64) -> Result<Vec<QuestRow>> {
+        let mut s = self
+            .conn
+            .prepare_cached(&format!("SELECT day, slot, kind, params, target, progress, done_ms FROM quest WHERE {cond} ORDER BY day, slot"))?;
+        let rows = s.query_map([day], |r| {
+            Ok(QuestRow {
+                day: r.get(0)?,
+                slot: r.get(1)?,
+                kind: r.get(2)?,
+                key: r.get(3)?,
+                target: r.get(4)?,
+                progress: r.get(5)?,
+                done_ms: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_quest(&self, q: &QuestRow) -> Result<()> {
+        self.conn
+            .prepare_cached("INSERT OR REPLACE INTO quest(day, slot, kind, params, target, progress, done_ms) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)")?
+            .execute(params![q.day, q.slot, q.kind, q.key, q.target, q.progress, q.done_ms])?;
+        Ok(())
+    }
+
+    /// The last day each kind of quest was given.
+    pub fn last_quest_days(&self) -> Result<HashMap<String, i64>> {
+        let mut s = self.conn.prepare_cached("SELECT kind, MAX(day) FROM quest GROUP BY kind")?;
+        let rows = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn quests_done(&self, first: i64, last: i64) -> Result<u32> {
+        let n = self.conn.query_row(
+            "SELECT COUNT(*) FROM quest WHERE day BETWEEN ?1 AND ?2 AND done_ms IS NOT NULL",
+            params![first, last],
+            |r| r.get(0),
+        )?;
+        Ok(n)
+    }
+
+    pub fn month_badge(&self, month: i64) -> Result<Option<MonthRow>> {
+        Ok(self.month_badges()?.into_iter().find(|m| m.month == month))
+    }
+
+    pub fn month_badges(&self) -> Result<Vec<MonthRow>> {
+        let mut s = self.conn.prepare_cached("SELECT month, target, points, earned_ms FROM month_badge ORDER BY month")?;
+        let rows = s.query_map([], |r| Ok(MonthRow { month: r.get(0)?, target: r.get(1)?, points: r.get(2)?, earned_ms: r.get(3)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_month_badge(&self, m: &MonthRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO month_badge(month, target, points, earned_ms) VALUES(?1, ?2, ?3, ?4)",
+            params![m.month, m.target, m.points, m.earned_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Cards of a kind that were due and solved in a stretch of time.
+    pub fn solved_when_due(&self, kind: CardKind, span: std::ops::Range<i64>) -> Result<u32> {
+        let n = self.conn.query_row(
+            "SELECT COUNT(DISTINCT l.card) FROM review_log l JOIN card c ON c.id = l.card
+             WHERE c.kind = ?1 AND l.at_ms >= ?2 AND l.at_ms < ?3 AND l.grade > 1 AND l.due = 1",
+            params![kind.as_str(), span.start, span.end],
+            |r| r.get(0),
+        )?;
+        Ok(n)
+    }
+
+    /// Whether a card was solved in a stretch of time, due or not.
+    pub fn played_well(&self, reference: &str, span: std::ops::Range<i64>) -> Result<bool> {
+        let n: u32 = self.conn.query_row(
+            "SELECT COUNT(*) FROM review_log l JOIN card c ON c.id = l.card
+             WHERE c.ref = ?1 AND l.at_ms >= ?2 AND l.at_ms < ?3 AND l.grade > 1",
+            params![reference, span.start, span.end],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
+    // ---------------------------------------------- records and finds ---
+
+    /// Records and finds share a table: a find is the first of its kind,
+    /// under "find.<id>".
+    pub fn record_rows(&self) -> Result<Vec<RecordRow>> {
+        let mut s = self.conn.prepare_cached("SELECT id, value, ref, at_ms FROM record WHERE id NOT LIKE 'find.%'")?;
+        let rows = s.query_map([], |r| Ok(RecordRow { id: r.get(0)?, value: r.get(1)?, game: r.get(2)?, at_ms: r.get(3)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_record(&self, r: &RecordRow) -> Result<()> {
+        self.conn.execute("INSERT OR REPLACE INTO record(id, value, ref, at_ms) VALUES(?1, ?2, ?3, ?4)", params![r.id, r.value, r.game, r.at_ms])?;
+        Ok(())
+    }
+
+    pub fn finds(&self) -> Result<Vec<FindRow>> {
+        let mut s = self.conn.prepare_cached("SELECT substr(id, 6), value, ref, at_ms FROM record WHERE id LIKE 'find.%' ORDER BY id")?;
+        let rows = s.query_map([], |r| {
+            Ok(FindRow { id: r.get(0)?, ply: r.get::<_, f64>(1)? as u32, game: r.get::<_, Option<String>>(2)?.unwrap_or_default(), at_ms: r.get(3)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_find(&self, f: &FindRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO record(id, value, ref, at_ms) VALUES('find.' || ?1, ?2, ?3, ?4)",
+            params![f.id, f.ply, f.game, f.at_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Moves that may be a find, in the player's own games and those played
+    /// without help that the coach learned since `from_ms`: promotions,
+    /// brilliant moves, and the last move of each win.
+    pub fn find_candidates(&self, from_ms: i64) -> Result<Vec<FindCandidate>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT f.game, f.ply, f.fen, f.played, f.best, f.ep_loss, f.class, f.ply >= g.plies - 1 AND g.result = 1
+             FROM game g JOIN game_extra x ON x.game = g.id JOIN move_fact f ON f.game = g.id
+             WHERE g.added_ms >= ?1 AND (x.mode = 'own' OR x.unaided = 1)
+               AND ((f.ply >= g.plies - 1 AND g.result = 1) OR length(f.played) = 5 OR f.class = 'brilliant')
+             ORDER BY COALESCE(g.played_ms, g.added_ms), f.ply",
+        )?;
+        let rows = s.query_map([from_ms], |r| {
+            Ok(FindCandidate {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                fen: r.get(2)?,
+                played: r.get(3)?,
+                best: r.get(4)?,
+                ep_loss: r.get(5)?,
+                class: r.get(6)?,
+                last: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     // -------------------------------------------------------- badges ---
@@ -1719,6 +1949,22 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Days with a finished session or the goal met. A game learned in the
+    /// background is no training.
+    pub fn days_trained(&self, first: i64, last: i64) -> Result<u32> {
+        let n = self.conn.query_row(
+            "SELECT COUNT(*) FROM (SELECT day FROM session WHERE kind = 'daily' AND done = 1 UNION SELECT day FROM daily WHERE goal_met = 1)
+             WHERE day BETWEEN ?1 AND ?2",
+            params![first, last],
+            |r| r.get(0),
+        )?;
+        Ok(n)
+    }
+
+    pub fn days_met(&self) -> Result<u32> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM daily WHERE goal_met = 1", [], |r| r.get(0))?)
+    }
+
     // ------------------------------------------------------ sessions ---
 
     /// `kind` is "daily" for the day's plan, "lesson" for a lesson opened
@@ -1750,6 +1996,12 @@ impl Store {
     }
 
     /// The latest daily session started on `day`.
+    /// Whether a daily session of this day was finished.
+    pub fn session_done(&self, day: i64) -> Result<bool> {
+        let n: u32 = self.conn.query_row("SELECT COUNT(*) FROM session WHERE day = ?1 AND kind = 'daily' AND done = 1", [day], |r| r.get(0))?;
+        Ok(n > 0)
+    }
+
     pub fn session_for_day(&self, day: i64) -> Result<Option<i64>> {
         Ok(self
             .conn

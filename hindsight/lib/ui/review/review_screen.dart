@@ -12,6 +12,7 @@ import '../../coach/coach_service.dart' show HabitKind, Habits, Lookalike;
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
+import '../../session/review_track.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
 import '../format.dart';
@@ -60,6 +61,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   };
   // Out of sight, the live search would go on for nobody.
   late final AppLifecycleListener _lifecycle;
+  late final _track = ReviewTrack.of(_id ?? '');
+  bool _tracked = false, _reminded = false;
   final _moveList = ScrollController();
   final _focus = FocusNode();
 
@@ -78,8 +81,43 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     _lifecycle = AppLifecycleListener(onHide: _engine.stop, onShow: () {
       if (_mode == _Mode.explore) _analyseLine();
     });
+    _track.see(_ply);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollMoveList(animate: false));
   }
+
+  /// Tells the coach once the review was gone through to the end, or the
+  /// player what is left of it.
+  Future<void> _follow() async {
+    final s = _session;
+    final review = s.review;
+    if (_tracked || review == null || s.id != _id || !_track.seenAll(review)) return;
+    final left = _track.left(review, s.reviewSide);
+    if (left.isNotEmpty && _reminded) return;
+    left.isEmpty ? _tracked = true : _reminded = true;
+    try {
+      final coach = ref.read(coachProvider);
+      if (left.isEmpty) {
+        if (!await coach.markReviewed(s.id) || !mounted) return;
+        refreshCoach(ref);
+        if (await ref.read(badgesShownProvider.future) && mounted) {
+          _say(const SnackBar(content: Text('Reviewed to the end.')));
+        }
+      } else if (await coach.reviewOpen(s.id) && mounted) {
+        _say(SnackBar(
+          content: Text(left.length == 1 ? 'One mistake of yours is left to try again.' : '${left.length} mistakes of yours are left to try again.'),
+          action: SnackBarAction(label: 'Show', onPressed: () {
+            if (mounted) _go(left.first, sound: false);
+          }),
+        ));
+      }
+    } catch (e) {
+      debugPrint('The review of ${s.id} was not marked: $e');
+    }
+  }
+
+  void _say(SnackBar bar) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(bar);
 
   @override
   void dispose() {
@@ -117,6 +155,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
     setState(() => _ply = target);
     _scrollMoveList();
+    _track.see(target);
+    unawaited(_follow());
   }
 
   void _scrollMoveList({bool animate = true}) {
@@ -289,6 +329,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       setState(() => _retryMessage = 'Could not evaluate that move.');
       return;
     }
+    _track.tried(_ply);
+    unawaited(_follow());
     final loss = (ep(m.evalBefore) - ep(userEval)).clamp(0.0, 1.0);
     final correct = loss <= config.classification.excellent;
     if (_settings.sound) correct ? Sounds.instance.correct() : Sounds.instance.wrong();

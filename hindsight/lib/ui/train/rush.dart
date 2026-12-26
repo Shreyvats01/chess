@@ -89,11 +89,14 @@ class RushStatus extends StatelessWidget {
 }
 
 class RunSummary extends StatelessWidget {
-  const RunSummary({super.key, required this.rush, required this.solved, required this.done, required this.xp, required this.best, required this.onDone});
+  const RunSummary({super.key, required this.rush, required this.solved, required this.done, required this.xp, required this.best, required this.onDone, this.news});
   final bool rush;
   final int solved, done, xp;
   final int? best;
   final VoidCallback onDone;
+
+  /// What the run earned besides.
+  final Widget? news;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +126,7 @@ class RunSummary extends StatelessWidget {
         Text(title, style: HType.title1, textAlign: TextAlign.center),
         const SizedBox(height: HSpace.x2),
         Text(subtitle, style: HType.body.copyWith(color: HColors.textSecondary), textAlign: TextAlign.center),
+        if (news case final news?) Padding(padding: const EdgeInsets.only(top: HSpace.x4), child: news),
         const Spacer(),
         HButton('Done', expand: true, onPressed: onDone),
       ]),

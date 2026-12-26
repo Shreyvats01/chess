@@ -391,6 +391,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           refreshCoach(ref);
         },
       ),
+      HSwitchRow(
+        title: 'Quests, badges and streaks',
+        subtitle: 'They go on counting while hidden',
+        value: ref.watch(badgesShownProvider).value ?? true,
+        onChanged: (on) async {
+          await coach().showBadges(on);
+          ref.invalidate(badgesShownProvider);
+          refreshCoach(ref);
+        },
+      ),
       HRow(
         title: 'Puzzle library',
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),

@@ -265,6 +265,8 @@ pub struct Inputs<'a> {
     pub games: u32,
     /// The habit most worth training, if there is one.
     pub habit: Option<HabitPick>,
+    /// The skill to work on, when today's quests have named it already.
+    pub focus: Option<String>,
 }
 
 /// A block on one habit in about `minutes`: the player's own moment and what
@@ -348,6 +350,10 @@ pub fn focus_reason(def: &SkillDef, row: &SkillRow, overall: &Glicko) -> String 
 
 /// Picks the focus skill: one Thompson sample of each skill's priority.
 pub fn choose_focus(inputs: &Inputs<'_>, rng: &mut Rng) -> Option<Focus> {
+    if let Some(def) = inputs.focus.as_deref().and_then(skills::skill).filter(|s| s.has_drills()) {
+        let row = model::skill_or_new(inputs.skills, def.id, &inputs.overall, inputs.now_ms);
+        return Some(Focus { why: focus_reason(def, &row, &inputs.overall), skill: def, row });
+    }
     let mut best: Option<(f64, &'static SkillDef, SkillRow)> = None;
     for def in skills::SKILLS.iter().filter(|s| s.has_drills()) {
         let row = model::skill_or_new(inputs.skills, def.id, &inputs.overall, inputs.now_ms);
@@ -601,6 +607,7 @@ mod tests {
             placement_done: true,
             games: 10,
             habit: None,
+            focus: None,
         }
     }
 

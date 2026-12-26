@@ -22,4 +22,5 @@ class Sounds {
   void capture() => _play('capture');
   void correct() => _play('correct');
   void wrong() => _play('wrong');
+  void badge() => _play('badge');
 }

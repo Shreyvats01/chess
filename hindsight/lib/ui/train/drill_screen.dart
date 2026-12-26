@@ -13,6 +13,7 @@ import '../../coach/refuter.dart';
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../settings/settings_controller.dart';
+import '../badges/moments.dart';
 import '../widgets/board/chess_board.dart';
 import 'concept_view.dart';
 import 'drill_widgets.dart';
@@ -251,9 +252,15 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   }
 
   void _celebrate(DrillFeedback fb) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Daily goal reached. Streak: ${fb.streak.current} ${fb.streak.current == 1 ? 'day' : 'days'}.'),
-    ));
+    final n = fb.streak.current;
+    final streak = (ref.read(badgesShownProvider).value ?? false) && n > 1 ? ' $n days in a row.' : '';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Daily goal reached.$streak')));
+  }
+
+  /// Leaves the summary, by way of what was earned.
+  Future<void> _leave() async {
+    await finishMoments(context, ref);
+    if (mounted) await Navigator.maybePop(context);
   }
 
   // ------------------------------------------------------------- puzzles
@@ -388,7 +395,8 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         done: _done,
         xp: _xp,
         best: _rush ? ref.watch(rushBestProvider).value : null,
-        onDone: () => Navigator.maybePop(context),
+        news: const MomentsLines(),
+        onDone: _leave,
       );
     }
     if (_error != null) {

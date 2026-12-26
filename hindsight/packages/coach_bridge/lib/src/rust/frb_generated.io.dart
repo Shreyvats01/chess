@@ -116,6 +116,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rank dco_decode_box_autoadd_rank(dynamic raw);
 
   @protected
+  Repair dco_decode_box_autoadd_repair(dynamic raw);
+
+  @protected
   SessionView dco_decode_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -168,6 +171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_64(dynamic raw);
+
+  @protected
+  Find dco_decode_find(dynamic raw);
 
   @protected
   GameDigest dco_decode_game_digest(dynamic raw);
@@ -251,6 +257,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> dco_decode_list_endgame_view(dynamic raw);
 
   @protected
+  List<Find> dco_decode_list_find(dynamic raw);
+
+  @protected
   List<GameHabit> dco_decode_list_game_habit(dynamic raw);
 
   @protected
@@ -293,6 +302,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> dco_decode_list_moment(dynamic raw);
 
   @protected
+  List<MonthView> dco_decode_list_month_view(dynamic raw);
+
+  @protected
   List<MoveFact> dco_decode_list_move_fact(dynamic raw);
 
   @protected
@@ -321,6 +333,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProofItem> dco_decode_list_proof_item(dynamic raw);
+
+  @protected
+  List<Quest> dco_decode_list_quest(dynamic raw);
+
+  @protected
+  List<Record> dco_decode_list_record(dynamic raw);
 
   @protected
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
@@ -395,6 +413,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Moments dco_decode_moments(dynamic raw);
 
   @protected
+  MonthView dco_decode_month_view(dynamic raw);
+
+  @protected
   MoveFact dco_decode_move_fact(dynamic raw);
 
   @protected
@@ -464,6 +485,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rank? dco_decode_opt_box_autoadd_rank(dynamic raw);
 
   @protected
+  Repair? dco_decode_opt_box_autoadd_repair(dynamic raw);
+
+  @protected
   SessionView? dco_decode_opt_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -500,13 +524,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle dco_decode_puzzle(dynamic raw);
 
   @protected
+  Quest dco_decode_quest(dynamic raw);
+
+  @protected
+  QuestKind dco_decode_quest_kind(dynamic raw);
+
+  @protected
   Question dco_decode_question(dynamic raw);
+
+  @protected
+  Quests dco_decode_quests(dynamic raw);
 
   @protected
   Rank dco_decode_rank(dynamic raw);
 
   @protected
+  Record dco_decode_record(dynamic raw);
+
+  @protected
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
+
+  @protected
+  Repair dco_decode_repair(dynamic raw);
 
   @protected
   RepertoireMove dco_decode_repertoire_move(dynamic raw);
@@ -665,6 +704,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rank sse_decode_box_autoadd_rank(SseDeserializer deserializer);
 
   @protected
+  Repair sse_decode_box_autoadd_repair(SseDeserializer deserializer);
+
+  @protected
   SessionView sse_decode_box_autoadd_session_view(SseDeserializer deserializer);
 
   @protected
@@ -717,6 +759,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  Find sse_decode_find(SseDeserializer deserializer);
 
   @protected
   GameDigest sse_decode_game_digest(SseDeserializer deserializer);
@@ -800,6 +845,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> sse_decode_list_endgame_view(SseDeserializer deserializer);
 
   @protected
+  List<Find> sse_decode_list_find(SseDeserializer deserializer);
+
+  @protected
   List<GameHabit> sse_decode_list_game_habit(SseDeserializer deserializer);
 
   @protected
@@ -846,6 +894,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
 
   @protected
+  List<MonthView> sse_decode_list_month_view(SseDeserializer deserializer);
+
+  @protected
   List<MoveFact> sse_decode_list_move_fact(SseDeserializer deserializer);
 
   @protected
@@ -876,6 +927,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProofItem> sse_decode_list_proof_item(SseDeserializer deserializer);
+
+  @protected
+  List<Quest> sse_decode_list_quest(SseDeserializer deserializer);
+
+  @protected
+  List<Record> sse_decode_list_record(SseDeserializer deserializer);
 
   @protected
   List<(PlatformInt64, double)> sse_decode_list_record_i_64_f_64(
@@ -952,6 +1009,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Moments sse_decode_moments(SseDeserializer deserializer);
+
+  @protected
+  MonthView sse_decode_month_view(SseDeserializer deserializer);
 
   @protected
   MoveFact sse_decode_move_fact(SseDeserializer deserializer);
@@ -1039,6 +1099,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Rank? sse_decode_opt_box_autoadd_rank(SseDeserializer deserializer);
 
   @protected
+  Repair? sse_decode_opt_box_autoadd_repair(SseDeserializer deserializer);
+
+  @protected
   SessionView? sse_decode_opt_box_autoadd_session_view(
     SseDeserializer deserializer,
   );
@@ -1079,15 +1142,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Puzzle sse_decode_puzzle(SseDeserializer deserializer);
 
   @protected
+  Quest sse_decode_quest(SseDeserializer deserializer);
+
+  @protected
+  QuestKind sse_decode_quest_kind(SseDeserializer deserializer);
+
+  @protected
   Question sse_decode_question(SseDeserializer deserializer);
+
+  @protected
+  Quests sse_decode_quests(SseDeserializer deserializer);
 
   @protected
   Rank sse_decode_rank(SseDeserializer deserializer);
 
   @protected
+  Record sse_decode_record(SseDeserializer deserializer);
+
+  @protected
   (PlatformInt64, double) sse_decode_record_i_64_f_64(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Repair sse_decode_repair(SseDeserializer deserializer);
 
   @protected
   RepertoireMove sse_decode_repertoire_move(SseDeserializer deserializer);
@@ -1285,6 +1363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_rank(Rank self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_repair(Repair self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_session_view(
     SessionView self,
     SseSerializer serializer,
@@ -1343,6 +1424,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_find(Find self, SseSerializer serializer);
 
   @protected
   void sse_encode_game_digest(GameDigest self, SseSerializer serializer);
@@ -1447,6 +1531,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_find(List<Find> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_game_habit(
     List<GameHabit> self,
     SseSerializer serializer,
@@ -1516,6 +1603,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_month_view(
+    List<MonthView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_move_fact(List<MoveFact> self, SseSerializer serializer);
 
   @protected
@@ -1565,6 +1658,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<ProofItem> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_quest(List<Quest> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_record(List<Record> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_record_i_64_f_64(
@@ -1661,6 +1760,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_moments(Moments self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_month_view(MonthView self, SseSerializer serializer);
 
   @protected
   void sse_encode_move_fact(MoveFact self, SseSerializer serializer);
@@ -1771,6 +1873,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_rank(Rank? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_repair(
+    Repair? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_session_view(
     SessionView? self,
     SseSerializer serializer,
@@ -1819,16 +1927,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_puzzle(Puzzle self, SseSerializer serializer);
 
   @protected
+  void sse_encode_quest(Quest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_quest_kind(QuestKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_question(Question self, SseSerializer serializer);
 
   @protected
+  void sse_encode_quests(Quests self, SseSerializer serializer);
+
+  @protected
   void sse_encode_rank(Rank self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record(Record self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_i_64_f_64(
     (PlatformInt64, double) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_repair(Repair self, SseSerializer serializer);
 
   @protected
   void sse_encode_repertoire_move(

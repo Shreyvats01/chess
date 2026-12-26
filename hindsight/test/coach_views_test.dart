@@ -14,9 +14,21 @@ Widget _app(Widget child) => ProviderScope(child: MaterialApp(theme: buildTheme(
 
 const _weekly = Weekly(xp: 120, activeDays: 4, puzzles: 30, solved: 22, reviews: 9, minutes: 41, ratingChange: 35);
 
-Today _today({SessionView? session, bool hasPuzzles = true, int games = 3, int dueCards = 0}) => Today(
+Today _today({
+  SessionView? session,
+  bool hasPuzzles = true,
+  int games = 3,
+  int dueCards = 0,
+  Streak streak = const Streak(current: 6, best: 9, todayMet: false),
+  Repair? repair,
+  int daysMet = 40,
+  bool badgesShown = true,
+}) => Today(
       coachLine: 'Forks cost you most this week. Let\'s fix that.',
-      streak: const Streak(current: 6, best: 9, todayMet: false),
+      streak: streak,
+      repair: repair,
+      daysMet: daysMet,
+      badgesShown: badgesShown,
       freezes: 1,
       xpToday: 15,
       goalXp: 50,
@@ -109,6 +121,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     expect(continued, 7);
+  });
+
+  testWidgets('a streak that ended shows what stays, never a zero', (tester) async {
+    Future<void> show(Today t) => tester.pumpWidget(_app(TodayView(
+      today: t,
+      onStart: (_) {},
+      onContinue: (_) {},
+      onReview: () {},
+      onImport: (_) {},
+      quests: const Text('the quests'),
+    )));
+    const over = Streak(current: 0, best: 12, todayMet: false);
+    await show(_today(streak: over, repair: const Repair(days: 12, xpLeft: 85)));
+    expect(find.text('Your 12-day streak ended. 85 XP today brings it back.'), findsOneWidget);
+    await show(_today(streak: over));
+    expect(find.text('Best streak 12 days  ·  40 days trained in all'), findsOneWidget);
+    await show(_today(streak: const Streak(current: 0, best: 0, todayMet: false), daysMet: 0));
+    expect(find.textContaining('0-day'), findsNothing);
+    await tester.scrollUntilVisible(find.text('the quests'), 200);
+    // Hidden in Settings: neither streaks nor quests.
+    await show(_today(badgesShown: false));
+    expect(find.text('the quests', skipOffstage: false), findsNothing);
+    expect(find.textContaining('streak'), findsNothing);
   });
 
   testWidgets('Today asks for games and a puzzle library when it has neither', (tester) async {

@@ -9,6 +9,9 @@ import 'package:path/path.dart' as p;
 
 export 'package:coach_bridge/coach_bridge.dart'
     show
+        BadgeNews,
+        BadgeStep,
+        BadgeView,
         BlockKind,
         BlockView,
         Cause,
@@ -23,6 +26,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameGoal,
         EndgameJudge,
         EndgameView,
+        Find,
         GameDigest,
         GameHabit,
         GamesSummary,
@@ -41,15 +45,25 @@ export 'package:coach_bridge/coach_bridge.dart'
         LibrarySize,
         Lookalike,
         Moment,
+        Moments,
+        MonthView,
         MoveFact,
         OpeningPly,
         OpeningView,
         PackInfo,
         PathUnit,
         Progress,
+        Proof,
+        ProofItem,
         RepertoireMove,
         Puzzle,
+        Quest,
+        QuestKind,
+        Quests,
         Question,
+        Rank,
+        Record,
+        Repair,
         SessionView,
         SkillChange,
         SkillView,
@@ -63,6 +77,9 @@ export 'package:coach_bridge/coach_bridge.dart'
         Today,
         TrainKind,
         Weekly;
+
+/// The piece a badge has reached (dartchess has a `Piece` of its own).
+typedef BadgePiece = cb.Piece;
 
 /// Where the full Lichess puzzle export is published (CC0).
 final lichessPuzzlesUrl = Uri.parse('https://database.lichess.org/lichess_db_puzzle.csv.zst');
@@ -207,15 +224,40 @@ class CoachService {
 
   Future<List<cb.BadgeView>> badges() => cb.badges();
 
-  /// The badge steps earned since the last call. The first call ever tells
-  /// what the history had already earned.
-  Future<cb.Moments> takeMoments() => cb.takeMoments();
+  /// What was earned and has not been seen yet. The first time, that is what
+  /// the history had already earned.
+  Future<cb.Moments> moments() => cb.moments(clock: clock);
+
+  /// The player has seen all that [moments] told.
+  Future<void> seeMoments() => cb.seeMoments(clock: clock);
+
+  /// Whether quests, badges and streaks are shown at all.
+  Future<bool> badgesShown() => cb.badgesShown();
+  Future<void> showBadges(bool on) => cb.showBadges(shown: on);
+
+  Future<cb.Quests> quests() => cb.quests(clock: clock);
+
+  /// Swaps one of today's quests for another, once a day.
+  Future<cb.Quests> swapQuest(int slot) => cb.swapQuest(slot: slot, clock: clock);
+
+  /// Months whose badge was earned, oldest first.
+  Future<List<cb.MonthView>> earnedMonths() => cb.earnedMonths();
+  Future<List<cb.Record>> records() => cb.records(clock: clock);
+
+  /// Rare things found in the player's games, newest first.
+  Future<List<cb.Find>> finds() => cb.finds();
+
+  /// The player's own mistakes that are due, or their opening moves.
+  Future<List<cb.Drill>> dueDrills({bool openings = false}) => cb.dueDrills(openings: openings, clock: clock);
 
   /// The games, puzzles or positions that earned a step.
   Future<List<cb.ProofItem>> badgeProof(String id, int step) => cb.badgeProof(id: id, step: step);
 
   /// The player went through a game's review to the end.
   Future<bool> markReviewed(String game) => cb.markReviewed(game: game, clock: clock);
+
+  /// A game that would count once it is reviewed to the end.
+  Future<bool> reviewOpen(String game) => cb.reviewOpen(game: game);
 
   // ------------------------------------------------------------- endgames
 

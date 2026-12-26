@@ -1,6 +1,6 @@
 //! The badges as the app shows them, and the news of new steps.
 
-use super::*;
+use super::{quests::month_view, *};
 use crate::{
     badges::{self, BadgeDef, Proof, Rank},
     store::GameExtra,
@@ -8,6 +8,9 @@ use crate::{
 
 /// Set once the player has seen what their history had already earned.
 const STARTED_KEY: &str = "badges.started";
+const HIDDEN_KEY: &str = "badges.hidden";
+/// When the player last saw what was new.
+const SEEN_KEY: &str = "badges.seen_ms";
 
 /// One badge, as far as the player has come.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,6 +63,11 @@ pub struct Moments {
     pub first: bool,
     /// New pieces first.
     pub news: Vec<BadgeNews>,
+    /// Months whose badge was earned.
+    pub months: Vec<MonthView>,
+    pub finds: Vec<Find>,
+    /// Records that were beaten.
+    pub records: Vec<Record>,
 }
 
 /// One of the games, puzzles or positions that earned a step.
@@ -73,6 +81,12 @@ pub struct ProofItem {
     pub fen: Option<String>,
     /// The game it is from, to open.
     pub game: Option<String>,
+}
+
+impl Moments {
+    pub fn is_empty(&self) -> bool {
+        self.news.is_empty() && self.months.is_empty() && self.finds.is_empty() && self.records.is_empty()
+    }
 }
 
 fn to_next(def: &BadgeDef, step: u32, value: u32) -> String {
@@ -130,11 +144,22 @@ impl Coach {
             .collect()
     }
 
-    /// The steps earned since the last call: news for the end of a session
-    /// or a game. Each badge is told once, at its highest step.
-    pub fn take_moments(&mut self) -> Result<Moments> {
+    /// What was earned and has not been shown yet: news for the end of a
+    /// session or a game. Each badge is told once, at its highest step.
+    pub fn moments(&mut self, clock: Clock) -> Result<Moments> {
         self.award()?;
+        self.settle_quests(clock)?;
+        self.month(clock)?;
+        self.store.begin()?;
+        match self.scan_finds(clock).and_then(|()| self.settle_records(clock)) {
+            Ok(()) => self.store.commit()?,
+            Err(e) => {
+                self.store.rollback();
+                return Err(e);
+            }
+        }
         let first = self.store.get(STARTED_KEY)?.is_none();
+        let seen: i64 = self.store.get_json(SEEN_KEY)?.unwrap_or(0);
         let mut fresh: HashMap<String, Vec<badges::StepRow>> = HashMap::new();
         for s in self.store.steps()?.into_iter().filter(|s| !s.seen) {
             fresh.entry(s.badge.clone()).or_default().push(s);
@@ -157,11 +182,45 @@ impl Coach {
             })
             .collect();
         news.sort_by_key(|n| (!n.new_piece, std::cmp::Reverse(n.step)));
+        let months = self.store.month_badges()?;
+        let out = Moments {
+            first,
+            news,
+            months: months.iter().filter(|m| m.earned_ms.is_some_and(|at| at > seen)).map(month_view).collect(),
+            finds: self.finds()?.into_iter().filter(|f| f.at_ms > seen).collect(),
+            records: self.fresh_records(clock)?,
+        };
+        if first && out.is_empty() {
+            // A new player: the first step will be news like any other.
+            self.see_moments(clock)?;
+        }
+        Ok(out)
+    }
+
+    /// A game that would count once it is reviewed to the end.
+    pub fn review_open(&self, game: &str) -> Result<bool> {
+        let g = self.store.game_extras()?.into_iter().find(|g| g.game == game);
+        Ok(g.is_some_and(|g| g.reviewed_ms.is_none() && g.own_moves >= badges::GAME_MOVES))
+    }
+
+    /// Whether the app shows quests, badges and streaks at all.
+    pub fn badges_shown(&self) -> Result<bool> {
+        Ok(!self.store.get_json::<bool>(HIDDEN_KEY)?.unwrap_or(false))
+    }
+
+    /// Hiding them changes nothing about what they count.
+    pub fn show_badges(&mut self, on: bool) -> Result<()> {
+        self.store.set_json(HIDDEN_KEY, &!on)
+    }
+
+    /// The player has seen all of it.
+    pub fn see_moments(&mut self, clock: Clock) -> Result<()> {
         self.store.tx(|s| {
             s.see_steps()?;
+            s.set_json(SEEN_KEY, &clock.now_ms)?;
             s.set(STARTED_KEY, "1")
         })?;
-        Ok(Moments { first, news })
+        self.see_records()
     }
 
     /// The games, puzzles or positions that earned a step.
@@ -292,7 +351,7 @@ mod tests {
     #[test]
     fn games_earn_steps_with_their_proof() {
         let mut c = Coach::in_memory(1).unwrap();
-        assert_eq!(c.take_moments().unwrap(), Moments { first: true, news: Vec::new() });
+        assert_eq!(c.moments(at(0)).unwrap(), Moments { first: true, ..Moments::default() });
         c.ingest_game(&game("a", 1.0, [0.5, 0.9]), at(0)).unwrap();
         c.ingest_game(&game("b", 0.5, [0.1, 0.85]), at(1)).unwrap();
         c.ingest_game(&GameDigest { plies: 30, ..game("short", 1.0, [0.5, 0.9]) }, at(2)).unwrap();
@@ -309,10 +368,12 @@ mod tests {
         let proof = c.badge_proof("clean_game", 2).unwrap();
         assert_eq!((proof.len(), proof[0].title.as_str(), proof[0].detail.as_str(), proof[0].game.as_deref()), (1, "Anna 1450", "Drawn", Some("b")));
 
-        let m = c.take_moments().unwrap();
+        let m = c.moments(at(2)).unwrap();
         assert!(!m.first && m.news.iter().all(|n| n.new_piece && n.rank.piece == badges::Piece::Pawn), "{m:?}");
         assert_eq!(m.news.iter().map(|n| (n.id.as_str(), n.step)).collect::<Vec<_>>(), [("clean_game", 2), ("closer", 1), ("escape_artist", 1)]);
-        assert_eq!(c.take_moments().unwrap(), Moments::default(), "told once");
+        assert_eq!(c.moments(at(2)).unwrap(), m, "until they have seen it");
+        c.see_moments(at(2)).unwrap();
+        assert_eq!(c.moments(at(3)).unwrap(), Moments::default());
         assert!(c.badge_proof("clean_game", 3).is_err() && c.badge_proof("nope", 1).is_err());
     }
 

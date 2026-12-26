@@ -11,8 +11,9 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU1 Backup | Built, and tried in the desktop build. Not tried on a phone (see below) |
 | CU2 Punishment | Built, and tried in the desktop build. Checked on synthetic puzzles; real ones and a phone are still to come (see below) |
 | CU3 Whole-game session | Built, and tried in the desktop build |
-| CU4 Badge engine | Built. Nothing of it shows in the app until CU5 |
-| CU5 to CU15 | Not started |
+| CU4 Badge engine | Built |
+| CU5 Badges in the app | Built, and tried in the desktop build with four simulated months of training |
+| CU6 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -55,7 +56,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 
   | | Casual | Regular | Keen | Gate |
   | --- | --- | --- | --- | --- |
-  | Now | 10 / 23 / 32 | 10 / 15 / 20 | 4 / 11 / 12 | 12 / 22 / 28 |
+  | CU4 alone | 10 / 23 / 32 | 10 / 15 / 20 | 4 / 11 / 12 | 12 / 22 / 28 |
+  | With the quests of CU5 | 9 / 19 / 30 | 6 / 12 / 16 | 5 / 12 / 12 | 12 / 22 / 28 |
   | With the plan maker, estimated | 8 / 18 / 24 | 7 / 14 / 20 | 4 / 10 / 12 | 12 / 22 / 28 |
 
   No ladder I tried closes the gap for the casual player, who does too little for it. Plan Keeper and the lessons a plan schedules do. Until then the simulator holds that player to 12 / 27 / 35, and **CU7 has to remove that exception**.
@@ -66,6 +68,28 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Bot games from before this version count for nothing,** because they never recorded whether there was help. Your other games all count, from the first launch.
 - **A game's step is dated when the coach learned the game,** not when it was played.
 - **A step stays earned,** whatever happens to the games, the rating or the rules.
+
+*CU5, badges in the app*
+
+- **A quest is counted from what you did, not from where you tapped.** A lesson opened from Train finishes the lesson quest. A session that starts before midnight and ends after it counts for its own day.
+- **The skill quest asks for less than planned:** 2 to 5 puzzles, by the length of your session. The first version asked for 3 to 6. The simulator showed that a session holds only about one of any single skill, so the quest took far more than the five extra minutes it may.
+- **Today's session works on the skill the quest names,** so the two never pull in different directions.
+- **The month's badge takes 60% of its quests,** as planned. A training day is one with a finished session or the goal met. The first version counted any day with XP, which a game analysed in the background gives too, and simulated players earned 4 to 8% of their months. Now it follows effort (one simulated year):
+
+  | Of the quests a session leaves open, done | Casual | Regular | Keen |
+  | --- | --- | --- | --- |
+  | 3 in 10 | 23% of months | 55% | 100% |
+  | 5 in 10 | 50% | 68% | 86% |
+  | 7 in 10 | 64% | 86% | 100% |
+
+- **Until there is a plan,** the month's days come from your last four weeks (four a week when you are new), and every day is a training day. Days off already leave a streak alone; CU7 lets you take them.
+- **Bringing a streak back** takes twice your daily goal in one day, rather than two sessions. That is the same effort, and it counts however you train.
+- **News waits for you.** A step, a month, a find or a record earned in the background stays as one row on Today until you open it. After a session, steps are lines below the result, and only a new piece or more gets a screen.
+- **Nine finds,** each told once: an underpromotion that was the best move, a smothered mate, mate by a pawn, a king move, castling or en passant, a brilliant move, a draw or win from 5% or less, and an accuracy of 97% or more. They come from your own games, and from bot games without help.
+- **Records:** best game, strongest opponent beaten, games in a row without a blunder, longest streak, Puzzle Rush. Only the first two are news when beaten, and only after five games.
+- **A review counts** when every key moment was looked at and each of your own mistakes among them was tried again, whether or not you found the move. The app says how many are left.
+- **One switch hides quests, badges and streaks** (Settings › Coach). They go on counting, so nothing is lost by hiding them.
+- **Not checked:** a screen reader on a phone. The spoken labels are tested.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

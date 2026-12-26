@@ -9,6 +9,7 @@ import '../../providers.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
+import '../badges/moments.dart';
 import '../debug/debug_screen.dart';
 import '../format.dart';
 import '../review/review_screen.dart';
@@ -131,6 +132,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       if (s.stage == SessionStage.done && !s.stale) ...[
         const SizedBox(height: HSpace.x6),
         LearnCard(session: s),
+        const MomentsCard(padding: EdgeInsets.only(top: HSpace.x4)),
       ],
     ];
 

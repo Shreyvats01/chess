@@ -31,6 +31,35 @@ impl Clock {
     }
 }
 
+/// Year, month (1 to 12) and day of the month of a day since 1970-01-01.
+pub fn civil(day: i64) -> (i32, u32, u32) {
+    // Howard Hinnant's algorithm, in years that start in March.
+    let z = day + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    ((yoe + era * 400 + i64::from(m <= 2)) as i32, m, d)
+}
+
+/// The day since 1970-01-01 of a date (the reverse of [`civil`]).
+pub fn day_of(y: i32, m: u32, d: u32) -> i64 {
+    let y = i64::from(y) - i64::from(m <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = (i64::from(m) + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + i64::from(d) - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+pub fn days_in_month(y: i32, m: u32) -> u32 {
+    let next = if m == 12 { day_of(y + 1, 1, 1) } else { day_of(y, m + 1, 1) };
+    (next - day_of(y, m, 1)) as u32
+}
+
 /// SplitMix64: tiny, fast and deterministic, which keeps the planner's
 /// choices reproducible in tests and simulations.
 #[derive(Debug, Clone)]
@@ -142,6 +171,17 @@ pub fn beta_cdf(a: f64, b: f64, x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_go_there_and_back() {
+        assert_eq!((civil(0), civil(20_454), civil(-1)), ((1970, 1, 1), (2026, 1, 1), (1969, 12, 31)));
+        for day in (-800_000..800_000).step_by(37) {
+            let (y, m, d) = civil(day);
+            assert_eq!(day_of(y, m, d), day);
+            assert!((1..=days_in_month(y, m)).contains(&d));
+        }
+        assert_eq!([(2024, 2), (2026, 2), (2100, 2), (2026, 12)].map(|(y, m)| days_in_month(y, m)), [29, 28, 28, 31]);
+    }
 
     #[test]
     fn local_day_follows_the_offset() {

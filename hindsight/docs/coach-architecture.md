@@ -153,7 +153,7 @@ The coach's own database lives in the app's support folder.
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
 | `daily` | XP, minutes, puzzles, goal met (streaks), days of rest |
 | `badge_step` | Every badge step earned: when, at what value, the games or positions that earned it, and whether you were told |
-| `quest`, `month_badge`, `record` | Daily quests, the month's badge and your records. Made in migration 8, used from CU5 |
+| `quest`, `month_badge`, `record` | Daily quests, the month's badge, and your records and finds (a find is a record named `find.<id>`) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
 | `lesson_progress` | Step and stars per path unit |
 
@@ -316,9 +316,17 @@ The last line assumes that practising an idea makes you better at it. It shows t
 
 - **Evidence.** Each badge is a list of what counts, in order: a clean game, a habit that stayed fixed, a puzzle solved at the first try. `evidence()` reads it from the tables above and changes nothing. What is easy, repeated or helped is never on the list.
 - **Steps.** The ladder says how much evidence each step takes, so a step knows its date and its proof, and an old history counts at once. `award()` adds new steps to `badge_step` and never removes one.
-- **When.** Nothing runs in the background. Opening the badges (`badges`) or asking for news (`take_moments`, after a session or game) awards first. After two years of daily training that takes about 30 ms on a desktop.
+- **When.** Nothing runs in the background. Opening the badges (`badges`) or asking for news (`moments`, after a session or game) awards first. News stays until `see_moments`. After two years of daily training that takes about 30 ms on a desktop.
 
-A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come or cheating pays.
+Three smaller things sit beside the badges:
+
+- **Quests** (`coach/quests.rs`). Three are made when a day is first looked at. How far each is comes from that day's attempts, reviews, lessons and games, so nothing has to report to them. The planner takes its focus from the skill quest (`quest_focus`).
+- **The month.** `month_badge` fixes a target when the month is first looked at, from the days a week you train, and counts the month's finished quests.
+- **Finds and records** (`coach/finds.rs`). `moments` looks through the games learned since the last time. A new find needs an entry in `FINDS` and a rule in `scan_finds`.
+
+In the app, `lib/ui/badges/` holds the pictures (`emblem.dart`), the news (`moments.dart`), the badge pages, the quests card, and what each quest and badge starts (`training.dart`). `lib/session/review_track.dart` decides when a review was gone through to the end.
+
+A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come, the month's badge is out of reach or a given, or cheating pays.
 
 ## Device memory
 

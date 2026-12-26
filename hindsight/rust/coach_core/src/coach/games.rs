@@ -218,6 +218,17 @@ impl Coach {
         Ok(report)
     }
 
+    /// The player's own mistakes that are due, or their opening moves.
+    pub fn due_drills(&mut self, openings: bool, clock: Clock) -> Result<Vec<Drill>> {
+        let (kind, why) = if openings { (CardKind::Opening, "From your openings.") } else { (CardKind::Mistake, "From your own games.") };
+        let cards = self.store.due_of(kind, clock.now_ms, 10)?;
+        let drills: Vec<Drill> = cards.iter().map(|c| self.card_drill(c, why.into())).collect();
+        for d in &drills {
+            self.pending.insert(d.id.clone(), d.clone());
+        }
+        Ok(drills)
+    }
+
     /// Cards made from a game (for "Learn from this game").
     pub fn game_drills(&mut self, game: &str) -> Result<Vec<Drill>> {
         let cards = self.store.cards_for_game(game)?;

@@ -424,6 +424,7 @@ impl Coach {
             fb.goal_met_now = true;
         }
         self.store.save_daily(&daily)?;
+        self.settle_repair(day)?;
         if fb.goal_met_now {
             let s = self.streak(clock)?;
             if s.current > 0 && s.current % habits::FREEZE_EVERY == 0 {

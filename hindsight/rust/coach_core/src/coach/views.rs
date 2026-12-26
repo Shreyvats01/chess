@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The day a streak was last brought back.
+const REPAIRED_KEY: &str = "streak.repaired";
+
 impl Coach {
     pub(super) fn settle_days(&self, clock: Clock) -> Result<()> {
         let today = clock.local_day();
@@ -21,6 +24,35 @@ impl Coach {
         }
         self.store.set_json("freezes", &left)?;
         self.store.set_json("settled_day", &(today - 1))?;
+        Ok(())
+    }
+
+    /// A streak that broke in the last days, and what brings it back.
+    fn repair(&self, day: i64) -> Result<Option<(Vec<i64>, Repair)>> {
+        let last: Option<i64> = self.store.get_json(REPAIRED_KEY)?;
+        if last.is_some_and(|d| day - d < habits::REPAIR_EVERY) {
+            return Ok(None);
+        }
+        let need = 2 * self.goal_xp()?;
+        let left = (need - self.store.daily(day)?.xp).max(0);
+        let broken = habits::broken(&self.store.daily_range(day - 1000, day)?, day);
+        Ok(broken.map(|(missed, days)| (missed, Repair { days, xp_left: left })))
+    }
+
+    /// Brings a broken streak back after a day of twice the goal.
+    pub(super) fn settle_repair(&self, day: i64) -> Result<()> {
+        if self.store.daily(day)?.xp < 2 * self.goal_xp()? {
+            return Ok(());
+        }
+        if let Some((missed, r)) = self.repair(day)?
+            && r.xp_left == 0
+        {
+            for d in missed {
+                let row = DailyRow { freeze_used: true, ..self.store.daily(d)? };
+                self.store.save_daily(&row)?;
+            }
+            self.store.set_json(REPAIRED_KEY, &day)?;
+        }
         Ok(())
     }
 
@@ -74,7 +106,7 @@ impl Coach {
         if let Some(c) = costs.first().filter(|c| c.points >= 0.02) {
             return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", c.name, c.points));
         }
-        if t.streak.current > 0 {
+        if t.streak.current > 0 && t.badges_shown {
             let left = (t.goal_xp - t.xp_today).max(0);
             return Ok(format!("Keep your {}-day streak going: {left} XP to go today.", t.streak.current));
         }
@@ -95,8 +127,14 @@ impl Coach {
             Some(id) => Some(self.session(id)?),
             None => None,
         };
+        // Yesterday's double day counts, even when the app was not opened since.
+        self.settle_repair(day - 1)?;
+        self.settle_repair(day)?;
         let mut t = Today {
             coach_line: String::new(),
+            repair: self.repair(day)?.map(|(_, r)| r),
+            days_met: self.store.days_met()?,
+            badges_shown: self.badges_shown()?,
             streak: self.streak(clock)?,
             freezes: self.store.get_json("freezes")?.unwrap_or(0),
             xp_today: daily.xp,

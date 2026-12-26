@@ -306,7 +306,7 @@ void main() {
   test('badges: a ladder each, news once, and the proof of a step', () async {
     final now = _at(DateTime.utc(2026, 7, 26, 9));
     await openCoach(dbPath: '${dir.path}/badges.sqlite', seed: 1);
-    final before = await takeMoments();
+    final before = await moments(clock: now);
     expect(before.first, isTrue);
     expect(before.news, isEmpty);
     final played = _missedFork('won', opponent: 'Anna');
@@ -331,10 +331,18 @@ void main() {
     expect(all.every((b) => b.ladder.length == 18), isTrue);
     final clean = all.firstWhere((b) => b.id == 'clean_game');
     expect((clean.value, clean.step, clean.rank?.piece, clean.rank?.thirds), (1, 1, Piece.pawn, 1));
-    final news = await takeMoments();
+    final news = await moments(clock: now);
     expect(news.first, isFalse);
     expect(news.news.map((n) => n.id), unorderedEquals(['clean_game', 'reviewer']));
-    expect((await takeMoments()).news, isEmpty);
+    final day = await quests(clock: now);
+    expect(day.quests.first.kind, QuestKind.session);
+    expect((day.month.year, day.month.month, day.month.earned), (2026, 7, false));
+    await seeMoments(clock: now);
+    expect((await moments(clock: now)).news, isEmpty);
+    expect(await records(clock: now), isEmpty);
+    expect(await badgesShown(), isTrue);
+    await showBadges(shown: false);
+    expect(await badgesShown(), isFalse);
     final proof = await badgeProof(id: 'clean_game', step: 1);
     expect((proof.single.title, proof.single.detail, proof.single.game), ('Anna', 'Won', 'won'));
   });

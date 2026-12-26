@@ -33,17 +33,21 @@ mod deja_vu;
 mod drills;
 mod endgames;
 mod facts;
+mod finds;
 mod fit;
 mod games;
 mod habit_memory;
 mod moments;
 mod openings;
+mod quests;
 mod sessions;
 mod views;
 
 pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
+pub use finds::{Find, Record};
+pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
 pub use openings::RepertoireMove;
@@ -360,10 +364,26 @@ pub struct Weekly {
     pub most_improved: Option<SkillChange>,
 }
 
+/// A streak that broke in the last two days. Twice the daily goal in one
+/// day brings it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Repair {
+    /// How long it was.
+    pub days: u32,
+    /// XP still to earn today for it.
+    pub xp_left: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Today {
     pub coach_line: String,
     pub streak: Streak,
+    /// The last streak can still be brought back.
+    pub repair: Option<Repair>,
+    /// Days the goal was met, in all.
+    pub days_met: u32,
+    /// Quests, badges and streaks are shown.
+    pub badges_shown: bool,
     pub freezes: u32,
     pub xp_today: i64,
     pub goal_xp: i64,

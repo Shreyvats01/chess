@@ -7,6 +7,8 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../data/online_games.dart';
 import '../../design/design.dart';
+import '../badges/moments.dart';
+import '../badges/quests_card.dart';
 import '../import/fetch_games_screen.dart';
 import '../settings/settings_screen.dart';
 import '../train/drill_screen.dart';
@@ -43,7 +45,7 @@ class TodayScreen extends ConsumerWidget {
           Text('Today', style: HType.title2),
         ]),
         actions: [
-          if (today.value case final t?) _StreakChip(streak: t.streak.current, met: t.goalMet),
+          if (today.value case final t? when t.badgesShown && t.streak.current > 0) _StreakChip(streak: t.streak.current, met: t.goalMet),
           HIconButton(
             HIcons.settings,
             tooltip: 'Settings',
@@ -63,6 +65,8 @@ class TodayScreen extends ConsumerWidget {
             onContinue: (id) => openDrills(context, ref, SessionDrills(id, 'Today')),
             onReview: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
             onImport: (site) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
+            news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
+            quests: const QuestsCard(),
           ),
         ),
       ),
@@ -79,6 +83,8 @@ class TodayView extends StatelessWidget {
     required this.onContinue,
     required this.onReview,
     required this.onImport,
+    this.news,
+    this.quests,
   });
 
   final Today today;
@@ -86,6 +92,9 @@ class TodayView extends StatelessWidget {
   final void Function(int sessionId) onContinue;
   final VoidCallback onReview;
   final void Function(GameSite site) onImport;
+
+  /// Something that was earned, and today's quests.
+  final Widget? news, quests;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +108,7 @@ class TodayView extends StatelessWidget {
           const SizedBox(height: HSpace.x6),
           _HabitRow(today: t),
           const SizedBox(height: HSpace.x6),
+          ?news,
           const BatchCard(),
           if (!t.hasPuzzles) ...[
             const LibraryNeededCard(),
@@ -117,6 +127,10 @@ class TodayView extends StatelessWidget {
             ]),
           ],
           const SizedBox(height: HSpace.x8),
+          if (quests != null && t.badgesShown) ...[
+            quests!,
+            const SizedBox(height: HSpace.x8),
+          ],
           if (t.games == 0) ...[
             _GamesCard(onImport: onImport),
             const SizedBox(height: HSpace.x8),
@@ -148,6 +162,25 @@ class _StreakChip extends StatelessWidget {
   );
 }
 
+/// The streak in a line. One that ended is not a zero: there is what brings
+/// it back, or what stays.
+String _streakLine(Today t) {
+  String days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+  final trained = '${days(t.daysMet)} trained in all';
+  if (!t.badgesShown) return trained;
+  if (t.repair case final r?) {
+    return 'Your ${r.days}-day streak ended. ${r.xpLeft} XP today brings it back.';
+  }
+  if (t.streak.current == 0) {
+    return t.daysMet == 0 ? 'Reach it to start a streak' : 'Best streak ${days(t.streak.best)}  ·  $trained';
+  }
+  return [
+    '${t.streak.current}-day streak',
+    'best ${t.streak.best}',
+    if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
+  ].join('  ·  ');
+}
+
 class _HabitRow extends StatelessWidget {
   const _HabitRow({required this.today});
   final Today today;
@@ -166,11 +199,7 @@ class _HabitRow extends StatelessWidget {
             Text(t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal', style: HType.headline),
             const SizedBox(height: HSpace.x1),
             Text(
-              [
-                '${t.streak.current}-day streak',
-                'best ${t.streak.best}',
-                if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
-              ].join('  ·  '),
+              _streakLine(t),
               style: HType.caption,
             ),
             const SizedBox(height: HSpace.x1),

@@ -18,7 +18,7 @@ pub use coach_core::{
     backup::SnapshotInfo,
     coach::{
         BadgeNews, BadgeStep, BadgeView, BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        GamesSummary, IngestReport, Lookalike, Moments, ProofItem,
+        Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
     },
@@ -371,10 +371,59 @@ pub fn badges() -> Result<Vec<BadgeView>> {
     with(Coach::badges)
 }
 
-/// The badge steps earned since the last call, each badge once. The first
-/// call ever tells what the history had already earned.
-pub fn take_moments() -> Result<Moments> {
-    with(Coach::take_moments)
+/// What was earned and has not been seen yet, each badge once. The first
+/// time, that is what the history had already earned.
+pub fn moments(clock: Clock) -> Result<Moments> {
+    with(|c| c.moments(clock))
+}
+
+/// The player has seen all that [`moments`] told.
+pub fn see_moments(clock: Clock) -> Result<()> {
+    with(|c| c.see_moments(clock))
+}
+
+/// A game that would count once it is reviewed to the end.
+pub fn review_open(game: String) -> Result<bool> {
+    with(|c| c.review_open(&game))
+}
+
+/// Whether the app shows quests, badges and streaks at all.
+pub fn badges_shown() -> Result<bool> {
+    with(|c| c.badges_shown())
+}
+
+pub fn show_badges(shown: bool) -> Result<()> {
+    with(|c| c.show_badges(shown))
+}
+
+/// The player's own mistakes that are due, or their opening moves.
+pub fn due_drills(openings: bool, clock: Clock) -> Result<Vec<Drill>> {
+    with(|c| c.due_drills(openings, clock))
+}
+
+/// Today's three quests and the month's badge.
+pub fn quests(clock: Clock) -> Result<Quests> {
+    with(|c| c.quests(clock))
+}
+
+/// Swaps one of today's quests for another, once a day.
+pub fn swap_quest(slot: u32, clock: Clock) -> Result<Quests> {
+    with(|c| c.swap_quest(slot, clock))
+}
+
+/// The months whose badge was earned, oldest first.
+pub fn earned_months() -> Result<Vec<MonthView>> {
+    with(|c| c.earned_months())
+}
+
+/// The best the player has done.
+pub fn records(clock: Clock) -> Result<Vec<Record>> {
+    with(|c| c.records(clock))
+}
+
+/// Rare things found in the player's games, newest first.
+pub fn finds() -> Result<Vec<Find>> {
+    with(|c| c.finds())
 }
 
 /// The games, puzzles or positions that earned a step.
@@ -850,6 +899,75 @@ pub struct _BadgeNews {
 pub struct _Moments {
     pub first: bool,
     pub news: Vec<BadgeNews>,
+    pub months: Vec<MonthView>,
+    pub finds: Vec<Find>,
+    pub records: Vec<Record>,
+}
+
+#[frb(mirror(Find))]
+pub struct _Find {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+    pub at_ms: i64,
+    pub game: String,
+    pub ply: u32,
+}
+
+#[frb(mirror(Record))]
+pub struct _Record {
+    pub id: String,
+    pub title: String,
+    pub value: String,
+    pub detail: String,
+    pub game: Option<String>,
+}
+
+#[frb(mirror(QuestKind))]
+pub enum _QuestKind {
+    Session,
+    Skill,
+    Mistakes,
+    Review,
+    Endgame,
+    Opening,
+    Lesson,
+    Game,
+}
+
+#[frb(mirror(Quest))]
+pub struct _Quest {
+    pub slot: u32,
+    pub kind: QuestKind,
+    pub key: String,
+    pub title: String,
+    pub detail: String,
+    pub target: u32,
+    pub progress: u32,
+    pub done: bool,
+}
+
+#[frb(mirror(MonthView))]
+pub struct _MonthView {
+    pub year: i32,
+    pub month: u32,
+    pub points: u32,
+    pub target: u32,
+    pub earned: bool,
+    pub open: bool,
+}
+
+#[frb(mirror(Quests))]
+pub struct _Quests {
+    pub quests: Vec<Quest>,
+    pub can_swap: bool,
+    pub month: MonthView,
+}
+
+#[frb(mirror(Repair))]
+pub struct _Repair {
+    pub days: u32,
+    pub xp_left: i64,
 }
 
 #[frb(mirror(ProofItem))]
@@ -1005,6 +1123,9 @@ pub struct _Weekly {
 pub struct _Today {
     pub coach_line: String,
     pub streak: Streak,
+    pub repair: Option<Repair>,
+    pub days_met: u32,
+    pub badges_shown: bool,
     pub freezes: u32,
     pub xp_today: i64,
     pub goal_xp: i64,

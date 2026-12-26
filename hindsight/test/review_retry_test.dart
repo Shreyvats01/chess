@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:dartchess/dartchess.dart' show NormalMove, Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/coach/coach_providers.dart';
+import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/providers.dart';
 import 'package:hindsight/session/review_session.dart';
@@ -90,4 +92,83 @@ void main() {
     await tester.pump();
     expect(board().position.fen, before.fen);
   });
+
+  testWidgets('a review gone through to the end counts, once its mistakes were tried again', (tester) async {
+    final game = importPgn(File('$_fixtures/beginner_500.pgn').readAsStringSync());
+    final analysis = GameAnalysis.fromJson(
+      (jsonDecode(File('$_fixtures/beginner_500.analysis.json').readAsStringSync()) as Map).cast(),
+    );
+    final review = ReviewJob(_config, MemoryOpeningBook(), game, analysis, const ReviewSettings()).run();
+    final keys = review.keyMoments.where((k) => k >= 1).toList();
+    final own = keys.where((k) => review.moves[k - 1].side == Side.white && review.moves[k - 1].moveClass.canRetry).toList();
+    expect(own, isNotEmpty);
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'settings.sound': false});
+    final prefs = await SharedPreferences.getInstance();
+    final coach = _Coach();
+    Future<void> open(ReviewScreen screen) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewConfigProvider.overrideWithValue(_config),
+          engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
+          coachProvider.overrideWithValue(coach),
+          reviewSessionProvider.overrideWith(() => _Session(ReviewSession(
+            id: 'to-the-end',
+            game: game,
+            reviewSide: Side.white,
+            analysis: analysis,
+            stage: SessionStage.done,
+            engineKey: '',
+            review: review,
+          ))),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: screen),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await open(ReviewScreen(initialPly: keys.first, keyMovesOnly: true));
+    for (var i = 1; i < keys.length; i++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    expect(coach.reviewed, isEmpty);
+    expect(find.textContaining('left to try again'), findsOneWidget);
+
+    for (final k in own) {
+      // The track goes on when the review is opened again.
+      await open(ReviewScreen(initialPly: k));
+      expect(coach.reviewed, isEmpty);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      final best = parseUciMove(game.positions[k - 1], review.moves[k - 1].bestUci!)!;
+      tester.widget<ChessBoard>(find.byType(ChessBoard)).onMove!(best);
+      await tester.pumpAndSettle();
+    }
+    expect(coach.reviewed, ['to-the-end']);
+    expect(find.text('Reviewed to the end.'), findsOneWidget);
+  });
+}
+
+class _Coach implements CoachService {
+  final reviewed = <String>[];
+
+  @override
+  Future<bool> markReviewed(String game) async {
+    reviewed.add(game);
+    return true;
+  }
+
+  @override
+  Future<bool> reviewOpen(String game) async => reviewed.isEmpty;
+  @override
+  Future<bool> badgesShown() async => true;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

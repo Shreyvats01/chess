@@ -7,7 +7,7 @@
 
 use coach_core::{
     badges,
-    coach::{Coach, DrillKind, DrillResult, GameDigest, Level, MoveFact, TrainMode},
+    coach::{Coach, DrillKind, DrillResult, GameDigest, Level, MoveFact, QuestKind, TrainMode},
     glicko::Glicko,
     mistakes,
     util::{Clock, DAY_MS, Rng},
@@ -130,8 +130,20 @@ fn new_coach(pack: &std::path::Path, seed: u64, level: Level) -> Result<Coach, S
     Ok(coach)
 }
 
-/// A player's years with the coach.
-fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64) -> Result<Vec<(String, i64)>, String> {
+/// A player's years with the coach: the steps, and the share of whole
+/// months whose badge was earned.
+struct Life {
+    steps: Vec<(String, i64)>,
+    months: f64,
+}
+
+/// A month's badge is for those who keep to their days, and is not a given.
+const MONTHS: std::ops::RangeInclusive<f64> = 0.4..=0.95;
+
+/// How often a player goes on to do a quest the session left open.
+const DOES_QUEST: f64 = 0.5;
+
+fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64) -> Result<Life, String> {
     let mut rng = Rng::new(seed);
     let mut l = Learner {
         base: (0..lib.len()).map(|_| -0.4 + 0.7 * rng.normal()).collect(),
@@ -158,6 +170,7 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
             Ok(())
         };
         if rng.f64() < p.days / 7.0 {
+            coach.quests(clock).map_err(err)?;
             let s = coach.start_session(Some(p.minutes), clock).map_err(err)?;
             while let Some(d) = coach.session_next(s.id, clock).map_err(err)? {
                 if d.kind == DrillKind::Game {
@@ -184,6 +197,40 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
                 let hints = if d.kind == DrillKind::Endgame { rng.range_i64(0, 2) as u32 } else { 0 };
                 coach.record(&d.id, DrillResult { success, ms: 28_000, hints }, clock).map_err(err)?;
             }
+            for q in coach.quests(clock).map_err(err)?.quests.into_iter().filter(|q| !q.done) {
+                if rng.f64() > DOES_QUEST {
+                    continue;
+                }
+                let mode = match q.kind {
+                    QuestKind::Review => {
+                        coach.mark_reviewed(&q.key, clock).map_err(err)?;
+                        continue;
+                    }
+                    QuestKind::Endgame => {
+                        let d = coach.endgame_drill(&q.key, clock).map_err(err)?;
+                        coach.record(&d.id, DrillResult { success: rng.f64() < 0.7, ms: 60_000, hints: 0 }, clock).map_err(err)?;
+                        continue;
+                    }
+                    QuestKind::Lesson => {
+                        let s = coach.start_lesson(&q.key, clock).map_err(err)?;
+                        while let Some(d) = coach.session_next(s.id, clock).map_err(err)? {
+                            let success = d.kind == DrillKind::Concept || rng.f64() < 0.7;
+                            coach.record(&d.id, DrillResult { success, ms: 28_000, hints: 0 }, clock).map_err(err)?;
+                        }
+                        continue;
+                    }
+                    QuestKind::Skill => TrainMode::Skill(q.key),
+                    QuestKind::Mistakes => TrainMode::Review,
+                    _ => continue,
+                };
+                // Five minutes at most.
+                for _ in 0..6 {
+                    let Some(d) = coach.next(&mode, clock).map_err(err)? else { break };
+                    let rating = d.puzzle.as_ref().map_or(1500, |z| z.rating);
+                    let success = rng.f64() < puzzles.expected(f64::from(rating), 50.0);
+                    coach.record(&d.id, DrillResult { success, ms: 28_000, hints: 0 }, clock).map_err(err)?;
+                }
+            }
         }
         while owed >= 1.0 {
             owed -= 1.0;
@@ -192,11 +239,15 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
         }
         // As the app does after a session; weekly is enough here.
         if day % 7 == 6 {
-            coach.take_moments().map_err(err)?;
+            coach.moments(clock).map_err(err)?;
+            coach.see_moments(clock).map_err(err)?;
         }
         l.sleep();
     }
-    earned(&mut coach)
+    // The month it began in and the one it ends in are not whole.
+    let whole = (days as f64 / 30.44 - 1.0).max(1.0);
+    let months = coach.earned_months().map_err(err)?.len() as f64 / whole;
+    Ok(Life { steps: earned(&mut coach)?, months: months.min(1.0) })
 }
 
 /// Ways to badges that are not training, each for `minutes` a day.
@@ -333,7 +384,7 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     let mut rng = Rng::new(seed);
     let lib = many(&library(&pack, &mut rng)?, 600, &mut rng);
     let (pack, lib) = (&pack, &lib);
-    let mut jobs: Vec<Job<'_, Vec<(String, i64)>>> = Vec::new();
+    let mut jobs: Vec<Job<'_, Life>> = Vec::new();
     // The longest first, so that no core is left with one at the end.
     for p in PLAYERS.iter().rev() {
         for r in 0..runs * p.runs {
@@ -342,7 +393,7 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     }
     const CHEAT_DAYS: i64 = 90;
     for how in 0..CHEATS.len() {
-        jobs.push(Box::new(move || cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)));
+        jobs.push(Box::new(move || Ok(Life { steps: cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)?, months: 0.0 })));
     }
     let mut results = parallel(jobs)?;
     if let Some(dir) = dir {
@@ -350,7 +401,10 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     }
     let mut by_player: Vec<_> = PLAYERS.iter().rev().map(|p| results.drain(..(runs * p.runs) as usize).collect::<Vec<_>>()).collect();
     by_player.reverse();
-    let cheats = results;
+    let months: Vec<f64> = by_player.iter().map(|list| list.iter().map(|l| l.months).sum::<f64>() / list.len() as f64).collect();
+    let steps = |list: Vec<Life>| list.into_iter().map(|l| l.steps).collect::<Vec<_>>();
+    let by_player: Vec<_> = by_player.into_iter().map(steps).collect();
+    let cheats = steps(results);
 
     let mut failed = Vec::new();
     println!("Longest wait for a badge step, in days (median), and steps earned by day 7 / 30 / 90 / 365 / {days}");
@@ -370,6 +424,13 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
         println!("  {:<8} {:<42} {}", p.name, waits.join(" / "), marks.join(" / "));
         if p.name == PLAYERS[1].name {
             honest = median(list.iter().map(|s| s.iter().filter(|x| x.0 != "regular" && x.1 < CHEAT_DAYS).count() as f64).collect());
+        }
+    }
+    println!("\nShare of whole months whose badge was earned (gate {:.0}% to {:.0}%)", 100.0 * MONTHS.start(), 100.0 * MONTHS.end());
+    for (p, share) in PLAYERS.iter().zip(&months) {
+        println!("  {:<8} {:.0}%", p.name, 100.0 * share);
+        if days >= 180 && !MONTHS.contains(share) {
+            failed.push(format!("{} earned the badge of {:.0}% of the months", p.name, 100.0 * share));
         }
     }
     println!("\nSteps of each badge by day 90 / 365 / {days} (first run)");

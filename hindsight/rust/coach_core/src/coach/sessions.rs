@@ -18,7 +18,13 @@ fn put_off_key(kind: BlockKind) -> String {
 }
 
 impl Coach {
+    /// Today's plan, about what the quests named.
     pub(super) fn plan_inputs_and_plan(&mut self, budget: u32, clock: Clock) -> Result<Plan> {
+        self.with_inputs(budget, clock, |inputs, rng| planner::plan(inputs, rng))
+    }
+
+    /// Hands what the planner looks at to `f`.
+    pub(super) fn with_inputs<R>(&mut self, budget: u32, clock: Clock, f: impl FnOnce(&mut planner::Inputs<'_>, &mut Rng) -> R) -> Result<R> {
         let skills = self.store.skills()?;
         let overall = skills.get(OVERALL).map(|r| r.glicko).unwrap_or_default();
         let lessons = self.store.lessons()?;
@@ -29,7 +35,7 @@ impl Coach {
         let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
         let (endgame_wait, endgame_last) = self.wait(BlockKind::Endgame, endgames, clock)?;
         let cards = self.store.count_due(clock.now_ms)?;
-        let inputs = planner::Inputs {
+        let mut inputs = planner::Inputs {
             budget_min: budget,
             now_ms: clock.now_ms,
             overall,
@@ -46,9 +52,11 @@ impl Coach {
             has_puzzles: self.has_puzzles(),
             placement_done: self.placement_done()?,
             games: self.store.games(10_000)?.len() as u32,
+            // A habit of that skill has a block of its own.
+            focus: self.quest_focus(clock)?.filter(|f| habit.as_ref().is_none_or(|h| h.skill != *f)),
             habit,
         };
-        Ok(planner::plan(&inputs, &mut self.rng))
+        Ok(f(&mut inputs, &mut self.rng))
     }
 
     /// Days a kind of block has waited (since it came due, or since it was
@@ -59,6 +67,14 @@ impl Coach {
         let last = w.last_ms.map(day).max(self.store.get_json(&put_off_key(kind))?);
         let from = w.since_ms.map(day).max(last).unwrap_or(today);
         Ok(((today - from).max(0), last.map(|d| today - d)))
+    }
+
+    /// The endgame to play next, for a quest.
+    pub(super) fn next_endgame(&self, clock: Clock) -> Result<Option<String>> {
+        let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
+        let rating = self.overall(clock)?.glicko.rating;
+        let (wait, last) = self.wait(BlockKind::Endgame, endgames, clock)?;
+        Ok(self.pick_endgame(rating, endgames.due, wait, last, clock)?.map(|p| p.id))
     }
 
     /// The endgame most overdue, or every few days one that is new and
@@ -86,7 +102,7 @@ impl Coach {
 
     /// Days since the player's last game, here or imported, or since they
     /// put one off.
-    fn game_wait(&self, clock: Clock) -> Result<Option<i64>> {
+    pub(super) fn game_wait(&self, clock: Clock) -> Result<Option<i64>> {
         let last = self.store.last_game_ms()?.max(self.store.get_json("game_played_ms")?);
         let w = Waiting { last_ms: last, ..Waiting::default() };
         Ok(self.wait(BlockKind::Game, w, clock)?.1)
@@ -407,6 +423,7 @@ impl Coach {
                 fb.goal_met_now = true;
             }
             self.store.save_daily(&daily)?;
+            self.settle_repair(daily.day)?;
             fb.streak = self.streak(clock)?;
         } else {
             self.store.save_session(id, &serde_json::to_string(&plan)?, false, plan.xp)?;
@@ -443,17 +460,17 @@ impl Coach {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::builder::{self, CoreOptions, Quality, SourceInfo};
     use crate::synth::{self, SynthOptions};
 
-    fn at(day: i64) -> Clock {
+    pub(in crate::coach) fn at(day: i64) -> Clock {
         Clock::new(1_765_000_000_000 + day * DAY_MS, 0)
     }
 
     /// A coach with a small puzzle library, past the placement.
-    fn coach(name: &str) -> Coach {
+    pub(in crate::coach) fn coach(name: &str) -> Coach {
         let dir = std::env::temp_dir().join(format!("coach-sessions-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

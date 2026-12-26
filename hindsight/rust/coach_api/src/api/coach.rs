@@ -356,7 +356,13 @@ pub fn opening_tree(side: String) -> Result<Vec<RepertoireMove>> {
     with(|c| c.opening_tree(&side))
 }
 
-/// The card for a costly move of yours at `fen`, if there is one.
+/// Makes a card of a move missed in a line the player chose to learn.
+pub fn line_missed(side: String, fen: String, previous: String, moves: Vec<String>, clock: Clock) -> Result<()> {
+    with(|c| c.line_missed(&side, &fen, &previous, &moves, clock))
+}
+
+/// The card for a costly move of yours at `fen`, if there is one; with
+/// "white-line" or "black-line" for a move missed in a chosen line.
 pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
     with(|c| c.opening_drill(&side, &fen))
 }

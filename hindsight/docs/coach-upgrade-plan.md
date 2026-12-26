@@ -21,7 +21,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU11 Blunder and clock drills | Built, in a small version, and tried in the desktop build (see below) |
 | CU12 Offline start | Built, and walked through in the desktop build on a fresh install, from the first screen to a reviewed game |
 | CU13 Strategy lessons | Built: twelve lessons, every move answer checked with Stockfish 19 |
-| CU14 and CU15 | Not started |
+| CU14 Openings | Built: nine openings to choose from, and your own lines from a PGN; tried in the desktop build |
+| CU15 | Not started |
 
 **What changed, and why**
 
@@ -189,6 +190,14 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **The answers are checked.** At depth 18 every move a lesson accepts is within 0.05 expected points of the best one (`test/coach/strategy_test.dart`, with the engine). That check found one wrong answer. Reading the rest again then found positions that did not fit their text, now corrected. The questions with choices rest on judgement, and no engine can check them.
 - **A lesson counts once** for XP. Repeating it is free.
 - **Left out:** classic games, and lessons that branch on a wrong move. A wrong move gets a second try, then the answer.
+
+*CU14, openings*
+
+- **Choose what to learn** in Train › Your openings: as White, against 1.e4 and against 1.d4, three openings each. 1.e4 with the Italian, the London, the Queen's Gambit; the Caro-Kann, 1...e5, the French; the Queen's Gambit Declined, the Slav, the King's Indian.
+- **Or paste your own lines,** a PGN with variations. It must start from the usual position.
+- **Practice asks for these lines only.** A move you miss becomes a review card, and later answers at that position count as its review.
+- **Checked with Stockfish 19** at depth 15, 365 positions: no move the lines teach costs 0.08 expected points or more, which is what a review calls a mistake.
+- **Left out:** answers to 1.c4, 1.Nf3 and other first moves, and explanations inside the lines. The openings from your own games work as before.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

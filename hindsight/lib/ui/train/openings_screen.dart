@@ -7,6 +7,7 @@ import 'package:review_core/review_core.dart' show epdOf;
 
 import '../../audio/sounds.dart';
 import '../../coach/coach_providers.dart';
+import '../../coach/chosen_lines.dart';
 import '../../coach/coach_service.dart';
 import '../../coach/opening_trainer.dart';
 import '../../coach/repertoire.dart';
@@ -14,6 +15,7 @@ import '../../design/design.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
+import 'chosen_openings.dart';
 import 'drill_screen.dart';
 import 'drill_widgets.dart';
 
@@ -56,6 +58,8 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
               ],
             ]),
             const SizedBox(height: HSpace.x4),
+            ChosenOpeningsCard(side: _side),
+            const SizedBox(height: HSpace.x6),
             ...rep.when(
               loading: () => [const Center(child: CircularProgressIndicator())],
               error: (e, _) => [Text(coachErrorText(e), style: HType.callout)],
@@ -158,8 +162,11 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
 /// Line practice: you play your side from the start; the opponent answers
 /// with what your opponents actually played.
 class OpeningLineScreen extends ConsumerStatefulWidget {
-  const OpeningLineScreen({super.key, required this.side});
+  const OpeningLineScreen({super.key, required this.side, this.chosen = false});
   final Side side;
+
+  /// The lines that were chosen to learn, and not those of the games.
+  final bool chosen;
 
   @override
   ConsumerState<OpeningLineScreen> createState() => _OpeningLineScreenState();
@@ -188,11 +195,13 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
   Future<void> _start() async {
     setState(() => _error = null);
     try {
-      final rep = await ref.read(repertoireProvider(widget.side).future);
+      final lines = widget.chosen ? lineBook(widget.side, await ref.read(chosenOpeningsProvider.future)) : null;
+      final rep = lines != null ? Repertoire(widget.side, const []) : await ref.read(repertoireProvider(widget.side).future);
       if (!mounted) return;
       final books = ref.read(bookRepositoryProvider);
       final t = OpeningLineTrainer(
         repertoire: rep,
+        lines: lines,
         book: (p) => books.movesFrom(epdOf(p)),
         onJudged: _judged,
       )..addListener(_changed);
@@ -219,7 +228,11 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
       ..reset()
       ..start();
     try {
-      final d = await _coach.openingDrill(widget.side, at.fen);
+      final t = _t;
+      if (widget.chosen && !right && t != null && t.before != null) {
+        await _coach.lineMissed(widget.side, fen: t.before!.fen, previous: t.lastMove!.uci, moves: t.lines!.at(at));
+      }
+      final d = await _coach.openingDrill(widget.side, at.fen, line: widget.chosen);
       if (d != null) {
         await _coach.record(d, success: right, ms: ms, hints: 0);
         if (mounted) refreshCoach(ref);

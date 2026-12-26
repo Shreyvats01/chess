@@ -211,7 +211,23 @@ Future<List<Drill>> gameDrills({required String gameId}) =>
 Future<List<RepertoireMove>> openingTree({required String side}) =>
     RustLib.instance.api.crateApiCoachOpeningTree(side: side);
 
-/// The card for a costly move of yours at `fen`, if there is one.
+/// Makes a card of a move missed in a line the player chose to learn.
+Future<void> lineMissed({
+  required String side,
+  required String fen,
+  required String previous,
+  required List<String> moves,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachLineMissed(
+  side: side,
+  fen: fen,
+  previous: previous,
+  moves: moves,
+  clock: clock,
+);
+
+/// The card for a costly move of yours at `fen`, if there is one; with
+/// "white-line" or "black-line" for a move missed in a chosen line.
 Future<Drill?> openingDrill({required String side, required String fen}) =>
     RustLib.instance.api.crateApiCoachOpeningDrill(side: side, fen: fen);
 

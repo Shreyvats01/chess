@@ -342,7 +342,15 @@ class CoachService {
   // ------------------------------------------------------------- openings
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
-  Future<cb.Drill?> openingDrill(Side side, String fen) => cb.openingDrill(side: side.name, fen: fen);
+  /// The card for a move of [side]'s at [fen]: a costly one from the games,
+  /// or with [line] one that was missed in a chosen line.
+  Future<cb.Drill?> openingDrill(Side side, String fen, {bool line = false}) =>
+      cb.openingDrill(side: line ? '${side.name}-line' : side.name, fen: fen);
+
+  /// Makes a card of a move missed in a chosen line: after [previous] at
+  /// [fen], one of [moves], the main one first.
+  Future<void> lineMissed(Side side, {required String fen, required String previous, required List<String> moves}) =>
+      cb.lineMissed(side: side.name, fen: fen, previous: previous, moves: moves, clock: clock);
   Future<int> backfillGame(cb.GameDigest game) async => (await cb.backfillGame(game: game, clock: clock));
 
   // ---------------------------------------------------------------- games

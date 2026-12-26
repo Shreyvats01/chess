@@ -80,7 +80,7 @@ class TrainScreen extends ConsumerWidget {
                 leading: const _ModeIcon(HIcons.book),
                 title: 'Your openings',
                 subtitle: leaks == null || leaks == 0
-                    ? 'Line practice from your own games'
+                    ? 'Lines to learn, and your own games'
                     : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
               ),

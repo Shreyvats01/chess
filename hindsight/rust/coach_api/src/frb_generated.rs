@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 462230217;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 62813955;
 
 // Section: executor
 
@@ -1153,6 +1153,51 @@ fn wire__crate__api__coach__lesson_concept_impl(
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || {
                         let output_ok = crate::api::coach::lesson_concept(api_skill)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__coach__line_missed_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "line_missed",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_side = <String>::sse_decode(&mut deserializer);
+            let api_fen = <String>::sse_decode(&mut deserializer);
+            let api_previous = <String>::sse_decode(&mut deserializer);
+            let api_moves = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_clock = <crate::api::coach::Clock>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::coach::line_missed(
+                            api_side,
+                            api_fen,
+                            api_previous,
+                            api_moves,
+                            api_clock,
+                        )?;
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
@@ -7994,80 +8039,81 @@ fn pde_ffi_dispatcher_primary_impl(
         29 => wire__crate__api__coach__init_app_impl(port, ptr, rust_vec_len, data_len),
         30 => wire__crate__api__coach__known_chance_impl(port, ptr, rust_vec_len, data_len),
         31 => wire__crate__api__coach__lesson_concept_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__coach__mark_reviewed_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
-        48 => {
+        32 => wire__crate__api__coach__line_missed_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__coach__lookalikes_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__coach__mark_reviewed_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__mind__mind_bench_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__mind__mind_cancel_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__mind__mind_deja_vu_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__mind__mind_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__mind__mind_identify_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__mind__mind_load_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__mind__mind_loaded_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__mind__mind_predict_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__mind__mind_predict_as_rival_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__mind__mind_predict_as_you_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__mind__mind_progress_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__mind__mind_rank_practice_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__mind__mind_read_moments_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__mind__mind_rival_impl(port, ptr, rust_vec_len, data_len),
+        49 => {
             wire__crate__api__mind__mind_saved_fingerprint_impl(port, ptr, rust_vec_len, data_len)
         }
-        49 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__coach__moments_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__coach__move_plan_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__coach__plan_options_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__coach__plan_report_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__coach__playout_drill_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__coach__playouts_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__coach__preview_plan_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__coach__put_off_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__coach__quests_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__coach__records_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__coach__reminders_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__coach__review_open_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__coach__see_moments_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
-        83 => {
+        50 => wire__crate__api__mind__mind_saved_rival_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__mind__mind_tiers_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__mind__mind_traps_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__mind__mind_unload_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__coach__moments_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__coach__move_plan_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__coach__next_drill_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__coach__open_coach_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__coach__opening_drill_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__coach__opening_tree_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__coach__packs_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__coach__path_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__coach__placement_done_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__coach__plan_options_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__coach__plan_report_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__coach__playout_drill_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__coach__playouts_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__coach__preview_plan_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__coach__profile_value_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__coach__progress_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__coach__put_off_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__coach__quests_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__coach__record_drill_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__coach__records_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__coach__reminders_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__coach__reset_habits_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__coach__reset_knowledge_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__coach__review_open_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__coach__see_moments_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__coach__session_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__coach__session_next_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__coach__set_budget_min_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__coach__set_goal_xp_impl(port, ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__coach__set_habits_enabled_impl(port, ptr, rust_vec_len, data_len),
+        84 => {
             wire__crate__api__coach__set_knowledge_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        84 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__coach__set_plan_days_impl(port, ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__coach__set_plan_minutes_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__coach__set_plan_time_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__coach__show_badges_impl(port, ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__coach__start_plan_impl(port, ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__coach__strategy_done_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__coach__strategy_finished_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__coach__swap_quest_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__coach__set_level_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__coach__set_packs_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__coach__set_plan_days_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__coach__set_plan_minutes_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__coach__set_plan_time_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__coach__set_profile_value_impl(port, ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__coach__show_badges_impl(port, ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__coach__snapshot_coach_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__coach__start_habit_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__coach__start_lesson_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__coach__start_plan_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__coach__start_session_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__coach__strategy_done_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__coach__strategy_finished_impl(port, ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__coach__swap_quest_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__coach__tablebase_probe_impl(port, ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__coach__today_impl(port, ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__coach__train_themes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -8081,7 +8127,7 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         6 => wire__crate__api__puzzles__cancel_import_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__coach__theme_texts_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

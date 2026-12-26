@@ -18,7 +18,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU8 Plan in the app | Built, and tried in the desktop build with a simulated month. Reminders have not been seen on a phone (see below) |
 | CU9 Play-outs | Built, and tried in the desktop build |
 | CU10 Reasons | Built, in a small version. Read over on the fixture games; not checked on 200 labelled mistakes (see below) |
-| CU11 to CU15 | Not started |
+| CU11 Blunder and clock drills | Built, in a small version, and tried in the desktop build (see below) |
+| CU12 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -166,6 +167,12 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **How it works:** `reasons.dart` compares the end of the played line with the end of the best one: material, a sacrifice allowed, files opened next to the king, castling given up, passed pawns, isolated and doubled pawns, development, a piece made passive. The largest difference speaks, and only when no tactic already explained the move.
 - **On the fixture games:** all 10 mistakes, blunders and misses now get a reason, and 15 of the 20 comments on errors do (8 before). Read by hand, none was wrong.
 - **Not done:** the 200 labelled mistakes from Lichess games (CE7), so how often a reason is right beyond these games is not measured. Threats that were ignored and overloaded defenders have no detector of their own yet.
+
+*CU11, blunder checks*
+
+- **Two questions, one screen:** "Is it safe?" and "Which of these two?", eight to a round. "Against the clock" is five of them in 90 seconds.
+- **Where they come from:** your own moves that cost 0.15 or more are the wrong ones and those that cost at most 0.02 the sound ones; moves in between are never asked about. The rest come from puzzles, whose first move is the blunder. The engine shows what answers a wrong move.
+- **Left out:** "Stop or go?", because the size of the gap to the second-best move is not kept for every move; the badges Safe Hands and Clock Sense; and the drill rating in shadow. A round earns XP, but no skill rating moves with it yet.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

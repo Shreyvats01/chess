@@ -17,7 +17,7 @@ use anyhow::{Result, anyhow};
 pub use coach_core::{
     backup::SnapshotInfo,
     coach::{
-        BadgeNews, BadgeStep, BadgeView, BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
+        BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
         Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, PlayoutGoal, PlayoutView, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
@@ -535,6 +535,39 @@ pub fn endgames(clock: Clock) -> Result<Vec<EndgameView>> {
 /// to three minus the stars earned (and `success` false when it failed).
 pub fn endgame_drill(id: String, clock: Clock) -> Result<Drill> {
     with(|c| c.endgame_drill(&id, clock))
+}
+
+#[frb(mirror(CheckView))]
+pub struct _CheckView {
+    pub fen: String,
+    pub first: String,
+    pub second: Option<String>,
+    pub safe: bool,
+    pub best: Option<String>,
+    pub loss: f64,
+    pub game: Option<String>,
+    pub opponent: Option<String>,
+}
+
+#[frb(mirror(CheckRecord))]
+pub struct _CheckRecord {
+    pub right: u32,
+    pub total: u32,
+    pub best: u32,
+}
+
+/// Up to `n` questions about moves: safe or not, or which of two.
+pub fn checks(n: u32, clock: Clock) -> Result<Vec<CheckView>> {
+    with(|c| c.checks(n, clock))
+}
+
+pub fn check_record() -> Result<CheckRecord> {
+    with(|c| c.check_record())
+}
+
+/// Tells the coach how a round of them went.
+pub fn checks_done(right: u32, total: u32, ms: u32, timed: bool, clock: Clock) -> Result<DrillFeedback> {
+    with(|c| c.checks_done(right, total, ms, timed, clock))
 }
 
 /// Positions from the player's games to play on from: those that are due,

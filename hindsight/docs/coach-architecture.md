@@ -173,7 +173,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 | Tab | What it does |
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, play it out, by theme, the skill path |
+| Train | Puzzles at your level, review, Puzzle Rush, blunder check, against the clock, your openings, endgames, play it out, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, playing strength, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
@@ -270,6 +270,10 @@ Train › Endgames holds 12 drills (`rust/coach_core/data/endgames.json`): the b
 ## Play-outs
 
 Train › Play it out holds positions from your own games, from the move where they turned (`coach::playouts`). `turning_points` finds, per game, the last move that gave a win away, or else the last that lost a game that never opened up again. You play on against the coach bot at your level (`PlayoutController`); Stockfish judges every move at depth 14. Expected points under the goal after a loss of 0.15 or more stop play until the move is taken back. An attempt left in the middle is kept in the settings under `playout.current` and goes on from there. Results are spaced like other cards and move `conversion` or `defence`.
+
+## Blunder checks
+
+Train › Blunder check asks whether a move is safe, or which of two is (`coach::checks`). Questions come from the player's recorded moves (`check_moves`: at least 0.15 lost, or at most 0.02) and from puzzles. `Refuter` shows the answer to a wrong move. The count and the best timed round are kept under `checks` in `coach.sqlite`.
 
 ## Openings
 

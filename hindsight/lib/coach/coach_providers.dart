@@ -17,6 +17,7 @@ final packsProvider = FutureProvider<List<PackInfo>>((ref) => ref.watch(coachPro
 final endgamesProvider = FutureProvider<List<EndgameView>>((ref) => ref.watch(coachProvider).endgames());
 
 /// Positions from your games to play on from.
+final checkRecordProvider = FutureProvider<CheckRecord>((ref) => ref.watch(coachProvider).checkRecord());
 final playoutsProvider = FutureProvider<List<PlayoutView>>((ref) => ref.watch(coachProvider).playouts());
 
 /// Your openings as White or as Black, from your games.

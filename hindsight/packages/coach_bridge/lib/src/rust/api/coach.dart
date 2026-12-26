@@ -350,6 +350,28 @@ Future<List<EndgameView>> endgames({required Clock clock}) =>
 Future<Drill> endgameDrill({required String id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachEndgameDrill(id: id, clock: clock);
 
+/// Up to `n` questions about moves: safe or not, or which of two.
+Future<List<CheckView>> checks({required int n, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachChecks(n: n, clock: clock);
+
+Future<CheckRecord> checkRecord() =>
+    RustLib.instance.api.crateApiCoachCheckRecord();
+
+/// Tells the coach how a round of them went.
+Future<DrillFeedback> checksDone({
+  required int right,
+  required int total,
+  required int ms,
+  required bool timed,
+  required Clock clock,
+}) => RustLib.instance.api.crateApiCoachChecksDone(
+  right: right,
+  total: total,
+  ms: ms,
+  timed: timed,
+  clock: clock,
+);
+
 /// Positions from the player's games to play on from: those that are due,
 /// then new ones, then the rest.
 Future<List<PlayoutView>> playouts({required Clock clock}) =>
@@ -594,6 +616,77 @@ class CauseCount {
           runtimeType == other.runtimeType &&
           cause == other.cause &&
           count == other.count;
+}
+
+class CheckRecord {
+  final int right;
+  final int total;
+  final int best;
+
+  const CheckRecord({
+    required this.right,
+    required this.total,
+    required this.best,
+  });
+
+  @override
+  int get hashCode => right.hashCode ^ total.hashCode ^ best.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CheckRecord &&
+          runtimeType == other.runtimeType &&
+          right == other.right &&
+          total == other.total &&
+          best == other.best;
+}
+
+class CheckView {
+  final String fen;
+  final String first;
+  final String? second;
+  final bool safe;
+  final String? best;
+  final double loss;
+  final String? game;
+  final String? opponent;
+
+  const CheckView({
+    required this.fen,
+    required this.first,
+    this.second,
+    required this.safe,
+    this.best,
+    required this.loss,
+    this.game,
+    this.opponent,
+  });
+
+  @override
+  int get hashCode =>
+      fen.hashCode ^
+      first.hashCode ^
+      second.hashCode ^
+      safe.hashCode ^
+      best.hashCode ^
+      loss.hashCode ^
+      game.hashCode ^
+      opponent.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CheckView &&
+          runtimeType == other.runtimeType &&
+          fen == other.fen &&
+          first == other.first &&
+          second == other.second &&
+          safe == other.safe &&
+          best == other.best &&
+          loss == other.loss &&
+          game == other.game &&
+          opponent == other.opponent;
 }
 
 class Clock {

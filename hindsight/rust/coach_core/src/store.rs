@@ -1971,6 +1971,31 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Own moves that cost between `lo` and `hi` expected points in positions
+    /// that were not decided, the latest first, with the best move beside
+    /// them. Moves without a stored position or a better move are left out.
+    pub fn check_moves(&self, lo: f64, hi: f64, limit: usize) -> Result<Vec<crate::coach::CheckView>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT f.fen, f.played, f.best, f.ep_loss, f.game, g.opponent
+             FROM move_fact f LEFT JOIN game g ON g.id = f.game
+             WHERE f.ep_loss >= ?1 AND f.ep_loss <= ?2 AND f.ep_before BETWEEN 0.2 AND 0.95
+               AND f.fen <> '' AND f.best IS NOT NULL AND (f.ep_loss < 0.1 OR f.best <> f.played)
+             ORDER BY f.at_ms DESC, f.game, f.ply LIMIT ?3",
+        )?;
+        let rows = s.query_map(params![lo, hi, limit as i64], |r| {
+            Ok(crate::coach::CheckView {
+                fen: r.get(0)?,
+                first: r.get(1)?,
+                best: r.get(2)?,
+                loss: r.get(3)?,
+                game: r.get(4)?,
+                opponent: r.get(5)?,
+                ..Default::default()
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Where the player's games turned, the latest game first: per game the
     /// last own move that gave a win away (from `won` or more, in a game
     /// that was not won), or else the last that lost a game that was still

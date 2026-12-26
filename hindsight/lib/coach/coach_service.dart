@@ -28,6 +28,8 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameView,
         PlayoutGoal,
         PlayoutView,
+        CheckView,
+        CheckRecord,
         Feel,
         Find,
         GameDigest,
@@ -320,6 +322,12 @@ class CoachService {
   /// Positions from your games to play on from: due ones, new ones, the rest.
   Future<List<cb.PlayoutView>> playouts() => cb.playouts(clock: clock);
   Future<cb.Drill> playoutDrill(String id) => cb.playoutDrill(id: id, clock: clock);
+
+  /// Questions about moves: safe or not, or which of two.
+  Future<List<cb.CheckView>> checks(int n) => cb.checks(n: n, clock: clock);
+  Future<cb.CheckRecord> checkRecord() => cb.checkRecord();
+  Future<cb.DrillFeedback> checksDone(int right, int total, int ms, {required bool timed}) =>
+      cb.checksDone(right: right, total: total, ms: ms, timed: timed, clock: clock);
 
   /// The exact verdict for a king and queen, rook or pawn against king.
   Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);

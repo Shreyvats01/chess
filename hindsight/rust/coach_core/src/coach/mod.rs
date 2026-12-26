@@ -31,6 +31,7 @@ use crate::{
 };
 
 mod badges;
+mod checks;
 mod deja_vu;
 mod drills;
 mod endgames;
@@ -48,6 +49,7 @@ mod sessions;
 mod views;
 
 pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
+pub use checks::{CheckRecord, CheckView};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use finds::{Find, Record};

@@ -5,6 +5,7 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../settings/puzzle_library_screen.dart';
+import 'checks_screen.dart';
 import 'drill_screen.dart';
 import 'drill_widgets.dart';
 import 'endgame_screen.dart';
@@ -22,6 +23,7 @@ class TrainScreen extends ConsumerWidget {
     final best = ref.watch(rushBestProvider).value ?? 0;
     final endgames = ref.watch(endgamesProvider).value;
     final playouts = ref.watch(playoutsProvider).value;
+    final checks = ref.watch(checkRecordProvider).value;
     final leaks = ref.watch(openingLeakCountProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
@@ -56,6 +58,20 @@ class TrainScreen extends ConsumerWidget {
                 title: 'Puzzle Rush',
                 subtitle: 'Three minutes, three mistakes  ·  Best $best',
                 onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.warning),
+                title: 'Blunder check',
+                subtitle: checks == null || checks.total == 0
+                    ? 'Is this move safe? Which of these two?'
+                    : '${checks.right} of ${checks.total} right so far',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen())),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.timer),
+                title: 'Against the clock',
+                subtitle: 'Five decisions in 90 seconds${checks == null || checks.best == 0 ? '' : '  ·  Best ${checks.best}'}',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true))),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.book),

@@ -163,6 +163,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CauseCount dco_decode_cause_count(dynamic raw);
 
   @protected
+  CheckRecord dco_decode_check_record(dynamic raw);
+
+  @protected
+  CheckView dco_decode_check_view(dynamic raw);
+
+  @protected
   Clock dco_decode_clock(dynamic raw);
 
   @protected
@@ -281,6 +287,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CauseCount> dco_decode_list_cause_count(dynamic raw);
+
+  @protected
+  List<CheckView> dco_decode_list_check_view(dynamic raw);
 
   @protected
   List<Cost> dco_decode_list_cost(dynamic raw);
@@ -908,6 +917,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CauseCount sse_decode_cause_count(SseDeserializer deserializer);
 
   @protected
+  CheckRecord sse_decode_check_record(SseDeserializer deserializer);
+
+  @protected
+  CheckView sse_decode_check_view(SseDeserializer deserializer);
+
+  @protected
   Clock sse_decode_clock(SseDeserializer deserializer);
 
   @protected
@@ -1026,6 +1041,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CauseCount> sse_decode_list_cause_count(SseDeserializer deserializer);
+
+  @protected
+  List<CheckView> sse_decode_list_check_view(SseDeserializer deserializer);
 
   @protected
   List<Cost> sse_decode_list_cost(SseDeserializer deserializer);
@@ -1755,6 +1773,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_cause_count(CauseCount self, SseSerializer serializer);
 
   @protected
+  void sse_encode_check_record(CheckRecord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_check_view(CheckView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_clock(Clock self, SseSerializer serializer);
 
   @protected
@@ -1889,6 +1913,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_cause_count(
     List<CauseCount> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_check_view(
+    List<CheckView> self,
     SseSerializer serializer,
   );
 

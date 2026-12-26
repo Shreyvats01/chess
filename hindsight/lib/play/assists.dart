@@ -81,9 +81,9 @@ class CaughtBlunder {
   );
 }
 
-/// The help a player had in a game against a bot.
+/// The help a player had in a game against a bot, and how strong it was.
 class GameAssists {
-  const GameAssists({this.helped = const {}, this.caught = const [], this.hints = 0, this.unaided});
+  const GameAssists({this.helped = const {}, this.caught = const [], this.hints = 0, this.unaided, this.strength});
 
   /// The player's plies where they saw a hint or the blunder check stopped
   /// a move: what they then found is not credited to them.
@@ -97,7 +97,11 @@ class GameAssists {
   /// back. Null when that was not recorded.
   final bool? unaided;
 
-  bool get isEmpty => helped.isEmpty && caught.isEmpty && hints == 0 && unaided == null;
+  /// How strong the bot plays (`Bot.strength`). Null when that was not
+  /// recorded.
+  final int? strength;
+
+  bool get isEmpty => helped.isEmpty && caught.isEmpty && hints == 0 && unaided == null && strength == null;
 
   Map<String, Object?> toJson() => {
     'v': 1,
@@ -105,6 +109,7 @@ class GameAssists {
     'caught': [for (final c in caught) c.toJson()],
     'hints': hints,
     'unaided': ?unaided,
+    'strength': ?strength,
   };
 
   static GameAssists fromJson(Map<String, Object?> j) => GameAssists(
@@ -114,6 +119,7 @@ class GameAssists {
     ],
     hints: j['hints'] as int? ?? 0,
     unaided: j['unaided'] as bool?,
+    strength: j['strength'] as int?,
   );
 
   static String _key(String reviewId) => 'play.assists.$reviewId';

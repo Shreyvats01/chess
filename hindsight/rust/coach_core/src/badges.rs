@@ -34,7 +34,7 @@ pub const GAME_MOVES: u32 = 20;
 /// How far below the player's strength a bot may be.
 pub const BOT_BELOW: f64 = 200.0;
 /// Puzzle ratings run above playing ratings, by about this much.
-const PUZZLES_ABOVE: f64 = 300.0;
+pub const PUZZLES_ABOVE: f64 = 300.0;
 /// How far below the rating it was chosen by a puzzle may be. The coach
 /// serves most about 190 below, where they are solved three times out of
 /// four; warm-ups are easier.
@@ -203,10 +203,11 @@ pub fn steps(def: &BadgeDef, evidence: &[Evidence]) -> Vec<StepRow> {
 }
 
 /// Whether a game against a bot of `rating` says something: played without
-/// help, and not against one far below the player. `strength` is the
-/// strongest bot beaten so far, `puzzles` the player's puzzle rating.
-pub fn fair_bot(rating: Option<i32>, unaided: Option<bool>, strength: Option<i32>, puzzles: f64) -> bool {
-    let level = strength.map_or(f64::MIN, f64::from).max(puzzles - PUZZLES_ABOVE);
+/// help, and not against one far below the player. `strength` is the player's
+/// against the bots; until that is known, the strongest bot beaten so far
+/// (`best`) and the `puzzles` rating stand in for it.
+pub fn fair_bot(rating: Option<i32>, unaided: Option<bool>, strength: Option<f64>, best: Option<i32>, puzzles: f64) -> bool {
+    let level = strength.unwrap_or_else(|| best.map_or(f64::MIN, f64::from).max(puzzles - PUZZLES_ABOVE));
     unaided == Some(true) && rating.is_some_and(|r| f64::from(r) >= level - BOT_BELOW)
 }
 
@@ -229,7 +230,7 @@ pub fn evidence(store: &Store, id: &str, kept: &[(String, i64)]) -> Result<Vec<E
             let mut best = 0;
             let mut out = Vec::new();
             for g in store.game_extras()? {
-                let rating = g.opponent_rating.unwrap_or(0).max(0) as u32;
+                let rating = g.bot_level().unwrap_or(0).max(0) as u32;
                 if g.beat_bot() && rating > best {
                     best = rating;
                     out.push(Evidence { at_ms: g.at_ms, value: best, item: g.game });

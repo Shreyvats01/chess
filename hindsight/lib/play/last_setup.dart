@@ -66,7 +66,7 @@ class LastSetup {
   );
 }
 
-/// A bot of about the player's level: the coach's [rating] of them, to the
-/// nearest 50.
-int suggestedBotRating(double? rating) =>
+/// A bot of about the player's level: the coach's idea of it
+/// (`Progress.suggestedBot`), to the nearest 50.
+int suggestedBotRating(int? rating) =>
     rating == null ? 1200 : ((rating / 50).round() * 50).clamp(PlaySetup.minRating, PlaySetup.maxRating);

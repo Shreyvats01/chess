@@ -3192,6 +3192,8 @@ const _: fn() = || {
         let _: Vec<crate::api::coach::MoveFact> = GameDigest.moves;
         let _: Option<String> = GameDigest.mode;
         let _: Option<bool> = GameDigest.unaided;
+        let _: Option<i32> = GameDigest.bot_strength;
+        let _: Option<i32> = GameDigest.own_rating;
     }
     {
         let GameHabit = None::<crate::api::coach::GameHabit>.unwrap();
@@ -3429,6 +3431,8 @@ const _: fn() = || {
         let _: crate::api::coach::SlipReport = Progress.slips;
         let _: crate::api::coach::KnowledgeReport = Progress.knowledge;
         let _: bool = Progress.knowledge_off;
+        let _: Vec<crate::api::coach::Strength> = Progress.strength;
+        let _: i32 = Progress.suggested_bot;
     }
     {
         let ProofItem = None::<crate::api::coach::ProofItem>.unwrap();
@@ -3571,6 +3575,17 @@ const _: fn() = || {
         let _: u32 = Streak.current;
         let _: u32 = Streak.best;
         let _: bool = Streak.today_met;
+    }
+    {
+        let Strength = None::<crate::api::coach::Strength>.unwrap();
+        let _: String = Strength.id;
+        let _: String = Strength.name;
+        let _: f64 = Strength.rating;
+        let _: Option<f64> = Strength.rd;
+        let _: u32 = Strength.games;
+        let _: u32 = Strength.needs;
+        let _: Option<f64> = Strength.change;
+        let _: Vec<(i64, f64)> = Strength.line;
     }
     {
         let TbMove = None::<crate::api::coach::TbMove>.unwrap();
@@ -4070,6 +4085,8 @@ impl SseDecode for crate::api::coach::GameDigest {
         let mut var_moves = <Vec<crate::api::coach::MoveFact>>::sse_decode(deserializer);
         let mut var_mode = <Option<String>>::sse_decode(deserializer);
         let mut var_unaided = <Option<bool>>::sse_decode(deserializer);
+        let mut var_botStrength = <Option<i32>>::sse_decode(deserializer);
+        let mut var_ownRating = <Option<i32>>::sse_decode(deserializer);
         return crate::api::coach::GameDigest {
             id: var_id,
             site: var_site,
@@ -4092,6 +4109,8 @@ impl SseDecode for crate::api::coach::GameDigest {
             moves: var_moves,
             mode: var_mode,
             unaided: var_unaided,
+            bot_strength: var_botStrength,
+            own_rating: var_ownRating,
         };
     }
 }
@@ -4939,6 +4958,18 @@ impl SseDecode for Vec<crate::api::coach::SlipPattern> {
     }
 }
 
+impl SseDecode for Vec<crate::api::coach::Strength> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::coach::Strength>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::coach::TbMove> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5772,6 +5803,8 @@ impl SseDecode for crate::api::coach::Progress {
         let mut var_slips = <crate::api::coach::SlipReport>::sse_decode(deserializer);
         let mut var_knowledge = <crate::api::coach::KnowledgeReport>::sse_decode(deserializer);
         let mut var_knowledgeOff = <bool>::sse_decode(deserializer);
+        let mut var_strength = <Vec<crate::api::coach::Strength>>::sse_decode(deserializer);
+        let mut var_suggestedBot = <i32>::sse_decode(deserializer);
         return crate::api::coach::Progress {
             rating: var_rating,
             rating_rd: var_ratingRd,
@@ -5789,6 +5822,8 @@ impl SseDecode for crate::api::coach::Progress {
             slips: var_slips,
             knowledge: var_knowledge,
             knowledge_off: var_knowledgeOff,
+            strength: var_strength,
+            suggested_bot: var_suggestedBot,
         };
     }
 }
@@ -6149,6 +6184,30 @@ impl SseDecode for crate::api::coach::Streak {
             current: var_current,
             best: var_best,
             today_met: var_todayMet,
+        };
+    }
+}
+
+impl SseDecode for crate::api::coach::Strength {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_rating = <f64>::sse_decode(deserializer);
+        let mut var_rd = <Option<f64>>::sse_decode(deserializer);
+        let mut var_games = <u32>::sse_decode(deserializer);
+        let mut var_needs = <u32>::sse_decode(deserializer);
+        let mut var_change = <Option<f64>>::sse_decode(deserializer);
+        let mut var_line = <Vec<(i64, f64)>>::sse_decode(deserializer);
+        return crate::api::coach::Strength {
+            id: var_id,
+            name: var_name,
+            rating: var_rating,
+            rd: var_rd,
+            games: var_games,
+            needs: var_needs,
+            change: var_change,
+            line: var_line,
         };
     }
 }
@@ -6927,6 +6986,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::GameDigest>
             self.0.moves.into_into_dart().into_dart(),
             self.0.mode.into_into_dart().into_dart(),
             self.0.unaided.into_into_dart().into_dart(),
+            self.0.bot_strength.into_into_dart().into_dart(),
+            self.0.own_rating.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7928,6 +7989,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Progress> {
             self.0.slips.into_into_dart().into_dart(),
             self.0.knowledge.into_into_dart().into_dart(),
             self.0.knowledge_off.into_into_dart().into_dart(),
+            self.0.strength.into_into_dart().into_dart(),
+            self.0.suggested_bot.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8391,6 +8454,33 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Streak>>
     for crate::api::coach::Streak
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Streak> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::coach::Strength> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
+            self.0.rd.into_into_dart().into_dart(),
+            self.0.games.into_into_dart().into_dart(),
+            self.0.needs.into_into_dart().into_dart(),
+            self.0.change.into_into_dart().into_dart(),
+            self.0.line.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::coach::Strength>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::coach::Strength>>
+    for crate::api::coach::Strength
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::coach::Strength> {
         self.into()
     }
 }
@@ -8917,6 +9007,8 @@ impl SseEncode for crate::api::coach::GameDigest {
         <Vec<crate::api::coach::MoveFact>>::sse_encode(self.moves, serializer);
         <Option<String>>::sse_encode(self.mode, serializer);
         <Option<bool>>::sse_encode(self.unaided, serializer);
+        <Option<i32>>::sse_encode(self.bot_strength, serializer);
+        <Option<i32>>::sse_encode(self.own_rating, serializer);
     }
 }
 
@@ -9580,6 +9672,16 @@ impl SseEncode for Vec<crate::api::coach::SlipPattern> {
     }
 }
 
+impl SseEncode for Vec<crate::api::coach::Strength> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::coach::Strength>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::coach::TbMove> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10188,6 +10290,8 @@ impl SseEncode for crate::api::coach::Progress {
         <crate::api::coach::SlipReport>::sse_encode(self.slips, serializer);
         <crate::api::coach::KnowledgeReport>::sse_encode(self.knowledge, serializer);
         <bool>::sse_encode(self.knowledge_off, serializer);
+        <Vec<crate::api::coach::Strength>>::sse_encode(self.strength, serializer);
+        <i32>::sse_encode(self.suggested_bot, serializer);
     }
 }
 
@@ -10429,6 +10533,20 @@ impl SseEncode for crate::api::coach::Streak {
         <u32>::sse_encode(self.current, serializer);
         <u32>::sse_encode(self.best, serializer);
         <bool>::sse_encode(self.today_met, serializer);
+    }
+}
+
+impl SseEncode for crate::api::coach::Strength {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <f64>::sse_encode(self.rating, serializer);
+        <Option<f64>>::sse_encode(self.rd, serializer);
+        <u32>::sse_encode(self.games, serializer);
+        <u32>::sse_encode(self.needs, serializer);
+        <Option<f64>>::sse_encode(self.change, serializer);
+        <Vec<(i64, f64)>>::sse_encode(self.line, serializer);
     }
 }
 

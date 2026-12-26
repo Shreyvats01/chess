@@ -356,6 +356,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SlipPattern> dco_decode_list_slip_pattern(dynamic raw);
 
   @protected
+  List<Strength> dco_decode_list_strength(dynamic raw);
+
+  @protected
   List<TbMove> dco_decode_list_tb_move(dynamic raw);
 
   @protected
@@ -570,6 +573,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Streak dco_decode_streak(dynamic raw);
+
+  @protected
+  Strength dco_decode_strength(dynamic raw);
 
   @protected
   TbMove dco_decode_tb_move(dynamic raw);
@@ -954,6 +960,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SlipPattern> sse_decode_list_slip_pattern(SseDeserializer deserializer);
 
   @protected
+  List<Strength> sse_decode_list_strength(SseDeserializer deserializer);
+
+  @protected
   List<TbMove> sse_decode_list_tb_move(SseDeserializer deserializer);
 
   @protected
@@ -1190,6 +1199,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Streak sse_decode_streak(SseDeserializer deserializer);
+
+  @protected
+  Strength sse_decode_strength(SseDeserializer deserializer);
 
   @protected
   TbMove sse_decode_tb_move(SseDeserializer deserializer);
@@ -1696,6 +1708,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_strength(List<Strength> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_tb_move(List<TbMove> self, SseSerializer serializer);
 
   @protected
@@ -1979,6 +1994,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_streak(Streak self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_strength(Strength self, SseSerializer serializer);
 
   @protected
   void sse_encode_tb_move(TbMove self, SseSerializer serializer);

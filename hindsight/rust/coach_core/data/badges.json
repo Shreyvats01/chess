@@ -16,7 +16,7 @@
    "one": "You broke a bad habit, and it stayed broken.", "many": "You have broken {n} bad habits, and they stayed broken.",
    "proof": "habit", "first": [1, 2, 3, 4, 5, 6], "every": 1},
   {"id": "ladder", "name": "Ladder", "what": "The strongest bot you beat without help",
-   "rule": "Turn the help off and win. The bot's rating is what counts.",
+   "rule": "Turn the help off and win. The bot's rating is what counts, or for the coach brain's bots, the Coach bot's level they play at.",
    "one": "You beat a bot of {n} without help.", "many": "You beat a bot of {n} without help.",
    "proof": "game", "first": [500], "every": 100, "ends": true},
   {"id": "sharp_eye", "name": "Sharp Eye", "what": "Puzzles near your level, solved at the first try",

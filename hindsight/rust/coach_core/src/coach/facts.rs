@@ -192,12 +192,15 @@ impl Coach {
     }
 
     /// Adds what a game learned before these records existed contributes:
-    /// its opening, its moves and its moments, each once. Returns the
+    /// its opening, its moves, its moments and the player's rating, each once. Returns the
     /// opening cards made.
     pub fn backfill_game(&mut self, g: &GameDigest, clock: Clock) -> Result<u32> {
         let cards = self.record_opening(g, clock)?;
         self.record_facts(g, clock)?;
         self.backfill_moments(g, clock)?;
+        if let Some(rating) = g.own_rating {
+            self.store.set_own_rating(&g.id, rating)?;
+        }
         // Its moves may hold a find: look through all games again.
         self.store.set_json(SCANNED_KEY, &0)?;
         Ok(cards)
@@ -207,6 +210,20 @@ impl Coach {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_games_rating_is_filled_in_once() {
+        let mut c = Coach::in_memory(1).unwrap();
+        let clock = Clock::new(1_700_000_000_000, 0);
+        let g = GameDigest { id: "a".into(), site: "lichess".into(), side: "white".into(), time_control: Some("300".into()), plies: 60, ..GameDigest::default() };
+        c.ingest_game(&g, clock).unwrap();
+        assert!(c.strengths(clock).unwrap().is_empty());
+        for rating in [1412, 1500] {
+            c.backfill_game(&GameDigest { own_rating: Some(rating), ..g.clone() }, clock).unwrap();
+        }
+        let s = c.progress(clock).unwrap().strength;
+        assert_eq!((s.len(), s[0].name.as_str(), s[0].rating), (1, "Lichess blitz", 1412.0));
+    }
 
     fn fact(ep_before: f64, mistake: bool, phase: &str, clock: Option<i64>) -> FactRow {
         FactRow {

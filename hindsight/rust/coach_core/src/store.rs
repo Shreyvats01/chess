@@ -10,7 +10,10 @@ use std::{
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Result, backup::SnapshotInfo, badges::StepRow, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code};
+use crate::{
+    Result, backup::SnapshotInfo, badges::StepRow, glicko::Glicko, memory::CardMemory, mistakes::Reading, recall::Code,
+    strength::RatedGame,
+};
 
 const MIGRATIONS: &[&str] = &[
     // 1: the first schema.
@@ -148,6 +151,12 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE daily ADD COLUMN rest INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE review_log ADD COLUMN due INTEGER;
     ALTER TABLE puzzle_attempt ADD COLUMN level REAL;
+    ",
+    // 9: playing strength: how strong a bot really plays, and the player's
+    // own rating at the site of a game.
+    "
+    ALTER TABLE game_extra ADD COLUMN bot_strength INTEGER;
+    ALTER TABLE game_extra ADD COLUMN own_rating INTEGER;
     ",
 ];
 
@@ -306,9 +315,21 @@ pub struct GameExtra {
     pub blunders: u32,
     pub opponent_rating: Option<i32>,
     pub accuracy: Option<f64>,
+    /// How strong the bot plays, on the bots' own scale. Not always what it
+    /// is called: a "Human 2000" makes the moves of people of 2000, one at a
+    /// time, and plays below them.
+    pub bot_strength: Option<i32>,
+    /// The player's rating at the site, in this game.
+    pub own_rating: Option<i32>,
 }
 
 impl GameExtra {
+    /// What the bot is worth: its strength, or its name's rating when that
+    /// was not kept.
+    pub fn bot_level(&self) -> Option<i32> {
+        self.bot_strength.or(self.opponent_rating)
+    }
+
     pub fn beat_bot(&self) -> bool {
         self.mode == "bot" && self.unaided == Some(true) && self.result == Some(1.0)
     }
@@ -999,9 +1020,9 @@ impl Store {
     /// stays.
     pub fn add_game_extra(&self, g: &GameExtra) -> Result<()> {
         self.conn.execute(
-            "INSERT OR IGNORE INTO game_extra(game, mode, unaided, own_moves, best_ep, worst_ep, counts)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![g.game, g.mode, g.unaided, g.own_moves, g.best_ep, g.worst_ep, g.counts],
+            "INSERT OR IGNORE INTO game_extra(game, mode, unaided, own_moves, best_ep, worst_ep, counts, bot_strength, own_rating)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![g.game, g.mode, g.unaided, g.own_moves, g.best_ep, g.worst_ep, g.counts, g.bot_strength, g.own_rating],
         )?;
         Ok(())
     }
@@ -1010,7 +1031,7 @@ impl Store {
     pub fn game_extras(&self) -> Result<Vec<GameExtra>> {
         let mut s = self.conn.prepare_cached(
             "SELECT x.game, g.added_ms, x.mode, x.unaided, x.own_moves, x.best_ep, x.worst_ep, x.counts, x.reviewed_ms,
-               g.result, g.blunders, g.opponent_rating, g.accuracy
+               g.result, g.blunders, g.opponent_rating, g.accuracy, x.bot_strength, x.own_rating
              FROM game_extra x JOIN game g ON g.id = x.game ORDER BY g.added_ms, g.id",
         )?;
         let rows = s.query_map([], |r| {
@@ -1028,6 +1049,8 @@ impl Store {
                 blunders: r.get(10)?,
                 opponent_rating: r.get(11)?,
                 accuracy: r.get(12)?,
+                bot_strength: r.get(13)?,
+                own_rating: r.get(14)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -1036,11 +1059,38 @@ impl Store {
     /// The strongest bot the player beat without help.
     pub fn best_bot_beaten(&self) -> Result<Option<i32>> {
         Ok(self.conn.query_row(
-            "SELECT MAX(g.opponent_rating) FROM game_extra x JOIN game g ON g.id = x.game
+            "SELECT MAX(COALESCE(x.bot_strength, g.opponent_rating)) FROM game_extra x JOIN game g ON g.id = x.game
              WHERE x.mode = 'bot' AND x.unaided = 1 AND g.result = 1",
             [],
             |r| r.get(0),
         )?)
+    }
+
+    /// Every game that says something about the player's strength: the
+    /// player's own, and those against bots without help.
+    pub fn rated_games(&self) -> Result<Vec<RatedGame>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT COALESCE(g.played_ms, g.added_ms), g.site, g.time_control, x.mode = 'bot', g.result, x.bot_strength, x.own_rating
+             FROM game_extra x JOIN game g ON g.id = x.game WHERE x.mode = 'own' OR x.unaided = 1",
+        )?;
+        let rows = s.query_map([], |r| {
+            Ok(RatedGame {
+                at_ms: r.get(0)?,
+                site: r.get(1)?,
+                time_control: r.get(2)?,
+                bot: r.get(3)?,
+                result: r.get(4)?,
+                opponent: r.get(5)?,
+                own: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Fills in the player's rating of a game learned before it was kept.
+    pub fn set_own_rating(&self, game: &str, rating: i32) -> Result<()> {
+        self.conn.execute("UPDATE game_extra SET own_rating = ?2 WHERE game = ?1 AND own_rating IS NULL", params![game, rating])?;
+        Ok(())
     }
 
     /// Marks a game as reviewed to the end. False when it already was, or

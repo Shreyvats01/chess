@@ -245,6 +245,7 @@ impl Coach {
         openings.sort_by(|a, b| b.games.cmp(&a.games).then(a.name.cmp(&b.name)));
 
         let recent = self.store.attempts_since(clock.now_ms - 30 * DAY_MS)?;
+        let strengths = self.strengths(clock)?;
         Ok(Progress {
             rating: overall.rating,
             rating_rd: overall.rd,
@@ -262,7 +263,19 @@ impl Coach {
             due_cards: self.store.count_due(clock.now_ms)?,
             reviews: u32::try_from(self.store.review_count()?).unwrap_or(u32::MAX),
             slips: self.slips()?,
+            suggested_bot: strength::suggested_bot(
+                strengths.iter().find(|s| s.rd.is_some()),
+                rows.get(OVERALL).map(|r| r.glicko.rating),
+                crate::badges::PUZZLES_ABOVE,
+            ),
+            strength: strengths,
         })
+    }
+
+    /// How strong the player is in games, on each scale they have games on:
+    /// against the bots first.
+    pub fn strengths(&self, clock: Clock) -> Result<Vec<Strength>> {
+        Ok(strength::scales(&self.store.rated_games()?, clock.now_ms))
     }
 
     /// The skill path, most useful unit first.

@@ -47,7 +47,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     _opponent = last.opponent;
   }
 
-  int _suggested() => suggestedBotRating(ref.watch(progressProvider).value?.rating);
+  int _suggested() => suggestedBotRating(ref.watch(progressProvider).value?.suggestedBot);
 
   int? _rivalRating() =>
       ref.read(mindRivalProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating;
@@ -234,7 +234,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 semanticFormatterCallback: (v) => 'Bot rating ${v.round()}',
                 onChanged: (v) => setState(() => _rating = v.round()),
               ),
-              Text(_ratingNote(rating, _suggested()), style: HType.caption),
+              Text(_ratingNote(rating, opponent, _suggested()), style: HType.caption),
             ],
             const SizedBox(height: HSpace.x6),
             const HOverline('You play'),
@@ -308,11 +308,21 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     );
   }
 
-  static String _ratingNote(int rating, int suggested) {
-    final d = rating - suggested;
-    if (d.abs() <= 50) return 'About your level.';
-    if (d > 0) return '$d above your level: a stretch.';
-    return '${-d} below your level: good for trying new ideas.';
+  /// How a level compares with yours. The coach brain's levels are named
+  /// after the people they imitate, and play at another strength.
+  static String _ratingNote(int rating, Opponent opponent, int suggested) {
+    final brain = opponent != Opponent.coach;
+    final strength = brain ? (HumanBot.strengthOf(rating) / 50).round() * 50 : rating;
+    final d = strength - suggested;
+    return [
+      if (brain) 'Plays about as strong as the Coach bot at $strength.',
+      if (d.abs() <= 50)
+        'About your level.'
+      else if (d > 0)
+        '$d above your level: a stretch.'
+      else
+        '${-d} below your level: good for trying new ideas.',
+    ].join(' ');
   }
 }
 

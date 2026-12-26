@@ -209,6 +209,11 @@ void main() {
         twentiethToday: -0.2,
       ),
       knowledgeOff: false,
+      suggestedBot: 1210,
+      strength: const [
+        Strength(id: 'bots', name: 'Against the app\'s bots', rating: 1212, rd: 81, games: 14, needs: 0, change: 40, line: [(0, 1172), (86400000, 1212)]),
+        Strength(id: 'lichess:blitz', name: 'Lichess blitz', rating: 1433, games: 1, needs: 0, line: [(0, 1433)]),
+      ],
       slips: const SlipReport(
         moves: 640,
         needed: 300,
@@ -233,6 +238,14 @@ void main() {
       onKnowledge: (on) => knowledge = on,
     )));
     expect(find.text('1512'), findsOneWidget);
+    expect(find.text('1130 to 1290  ·  14 games without help'), findsOneWidget);
+    expect(find.text('1 game'), findsOneWidget);
+    await tester.tap(find.text('Against the app\'s bots'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Up 40 in three months.'), findsOneWidget);
+    expect(find.text('Last 2 days with games, between 1172 and 1212'), findsOneWidget);
+    Navigator.of(tester.element(find.textContaining('Up 40 in three months.'))).pop();
+    await tester.pumpAndSettle();
     expect(find.text('What\'s costing you points'.toUpperCase()), findsOneWidget);
     expect(find.text('Hanging pieces'), findsOneWidget);
     await tester.tap(find.text('Forks').first);

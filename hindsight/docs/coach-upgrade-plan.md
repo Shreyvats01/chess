@@ -13,7 +13,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU3 Whole-game session | Built, and tried in the desktop build |
 | CU4 Badge engine | Built |
 | CU5 Badges in the app | Built, and tried in the desktop build with four simulated months of training |
-| CU6 to CU15 | Not started |
+| CU6 Strength | Built, and tried in the desktop build |
+| CU7 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -90,6 +91,17 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **A review counts** when every key moment was looked at and each of your own mistakes among them was tried again, whether or not you found the move. The app says how many are left.
 - **One switch hides quests, badges and streaks** (Settings › Coach). They go on counting, so nothing is lost by hiding them.
 - **Not checked:** a screen reader on a phone. The spoken labels are tested.
+
+*CU6, strength and bot levels*
+
+- **The weak bots were mislabelled, and are fixed.** Stockfish's `Skill Level` picks its move at depth 1 + level, and the app did not know that. Measured on one scale, "900" played like 1735 and "1300" like 2470, so "1300" beat "1350" 20 games out of 20, and "400" scored 45% against "1350". Now every level is what it says. A player who had settled on a low bot will find it a good deal weaker.
+- **The scale is ours, and it is even.** It starts at Stockfish's own figure for level 0, 1320, and goes up and down by matches of 150 to 900 games between neighbours. Stockfish's own `UCI_Elo` steps turned out to be a staircase (2200 to 2300: 2 points; on average 72 for each 100), so the app no longer uses them. Below 1320 a bot plays a share of careless moves; above it, two neighbouring levels take turns.
+- **The coach brain's bots are weaker than their names,** as engines count: they play the moves of people of that rating one at a time, without looking ahead. "Human 2600" plays about like the Coach bot of 1700. The table is in `HumanBot.strengthOf`; badges and your strength use it, and Play says it below the slider.
+- **Nothing is stored for strength.** There is no `strength` table: the line is worked out from the games. The `game_extra` table got two columns instead, the bot's strength and your own rating at the site.
+- **Chess.com and Lichess ratings are taken from the games,** not worked out again. The sites know all your games; the app knows some.
+- **Bot games from before this version** do not count for strength, because the bots were mislabelled. Your own games do, from the first launch.
+- **Play suggests a bot from your results** once there are 10 games without help. Until then your puzzle rating less 300 fills in.
+- **The gate** (CE8) is `test/play/bot_levels_test.dart`, and a workflow runs it whenever a bot or Stockfish changes.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

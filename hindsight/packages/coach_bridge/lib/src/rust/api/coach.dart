@@ -886,6 +886,8 @@ class GameDigest {
   final List<MoveFact> moves;
   final String? mode;
   final bool? unaided;
+  final int? botStrength;
+  final int? ownRating;
 
   const GameDigest({
     required this.id,
@@ -909,6 +911,8 @@ class GameDigest {
     required this.moves,
     this.mode,
     this.unaided,
+    this.botStrength,
+    this.ownRating,
   });
 
   @override
@@ -933,7 +937,9 @@ class GameDigest {
       openingPlies.hashCode ^
       moves.hashCode ^
       mode.hashCode ^
-      unaided.hashCode;
+      unaided.hashCode ^
+      botStrength.hashCode ^
+      ownRating.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -960,7 +966,9 @@ class GameDigest {
           openingPlies == other.openingPlies &&
           moves == other.moves &&
           mode == other.mode &&
-          unaided == other.unaided;
+          unaided == other.unaided &&
+          botStrength == other.botStrength &&
+          ownRating == other.ownRating;
 }
 
 class GameHabit {
@@ -1908,6 +1916,8 @@ class Progress {
   final SlipReport slips;
   final KnowledgeReport knowledge;
   final bool knowledgeOff;
+  final List<Strength> strength;
+  final int suggestedBot;
 
   const Progress({
     required this.rating,
@@ -1926,6 +1936,8 @@ class Progress {
     required this.slips,
     required this.knowledge,
     required this.knowledgeOff,
+    required this.strength,
+    required this.suggestedBot,
   });
 
   @override
@@ -1945,7 +1957,9 @@ class Progress {
       reviews.hashCode ^
       slips.hashCode ^
       knowledge.hashCode ^
-      knowledgeOff.hashCode;
+      knowledgeOff.hashCode ^
+      strength.hashCode ^
+      suggestedBot.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1967,7 +1981,9 @@ class Progress {
           reviews == other.reviews &&
           slips == other.slips &&
           knowledge == other.knowledge &&
-          knowledgeOff == other.knowledgeOff;
+          knowledgeOff == other.knowledgeOff &&
+          strength == other.strength &&
+          suggestedBot == other.suggestedBot;
 }
 
 enum Proof { game, puzzle, card, habit, endgame, lesson, day }
@@ -2570,6 +2586,53 @@ class Streak {
           current == other.current &&
           best == other.best &&
           todayMet == other.todayMet;
+}
+
+class Strength {
+  final String id;
+  final String name;
+  final double rating;
+  final double? rd;
+  final int games;
+  final int needs;
+  final double? change;
+  final List<(PlatformInt64, double)> line;
+
+  const Strength({
+    required this.id,
+    required this.name,
+    required this.rating,
+    this.rd,
+    required this.games,
+    required this.needs,
+    this.change,
+    required this.line,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      rating.hashCode ^
+      rd.hashCode ^
+      games.hashCode ^
+      needs.hashCode ^
+      change.hashCode ^
+      line.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Strength &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          rating == other.rating &&
+          rd == other.rd &&
+          games == other.games &&
+          needs == other.needs &&
+          change == other.change &&
+          line == other.line;
 }
 
 class TbMove {

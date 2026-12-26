@@ -102,7 +102,7 @@ class _HandOverState extends ConsumerState<HandOver> {
       );
     }
     final last = LastSetup.load(prefs);
-    final rating = last.rating ?? suggestedBotRating(ref.watch(progressProvider).value?.rating);
+    final rating = last.rating ?? suggestedBotRating(ref.watch(progressProvider).value?.suggestedBot);
     final base = Duration(minutes: widget.drill.baseMin ?? 10);
     final control = TimeControl.presets.firstWhere((c) => c.base == base, orElse: () => TimeControl.presets[2]);
     final help = switch (last.guidance) {

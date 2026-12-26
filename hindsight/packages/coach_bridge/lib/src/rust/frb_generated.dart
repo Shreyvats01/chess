@@ -3373,8 +3373,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GameDigest dco_decode_game_digest(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
     return GameDigest(
       id: dco_decode_String(arr[0]),
       site: dco_decode_String(arr[1]),
@@ -3397,6 +3397,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moves: dco_decode_list_move_fact(arr[18]),
       mode: dco_decode_opt_String(arr[19]),
       unaided: dco_decode_opt_box_autoadd_bool(arr[20]),
+      botStrength: dco_decode_opt_box_autoadd_i_32(arr[21]),
+      ownRating: dco_decode_opt_box_autoadd_i_32(arr[22]),
     );
   }
 
@@ -3887,6 +3889,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<SlipPattern> dco_decode_list_slip_pattern(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_slip_pattern).toList();
+  }
+
+  @protected
+  List<Strength> dco_decode_list_strength(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_strength).toList();
   }
 
   @protected
@@ -4448,8 +4456,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Progress dco_decode_progress(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 16)
-      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    if (arr.length != 18)
+      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
     return Progress(
       rating: dco_decode_f_64(arr[0]),
       ratingRd: dco_decode_f_64(arr[1]),
@@ -4467,6 +4475,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       slips: dco_decode_slip_report(arr[13]),
       knowledge: dco_decode_knowledge_report(arr[14]),
       knowledgeOff: dco_decode_bool(arr[15]),
+      strength: dco_decode_list_strength(arr[16]),
+      suggestedBot: dco_decode_i_32(arr[17]),
     );
   }
 
@@ -4743,6 +4753,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       current: dco_decode_u_32(arr[0]),
       best: dco_decode_u_32(arr[1]),
       todayMet: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
+  Strength dco_decode_strength(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return Strength(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      rating: dco_decode_f_64(arr[2]),
+      rd: dco_decode_opt_box_autoadd_f_64(arr[3]),
+      games: dco_decode_u_32(arr[4]),
+      needs: dco_decode_u_32(arr[5]),
+      change: dco_decode_opt_box_autoadd_f_64(arr[6]),
+      line: dco_decode_list_record_i_64_f_64(arr[7]),
     );
   }
 
@@ -5400,6 +5428,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_moves = sse_decode_list_move_fact(deserializer);
     var var_mode = sse_decode_opt_String(deserializer);
     var var_unaided = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_botStrength = sse_decode_opt_box_autoadd_i_32(deserializer);
+    var var_ownRating = sse_decode_opt_box_autoadd_i_32(deserializer);
     return GameDigest(
       id: var_id,
       site: var_site,
@@ -5422,6 +5452,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       moves: var_moves,
       mode: var_mode,
       unaided: var_unaided,
+      botStrength: var_botStrength,
+      ownRating: var_ownRating,
     );
   }
 
@@ -6217,6 +6249,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <SlipPattern>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_slip_pattern(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<Strength> sse_decode_list_strength(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Strength>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_strength(deserializer));
     }
     return ans_;
   }
@@ -7022,6 +7066,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_slips = sse_decode_slip_report(deserializer);
     var var_knowledge = sse_decode_knowledge_report(deserializer);
     var var_knowledgeOff = sse_decode_bool(deserializer);
+    var var_strength = sse_decode_list_strength(deserializer);
+    var var_suggestedBot = sse_decode_i_32(deserializer);
     return Progress(
       rating: var_rating,
       ratingRd: var_ratingRd,
@@ -7039,6 +7085,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       slips: var_slips,
       knowledge: var_knowledge,
       knowledgeOff: var_knowledgeOff,
+      strength: var_strength,
+      suggestedBot: var_suggestedBot,
     );
   }
 
@@ -7349,6 +7397,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_best = sse_decode_u_32(deserializer);
     var var_todayMet = sse_decode_bool(deserializer);
     return Streak(current: var_current, best: var_best, todayMet: var_todayMet);
+  }
+
+  @protected
+  Strength sse_decode_strength(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_rating = sse_decode_f_64(deserializer);
+    var var_rd = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_games = sse_decode_u_32(deserializer);
+    var var_needs = sse_decode_u_32(deserializer);
+    var var_change = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_line = sse_decode_list_record_i_64_f_64(deserializer);
+    return Strength(
+      id: var_id,
+      name: var_name,
+      rating: var_rating,
+      rd: var_rd,
+      games: var_games,
+      needs: var_needs,
+      change: var_change,
+      line: var_line,
+    );
   }
 
   @protected
@@ -7969,6 +8040,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_move_fact(self.moves, serializer);
     sse_encode_opt_String(self.mode, serializer);
     sse_encode_opt_box_autoadd_bool(self.unaided, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.botStrength, serializer);
+    sse_encode_opt_box_autoadd_i_32(self.ownRating, serializer);
   }
 
   @protected
@@ -8631,6 +8704,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_strength(List<Strength> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_strength(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_tb_move(List<TbMove> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -9262,6 +9344,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_slip_report(self.slips, serializer);
     sse_encode_knowledge_report(self.knowledge, serializer);
     sse_encode_bool(self.knowledgeOff, serializer);
+    sse_encode_list_strength(self.strength, serializer);
+    sse_encode_i_32(self.suggestedBot, serializer);
   }
 
   @protected
@@ -9461,6 +9545,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.current, serializer);
     sse_encode_u_32(self.best, serializer);
     sse_encode_bool(self.todayMet, serializer);
+  }
+
+  @protected
+  void sse_encode_strength(Strength self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_f_64(self.rating, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rd, serializer);
+    sse_encode_u_32(self.games, serializer);
+    sse_encode_u_32(self.needs, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.change, serializer);
+    sse_encode_list_record_i_64_f_64(self.line, serializer);
   }
 
   @protected

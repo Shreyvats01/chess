@@ -53,6 +53,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         PackInfo,
         PathUnit,
         Progress,
+        Strength,
         Proof,
         ProofItem,
         RepertoireMove,

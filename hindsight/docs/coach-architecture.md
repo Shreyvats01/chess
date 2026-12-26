@@ -143,7 +143,7 @@ The coach's own database lives in the app's support folder.
 | `skill`, `skill_history` | Glicko-2 per skill, impact, daily snapshots for trends |
 | `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after, and the rating it was chosen by |
 | `game`, `game_event` | Digests of learned games and their moments |
-| `game_extra` | What a game was, for badges: against a bot or not, played without help, your own moves, the best and worst you stood, whether it counts, and when you reviewed it (migration 8) |
+| `game_extra` | What a game was, for badges: against a bot or not, played without help, your own moves, the best and worst you stood, whether it counts, and when you reviewed it (migration 8); how strong the bot played, and your own rating at the site (migration 9) |
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input), and whether the card was due |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
@@ -175,7 +175,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 | Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
-| Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
+| Progress | Puzzle rating and trend, playing strength, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
 
 Onboarding asks for your level, your daily goal, and optionally a Chess.com or Lichess username. "Learn from all" on the fetched list analyses those games in the background:
 - a quick pass at depth 12 with MultiPV 3;
@@ -193,11 +193,25 @@ The Play tab sets up a game: the bot's rating (the coach suggests your own), you
 
 ### The bot
 
-`StockfishBot` (`lib/play/bot.dart`) plays near a rating:
-- from 1320 up, with Stockfish's own `UCI_Elo` limit;
-- below it, with `Skill Level` and a depth cap, set by feel.
+`StockfishBot` (`lib/play/bot.dart`) plays at a rating by blending two weaker players, move by move (`BotStrength`):
+- from 1320 up, two neighbouring `Skill Level`s of Stockfish: "2.3" is level 3 in three moves of ten;
+- below it, level 0 and careless moves: any legal move, the better ones more often (`pickCareless`).
+
+The scale is measured. It starts at Stockfish's own figure for level 0, 1320, and 100 points more score 64% against the level below. `test/play/bot_levels_test.dart` plays the matches, and the workflow `bot-levels.yml` runs them when a bot or Stockfish changes. Stockfish's `UCI_Elo` limit is not used: its steps are uneven, and 100 points of it are worth about 70.
+
+The coach brain's bots carry the rating of the *people* they imitate. `HumanBot.strengthOf` says which Coach bot plays as strongly, and that figure counts for the player's strength and for badges.
+
+It is the bots' own scale. How a person rated 1500 somewhere does against the bot of 1500 is not known.
 
 It thinks for a share of its clock (1/40 of what is left, plus most of the increment, between 0.1 and 3 s) and waits a human-looking moment before moving. While a game holds the engine, the background review waits and the review on screen pauses.
+
+### Playing strength
+
+`strength.rs` rates the player on each scale apart: against the app's bots, and at each site and speed they have games from. The scales are never mixed.
+- **Against the bots** it is Glicko-2, game by game, from games without help only. It is shown after 10 games, as a range.
+- **At a site** it is the rating in the game itself. The site has every game; the app has some.
+
+Nothing is stored: it is worked out from the games each time. The bot suggested in Play follows it. Until there are 10 games, the puzzle rating less 300 stands in for the missing ones.
 
 ### Clocks
 
@@ -533,6 +547,7 @@ cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --pla
 cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
 cargo run --release -p coach_tools -- probe-codes <maia3.onnx> <puzzles.sqlite> [--node NAME]          # do close codes share a motif?
 cargo run --release -p coach_tools -- probe-concepts <maia3.onnx> <puzzles.sqlite>                    # concept and look-ahead probes
+BOT_GAMES=200 flutter test test/play/bot_levels_test.dart    # the bots against each other (see the file for what it needs; hours)
 flutter test test/memory/soak_test.dart              # memory budgets, on the real engine and brain (see the file for what it needs)
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```

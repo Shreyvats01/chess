@@ -305,10 +305,13 @@ impl Coach {
     }
 
     /// What a new game was, for the badges, as far as it can be told now.
-    pub(super) fn game_extra(&self, g: &GameDigest, puzzles: f64) -> Result<GameExtra> {
+    pub(super) fn game_extra(&self, g: &GameDigest, puzzles: f64, clock: Clock) -> Result<GameExtra> {
         let own_moves = (g.plies + u32::from(g.side == "white")) / 2;
         let bot = g.mode.as_deref() == Some("bot");
-        let fair = !bot || badges::fair_bot(g.opponent_rating, g.unaided, self.store.best_bot_beaten()?, puzzles);
+        let fair = !bot || {
+            let strength = self.strengths(clock)?.into_iter().find(|s| s.rd.is_some() && s.needs == 0).map(|s| s.rating);
+            badges::fair_bot(g.bot_strength.or(g.opponent_rating), g.unaided, strength, self.store.best_bot_beaten()?, puzzles)
+        };
         let ep = g.moves.iter().map(|m| m.ep_before);
         Ok(GameExtra {
             game: g.id.clone(),
@@ -318,6 +321,8 @@ impl Coach {
             best_ep: ep.clone().reduce(f64::max),
             worst_ep: ep.reduce(f64::min),
             counts: fair && own_moves >= badges::GAME_MOVES,
+            bot_strength: g.bot_strength,
+            own_rating: g.own_rating,
             ..GameExtra::default()
         })
     }
@@ -326,6 +331,35 @@ impl Coach {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bot_counts_for_how_strong_it_plays() {
+        let mut c = Coach::in_memory(1).unwrap();
+        let win = |id: &str, name: i32, strength: i32| GameDigest {
+            id: id.into(),
+            side: "white".into(),
+            result: Some(1.0),
+            opponent: Some(format!("Human {name}")),
+            opponent_rating: Some(name),
+            bot_strength: Some(strength),
+            plies: 60,
+            mode: Some("bot".into()),
+            unaided: Some(true),
+            ..GameDigest::default()
+        };
+        c.ingest_game(&win("a", 2600, 1720), at(0)).unwrap();
+        let ladder = |c: &mut Coach| c.badges().unwrap().into_iter().find(|b| b.id == "ladder").unwrap().value;
+        assert_eq!(ladder(&mut c), 1720);
+        // Ten games in, the player's own strength decides what is fair.
+        for i in 0..12 {
+            let lost = GameDigest { result: Some(0.0), ..win(&format!("l{i}"), 1000, 1000) };
+            c.ingest_game(&lost, at(1)).unwrap();
+        }
+        let s = c.strengths(at(1)).unwrap().remove(0);
+        assert!((s.games, s.needs) == (13, 0) && s.rating < 1100.0, "{s:?}");
+        c.ingest_game(&win("weak", 800, 850), at(2)).unwrap();
+        assert!(c.store.game_extras().unwrap().iter().find(|g| g.game == "weak").unwrap().counts);
+    }
 
     fn at(day: i64) -> Clock {
         Clock::new(1_765_000_000_000 + day * DAY_MS, 0)

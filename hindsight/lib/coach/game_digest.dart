@@ -57,6 +57,8 @@ GameDigest digestGame({
     moves: facts,
     mode: hindsightPlayer(game) == null ? 'own' : 'bot',
     unaided: assists?.unaided,
+    botStrength: assists?.strength,
+    ownRating: hindsightPlayer(game) == null ? (side == Side.white ? game.white : game.black).rating : null,
     moments: [
       for (final m in moments)
         if (m.kind != MomentKind.found || (!helped.contains(m.ply) && !(m.extra && assistsUnknown)))

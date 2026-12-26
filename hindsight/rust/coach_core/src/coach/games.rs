@@ -127,7 +127,7 @@ impl Coach {
         }
 
         let day = clock.local_day();
-        let extra = self.game_extra(g, player)?;
+        let extra = self.game_extra(g, player, clock)?;
         let game_row = GameRow {
             id: g.id.clone(),
             site: g.site.clone(),

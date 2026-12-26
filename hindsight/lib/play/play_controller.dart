@@ -818,6 +818,7 @@ class PlayController extends Notifier<PlayState?> {
       caught: [..._caught],
       hints: _hints,
       unaided: s.setup.guidance == Guidance.off && s.takebacks == 0 && _hints == 0,
+      strength: _bot?.strength,
     );
     unawaited(_save(record, s.setup, outcome, assists));
     unawaited(_tellCoach(record.length));

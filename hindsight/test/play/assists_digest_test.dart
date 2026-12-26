@@ -127,7 +127,8 @@ void main() {
       assists: assists,
     );
     expect((of(null).mode, of(null).unaided), ('bot', null));
-    expect(of(const GameAssists(unaided: true)).unaided, isTrue);
+    expect(of(const GameAssists(unaided: true, strength: 1480)).unaided, isTrue);
+    expect(of(const GameAssists(unaided: true, strength: 1480)).botStrength, 1480);
     expect(of(const GameAssists(unaided: false)).unaided, isFalse);
   });
 

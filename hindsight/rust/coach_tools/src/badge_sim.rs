@@ -99,6 +99,7 @@ fn game(id: String, p: &Player, l: &Learner, lib: &Library, bot: Option<bool>, d
         result: Some(result),
         played_ms: Some(at(day).now_ms),
         opponent_rating: Some(near),
+        bot_strength: bot.and(Some(near)),
         plies: if rng.f64() < 0.15 { 34 } else { 70 },
         moments,
         moves: eps
@@ -293,6 +294,7 @@ fn cheat(how: usize, pack: &std::path::Path, lib: &Library, seed: u64, days: i64
                         id: format!("w{day}-{i}"),
                         result: Some(1.0),
                         opponent_rating: Some(500),
+                        bot_strength: Some(500),
                         plies: if how == 1 { 24 } else { 60 },
                         moments: Vec::new(),
                         mode: Some("bot".into()),

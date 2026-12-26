@@ -10,6 +10,7 @@ import '../badges/badges_screen.dart';
 import '../train/drill_screen.dart';
 import 'fingerprint_group.dart';
 import 'habits_group.dart';
+import 'strength_group.dart';
 
 /// Progress: how you are doing over time, and what to work on.
 class ProgressScreen extends ConsumerWidget {
@@ -105,6 +106,10 @@ class ProgressView extends StatelessWidget {
         child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
           _RatingCard(progress: p),
           const SizedBox(height: HSpace.x8),
+          if (p.strength.isNotEmpty) ...[
+            StrengthGroup(scales: p.strength),
+            const SizedBox(height: HSpace.x8),
+          ],
           ?badges,
           if (habits != null && g.games > 0) habits!,
           if (p.costs.isNotEmpty) ...[

@@ -20,6 +20,7 @@ use crate::{
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
     mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
+    strength::{self, Strength},
     pack::{Pack, Puzzle, PuzzleFilter},
     planner::{self, Block, BlockKind, HabitStep, Plan},
     skills::{self, OVERALL, SkillDef, SkillGroup},
@@ -265,6 +266,12 @@ pub struct GameDigest {
     /// Against a bot: played without any help. None when that is not known.
     #[serde(default)]
     pub unaided: Option<bool>,
+    /// Against a bot: how strong it plays, on the bots' own scale.
+    #[serde(default)]
+    pub bot_strength: Option<i32>,
+    /// The player's own rating, as the site gave it in this game.
+    #[serde(default)]
+    pub own_rating: Option<i32>,
 }
 
 /// One of the player's own moves: the position, the move, what it cost and
@@ -462,6 +469,10 @@ pub struct Progress {
     pub knowledge: KnowledgeReport,
     /// The player switched the knowledge memory off.
     pub knowledge_off: bool,
+    /// How strong they are in games, on each scale they have games on.
+    pub strength: Vec<Strength>,
+    /// How strong a bot to suggest.
+    pub suggested_bot: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

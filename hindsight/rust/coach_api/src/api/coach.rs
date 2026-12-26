@@ -28,6 +28,7 @@ pub use coach_core::{
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
+    strength::Strength,
     endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
     tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
@@ -1004,6 +1005,8 @@ pub struct _GameDigest {
     pub moves: Vec<MoveFact>,
     pub mode: Option<String>,
     pub unaided: Option<bool>,
+    pub bot_strength: Option<i32>,
+    pub own_rating: Option<i32>,
 }
 
 #[frb(mirror(MoveFact))]
@@ -1197,6 +1200,20 @@ pub struct _Progress {
     pub slips: SlipReport,
     pub knowledge: KnowledgeReport,
     pub knowledge_off: bool,
+    pub strength: Vec<Strength>,
+    pub suggested_bot: i32,
+}
+
+#[frb(mirror(Strength))]
+pub struct _Strength {
+    pub id: String,
+    pub name: String,
+    pub rating: f64,
+    pub rd: Option<f64>,
+    pub games: u32,
+    pub needs: u32,
+    pub change: Option<f64>,
+    pub line: Vec<(i64, f64)>,
 }
 
 #[frb(mirror(KnowledgeReport))]

@@ -34,6 +34,7 @@ pub mod planner;
 pub mod recall;
 pub mod skills;
 pub mod store;
+pub mod strength;
 pub mod synth;
 pub mod tablebase;
 pub mod tagger;

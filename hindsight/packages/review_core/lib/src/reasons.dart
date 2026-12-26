@@ -101,7 +101,7 @@ class _Lines {
     final lost = had - _balance(mine), won = _balance(better) - had;
     final line = numberedLine(mine.first, sanLine(mine.first, reply, max: 5));
     if (lost >= 1 && won > -lost) {
-      return Reason('material', 'It loses ${_worth(lost)}: $line. Before you let go of a move, look for what it allows.', 'lost ${_worth(lost)}', 1.5 * lost);
+      return Reason('material', 'It loses ${_worth(lost)}: $line. Before you let go of a move, look for what it allows.', 'lost ${_worth(lost)}', 2.0 * lost);
     }
     if (won >= 1 && lost <= 0) {
       final line = numberedLine(before, sanLine(before, best, max: 5));
@@ -268,7 +268,7 @@ class _Lines {
     int reach(Board b, Square sq) => attacks(b.pieceAt(sq)!, sq, b.occupied).diff(b.bySide(side)).size;
     final had = reach(start, played.from), has = reach(mine.first.board, played.to);
     // It steps back to where it does little.
-    if (_steps(side, played.to) >= _steps(side, played.from) || had - has < 4 || has > 4) return null;
+    if (_steps(side, played.to) >= _steps(side, played.from) || had - has < 3 || has > 3) return null;
     return Reason(
       'passive',
       'It puts the ${roleName(role)} on ${played.to.name}, where it reaches $has squares, down from $had. $bestSan keeps the pieces working.',

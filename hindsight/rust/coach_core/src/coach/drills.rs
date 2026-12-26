@@ -274,7 +274,7 @@ impl Coach {
         let mut fb = self.apply_result(drill, result, mode, clock)?;
         if let Some(sid) = drill.session {
             self.advance_session(sid, drill, result, clock, &mut fb)?;
-        } else if matches!(drill.kind, DrillKind::Endgame | DrillKind::Game)
+        } else if matches!(drill.kind, DrillKind::Endgame | DrillKind::Playout | DrillKind::Game)
             && let Some((sid, block)) = self.open_block(drill, clock)?
         {
             // Done outside the session, it still counts for today's.
@@ -305,6 +305,10 @@ impl Coach {
             }
             DrillKind::Endgame => {
                 self.apply_endgame(d, r, &mut fb, clock)?;
+                daily.reviews += 1;
+            }
+            DrillKind::Playout => {
+                self.apply_playout(d, r, &mut fb, clock)?;
                 daily.reviews += 1;
             }
             DrillKind::Card => {
@@ -385,9 +389,12 @@ impl Coach {
                         .map(|s| s.id)
                         .collect();
                     if let Some(s) = d.skill.as_deref().and_then(skills::skill)
-                        && !ids.contains(&s.id) {
-                            ids.push(s.id);
-                        }
+                        && !ids.contains(&s.id)
+                        // Winning won games says more about this than puzzles.
+                        && !(s.id == PlayoutGoal::Win.skill() && self.plays_out()?)
+                    {
+                        ids.push(s.id);
+                    }
                     fb.skills = self.update_skills(&ids, f64::from(p.rating), f64::from(p.rd.max(45)), score, clock)?;
                     fb.rating_before = Some(before);
                     fb.rating_after = Some(overall.glicko.rating);

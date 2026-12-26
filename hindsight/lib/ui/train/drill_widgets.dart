@@ -263,7 +263,7 @@ class DrillProblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(HSpace.x8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(HIcons.warning, size: 32, color: HColors.danger),

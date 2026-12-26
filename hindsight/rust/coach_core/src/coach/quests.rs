@@ -36,6 +36,8 @@ pub enum QuestKind {
     /// The last game, reviewed to the end.
     Review,
     Endgame,
+    /// A position from one of the player's games, played on from.
+    Playout,
     /// Moves from the player's openings that are due.
     Opening,
     Lesson,
@@ -217,6 +219,9 @@ impl Coach {
             if let Some(e) = self.next_endgame(clock)? {
                 open.push((QuestKind::Endgame, e, 1));
             }
+            if self.next_playout(None, clock)?.0.is_some() {
+                open.push((QuestKind::Playout, String::new(), 1));
+            }
             let lessons = self.store.lessons()?;
             let mut units: Vec<_> =
                 lessons::units().iter().filter(|u| !lessons.get(&u.skill).is_some_and(|l| lessons::is_complete(l.step))).collect();
@@ -266,6 +271,7 @@ impl Coach {
                 }
                 QuestKind::Mistakes => self.store.solved_when_due(CardKind::Mistake, span)?,
                 QuestKind::Opening => self.store.solved_when_due(CardKind::Opening, span)?,
+                QuestKind::Playout => self.store.solved_when_due(CardKind::Playout, span)?,
                 QuestKind::Endgame => u32::from(self.store.played_well(&format!("endgame:{}", q.key), span)?),
                 QuestKind::Review => u32::from(self.store.reviewed_ms(&q.key)?.is_some()),
                 QuestKind::Lesson => {
@@ -304,6 +310,7 @@ impl Coach {
                 Some(e) => ("Play out an endgame".into(), e.title.clone()),
                 None => return Ok(None),
             },
+            QuestKind::Playout => ("Play out a position from your games".into(), "Do better than the game did".into()),
             QuestKind::Lesson => match lessons::unit(&q.key) {
                 Some(u) => ("Finish a lesson".into(), u.title.clone()),
                 None => return Ok(None),
@@ -388,12 +395,13 @@ pub(super) fn month_view(row: &crate::store::MonthRow) -> MonthView {
     }
 }
 
-const KINDS: [QuestKind; 8] = [
+const KINDS: [QuestKind; 9] = [
     QuestKind::Session,
     QuestKind::Skill,
     QuestKind::Mistakes,
     QuestKind::Review,
     QuestKind::Endgame,
+    QuestKind::Playout,
     QuestKind::Opening,
     QuestKind::Lesson,
     QuestKind::Game,

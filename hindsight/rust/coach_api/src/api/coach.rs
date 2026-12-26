@@ -19,7 +19,7 @@ pub use coach_core::{
     coach::{
         BadgeNews, BadgeStep, BadgeView, BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
         Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
-        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
+        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, PlayoutGoal, PlayoutView, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
         Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
     },
@@ -311,8 +311,8 @@ pub fn session_next(id: i64, clock: Clock) -> Result<Option<Drill>> {
     with(|c| c.session_next(id, clock))
 }
 
-/// "Not today" for the session's endgame, openings or game: what is left of
-/// that block is dropped, and comes back when its turn does.
+/// "Not today" for the session's endgame, play-out, openings or game: what
+/// is left of that block is dropped, and comes back when its turn does.
 pub fn put_off(id: i64, clock: Clock) -> Result<SessionView> {
     with(|c| c.put_off(id, clock))
 }
@@ -537,6 +537,17 @@ pub fn endgame_drill(id: String, clock: Clock) -> Result<Drill> {
     with(|c| c.endgame_drill(&id, clock))
 }
 
+/// Positions from the player's games to play on from: those that are due,
+/// then new ones, then the rest.
+pub fn playouts(clock: Clock) -> Result<Vec<PlayoutView>> {
+    with(|c| c.playouts(clock))
+}
+
+/// Starts play-out `id`. Record it with [`record_drill`].
+pub fn playout_drill(id: String, clock: Clock) -> Result<Drill> {
+    with(|c| c.playout_drill(&id, clock))
+}
+
 /// The tablebase verdict for a king and queen, rook or pawn against king
 /// position, with every move's value; none for other material. The tables
 /// are built on the first call (a fraction of a second).
@@ -594,6 +605,7 @@ pub enum _DrillKind {
     Moment,
     Question,
     Game,
+    Playout,
 }
 
 #[frb(mirror(Question))]
@@ -761,6 +773,32 @@ pub struct _EndgameView {
     pub due: bool,
 }
 
+#[frb(mirror(PlayoutGoal))]
+pub enum _PlayoutGoal {
+    Win,
+    Hold,
+}
+
+#[frb(mirror(PlayoutView))]
+pub struct _PlayoutView {
+    pub id: String,
+    pub goal: PlayoutGoal,
+    pub fen: String,
+    pub ply: u32,
+    pub played: String,
+    pub game: String,
+    pub opponent: Option<String>,
+    pub at_ms: i64,
+    pub keep: f64,
+    pub moves: u32,
+    pub slip: f64,
+    pub skill: String,
+    pub skill_name: String,
+    pub attempts: u32,
+    pub passed: bool,
+    pub due: bool,
+}
+
 #[frb(mirror(Ending))]
 pub enum _Ending {
     Kqk,
@@ -801,6 +839,7 @@ pub enum _BlockKind {
     Mix,
     Habit,
     Endgame,
+    Playout,
     Opening,
     Game,
     Check,
@@ -1019,6 +1058,7 @@ pub enum _QuestKind {
     Mistakes,
     Review,
     Endgame,
+    Playout,
     Opening,
     Lesson,
     Game,
@@ -1362,6 +1402,7 @@ pub enum _TaskKind {
     Goal,
     Mixed,
     Endgames,
+    Playouts,
     Games,
     Alone,
     Reviews,

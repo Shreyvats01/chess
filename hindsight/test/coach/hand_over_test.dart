@@ -8,13 +8,18 @@ import 'package:hindsight/play/bot.dart';
 import 'package:hindsight/play/last_setup.dart';
 import 'package:hindsight/play/play_controller.dart';
 import 'package:hindsight/play/play_setup.dart';
+import 'package:hindsight/play/position_judge.dart';
 import 'package:hindsight/play/time_control.dart';
+import 'package:hindsight/providers.dart';
 import 'package:hindsight/settings/settings_controller.dart';
 import 'package:hindsight/ui/play/game_screen.dart';
 import 'package:hindsight/ui/train/drill_screen.dart';
 import 'package:hindsight/ui/train/endgame_screen.dart';
+import 'package:hindsight/ui/train/playouts_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'scripted_play.dart';
 
 const _endgame = EndgameView(
   id: 'kqk-centre',
@@ -36,7 +41,7 @@ const _endgame = EndgameView(
 
 /// A session of an endgame, then a game.
 class _FakeCoach implements CoachService {
-  final left = [DrillKind.endgame, DrillKind.game];
+  var left = [DrillKind.endgame, DrillKind.game];
   final putOffs = <DrillKind>[];
   final played = <int>[];
 
@@ -46,15 +51,28 @@ class _FakeCoach implements CoachService {
       : Drill(
           id: '${left.first}',
           kind: left.first,
-          puzzle: left.first == DrillKind.endgame
-              ? const Puzzle(id: 'endgame:kqk-centre', fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', moves: [], rating: 800, rd: 0, plays: 0, popularity: 0, themes: [])
-              : null,
+          puzzle: left.first == DrillKind.game
+              ? null
+              : Puzzle(
+                  id: left.first == DrillKind.endgame ? 'endgame:kqk-centre' : playout().id,
+                  fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1',
+                  moves: const [],
+                  rating: 800,
+                  rd: 0,
+                  plays: 0,
+                  popularity: 0,
+                  themes: const [],
+                ),
           accepted: const [],
           idea: '',
           why: left.first == DrillKind.endgame ? 'It is due again.' : 'Your last game was 4 days ago.',
           baseMin: left.first == DrillKind.game ? 15 : null,
           session: 7,
-          block: left.first == DrillKind.endgame ? BlockKind.endgame : BlockKind.game,
+          block: switch (left.first) {
+            DrillKind.endgame => BlockKind.endgame,
+            DrillKind.playout => BlockKind.playout,
+            _ => BlockKind.game,
+          },
           rated: false,
           step: 2 - left.length,
           steps: 2,
@@ -64,6 +82,10 @@ class _FakeCoach implements CoachService {
 
   @override
   Future<SessionView> session(int id) async => _view;
+
+  @override
+  Future<Drill> playoutDrill(String id) async =>
+      Drill(id: '$id:1', kind: DrillKind.playout, accepted: const [], idea: '', why: '', rated: true, step: 0, steps: 0);
 
   @override
   Future<SessionView> putOff(int id) async {
@@ -78,6 +100,14 @@ class _FakeCoach implements CoachService {
     return null;
   }
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Only the bot to play next matters here.
+class _Progress implements Progress {
+  @override
+  int get suggestedBot => 1250;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -110,8 +140,12 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         coachProvider.overrideWithValue(coach),
+        reviewConfigProvider.overrideWithValue(reviewConfig),
         endgamesProvider.overrideWith((_) async => const [_endgame]),
+        playoutsProvider.overrideWith((_) async => [playout()]),
         botFactoryProvider.overrideWithValue((_) => _Bot()),
+        positionJudgeProvider.overrideWithValue(() => ScriptedJudge(600)),
+        progressProvider.overrideWith((_) async => _Progress()),
       ],
     );
     addTearDown(c.dispose);
@@ -146,6 +180,22 @@ void main() {
     await _settle(tester);
     expect(coach.putOffs, [DrillKind.endgame]);
     expect(find.text('A game'), findsOneWidget);
+  });
+
+  testWidgets('so does a position from your own game', (tester) async {
+    coach.left = [DrillKind.playout, DrillKind.game];
+    await open(tester);
+    expect(find.text('Win it against Rival'), findsOneWidget);
+    expect(find.text('Up to 12 moves against a bot at your level.'), findsOneWidget);
+    await tester.tap(find.text('Play it out'));
+    await _settle(tester);
+    expect(tester.widget<PlayoutScreen>(find.byType(PlayoutScreen)).def.id, playout().id);
+    expect(find.text('Win it this time.'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await _settle(tester);
+    await tester.tap(find.text('Not today'));
+    await _settle(tester);
+    expect(coach.putOffs, [DrillKind.playout]);
   });
 
   testWidgets('a game starts with the coach\'s clock and your last help, and ends the session', (tester) async {

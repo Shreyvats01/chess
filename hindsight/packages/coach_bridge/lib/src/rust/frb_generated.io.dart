@@ -365,6 +365,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlanNote> dco_decode_list_plan_note(dynamic raw);
 
   @protected
+  List<PlayoutView> dco_decode_list_playout_view(dynamic raw);
+
+  @protected
   Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
 
   @protected
@@ -615,6 +618,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlanView dco_decode_plan_view(dynamic raw);
+
+  @protected
+  PlayoutGoal dco_decode_playout_goal(dynamic raw);
+
+  @protected
+  PlayoutView dco_decode_playout_view(dynamic raw);
 
   @protected
   Progress dco_decode_progress(dynamic raw);
@@ -1107,6 +1116,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PlanNote> sse_decode_list_plan_note(SseDeserializer deserializer);
 
   @protected
+  List<PlayoutView> sse_decode_list_playout_view(SseDeserializer deserializer);
+
+  @protected
   Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
 
   @protected
@@ -1389,6 +1401,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlanView sse_decode_plan_view(SseDeserializer deserializer);
+
+  @protected
+  PlayoutGoal sse_decode_playout_goal(SseDeserializer deserializer);
+
+  @protected
+  PlayoutView sse_decode_playout_view(SseDeserializer deserializer);
 
   @protected
   Progress sse_decode_progress(SseDeserializer deserializer);
@@ -1999,6 +2017,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_plan_note(List<PlanNote> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_playout_view(
+    List<PlayoutView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_64_strict(
     Float64List self,
     SseSerializer serializer,
@@ -2363,6 +2387,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_plan_view(PlanView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playout_goal(PlayoutGoal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playout_view(PlayoutView self, SseSerializer serializer);
 
   @protected
   void sse_encode_progress(Progress self, SseSerializer serializer);

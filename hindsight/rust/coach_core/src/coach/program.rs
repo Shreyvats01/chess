@@ -842,6 +842,8 @@ impl Coach {
             puzzles: self.has_puzzles(),
             lesson,
             endgames: p.main().is_some_and(|g| g.id == "endgames"),
+            playouts: self.playouts(clock)?.iter().filter(|v| v.due || v.attempts == 0).count() as u32,
+            playing: p.main().is_some_and(|g| program::by_playing(&g.id)),
             light: p.state.light,
             check: p.state.check && week == 1,
         };
@@ -921,6 +923,7 @@ impl Coach {
                     TaskKind::Mixed => attempts.len() + cards(&|_| true),
                     TaskKind::Check => attempts.iter().filter(|a| a.mode == CHECK_MODE).count(),
                     TaskKind::Endgames => reviews.iter().filter(|(k, _)| *k == CardKind::Endgame).count(),
+                    TaskKind::Playouts => reviews.iter().filter(|(k, _)| *k == CardKind::Playout).count(),
                     TaskKind::Games => played(false),
                     TaskKind::Alone => played(true),
                     TaskKind::Reviews => games.iter().filter(|g| g.reviewed_ms.is_some_and(|at| span.contains(&at))).count(),
@@ -1170,7 +1173,7 @@ impl Coach {
         let owed = goal.is_some_and(|(t, n)| f64::from(*n) < f64::from(t.target) * gone.min(1.0));
         // Endgames keep a day ahead: one may not fit beside a lesson or a game.
         let ahead = gone + 1.0 / f64::from(p.planned(w).max(1));
-        let endgame = tasks.iter().zip(&done).any(|(t, n)| t.kind == TaskKind::Endgames && f64::from(*n) < f64::from(t.target) * ahead.min(1.0));
+        let behind = |kind| tasks.iter().zip(&done).any(|(t, n)| t.kind == kind && f64::from(*n) < f64::from(t.target) * ahead.min(1.0));
         let main = p.main().map(|g| g.id.clone()).unwrap_or_default();
         let side = p.side().map(|g| g.id.clone());
         let skills = |id: &str| program::goal_skills(id).into_iter().map(String::from).collect::<Vec<_>>();
@@ -1188,9 +1191,11 @@ impl Coach {
             game: games > 0 && (lesson.is_none() || games >= days_left),
             game_now: games >= days_left,
             lesson: lesson.filter(|_| !easy),
-            endgame,
+            endgame: behind(TaskKind::Endgames),
+            playout: behind(TaskKind::Playouts),
             endgames: main == "endgames",
             openings: main == "openings",
+            playouts: program::by_playing(&main),
             // On the last days, one more of them than it takes.
             check: if days_left <= 1 + program::CHECK.div_ceil(p.intake.minutes.max(1)) { left(TaskKind::Check) } else { 0 },
             shift: p.state.shift,
@@ -1224,6 +1229,7 @@ impl Coach {
         let quest = |t: &&Task| match t.kind {
             TaskKind::Lesson => Some(QuestKind::Lesson),
             TaskKind::Endgames => Some(QuestKind::Endgame),
+            TaskKind::Playouts => Some(QuestKind::Playout),
             TaskKind::Games | TaskKind::Alone => Some(QuestKind::Game),
             TaskKind::Reviews => Some(QuestKind::Review),
             _ => None,
@@ -1301,6 +1307,7 @@ impl Coach {
             TaskKind::Goal => (plural(n, "position", "positions"), format!("On {}", about(&t.key))),
             TaskKind::Mixed => (plural(n, "mixed position", "mixed positions"), "Without being told what to look for".into()),
             TaskKind::Endgames => (format!("Play out {}", plural(n, "endgame", "endgames")), "Against the best defence".into()),
+            TaskKind::Playouts => (format!("Play out {}", plural(n, "position", "positions")), "From your own games, where they turned".into()),
             TaskKind::Games => (format!("Play {}", plural(n, "game", "games")), "Here, or brought in from Chess.com or Lichess".into()),
             TaskKind::Alone => (format!("Play {} without help", plural(n, "game", "games")), if purpose == Purpose::Prove { "This is where it shows".into() } else { "So your coach sees how you play".into() }),
             TaskKind::Reviews => (format!("Review {} to the end", if n == 1 { "a game".into() } else { plural(n, "game", "games") }), "Every key moment, and your mistakes tried again".into()),
@@ -2008,6 +2015,14 @@ mod tests {
             let low = r.text.to_lowercase();
             assert!(!["streak", "miss out", "!", "behind", "lose", "forget to", "last chance"].iter().any(|w| low.contains(w)), "{}", r.text);
         }
+        // An endgame that is due is named, and a position to play out.
+        assert_eq!(c.to_play_out(at(MONDAY + 60).now_ms).unwrap(), (None, false));
+        c.ingest_game(&playouts::tests::thrown_away("away", MONDAY - 1), at(MONDAY)).unwrap();
+        for d in [c.endgame_drill("krk-centre", at(MONDAY)).unwrap(), c.playout_drill("playout:away:45", at(MONDAY)).unwrap()] {
+            c.record(&d.id, DrillResult { success: true, ms: 200_000, hints: 0 }, at(MONDAY)).unwrap();
+        }
+        let title = crate::endgames::get("krk-centre").unwrap().title.clone();
+        assert_eq!(c.to_play_out(at(MONDAY + 60).now_ms).unwrap(), (Some(title), true));
         // Once today's session is done, today's reminder is gone.
         train(&mut c, at(MONDAY));
         assert_eq!(c.reminders(at(MONDAY)).unwrap()[0].day, monday + 2);

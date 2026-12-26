@@ -11,6 +11,7 @@ import '../review/open_saved.dart';
 import '../shell/shell.dart';
 import '../train/drill_screen.dart';
 import '../train/endgame_screen.dart';
+import '../train/playouts_screen.dart';
 import '../train/train_screen.dart';
 
 /// Goes back to the shell and shows one of its tabs.
@@ -75,6 +76,14 @@ Future<void> startQuest(BuildContext context, WidgetRef ref, Quest q) => _guarde
     case QuestKind.endgame:
       final all = await ref.read(endgamesProvider.future);
       if (context.mounted) await openEndgame(context, ref, all.firstWhere((e) => e.id == q.key));
+    case QuestKind.playout:
+      final next = (await ref.read(playoutsProvider.future)).where((p) => p.due || p.attempts == 0).firstOrNull;
+      if (!context.mounted) return;
+      if (next == null) {
+        _say(context, 'No position waits right now. Your games bring new ones.');
+      } else {
+        await openPlayout(context, ref, next);
+      }
     case QuestKind.lesson:
       final path = await ref.read(pathProvider.future);
       if (context.mounted) await startLesson(context, ref, path.firstWhere((u) => u.unit.skill == q.key));
@@ -92,6 +101,9 @@ Future<void> startTask(BuildContext context, WidgetRef ref, TaskView t) => _guar
       if (context.mounted) await startLesson(context, ref, path.firstWhere((u) => u.unit.skill == t.key));
     case TaskKind.endgames:
       await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen()));
+      refreshCoach(ref);
+    case TaskKind.playouts:
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen()));
       refreshCoach(ref);
     case TaskKind.games || TaskKind.alone:
       showTab(context, ref, Tabs.play);

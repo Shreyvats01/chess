@@ -209,6 +209,11 @@ pub fn goal_skills(id: &str) -> Vec<&'static str> {
     }
 }
 
+/// Whether a goal is trained by playing positions out.
+pub fn by_playing(id: &str) -> bool {
+    matches!(parse(id), Some((GoalKind::Winning | GoalKind::Saving, _)))
+}
+
 #[derive(Debug, Deserialize)]
 struct Texts {
     shares: Vec<Shares>,
@@ -367,6 +372,8 @@ pub enum TaskKind {
     Mixed,
     /// Endgames played out.
     Endgames,
+    /// Positions from the player's games, played on from.
+    Playouts,
     Games,
     /// Games without help.
     Alone,
@@ -399,6 +406,10 @@ pub struct Shape {
     pub lesson: Option<String>,
     /// The main goal is the endgame.
     pub endgames: bool,
+    /// Positions from the player's games that wait to be played out, and
+    /// whether the main goal is trained by that.
+    pub playouts: u32,
+    pub playing: bool,
     /// The last week was too busy: only what matters most.
     pub light: bool,
     /// The coach knows too few games to go by: a look at everything first.
@@ -411,6 +422,7 @@ pub const CHECK: u32 = 10;
 const GAME_MIN: f64 = 25.0;
 const LESSON_MIN: f64 = 6.0;
 const ENDGAME_MIN: f64 = 3.0;
+const PLAYOUT_MIN: f64 = 4.0;
 /// Sessions this long have room for a game. In shorter ones games are
 /// played beside the plan, and one a week is all it asks for.
 const GAME_SESSION: u32 = 20;
@@ -423,19 +435,39 @@ pub fn tasks(purpose: Purpose, s: &Shape) -> Vec<Task> {
     let games = if s.minutes >= GAME_SESSION { (week * share.games / GAME_MIN).round().clamp(1.0, f64::from(s.days)) } else { 1.0 };
     // A session holds one, and not every session does.
     let most = if s.endgames { s.days } else { s.days.div_ceil(2) };
-    let endgames = (week * share.endgames * if s.endgames { 1.5 } else { 1.0 } / ENDGAME_MIN).clamp(1.0, f64::from(most.max(1)));
+    let endgames = |share: f64, most: u32| (week * share / ENDGAME_MIN).clamp(1.0, f64::from(most.max(1)));
+    let beside = share.endgames * if s.endgames { 1.5 } else { 1.0 };
     let mut out = Vec::new();
     let lesson = s.lesson.as_ref().filter(|_| s.puzzles && purpose != Purpose::Prove && !(s.light && purpose != Purpose::Learn));
     out.extend(lesson.map(|key| Task { kind: TaskKind::Lesson, key: key.clone(), target: 1 }));
     // What a light week leaves out is not made up for.
-    let goal = (week * share.goal - if lesson.is_some() || s.light { LESSON_MIN } else { 0.0 }).max(4.0);
+    let mut goal = (week * share.goal - if lesson.is_some() || s.light { LESSON_MIN } else { 0.0 }).max(4.0);
+    // Played out in the weeks that put things to use, and before that when
+    // the goal is about it. They share the endgames' time, or the goal's.
+    let played = match purpose {
+        Purpose::Drill if s.playing => 0.3 * goal,
+        Purpose::Apply if s.playing => 0.5 * goal,
+        Purpose::Apply => 0.5 * week * beside,
+        _ => 0.0,
+    };
+    let playouts = if s.light || s.playouts == 0 || played == 0.0 {
+        0.0
+    } else {
+        (played / PLAYOUT_MIN).round().clamp(1.0, f64::from(s.playouts.min(if s.playing { most } else { s.days / 2 }).max(1)))
+    };
+    if playouts > 0.0 && s.playing {
+        goal = (goal - playouts * PLAYOUT_MIN).max(4.0);
+    }
     match purpose {
         Purpose::Learn | Purpose::Drill => {
             if s.puzzles {
                 out.push(task(TaskKind::Goal, goal));
             }
             if !s.light && (purpose == Purpose::Drill || s.endgames || s.check) {
-                out.push(task(TaskKind::Endgames, if s.check { endgames.min(2.0) } else { endgames }));
+                out.push(task(TaskKind::Endgames, if s.check { endgames(beside, most).min(2.0) } else { endgames(beside, most) }));
+            }
+            if playouts > 0.0 {
+                out.push(task(TaskKind::Playouts, playouts));
             }
             out.push(if s.check { task(TaskKind::Alone, 1.0) } else { task(TaskKind::Games, games) });
             out.push(task(TaskKind::Reviews, if s.check { 1.0 } else { games }));
@@ -444,7 +476,11 @@ pub fn tasks(purpose: Purpose, s: &Shape) -> Vec<Task> {
             if s.puzzles {
                 out.push(task(TaskKind::Mixed, (goal + week * 0.1).max(5.0)));
             }
+            if playouts > 0.0 {
+                out.push(task(TaskKind::Playouts, playouts));
+            }
             if !s.light {
+                let endgames = if playouts > 0.0 { endgames(0.5 * beside, s.days / 2) } else { endgames(beside, most) };
                 out.push(task(TaskKind::Endgames, endgames));
             }
             out.push(task(TaskKind::Games, games));
@@ -684,8 +720,8 @@ mod tests {
         for days in 1..=7 {
             for minutes in MINUTES {
                 for level in [500.0, 1000.0, 1500.0, 2200.0] {
-                    for p in purposes(4) {
-                        let s = Shape { days, minutes, level, puzzles: true, lesson: Some("forks".into()), ..Shape::default() };
+                    for (p, (playouts, playing)) in purposes(4).into_iter().flat_map(|p| [(0, false), (9, false), (9, true)].map(|o| (p, o))) {
+                        let s = Shape { days, minutes, level, puzzles: true, lesson: Some("forks".into()), playouts, playing, ..Shape::default() };
                         let tasks = tasks(p, &s);
                         let games = minutes >= GAME_SESSION;
                         let takes: f64 = tasks
@@ -696,6 +732,7 @@ mod tests {
                                         TaskKind::Lesson => LESSON_MIN,
                                         TaskKind::Goal | TaskKind::Mixed | TaskKind::Check => 1.0,
                                         TaskKind::Endgames => ENDGAME_MIN,
+                                        TaskKind::Playouts => PLAYOUT_MIN,
                                         TaskKind::Games | TaskKind::Alone if games => GAME_MIN,
                                         _ => 0.0,
                                     }
@@ -714,6 +751,22 @@ mod tests {
         assert!(light.iter().any(|t| t.kind == TaskKind::Goal), "the goal stays");
         assert!(light.len() < tasks(Purpose::Drill, &s).len());
         assert!(!tasks(Purpose::Prove, &s).iter().any(|t| t.kind == TaskKind::Lesson), "nothing new at the end");
+    }
+
+    #[test]
+    fn positions_are_played_out_when_things_are_put_to_use() {
+        let s = Shape { days: 4, minutes: 20, level: 1150.0, puzzles: true, playouts: 9, ..Shape::default() };
+        let n = |p, s: &Shape, kind| tasks(p, s).iter().find(|t| t.kind == kind).map_or(0, |t| t.target);
+        let weeks = |s: &Shape| purposes(4).into_iter().map(|p| n(p, s, TaskKind::Playouts)).collect::<Vec<_>>();
+        assert_eq!(weeks(&s), [0, 0, 2, 0]);
+        // Sooner, and in place of puzzles, when the goal is to win won games.
+        let goal = Shape { playing: true, ..s.clone() };
+        assert_eq!(weeks(&goal), [0, 2, 2, 0]);
+        assert!(n(Purpose::Drill, &goal, TaskKind::Goal) < n(Purpose::Drill, &s, TaskKind::Goal));
+        // Never more than there are, and none in a busy player's week.
+        assert_eq!(weeks(&Shape { playouts: 1, ..goal.clone() }), [0, 1, 1, 0]);
+        assert_eq!(weeks(&Shape { playouts: 0, ..goal.clone() }), [0, 0, 0, 0]);
+        assert_eq!(weeks(&Shape { light: true, ..goal }), [0, 0, 0, 0]);
     }
 
     #[test]

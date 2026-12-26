@@ -2,7 +2,7 @@
 
 Hindsight is an on-device chess coach for Android and iOS, built with Flutter. It reviews your games, remembers what went wrong, and builds a few minutes of practice for you every day.
 
-- **Today:** a session planned for your time budget. It includes warm-up, spaced review of positions you missed, your own mistakes, endgames to play out, moves from your openings, one skill to focus on, a mix, and in longer sessions a game. Every item says why it is there. Streak, XP and a daily goal keep the habit going.
+- **Today:** a session planned for your time budget. It includes warm-up, spaced review of positions you missed, your own mistakes, endgames and positions from your own games to play out, moves from your openings, one skill to focus on, a mix, and in longer sessions a game. Every item says why it is there. Streak, XP and a daily goal keep the habit going.
 - **Your plan:** four questions, and the coach plans two to eight weeks around what costs you the most, on the days you choose. Each week has a purpose and ends with a short look back. The plan ends with a report that says how sure it is that your games got better. Reminders are optional and set on the phone itself.
 - **Badges:** twelve ladders from pawn to king that measure your chess, not your time: clean games, saved games, habits broken for good. Three quests a day add up to a badge for each month. One switch hides them.
 - **Train:** puzzles at your level, by theme, Puzzle Rush, and a skill path of short lessons. Puzzles come from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0): a bundled starter pack, plus the full library (1–3 million puzzles) downloaded and indexed on the phone.

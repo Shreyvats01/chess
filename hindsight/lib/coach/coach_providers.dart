@@ -16,6 +16,9 @@ final packsProvider = FutureProvider<List<PackInfo>>((ref) => ref.watch(coachPro
 /// The endgame drills with your stars and what is due again.
 final endgamesProvider = FutureProvider<List<EndgameView>>((ref) => ref.watch(coachProvider).endgames());
 
+/// Positions from your games to play on from.
+final playoutsProvider = FutureProvider<List<PlayoutView>>((ref) => ref.watch(coachProvider).playouts());
+
 /// Your openings as White or as Black, from your games.
 final repertoireProvider = FutureProvider.family<Repertoire, Side>((ref, side) async {
   return Repertoire(side, await ref.watch(coachProvider).openingTree(side));
@@ -90,6 +93,7 @@ final _coachViews = [
   planProvider,
   pastPlansProvider,
   endgamesProvider,
+  playoutsProvider,
   repertoireProvider,
   progressProvider,
   habitsProvider,

@@ -28,6 +28,8 @@ struct Ahead<'a> {
     due: u32,
     own: u32,
     endgame: Option<String>,
+    /// A position to play out is due.
+    playout: bool,
     main: Option<&'a Goal>,
     side: Option<&'a Goal>,
     /// The tasks of the running week that are still open. None when the day
@@ -67,6 +69,9 @@ fn lines(a: &Ahead<'_>) -> Vec<(&'static str, String)> {
     }
     if let Some(e) = &a.endgame {
         say("endgame", format!("{e} is due again. Play it out against the best defence."));
+    }
+    if a.playout {
+        say("playout", "A position from one of your games is due to be played out. Keep what you have this time.".into());
     }
     if let Some(g) = a.main {
         let noun = program::goal_noun(&g.id);
@@ -119,6 +124,14 @@ fn lines(a: &Ahead<'_>) -> Vec<(&'static str, String)> {
 }
 
 impl Coach {
+    /// The endgame that is due by then, and whether a position from the
+    /// player's games is.
+    pub(super) fn to_play_out(&self, by_ms: i64) -> Result<(Option<String>, bool)> {
+        let endgame = self.store.due_of(CardKind::Endgame, by_ms, 1)?;
+        let title = endgame.first().and_then(|c| endgames::get(c.reference.strip_prefix("endgame:")?)).map(|e| e.title.clone());
+        Ok((title, self.store.waiting(CardKind::Playout, by_ms)?.due > 0))
+    }
+
     /// The reminders to set now, in place of any set before. Empty when the
     /// player wants none, or has no plan that runs.
     pub fn reminders(&mut self, clock: Clock) -> Result<Vec<Reminder>> {
@@ -160,7 +173,7 @@ impl Coach {
         let mut used: Vec<&str> = Vec::new();
         for day in days.take((AHEAD - passed) as usize) {
             let ms = start(day) + i64::from(at) * MINUTE_MS;
-            let endgame = self.store.due_of(CardKind::Endgame, ms, 1)?.first().and_then(|c| endgames::get(&c.reference)).map(|e| e.title.clone());
+            let (endgame, playout) = self.to_play_out(ms)?;
             let later = u32::try_from((day - w.first_day).div_euclid(7)).unwrap_or(0);
             let first_day = w.first_day + 7 * i64::from(later);
             let week = w.week + later;
@@ -171,6 +184,7 @@ impl Coach {
                 due: self.store.count_due(ms)?,
                 own: self.store.waiting(CardKind::Mistake, ms)?.due,
                 endgame,
+                playout,
                 main: p.main(),
                 side: p.side().filter(|_| p.purpose(week) != Purpose::Learn),
                 open: (later == 0).then_some(open.as_slice()),

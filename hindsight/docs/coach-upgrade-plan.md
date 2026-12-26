@@ -16,7 +16,8 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU6 Strength | Built, and tried in the desktop build |
 | CU7 Program engine | Built |
 | CU8 Plan in the app | Built, and tried in the desktop build with a simulated month. Reminders have not been seen on a phone (see below) |
-| CU9 to CU15 | Not started |
+| CU9 Play-outs | Built, and tried in the desktop build |
+| CU10 to CU15 | Not started |
 
 **What changed, and why**
 
@@ -49,7 +50,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **"Not today"** drops the endgame or the game until its turn comes again. Nothing is lost by it.
 - **Checked by a test** over 30 days with 5, 10 and 20 minutes: no kind of due work waits longer than three days, and no session is planned over its time by more than a quarter. The exception is older than this change: a 5-minute session can still hold one 6-minute lesson.
 - **The simulators agree:** the weak skill still ends in the bottom three for 12 of 12 simulated learners, and habits still cost 56% fewer points with training (55% before).
-- **Not in it yet:** play-outs of your own positions, which are CU9.
+- **Play-outs of your own positions** joined with CU9.
 
 *CU4, badge engine*
 
@@ -116,7 +117,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **"Too easy" and "too hard"** move the success target. Only "too hard" after a week with missed days also takes the minutes down a step.
 - **Days off begin the day after** a plan starts or changes, so no plan can rescue a streak. Training on a day off instead is fine: it counts for the week and brings its quests.
 - **A week is kept** with all of its days but one (all of them, when there are only two). A week the player looks in on but does not train starts again.
-- **Not in it yet:** play-outs (CU9). Until then an Apply week has mixed drills and games.
+- **Play-outs** joined with CU9.
 - **Plan Keeper** counts one week a week, and needs two days of training in it, however small the plan or often it is started again.
 - **CE3 passes:** the same 120 simulated learners with a plan and without, at the end of the plan.
 
@@ -148,6 +149,16 @@ The rest of this document is the plan as approved. This section is kept up to da
 - **Checked:** a simulated month opened in the real app at the end of weeks 1, 3 and 4, with its report; the smaller plan, the pause and the report also with text at 1.6 times the size. Two rows of the report ran off a small screen with large text, and are fixed.
 - **The Android app was built with it** (a release APK for 64-bit phones): the permission, both receivers and the reminder's icon are in it. The newer Android SDK the notifications need broke the build of the Rust part, whose script could not read "37.0" as a version. That is repaired.
 - **Not checked:** a real phone, so neither the look of a reminder nor how late phones show them, and nothing on iOS.
+
+*CU9, play out your own positions*
+
+- **Which position:** the last move that let a win go in a game that was not won, or else the last move that lost a game for good. A game that opened up again afterwards did not turn there, so it is left out. One per game, at most 30 waiting. Positions where the best move mates stay with the puzzles.
+- **How it ends:** by mate or a saved draw, or after 12 moves if there is still enough left (80% expected points for a win, 25% to hold). A move that costs as much as the one in the game stops play, is named with its answer, and has to be taken back. The attempt then counts as a miss.
+- **It survives a restart,** with its slips: closing the app after a bad move does not undo the miss.
+- **One board for both:** play-outs and endgame drills share their controller, screen and buttons.
+- **In the session, the plan and the quests:** a play-out is a step of its own that can wait a day, a weekly task in Drill and Apply weeks, and a quest. Once a win has been played out, results there move the `conversion` skill and puzzles no longer do.
+- **Fixed on the way:** reminders could never name a due endgame (since CU8).
+- **Tested on** the six sides of the fixture games: exactly one position comes out, and it is the right one.
 
 Hindsight already knows a lot about its player: 21 skills, habits, spaced cards, every judged move. It uses that knowledge one day at a time. This plan adds the two things that make a player stay and improve over months, a **plan maker** and a **badge system**, together with the **ten improvements** from the December review.
 

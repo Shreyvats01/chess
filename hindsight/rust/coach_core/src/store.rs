@@ -172,6 +172,12 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE program_change(
         id INTEGER PRIMARY KEY, program INTEGER NOT NULL, at_ms INTEGER NOT NULL, reason TEXT NOT NULL, detail TEXT NOT NULL);
     ",
+    // 11: the moves that cost most, to find where a game turned
+    // (`turning_points`) without reading every move. The condition is the
+    // query's, word for word: SQLite uses the index only then.
+    "
+    CREATE INDEX move_fact_turn ON move_fact(game, ply) WHERE ep_loss >= 0.15;
+    ",
 ];
 
 /// The brain's readings are made again once the player's rating is this
@@ -280,6 +286,9 @@ pub enum CardKind {
     /// A habit from the mistake memory ("habit:missed:fork"): each review
     /// draws a different position.
     Habit,
+    /// A position from a game of the player's, to play on from
+    /// ("playout:<game>:<ply>").
+    Playout,
 }
 
 impl CardKind {
@@ -290,6 +299,7 @@ impl CardKind {
             CardKind::Endgame => "endgame",
             CardKind::Opening => "opening",
             CardKind::Habit => "habit",
+            CardKind::Playout => "playout",
         }
     }
 
@@ -299,6 +309,7 @@ impl CardKind {
             "endgame" => CardKind::Endgame,
             "opening" => CardKind::Opening,
             "habit" => CardKind::Habit,
+            "playout" => CardKind::Playout,
             _ => CardKind::Puzzle,
         }
     }
@@ -474,6 +485,18 @@ pub struct FactRow {
     pub phase: String,
     pub clock_ms: Option<i64>,
     pub base_ms: Option<i64>,
+}
+
+/// Where a game turned: the player's own move, and the game it was in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnRow {
+    pub game: String,
+    pub ply: u32,
+    /// The position before the move.
+    pub fen: String,
+    pub played: String,
+    pub best: Option<String>,
+    pub ep_before: f64,
 }
 
 /// A recorded move as the Mind reads it.
@@ -1894,7 +1917,7 @@ impl Store {
     /// reviewed) are due from creation.
     pub fn due_cards(&self, now_ms: i64, limit: usize) -> Result<Vec<CardRow>> {
         let mut s = self.conn.prepare_cached(&format!(
-            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind != 'endgame' AND due_ms <= ?1
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind NOT IN ('endgame', 'playout') AND due_ms <= ?1
              ORDER BY due_ms LIMIT ?2"
         ))?;
         let rows = s.query_map(params![now_ms, limit as i64], card_from_row)?;
@@ -1903,19 +1926,19 @@ impl Store {
 
     pub fn count_due(&self, now_ms: i64) -> Result<u32> {
         Ok(self.conn.query_row(
-            "SELECT COUNT(*) FROM card WHERE suspended = 0 AND kind != 'endgame' AND due_ms <= ?1",
+            "SELECT COUNT(*) FROM card WHERE suspended = 0 AND kind NOT IN ('endgame', 'playout') AND due_ms <= ?1",
             [now_ms],
             |r| r.get(0),
         )?)
     }
 
     /// What waits of one kind of card: how many are due, since when, and when
-    /// the kind was last practised. An endgame that was only looked at does
-    /// not count.
+    /// the kind was last practised. An endgame or a play-out that was only
+    /// looked at does not count.
     pub fn waiting(&self, kind: CardKind, now_ms: i64) -> Result<Waiting> {
         Ok(self.conn.query_row(
             "SELECT COALESCE(SUM(due), 0), MIN(CASE WHEN due THEN due_ms END), MAX(last_ms)
-             FROM (SELECT *, suspended = 0 AND due_ms <= ?2 AND (kind != 'endgame' OR reps > 0) AS due FROM card WHERE kind = ?1)",
+             FROM (SELECT *, suspended = 0 AND due_ms <= ?2 AND (kind NOT IN ('endgame', 'playout') OR reps > 0) AS due FROM card WHERE kind = ?1)",
             params![kind.as_str(), now_ms],
             |r| Ok(Waiting { due: r.get(0)?, since_ms: r.get(1)?, last_ms: r.get(2)? }),
         )?)
@@ -1924,11 +1947,56 @@ impl Store {
     /// Due cards of one kind, most overdue first.
     pub fn due_of(&self, kind: CardKind, now_ms: i64, limit: usize) -> Result<Vec<CardRow>> {
         let mut s = self.conn.prepare_cached(&format!(
-            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 AND due_ms <= ?2 AND (kind != 'endgame' OR reps > 0)
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 AND due_ms <= ?2 AND (kind NOT IN ('endgame', 'playout') OR reps > 0)
              ORDER BY due_ms LIMIT ?3"
         ))?;
         let rows = s.query_map(params![kind.as_str(), now_ms, limit as i64], card_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Every card of one kind that is in use, the latest first.
+    pub fn cards_of(&self, kind: CardKind) -> Result<Vec<CardRow>> {
+        let mut s = self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 ORDER BY id DESC"))?;
+        let rows = s.query_map([kind.as_str()], card_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How the last review of each card of one kind went.
+    pub fn last_grades(&self, kind: CardKind) -> Result<HashMap<i64, u32>> {
+        // SQLite takes the grade from the row with the greatest id.
+        let mut s = self.conn.prepare_cached(
+            "SELECT l.card, l.grade, MAX(l.id) FROM review_log l JOIN card c ON c.id = l.card WHERE c.kind = ?1 GROUP BY l.card",
+        )?;
+        let rows = s.query_map([kind.as_str()], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Where the player's games turned, the latest game first: per game the
+    /// last own move that gave a win away (from `won` or more, in a game
+    /// that was not won), or else the last that lost a game that was still
+    /// open (from `open` or more to less than `held`) for good: no later
+    /// move found it open again.
+    pub fn turning_points(&self, won: f64, open: f64, held: f64) -> Result<Vec<TurnRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT f.game, f.ply, f.fen, f.played, f.best, f.ep_before
+             FROM move_fact f INDEXED BY move_fact_turn CROSS JOIN game g ON g.id = f.game
+             WHERE f.ep_loss >= 0.15
+               AND ((f.ep_before >= ?1 AND g.result < 1) OR
+                    (f.ep_before >= ?2 AND f.ep_before - f.ep_loss < ?3 AND g.result = 0 AND NOT EXISTS(
+                        SELECT 1 FROM move_fact l WHERE l.game = f.game AND l.ply > f.ply AND l.ep_before >= ?2)))
+             ORDER BY COALESCE(g.played_ms, g.added_ms) DESC, f.game, f.ep_before >= ?1 DESC, f.ply DESC",
+        )?;
+        let rows = s.query_map(params![won, open, held], |r| {
+            Ok(TurnRow { game: r.get(0)?, ply: r.get(1)?, fen: r.get(2)?, played: r.get(3)?, best: r.get(4)?, ep_before: r.get(5)? })
+        })?;
+        let mut out: Vec<TurnRow> = Vec::new();
+        for row in rows {
+            let row = row?;
+            if out.last().is_none_or(|t| t.game != row.game) {
+                out.push(row);
+            }
+        }
+        Ok(out)
     }
 
     /// When the player's latest known game was played.

@@ -41,6 +41,7 @@ mod games;
 mod habit_memory;
 mod moments;
 mod openings;
+mod playouts;
 mod program;
 mod quests;
 mod sessions;
@@ -55,6 +56,7 @@ pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
 pub use openings::RepertoireMove;
+pub use playouts::{PlayoutGoal, PlayoutView};
 pub use fit::{FittedParams, OptimiseJob};
 
 /// Puzzles attempted this recently are not served again.
@@ -114,6 +116,9 @@ pub enum DrillKind {
     /// A game to play ([`Drill::base_min`] on each clock). Playing one is
     /// told to [`Coach::game_played`].
     Game,
+    /// A position from one of the player's games to play on from (see
+    /// [`Coach::playout_drill`]).
+    Playout,
 }
 
 /// A question with one right answer.
@@ -571,6 +576,7 @@ fn block_title(b: &Block) -> String {
             Some(e) => format!("Endgame · {}", e.title),
             None => "Endgame".into(),
         },
+        BlockKind::Playout => "Play it out".into(),
         BlockKind::Opening => "Your openings".into(),
         BlockKind::Game => "A game".into(),
         BlockKind::Check => "The closing check".into(),

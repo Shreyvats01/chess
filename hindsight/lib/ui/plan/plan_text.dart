@@ -67,6 +67,7 @@ extension TaskIcon on TaskKind {
     TaskKind.goal => HIcons.target,
     TaskKind.mixed => HIcons.sparkle,
     TaskKind.endgames => HIcons.crown,
+    TaskKind.playouts => HIcons.play,
     TaskKind.games => HIcons.sword,
     TaskKind.alone => HIcons.sword,
     TaskKind.reviews => HIcons.review,

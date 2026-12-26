@@ -407,6 +407,7 @@ class BlockRow extends StatelessWidget {
     BlockKind.mix => HIcons.sparkle,
     BlockKind.habit => HIcons.repeat,
     BlockKind.endgame => HIcons.crown,
+    BlockKind.playout => HIcons.play,
     BlockKind.opening => HIcons.book,
     BlockKind.game => HIcons.sword,
     BlockKind.check => HIcons.gauge,

@@ -26,6 +26,8 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameGoal,
         EndgameJudge,
         EndgameView,
+        PlayoutGoal,
+        PlayoutView,
         Feel,
         Find,
         GameDigest,
@@ -235,7 +237,7 @@ class CoachService {
   Future<cb.SessionView> session(int id) => cb.session(id: id);
   Future<cb.Drill?> sessionNext(int id) => cb.sessionNext(id: id, clock: clock);
 
-  /// "Not today": drops the session's endgame, openings or game.
+  /// "Not today": drops the session's endgame, play-out, openings or game.
   Future<cb.SessionView> putOff(int id) => cb.putOff(id: id, clock: clock);
 
   /// A game against the coach has ended. Null when it was too short to count.
@@ -314,6 +316,10 @@ class CoachService {
 
   Future<List<cb.EndgameView>> endgames() => cb.endgames(clock: clock);
   Future<cb.Drill> endgameDrill(String id) => cb.endgameDrill(id: id, clock: clock);
+
+  /// Positions from your games to play on from: due ones, new ones, the rest.
+  Future<List<cb.PlayoutView>> playouts() => cb.playouts(clock: clock);
+  Future<cb.Drill> playoutDrill(String id) => cb.playoutDrill(id: id, clock: clock);
 
   /// The exact verdict for a king and queen, rook or pawn against king.
   Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);

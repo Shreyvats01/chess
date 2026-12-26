@@ -303,6 +303,51 @@ void main() {
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);
 
+  test('play-outs: where a game turned, played on and due again', () async {
+    final now = DateTime.utc(2026, 7, 26, 9);
+    await openCoach(dbPath: '${dir.path}/playouts.sqlite', seed: 1);
+    expect(await playouts(clock: _at(now)), isEmpty);
+    await ingestGame(
+      game: const GameDigest(
+        id: 'thrown',
+        site: 'test',
+        side: 'white',
+        opponent: 'Anna',
+        result: 0,
+        plies: 60,
+        openingPlies: [],
+        moments: [],
+        moves: [
+          MoveFact(
+            ply: 41,
+            fen: _fork,
+            played: 'e1e2',
+            best: 'd5c7',
+            epBefore: 0.9,
+            epLoss: 0.4,
+            class_: 'blunder',
+            phase: 'middlegame',
+          ),
+        ],
+      ),
+      clock: _at(now),
+    );
+    final p = (await playouts(clock: _at(now))).single;
+    expect((p.id, p.goal, p.fen, p.played, p.opponent), ('playout:thrown:41', PlayoutGoal.win, _fork, 'e1e2', 'Anna'));
+    expect((p.skill, p.attempts, p.due), ('conversion', 0, false));
+    final drill = await playoutDrill(id: p.id, clock: _at(now));
+    expect((drill.kind, drill.puzzle!.fen), (DrillKind.playout, _fork));
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: false, ms: 90000, hints: 1),
+      clock: _at(now.add(const Duration(minutes: 2))),
+    );
+    expect(fb.nextReviewDays, isNotNull);
+    final later = (await playouts(clock: _at(now.add(Duration(days: fb.nextReviewDays!.ceil()))))).single;
+    expect((later.attempts, later.passed, later.due), (1, false, true));
+    await expectLater(playoutDrill(id: 'playout:other:1', clock: _at(now)), throwsA(anything));
+  }, skip: lib == null ? 'libcoach_api not built' : false);
+
   test('badges: a ladder each, news once, and the proof of a step', () async {
     final now = _at(DateTime.utc(2026, 7, 26, 9));
     await openCoach(dbPath: '${dir.path}/badges.sqlite', seed: 1);

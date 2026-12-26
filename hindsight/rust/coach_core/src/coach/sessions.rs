@@ -48,6 +48,7 @@ impl Coach {
         let (lines_wait, lines_last) = self.wait(BlockKind::Opening, lines, clock)?;
         let endgames = self.store.waiting(CardKind::Endgame, clock.now_ms)?;
         let (endgame_wait, endgame_last) = self.wait(BlockKind::Endgame, endgames, clock)?;
+        let (playout, playout_last) = self.next_playout(program.as_ref(), clock)?;
         let cards = self.store.count_due(clock.now_ms)?;
         let mut inputs = planner::Inputs {
             budget_min: if program.as_ref().is_some_and(|d| d.easy) { budget.min(planner::EASY_MIN) } else { budget },
@@ -58,7 +59,8 @@ impl Coach {
             due_lines: lines.due,
             lines_wait,
             endgame: self.pick_endgame(overall.rating, endgames.due, endgame_wait, endgame_last, program.as_ref().is_some_and(|d| d.endgame), clock)?,
-            side_yesterday: [lines_last, endgame_last].contains(&Some(1)),
+            playout,
+            side_yesterday: [lines_last, endgame_last, playout_last].contains(&Some(1)),
             game_wait: self.game_wait(clock)?,
             new_mistakes: self.store.new_mistake_cards(50)?.len() as u32,
             lessons: &lessons,
@@ -76,7 +78,7 @@ impl Coach {
 
     /// Days a kind of block has waited (since it came due, or since it was
     /// last done or put off, whichever is less), and days since the latter.
-    fn wait(&self, kind: BlockKind, w: Waiting, clock: Clock) -> Result<(i64, Option<i64>)> {
+    pub(super) fn wait(&self, kind: BlockKind, w: Waiting, clock: Clock) -> Result<(i64, Option<i64>)> {
         let today = clock.local_day();
         let day = |ms: i64| Clock { now_ms: ms, ..clock }.local_day();
         let last = w.last_ms.map(day).max(self.store.get_json(&put_off_key(kind))?);
@@ -136,6 +138,8 @@ impl Coach {
                 && match b.kind {
                     BlockKind::Endgame => d.kind == DrillKind::Endgame && b.item.as_deref() == item,
                     BlockKind::Game => d.kind == DrillKind::Game,
+                    // One position is as good as another.
+                    BlockKind::Playout => d.kind == DrillKind::Playout,
                     _ => false,
                 }
         });
@@ -294,6 +298,15 @@ impl Coach {
                     return Ok(None);
                 }
                 self.endgame_drill(id, clock).map(Some)
+            }
+            BlockKind::Playout => {
+                let Some(id) = &block.item else { return Ok(None) };
+                match self.playout_drill(id, clock) {
+                    Ok(d) => Ok(Some(d)),
+                    // Its moves are no longer on record.
+                    Err(Error::NotFound(_)) => Ok(None),
+                    Err(e) => Err(e),
+                }
             }
             BlockKind::Opening => {
                 let due = self.store.due_of(CardKind::Opening, clock.now_ms, 50)?;
@@ -622,12 +635,16 @@ pub(super) mod tests {
                 if day % 4 == 0 {
                     c.record_opening(&leak(day / 4), now).unwrap();
                 }
+                if day % 7 == 0 {
+                    c.ingest_game(&playouts::tests::thrown_away(&format!("won-{day}"), day), now).unwrap();
+                }
                 let due = |c: &Coach, k| c.store.waiting(k, now.now_ms).unwrap().due > 0;
                 let tactics = c.store.due_cards(now.now_ms, 500).unwrap().iter().any(|x| x.kind != CardKind::Opening);
                 let mut open = vec![
                     (BlockKind::Review, tactics),
                     (BlockKind::Endgame, due(&c, CardKind::Endgame)),
                     (BlockKind::Opening, due(&c, CardKind::Opening)),
+                    (BlockKind::Playout, due(&c, CardKind::Playout)),
                 ];
                 if budget >= 20 {
                     open.push((BlockKind::Game, true));
@@ -663,7 +680,8 @@ pub(super) mod tests {
                 assert!(c.session(s.id).unwrap().done);
             }
             assert!(most.values().all(|&d| d <= 3), "{budget} minutes: waited {most:?}, served {served:?}");
-            assert!(served[&BlockKind::Endgame] >= 5 && served[&BlockKind::Opening] >= 5, "{budget} minutes: served {served:?}");
+            let sides = [BlockKind::Endgame, BlockKind::Opening, BlockKind::Playout];
+            assert!(sides.iter().all(|k| served[k] >= 5), "{budget} minutes: served {served:?}");
         }
     }
 

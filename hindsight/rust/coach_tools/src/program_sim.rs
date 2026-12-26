@@ -84,7 +84,9 @@ fn game(id: String, day: i64, l: &Learner, lib: &Library, planted: &[usize; 2], 
         moves: (0..23)
             .map(|i| MoveFact {
                 ply: 21 + 2 * i,
+                fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into(),
                 ep_before: if won && i == 10 { 0.9 } else if lost && i == 15 { 0.1 } else { 0.5 },
+                ep_loss: if won && i == 10 && result < 1.0 { 0.4 } else { 0.0 },
                 phase: if endgame && i > 14 { "endgame" } else { "middlegame" }.into(),
                 ..MoveFact::default()
             })
@@ -137,6 +139,7 @@ fn takes(tasks: &[TaskView], minutes: u32) -> f64 {
         TaskKind::Lesson => 6.0,
         TaskKind::Goal | TaskKind::Mixed | TaskKind::Check => 1.0,
         TaskKind::Endgames => 3.0,
+        TaskKind::Playouts => 4.0,
         TaskKind::Games | TaskKind::Alone if minutes >= 20 => 25.0,
         _ => 0.0,
     };
@@ -215,6 +218,7 @@ fn go(s: &Setup<'_>, about: &[usize]) -> Result<(Run, Vec<usize>), String> {
                 time += match d.kind {
                     DrillKind::Game => 13.0,
                     DrillKind::Endgame => 3.0,
+                    DrillKind::Playout => 4.0,
                     DrillKind::Concept | DrillKind::Example => 1.0,
                     DrillKind::Card => 0.8,
                     _ => 1.0,

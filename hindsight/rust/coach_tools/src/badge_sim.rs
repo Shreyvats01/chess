@@ -103,7 +103,14 @@ fn game(id: String, p: &Player, l: &Learner, lib: &Library, bot: Option<bool>, d
         moves: eps
             .iter()
             .enumerate()
-            .map(|(i, ep)| MoveFact { ply: 21 + 2 * i as u32, ep_before: *ep, phase: "middlegame".into(), ..MoveFact::default() })
+            .map(|(i, ep)| MoveFact {
+                ply: 21 + 2 * i as u32,
+                fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into(),
+                ep_before: *ep,
+                ep_loss: if *ep > 0.8 && result < 1.0 { 0.4 } else { 0.0 },
+                phase: "middlegame".into(),
+                ..MoveFact::default()
+            })
             .collect(),
         mode: bot.map(|_| "bot".into()),
         unaided: bot,
@@ -233,6 +240,13 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
                     QuestKind::Endgame => {
                         let d = coach.endgame_drill(&q.key, clock).map_err(err)?;
                         coach.record(&d.id, DrillResult { success: rng.f64() < 0.7, ms: 60_000, hints: 0 }, clock).map_err(err)?;
+                        continue;
+                    }
+                    QuestKind::Playout => {
+                        if let Some(o) = coach.playouts(clock).map_err(err)?.first() {
+                            let d = coach.playout_drill(&o.id, clock).map_err(err)?;
+                            coach.record(&d.id, DrillResult { success: rng.f64() < 0.6, ms: 200_000, hints: 0 }, clock).map_err(err)?;
+                        }
                         continue;
                     }
                     QuestKind::Lesson => {

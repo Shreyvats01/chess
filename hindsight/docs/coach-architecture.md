@@ -48,7 +48,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `mistakes` (what a moment turned on, and the habits it belongs to), `recall` (position codes), `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::playouts` (where your games turned), `coach::facts` (your move record), `mistakes` (what a moment turned on, and the habits it belongs to), `recall` (position codes), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `mind` | The Mind: Maia-3 on tract (`maia`), its input and output encoding (`encode`), the two accepted model files (`tiers`), the rating fingerprint (`fingerprint`) |
 | `coach_tools` | `coach-tools`, the offline CLI |
@@ -173,7 +173,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 | Tab | What it does |
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
+| Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, play it out, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, playing strength, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
@@ -266,6 +266,10 @@ Train › Endgames holds 12 drills (`rust/coach_core/data/endgames.json`): the b
 
   A drill finished after a slip counts as a miss.
 - **Scheduling.** Each drill you have tried is a card (`endgame:<id>`) on the usual FSRS schedule. Its target time is 20 seconds a move, and its result updates the drill's skill. Endgame cards are kept out of the general review queue: the list marks them "Due again".
+
+## Play-outs
+
+Train › Play it out holds positions from your own games, from the move where they turned (`coach::playouts`). `turning_points` finds, per game, the last move that gave a win away, or else the last that lost a game that never opened up again. You play on against the coach bot at your level (`PlayoutController`); Stockfish judges every move at depth 14. Expected points under the goal after a loss of 0.15 or more stop play until the move is taken back. An attempt left in the middle is kept in the settings under `playout.current` and goes on from there. Results are spaced like other cards and move `conversion` or `defence`.
 
 ## Openings
 

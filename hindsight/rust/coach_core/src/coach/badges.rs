@@ -273,6 +273,7 @@ impl Coach {
                         title: match c.kind {
                             CardKind::Opening => "From your openings",
                             CardKind::Endgame => "An endgame",
+                            CardKind::Playout => "Played out again",
                             CardKind::Mistake => "From your game",
                             _ => "A puzzle you once missed",
                         }

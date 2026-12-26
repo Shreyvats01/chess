@@ -153,8 +153,9 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         _finishRun();
         return;
       }
-      // An endgame has a position but no moves: it is played on its own board.
-      final pz = d.kind == DrillKind.endgame ? null : d.puzzle;
+      // These have a position but no moves: they are played on their own board.
+      final own = d.kind == DrillKind.endgame || d.kind == DrillKind.playout;
+      final pz = own ? null : d.puzzle;
       setState(() {
         _drill = d;
         _loading = false;
@@ -183,7 +184,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     }
   }
 
-  /// Back from the endgame's or the game's own screen, which told the coach
+  /// Back from the drill's or the game's own screen, which told the coach
   /// if it was finished. If it was not, it is offered again.
   Future<void> _handedBack() async {
     final id = _drill?.session?.toInt();
@@ -411,7 +412,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
       ),
       DrillKind.question when d.question != null => _questionView(d, d.question!),
-      DrillKind.endgame || DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
+      DrillKind.endgame || DrillKind.playout || DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
       _ => _puzzleView(d),
     };
   }

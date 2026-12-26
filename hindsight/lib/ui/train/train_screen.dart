@@ -9,6 +9,7 @@ import 'drill_screen.dart';
 import 'drill_widgets.dart';
 import 'endgame_screen.dart';
 import 'openings_screen.dart';
+import 'playouts_screen.dart';
 
 /// Train: free practice by mode or theme, and the skill path.
 class TrainScreen extends ConsumerWidget {
@@ -20,6 +21,7 @@ class TrainScreen extends ConsumerWidget {
     final path = ref.watch(pathProvider);
     final best = ref.watch(rushBestProvider).value ?? 0;
     final endgames = ref.watch(endgamesProvider).value;
+    final playouts = ref.watch(playoutsProvider).value;
     final leaks = ref.watch(openingLeakCountProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
@@ -70,6 +72,12 @@ class TrainScreen extends ConsumerWidget {
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen())),
               ),
               HRow(
+                leading: const _ModeIcon(HIcons.play),
+                title: 'Play it out',
+                subtitle: _playoutLine(playouts),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen())),
+              ),
+              HRow(
                 leading: const _ModeIcon(HIcons.list),
                 title: 'By theme',
                 subtitle: 'Forks, pins, mates, endgames …',
@@ -104,6 +112,13 @@ String _endgameLine(List<EndgameView>? list) {
   final stars = list.fold<int>(0, (n, e) => n + e.stars);
   final earned = '$stars of ${3 * list.length} stars';
   return due == 0 ? 'Mates, pawn and rook endings  ·  $earned' : '$due due again  ·  $earned';
+}
+
+String _playoutLine(List<PlayoutView>? list) {
+  final due = list?.where((p) => p.due).length ?? 0;
+  final fresh = list?.where((p) => p.attempts == 0).length ?? 0;
+  if (due > 0) return '$due due again  ·  From your own games';
+  return fresh == 0 ? 'Wins that got away, from your own games' : '$fresh from your own games, where they turned';
 }
 
 class _ModeIcon extends StatelessWidget {

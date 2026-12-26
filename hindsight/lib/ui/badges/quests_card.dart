@@ -80,6 +80,7 @@ class _QuestRow extends StatelessWidget {
     QuestKind.mistakes => HIcons.flag,
     QuestKind.review => HIcons.review,
     QuestKind.endgame => HIcons.crown,
+    QuestKind.playout => HIcons.play,
     QuestKind.opening => HIcons.book,
     QuestKind.lesson => HIcons.cap,
     QuestKind.game => HIcons.sword,

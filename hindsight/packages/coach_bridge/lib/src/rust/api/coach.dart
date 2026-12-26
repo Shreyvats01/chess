@@ -168,8 +168,8 @@ Future<SessionView> session({required PlatformInt64 id}) =>
 Future<Drill?> sessionNext({required PlatformInt64 id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachSessionNext(id: id, clock: clock);
 
-/// "Not today" for the session's endgame, openings or game: what is left of
-/// that block is dropped, and comes back when its turn does.
+/// "Not today" for the session's endgame, play-out, openings or game: what
+/// is left of that block is dropped, and comes back when its turn does.
 Future<SessionView> putOff({required PlatformInt64 id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachPutOff(id: id, clock: clock);
 
@@ -350,6 +350,15 @@ Future<List<EndgameView>> endgames({required Clock clock}) =>
 Future<Drill> endgameDrill({required String id, required Clock clock}) =>
     RustLib.instance.api.crateApiCoachEndgameDrill(id: id, clock: clock);
 
+/// Positions from the player's games to play on from: those that are due,
+/// then new ones, then the rest.
+Future<List<PlayoutView>> playouts({required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachPlayouts(clock: clock);
+
+/// Starts play-out `id`. Record it with [`record_drill`].
+Future<Drill> playoutDrill({required String id, required Clock clock}) =>
+    RustLib.instance.api.crateApiCoachPlayoutDrill(id: id, clock: clock);
+
 /// The tablebase verdict for a king and queen, rook or pawn against king
 /// position, with every move's value; none for other material. The tables
 /// are built on the first call (a fraction of a second).
@@ -518,6 +527,7 @@ enum BlockKind {
   mix,
   habit,
   endgame,
+  playout,
   opening,
   game,
   check,
@@ -775,6 +785,7 @@ enum DrillKind {
   moment,
   question,
   game,
+  playout,
 }
 
 class DrillResult {
@@ -2331,6 +2342,87 @@ class PlanView {
           news == other.news;
 }
 
+enum PlayoutGoal { win, hold }
+
+class PlayoutView {
+  final String id;
+  final PlayoutGoal goal;
+  final String fen;
+  final int ply;
+  final String played;
+  final String game;
+  final String? opponent;
+  final PlatformInt64 atMs;
+  final double keep;
+  final int moves;
+  final double slip;
+  final String skill;
+  final String skillName;
+  final int attempts;
+  final bool passed;
+  final bool due;
+
+  const PlayoutView({
+    required this.id,
+    required this.goal,
+    required this.fen,
+    required this.ply,
+    required this.played,
+    required this.game,
+    this.opponent,
+    required this.atMs,
+    required this.keep,
+    required this.moves,
+    required this.slip,
+    required this.skill,
+    required this.skillName,
+    required this.attempts,
+    required this.passed,
+    required this.due,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      goal.hashCode ^
+      fen.hashCode ^
+      ply.hashCode ^
+      played.hashCode ^
+      game.hashCode ^
+      opponent.hashCode ^
+      atMs.hashCode ^
+      keep.hashCode ^
+      moves.hashCode ^
+      slip.hashCode ^
+      skill.hashCode ^
+      skillName.hashCode ^
+      attempts.hashCode ^
+      passed.hashCode ^
+      due.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlayoutView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          goal == other.goal &&
+          fen == other.fen &&
+          ply == other.ply &&
+          played == other.played &&
+          game == other.game &&
+          opponent == other.opponent &&
+          atMs == other.atMs &&
+          keep == other.keep &&
+          moves == other.moves &&
+          slip == other.slip &&
+          skill == other.skill &&
+          skillName == other.skillName &&
+          attempts == other.attempts &&
+          passed == other.passed &&
+          due == other.due;
+}
+
 class Progress {
   final double rating;
   final double ratingRd;
@@ -2569,6 +2661,7 @@ enum QuestKind {
   mistakes,
   review,
   endgame,
+  playout,
   opening,
   lesson,
   game,
@@ -3132,7 +3225,17 @@ class Strength {
           line == other.line;
 }
 
-enum TaskKind { lesson, goal, mixed, endgames, games, alone, reviews, check }
+enum TaskKind {
+  lesson,
+  goal,
+  mixed,
+  endgames,
+  playouts,
+  games,
+  alone,
+  reviews,
+  check,
+}
 
 class TaskView {
   final TaskKind kind;

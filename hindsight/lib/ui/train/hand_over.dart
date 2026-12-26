@@ -12,9 +12,10 @@ import '../../settings/settings_controller.dart';
 import '../plan/plan_card.dart';
 import '../play/game_screen.dart';
 import 'endgame_screen.dart';
+import 'playouts_screen.dart';
 
-/// A step of the session with a board of its own: an endgame to play out, or
-/// a game. Says what comes and why, opens it, and takes the player back. It
+/// A step of the session with a board of its own: an endgame or a position to
+/// play out, or a game. Says what comes and why, opens it, and takes the player back. It
 /// can also be left for another day.
 class HandOver extends ConsumerStatefulWidget {
   const HandOver({super.key, required this.drill, required this.onBack, required this.onLater});
@@ -65,6 +66,7 @@ class _HandOverState extends ConsumerState<HandOver> {
   @override
   Widget build(BuildContext context) => switch (widget.drill.kind) {
     DrillKind.game => _gameView(),
+    DrillKind.playout => _playoutView(),
     _ => _endgameView(),
   };
 
@@ -77,6 +79,18 @@ class _HandOverState extends ConsumerState<HandOver> {
       detail: def?.about ?? '',
       action: 'Play it out',
       onOpen: def == null ? null : () => _open(() => openEndgame(context, ref, def)),
+    );
+  }
+
+  Widget _playoutView() {
+    final id = widget.drill.puzzle?.id;
+    final def = ref.watch(playoutsProvider).value?.where((p) => p.id == id).firstOrNull;
+    return _view(
+      icon: HIcons.play,
+      title: def?.title ?? 'From one of your games',
+      detail: def == null ? '' : 'Up to ${def.moves} moves against a bot at your level.',
+      action: 'Play it out',
+      onOpen: def == null ? null : () => _open(() => openPlayout(context, ref, def)),
     );
   }
 

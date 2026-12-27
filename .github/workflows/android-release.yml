@@ -8,7 +8,7 @@
 # Run from another branch, or with "publish" off, it does everything but
 # publish. See "Releases" in hindsight/README.md for the signing key.
 name: Release
-run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '(next version)' }}
 
 on:
   push:

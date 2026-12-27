@@ -103,6 +103,11 @@ jobs:
     name: Engine and budgets
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      # As fast as the app's own build, which only comes out smaller
+      # (rust/Cargo.toml), and minutes quicker to make.
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -162,6 +167,11 @@ jobs:
     name: Simulated learners
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # The app's own build links as one unit, which takes minutes and changes
+      # no result here.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v7
         with:

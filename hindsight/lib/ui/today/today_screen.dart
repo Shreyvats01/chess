@@ -7,9 +7,11 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../data/online_games.dart';
 import '../../design/design.dart';
+import '../../downloads/downloads.dart';
 import '../badges/moments.dart';
 import '../badges/quests_card.dart';
 import '../import/enter_game_screen.dart';
+import '../downloads/extra_status.dart';
 import '../import/fetch_games_screen.dart';
 import '../plan/plan_card.dart';
 import '../settings/settings_screen.dart';
@@ -138,6 +140,8 @@ class TodayView extends StatelessWidget {
             const SizedBox(height: HSpace.x4),
             ?news,
             const BatchCard(),
+            // Without puzzles, the card below shows how far they are.
+            ExtraCards(skip: t.hasPuzzles ? null : Extra.puzzles),
             if (!t.hasPuzzles) ...[const LibraryNeededCard(), const SizedBox(height: HSpace.x4)],
             if (plan != null) ...[plan!, const SizedBox(height: HSpace.x4)],
             if (t.dueCards > 0 && (t.session?.done ?? true)) ...[

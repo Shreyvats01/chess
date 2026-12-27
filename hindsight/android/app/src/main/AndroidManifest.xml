@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only the optional "fetch by username" import uses the network. -->
+    <!-- Fetching games by username, and the downloads the player asks for.
+         The network's state says whether it costs money. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Downloads and the analysis of the player's games go on out of sight,
+         with a notice that says how far they are. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Reminders of the plan, set on the phone itself. They are inexact, so
          no alarm permission is needed. A restart forgets them: the receiver
          below sets them again. -->
@@ -56,6 +63,17 @@
                 <data android:mimeType="application/octet-stream"/>
             </intent-filter>
         </activity>
+        <!-- Downloads, and local processing of the games fetched. It ends
+             with the app: without it there is nobody to do the work. -->
+        <service
+            android:name="com.dexterous.flutterlocalnotifications.ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="true"/>
+        <!-- The buttons on notices. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false"/>
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
             android:exported="false"/>

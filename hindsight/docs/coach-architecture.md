@@ -399,6 +399,22 @@ A plan of two to eight weeks is a **program** in the code, because `planner::Pla
 
 **Reminders.** `coach/program/reminders.rs` decides when and what: at most five ahead, on training days only, none for a day already trained. `lib/reminders/reminders.dart` hands them to the phone with `flutter_local_notifications`. `ReminderKeeper.sync` runs whenever the plan was read again, and replaces all that were set. The phone sits behind `ReminderPhone`, so tests use a fake one. A new line goes into `lines()`; it has to name something true about that day, and never speaks of streaks or falling behind.
 
+Outside a plan, `lib/reminders/daily.dart` adds the daily reminder and the one about a streak, when the player turned them on in Settings › Notifications. Both follow the plan's rules: never two on a day, none once trained, five ahead and then silence.
+
+## Work in the background
+
+Downloads (`lib/downloads/downloads.dart`) and the analysis of fetched games (`lib/session/batch_analyzer.dart`) belong to no screen. Both write down what is left in the phone's settings, so the next start goes on with it, and neither travels in a backup.
+
+`lib/notifications/background_work.dart` watches the two and keeps the notification panel in step:
+
+- **One notice for all of it.** `describeWork` turns the state into a title, a line, a percentage and buttons. It changes at most once a second, because Android drops faster ones.
+- **Android** keeps the app running with a foreground service of the type `dataSync`. It can only begin with the app in sight. After six hours out of sight Android ends such a service, so the app stops half an hour earlier by itself and says that it paused.
+- **Memory.** `MemoryGovernor.working` is the leave to go on: without it everything heavy is let go when the app is hidden, and the batch waits (`resting`). With it, only what the work does not use goes, and the engine takes half the threads.
+- **iOS** has no such service. There the work waits until the app is opened again.
+- **Results** are only said with the app out of sight, and without a sound from 22:00 to 8:00.
+
+The phone sits behind `NoticePanel`, so tests use a fake one. A new kind of notice needs a channel in `NoticeChannel` when a player may want to silence it alone, and a `NoticeTarget` for its tap. The app asks to show notices once, when the player starts something that goes on in the background (`askForNotices`).
+
 After a change to any of this, run `simulate-program` and `simulate-badges`; CI runs both.
 
 ## Device memory

@@ -16,6 +16,7 @@ import 'data/book_repository.dart';
 import 'data/db.dart';
 import 'data/review_store.dart';
 import 'design/design.dart';
+import 'downloads/downloads.dart';
 import 'engine/engine_host.dart';
 import 'memory/device_memory.dart';
 import 'memory/memory_governor.dart';
@@ -80,6 +81,7 @@ Future<void> _start() async {
 
   /// Lets go of everything that is open and starts again.
   Future<void> restart() async {
+    await container.read(downloadsProvider.notifier).pause();
     container.read(batchAnalyzerProvider.notifier).cancel();
     container.read(reviewSessionProvider.notifier).close();
     await memory.freeAll();

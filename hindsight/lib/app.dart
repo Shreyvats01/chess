@@ -6,10 +6,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'coach/coach_providers.dart';
 import 'data/backup.dart';
+import 'downloads/downloads.dart';
+import 'engine/engine_leases.dart';
 import 'memory/memory_governor.dart';
 import 'ml/mind_service.dart';
 import 'ml/moment_reader.dart';
+import 'notifications/background_work.dart';
+import 'notifications/notices.dart';
 import 'platform/incoming_files.dart';
+import 'reminders/daily.dart';
 import 'reminders/reminders.dart';
 import 'session/batch_analyzer.dart';
 import 'session/review_session.dart';
@@ -17,8 +22,11 @@ import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'settings/settings.dart';
 import 'settings/settings_controller.dart';
-import 'ui/onboarding/onboarding_screen.dart';
 import 'ui/import/import_flow.dart';
+import 'ui/onboarding/onboarding_screen.dart';
+import 'ui/settings/coach_brain_screen.dart';
+import 'ui/settings/puzzle_library_screen.dart';
+import 'ui/shell/shell.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -34,21 +42,27 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
   StreamSubscription<String>? _incoming;
   Timer? _reading;
   ReminderKeeper? _reminders;
+  late final _work = BackgroundWork(ref);
+  StreamSubscription<NoticeTarget>? _taps;
   DateTime _day = DateUtils.dateOnly(DateTime.now());
 
   @override
   void initState() {
     super.initState();
     // Out of sight, phones suspend an app's work and end the largest apps
-    // first: pause the analysis, then let go of the engine and the brain.
+    // first: pause the review, then let go of the engine and the brain.
+    // Only downloads and the analysis of many games go on, with a notice.
     _lifecycle = AppLifecycleListener(
       onHide: () {
         ref.read(reviewSessionProvider.notifier).pause('background');
         ref.read(memoryProvider).hide();
-        ref.read(batchAnalyzerProvider.notifier).stepAside();
+        _work.hidden();
+        if (ref.read(memoryProvider).resting) ref.read(batchAnalyzerProvider.notifier).stepAside();
       },
       onShow: () {
         ref.read(memoryProvider).show();
+        _work.shown();
+        if (_reminders case final reminders?) unawaited(reminders.sync());
         ref.read(reviewSessionProvider.notifier).resume('background');
         // Left open overnight: another day has another session.
         final day = DateUtils.dateOnly(DateTime.now());
@@ -68,9 +82,17 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
     // Whatever changes the plan or trains for it changes the reminders.
     ref.listenManual(planProvider, fireImmediately: true, (_, next) {
       if (next.isLoading || !next.hasValue) return;
-      _reminders ??= ReminderKeeper(ref.read(reminderPhoneProvider), ref.read(coachProvider));
-      unawaited(_reminders!.sync());
+      _reminders ??= ReminderKeeper(
+        ref.read(reminderPhoneProvider),
+        ref.read(coachProvider),
+        more: (plan) => ref.read(dailyRemindersProvider).beside(plan),
+      );
+      // Set anew they leave the panel, so not while it may show one.
+      if (!ref.read(memoryProvider).hidden) unawaited(_reminders!.sync());
     });
+    _work.start();
+    _taps = ref.read(noticePanelProvider).taps.listen(_openNotice);
+    unawaited(_goOn());
     final notice = ref.read(startNoticeProvider);
     if (notice != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -84,6 +106,46 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
         if (pgn != null) _openIncoming(pgn);
       }),
     );
+  }
+
+  /// What was under way when the app was closed.
+  Future<void> _goOn() async {
+    try {
+      if (await ref.read(onboardedProvider.future) == false || !mounted) return;
+      unawaited(ref.read(downloadsProvider.notifier).resume());
+      await ref.read(batchAnalyzerProvider.notifier).resume();
+    } catch (e) {
+      debugPrint('What was under way could not go on: $e');
+    }
+  }
+
+  void _openNotice(NoticeTarget target) {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) {
+      // The tap that opened the app: once there is something to show.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && navigatorKey.currentState != null) _openNotice(target);
+      });
+      return;
+    }
+    // A game in front stays where it is.
+    if (ref.read(engineLeasesProvider).isNotEmpty) return;
+    final screen = switch (target) {
+      NoticeTarget.brain => const CoachBrainScreen(),
+      NoticeTarget.puzzles => const PuzzleLibraryScreen(),
+      _ => null,
+    };
+    navigator.popUntil((r) => r.isFirst);
+    if (screen != null) {
+      unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => screen)));
+    } else {
+      ref.read(shellTabProvider.notifier).show(switch (target) {
+        NoticeTarget.train => Tabs.train,
+        NoticeTarget.play => Tabs.play,
+        NoticeTarget.progress => Tabs.progress,
+        _ => Tabs.today,
+      });
+    }
   }
 
   void _openIncoming(String pgn) {
@@ -127,6 +189,8 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     _lifecycle.dispose();
     _incoming?.cancel();
+    _taps?.cancel();
+    _work.dispose();
     _reading?.cancel();
     super.dispose();
   }

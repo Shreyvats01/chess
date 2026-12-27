@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../downloads/fetch_file.dart';
+
 export 'package:coach_bridge/coach_bridge.dart'
     show
         BadgeNews,
@@ -372,49 +374,13 @@ class CoachService {
 
   bool get hasFullLibrary => File(fullPath).existsSync();
 
+  /// The Lichess export, once it is downloaded completely.
+  File get puzzleDownload => File(_downloadPath);
+
   /// Downloads the Lichess export, reporting (received, total) bytes; total
-  /// is 0 when the server does not say. Resumes nothing: a cancelled
-  /// download starts over.
-  Stream<(int, int)> download({http.Client? client, Uri? from}) {
-    final controller = StreamController<(int, int)>();
-    final c = client ?? http.Client();
-    var cancelled = false;
-    controller.onCancel = () => cancelled = true;
-    unawaited(() async {
-      final part = File('$_downloadPath.part');
-      IOSink? sink;
-      try {
-        final response = await c.send(http.Request('GET', from ?? lichessPuzzlesUrl));
-        if (response.statusCode != 200) {
-          throw HttpException('The server answered ${response.statusCode}.');
-        }
-        final total = response.contentLength ?? 0;
-        var received = 0;
-        sink = part.openWrite();
-        await for (final chunk in response.stream) {
-          if (cancelled) break;
-          sink.add(chunk);
-          received += chunk.length;
-          controller.add((received, total));
-        }
-        await sink.close();
-        sink = null;
-        if (cancelled) {
-          await part.delete();
-        } else {
-          await part.rename(_downloadPath);
-        }
-      } catch (e, st) {
-        await sink?.close();
-        if (part.existsSync()) await part.delete();
-        if (!cancelled) controller.addError(e, st);
-      } finally {
-        if (client == null) c.close();
-        await controller.close();
-      }
-    }());
-    return controller.stream;
-  }
+  /// is 0 when the server does not say. Goes on where an earlier one stopped.
+  Stream<(int, int)> download({http.Client? client, Uri? from}) =>
+      fetchFile(from ?? lichessPuzzlesUrl, puzzleDownload, client: client);
 
   /// Builds the full library from the downloaded export (or [input]), then
   /// opens it. The download is deleted afterwards to save space.

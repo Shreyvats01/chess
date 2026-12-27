@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Goes through the setup of the app that smoke_test.sh installed, as a player
+# would, and checks on Android itself that work goes on in the background:
+# the downloads and the analysis of the first games carry on with the app out
+# of sight, and the notification panel says how far they are. Leaves
+# pictures of the panel in the folder given.
+#
+#   tool/background_test.sh [output-folder] [Lichess account to fetch]
+set -euo pipefail
+out="${1:-.}" player="${2:-maia1}"
+package=dev.hindsight.hindsight
+mkdir -p "$out"
+
+fail() {
+  echo "::error title=Background work::$1"
+  adb exec-out screencap -p > "$out/background-failed.png" || true
+  adb shell dumpsys notification --noredact > "$out/notifications.txt" || true
+  adb logcat -d > "$out/background-logcat.txt" || true
+  grep -E "FATAL|AndroidRuntime|flutter|ForegroundService" "$out/background-logcat.txt" | tail -40 || true
+  cat "$out/window.xml" 2> /dev/null | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  exit 1
+}
+
+# at TEXT prints the middle of what says TEXT on the screen, if anything.
+at() {
+  adb shell uiautomator dump /sdcard/window.xml > /dev/null 2>&1 || return 1
+  adb exec-out cat /sdcard/window.xml > "$out/window.xml"
+  python3 -I - "$out/window.xml" "$1" << 'PY'
+import re, sys, xml.etree.ElementTree as tree
+found = None
+for n in tree.parse(sys.argv[1]).iter("node"):
+    said = [n.get("text", ""), n.get("content-desc", ""), n.get("hint", "")]
+    # What says exactly this comes before what begins with it.
+    exact = any(s == sys.argv[2] for s in said)
+    if exact or (found is None and any(s.startswith(sys.argv[2]) for s in said)):
+        found = [int(x) for x in re.findall(r"\d+", n.get("bounds"))]
+        if exact:
+            break
+if not found:
+    sys.exit(1)
+a, b, c, d = found
+print((a + c) // 2, (b + d) // 2)
+PY
+}
+
+# tap TEXT [seconds]: waits for it, then taps it.
+tap() {
+  local where end=$((SECONDS + ${2:-30}))
+  while [ "$SECONDS" -lt "$end" ]; do
+    if where=$(at "$1"); then
+      # shellcheck disable=SC2086 # Two numbers.
+      adb shell input tap $where
+      echo "Tapped \"$1\""
+      sleep 1
+      return
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# What the app's notices say: a title or text on each line.
+notices() {
+  adb shell dumpsys notification --noredact | tr -d '\r' |
+    awk -v p="pkg=$package" '/NotificationRecord\(/ { mine = index($0, p) } mine' |
+    sed -nE 's/^ *android\.(title|text)=[A-Za-z.]* \((.*)\)$/\2/p' | awk '!seen[$0]++'
+}
+
+# wait_for PATTERN SECONDS: until a notice says it.
+wait_for() {
+  local end=$((SECONDS + $2)) said
+  while [ "$SECONDS" -lt "$end" ]; do
+    said=$(notices)
+    if grep -qE "$1" <<< "$said"; then
+      grep -m1 -E "$1" <<< "$said"
+      return
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+panel() {
+  adb shell cmd statusbar expand-notifications
+  sleep 2
+  adb exec-out screencap -p > "$out/$1.png"
+}
+
+echo "== Setup: the downloads"
+tap "Get started" 60 || fail "the setup did not open"
+for _ in level goal; do
+  tap "Continue" || fail "the setup did not go on"
+done
+adb exec-out screencap -p > "$out/setup.png"
+tap "Download and continue" || fail "the setup does not offer the downloads"
+tap "Allow" || fail "nothing asked to show notifications"
+wait_for "^(Downloading|Building)" 30 || fail "no notice about the downloads"
+
+echo "== The app out of sight"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+grep -q "isForeground=true" <<< "$(adb shell dumpsys activity services "$package")" || fail "nothing keeps the app at work"
+first=$(notices)
+end=$((SECONDS + 60))
+while [ "$(notices)" = "$first" ]; do
+  [ "$SECONDS" -lt "$end" ] || fail "the notice stands still: $first"
+  sleep 2
+done
+echo "From: ${first//$'\n'/ | }"
+echo "To:   $(notices | paste -sd'|' | sed 's/|/ | /g')"
+panel panel-downloads
+
+echo "== The notice's button"
+tap "Stop" 20 || fail "the notice has no button"
+end=$((SECONDS + 20))
+while grep -qE "^(Downloading|Building)" <<< "$(notices)"; do
+  [ "$SECONDS" -lt "$end" ] || fail "the button did not stop the download"
+  sleep 1
+done
+adb shell cmd statusbar collapse
+
+echo "== The first games"
+adb shell am start -W -n "$package/.MainActivity" > /dev/null
+tap "From Lichess" || fail "the setup lost its place"
+where=$(at "Username") || fail "no field for the username"
+# shellcheck disable=SC2086 # Two numbers.
+adb shell input tap $where
+sleep 1
+adb shell input text "$player"
+adb shell input keyevent KEYCODE_ENTER
+if ! wait_for "of [0-9]+ analysed" 60; then
+  at "x" || true
+  if grep -qE "Could not load|Lichess returned|busy" "$out/window.xml"; then
+    echo "::warning title=Background work::Lichess did not answer, so the analysis was not tried"
+    exit 0
+  fi
+  fail "the first games are not analysed on their own"
+fi
+adb shell input keyevent KEYCODE_HOME
+wait_for "^[1-9][0-9]* of [0-9]+ analysed" 180 || fail "no game was analysed out of sight"
+panel panel-games
+adb shell cmd statusbar collapse
+
+adb logcat -d > "$out/background-logcat.txt"
+if grep -E "FATAL EXCEPTION|E/flutter|E flutter|ANR in $package" "$out/background-logcat.txt"; then fail "the app reported errors"; fi
+echo "Downloads and the analysis go on in the background, and the panel says how far they are."

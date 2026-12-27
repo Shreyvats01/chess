@@ -17,7 +17,7 @@
         android:pathData="M9.95 9.2 a2.05 2.05 0 1 0 4.09 0 a2.05 2.05 0 1 0 -4.09 0 Z"
         android:fillColor="#FFFFFFFF"/>
     <path
-        android:pathData="M10.68 11.01 L13.32 11.01 Q13.48 13.98 15.13 15.79 L8.87 15.79 Q10.52 13.98 10.68 11.01 Z"
+        android:pathData="M10.68 10.74 L13.32 10.74 Q13.48 13.98 15.13 15.79 L8.87 15.79 Q10.52 13.98 10.68 10.74 Z"
         android:fillColor="#FFFFFFFF"/>
     <path
         android:pathData="M8.37 15.71 h7.26 v1.16 h-7.26 Z"

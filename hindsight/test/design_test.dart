@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/line_words.dart';
@@ -5,6 +8,7 @@ import 'package:hindsight/design/design.dart';
 import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/settings/settings.dart';
 import 'package:hindsight/ui/format.dart';
+import 'package:hindsight/ui/widgets/eval_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
@@ -122,6 +126,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Table'), findsNothing);
     });
+  });
+
+  testWidgets("the pawn in the app's mark has no step at the neck", (tester) async {
+    const size = 1000;
+    final recorder = ui.PictureRecorder();
+    paintHindsightGlyph(Canvas(recorder), const Offset(size / 2, size / 2), size * 1.0, const Color(0xFFFFFFFF));
+    final pixels = await tester.runAsync(() async {
+      final image = await recorder.endRecording().toImage(size, size);
+      return image.toByteData();
+    });
+    // How wide the pawn is on a row, counted out from its middle.
+    int width(int y) {
+      var half = 0;
+      while (pixels!.getUint8((y * size + size ~/ 2 + half) * 4 + 3) > 127) {
+        half++;
+      }
+      return half;
+    }
+
+    // From the middle of the head down to the base, only the neck is narrow,
+    // and it is as wide as the body that starts there.
+    final narrowest = [for (var y = 415; y < 610; y++) width(y)].reduce(math.min);
+    expect(narrowest, greaterThanOrEqualTo(39));
   });
 
   group('appearance', () {

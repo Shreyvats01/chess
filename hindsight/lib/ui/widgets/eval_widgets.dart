@@ -344,12 +344,13 @@ void paintHindsightGlyph(Canvas canvas, Offset c, double s, Color color) {
   // Pawn.
   final fill = Paint()..color = color;
   canvas.drawCircle(c + Offset(0, -s * 0.085), s * 0.062, fill);
+  // The body starts where it meets the head, or a step shows at the neck.
   final body = Path()
-    ..moveTo(c.dx - s * 0.04, c.dy - s * 0.03)
-    ..lineTo(c.dx + s * 0.04, c.dy - s * 0.03)
+    ..moveTo(c.dx - s * 0.04, c.dy - s * 0.0382)
+    ..lineTo(c.dx + s * 0.04, c.dy - s * 0.0382)
     ..quadraticBezierTo(c.dx + s * 0.045, c.dy + s * 0.06, c.dx + s * 0.095, c.dy + s * 0.115)
     ..lineTo(c.dx - s * 0.095, c.dy + s * 0.115)
-    ..quadraticBezierTo(c.dx - s * 0.045, c.dy + s * 0.06, c.dx - s * 0.04, c.dy - s * 0.03)
+    ..quadraticBezierTo(c.dx - s * 0.045, c.dy + s * 0.06, c.dx - s * 0.04, c.dy - s * 0.0382)
     ..close();
   canvas.drawPath(body, fill);
   canvas.drawRRect(

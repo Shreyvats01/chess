@@ -31,9 +31,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Not github.workflow: when the release calls this file, that is the
-  # release's own name, and the two would wait for each other.
-  group: checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # When the release calls this file, github.workflow is the release, whose
+  # own group is another one: the two never wait for each other.
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   # A new push to a pull request replaces its running checks; every commit on
   # main gets its own complete run.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -104,8 +104,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      # As fast as the app's own build, which only comes out smaller
-      # (rust/Cargo.toml), and minutes quicker to make.
+      # The app links as one unit to be smaller, at the same speed
+      # (rust/Cargo.toml). This is minutes quicker to build.
       CARGO_PROFILE_RELEASE_LTO: thin
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:

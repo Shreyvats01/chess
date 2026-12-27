@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `lock`, `mode`, `optimise_in_background`, `with`
@@ -210,6 +211,14 @@ Future<List<Drill>> gameDrills({required String gameId}) =>
 /// Every move of your repertoire as `side` ("white" or "black"), by position.
 Future<List<RepertoireMove>> openingTree({required String side}) =>
     RustLib.instance.api.crateApiCoachOpeningTree(side: side);
+
+/// How you do with each opening you play as `side`, the most played first,
+/// and whether one keeps losing.
+Future<List<OpeningRecord>> openingRecords({
+  required String side,
+  required Clock clock,
+}) =>
+    RustLib.instance.api.crateApiCoachOpeningRecords(side: side, clock: clock);
 
 /// Makes a card of a move missed in a line the player chose to learn.
 Future<void> lineMissed({
@@ -2040,6 +2049,45 @@ class MoveFact {
           clockMs == other.clockMs;
 }
 
+class OpeningGame {
+  final String id;
+  final String name;
+  final String? opponent;
+  final double result;
+  final PlatformInt64 atMs;
+  final double? after;
+
+  const OpeningGame({
+    required this.id,
+    required this.name,
+    this.opponent,
+    required this.result,
+    required this.atMs,
+    this.after,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      opponent.hashCode ^
+      result.hashCode ^
+      atMs.hashCode ^
+      after.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OpeningGame &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          opponent == other.opponent &&
+          result == other.result &&
+          atMs == other.atMs &&
+          after == other.after;
+}
+
 class OpeningPly {
   final int ply;
   final String fen;
@@ -2050,6 +2098,8 @@ class OpeningPly {
   final double? epLoss;
   final String? best;
   final List<String> accepted;
+  final String? kind;
+  final List<String> reply;
 
   const OpeningPly({
     required this.ply,
@@ -2061,6 +2111,8 @@ class OpeningPly {
     this.epLoss,
     this.best,
     required this.accepted,
+    this.kind,
+    required this.reply,
   });
 
   @override
@@ -2073,7 +2125,9 @@ class OpeningPly {
       book.hashCode ^
       epLoss.hashCode ^
       best.hashCode ^
-      accepted.hashCode;
+      accepted.hashCode ^
+      kind.hashCode ^
+      reply.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2088,8 +2142,111 @@ class OpeningPly {
           book == other.book &&
           epLoss == other.epLoss &&
           best == other.best &&
-          accepted == other.accepted;
+          accepted == other.accepted &&
+          kind == other.kind &&
+          reply == other.reply;
 }
+
+class OpeningRecord {
+  final String side;
+  final String name;
+  final int games;
+  final int wins;
+  final int draws;
+  final int losses;
+  final double? accuracy;
+  final int judged;
+  final double points;
+  final double expected;
+  final double? after;
+  final double? cost;
+  final OpeningVerdict verdict;
+  final List<OpeningVariation> variations;
+  final List<OpeningGame> latest;
+
+  const OpeningRecord({
+    required this.side,
+    required this.name,
+    required this.games,
+    required this.wins,
+    required this.draws,
+    required this.losses,
+    this.accuracy,
+    required this.judged,
+    required this.points,
+    required this.expected,
+    this.after,
+    this.cost,
+    required this.verdict,
+    required this.variations,
+    required this.latest,
+  });
+
+  @override
+  int get hashCode =>
+      side.hashCode ^
+      name.hashCode ^
+      games.hashCode ^
+      wins.hashCode ^
+      draws.hashCode ^
+      losses.hashCode ^
+      accuracy.hashCode ^
+      judged.hashCode ^
+      points.hashCode ^
+      expected.hashCode ^
+      after.hashCode ^
+      cost.hashCode ^
+      verdict.hashCode ^
+      variations.hashCode ^
+      latest.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OpeningRecord &&
+          runtimeType == other.runtimeType &&
+          side == other.side &&
+          name == other.name &&
+          games == other.games &&
+          wins == other.wins &&
+          draws == other.draws &&
+          losses == other.losses &&
+          accuracy == other.accuracy &&
+          judged == other.judged &&
+          points == other.points &&
+          expected == other.expected &&
+          after == other.after &&
+          cost == other.cost &&
+          verdict == other.verdict &&
+          variations == other.variations &&
+          latest == other.latest;
+}
+
+class OpeningVariation {
+  final String name;
+  final int games;
+  final double points;
+
+  const OpeningVariation({
+    required this.name,
+    required this.games,
+    required this.points,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ games.hashCode ^ points.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OpeningVariation &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          games == other.games &&
+          points == other.points;
+}
+
+enum OpeningVerdict { new_, fine, good, lostInOpening, lostLater, losing }
 
 class OpeningView {
   final String name;
@@ -2960,6 +3117,10 @@ class RepertoireMove {
   final List<String> accepted;
   final bool leak;
   final PlatformInt64 lastMs;
+  final String? kind;
+  final List<String> reply;
+  final String? game;
+  final int? ply;
 
   const RepertoireMove({
     required this.fen,
@@ -2973,6 +3134,10 @@ class RepertoireMove {
     required this.accepted,
     required this.leak,
     required this.lastMs,
+    this.kind,
+    required this.reply,
+    this.game,
+    this.ply,
   });
 
   @override
@@ -2987,7 +3152,11 @@ class RepertoireMove {
       best.hashCode ^
       accepted.hashCode ^
       leak.hashCode ^
-      lastMs.hashCode;
+      lastMs.hashCode ^
+      kind.hashCode ^
+      reply.hashCode ^
+      game.hashCode ^
+      ply.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3004,7 +3173,11 @@ class RepertoireMove {
           best == other.best &&
           accepted == other.accepted &&
           leak == other.leak &&
-          lastMs == other.lastMs;
+          lastMs == other.lastMs &&
+          kind == other.kind &&
+          reply == other.reply &&
+          game == other.game &&
+          ply == other.ply;
 }
 
 class ReportLine {

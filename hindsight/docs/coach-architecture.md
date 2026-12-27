@@ -145,7 +145,7 @@ The coach's own database lives in the app's support folder.
 | `game`, `game_event` | Digests of learned games and their moments |
 | `game_extra` | What a game was, for badges: against a bot or not, played without help, your own moves, the best and worst you stood, whether it counts, and when you reviewed it (migration 8); how strong the bot played, and your own rating at the site (migration 9) |
 | `card`, `review_log` | FSRS cards and every grade (the optimiser's input), and whether the card was due |
-| `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
+| `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; what kind of mistake it was, the line it runs into, and a game it was played in (migration 12); the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
 | `moment`, `moment_game` | Every chance and mistake of your games, read: the idea, the piece, what it cost, think time, whether you had help. The newest 20,000 are kept (migration 6) |
 | `moment_mind` | Per model and moment: the position code (2 KB) and the share of players at your level who find the move. Derived; the newest 3,000 (migration 7) |
@@ -173,7 +173,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 | Tab | What it does |
 | --- | --- |
 | Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, blunder check, against the clock, your openings, endgames, play it out, by theme, the skill path |
+| Train | Your openings and which one to change; puzzles at your level, review, Puzzle Rush, blunder check, against the clock, strategy, endgames, play it out, by theme; the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
 | Progress | Puzzle rating and trend, playing strength, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
@@ -281,10 +281,30 @@ Train › Strategy has twelve lessons in `assets/lessons/strategy.json`. A step 
 
 ## Openings
 
-Train › Your openings has two parts: lines you choose to learn, and the openings of your own games.
+Train › Your openings shows how each of your openings does, what to play instead of one that keeps losing, what goes wrong in your first moves, and lines to learn.
+
+**How each opening does** (`Coach::opening_records`):
+- Games are grouped by the opening's name without its variation ("Sicilian Defense"), for White and Black apart. An opening is judged on its latest 20 games, and not before it has five.
+- Your points are compared with what was to be expected: from the ratings of both players when they are known, else from your score in your other openings, kept between 40% and 60%.
+- **It keeps losing** when you scored under 45%, lost at least three games, and are at least 1.28 standard deviations under the expected points (a one in ten chance if nothing is wrong). The advice therefore goes out on some openings that were only unlucky. It costs little to be wrong here, and the points and the games are always shown with it.
+- **Where the games go wrong:** `move_fact` has your expected points at the end of the opening. Under 48% as White or 45% as Black on average, the opening is the problem. Otherwise the games are lost later, and the advice says that a new opening alone will not fix it.
+
+**What to play instead** (`lib/coach/opening_advice.dart`):
+- The suggestions come from `assets/openings/systems.json`: 16 openings for the three slots below, each with its style (solid, balanced, sharp), how much there is to learn (1 to 3), what to play for, and its lines.
+- **Another opening** is one whose lines do not go through the one that keeps losing. As White that means another first move, because what follows is Black's choice. One that leads to another opening you keep losing with is left out.
+- **The same opening, played another way:** the first move of a line that differs from what you usually play, such as 2.c3 against the Sicilian. It is left out when players of your level score better with your move.
+- They are ranked by style and study (a low rating counts study more), your own results with them, and how players of your level score with them. At most three are shown, both ways out if there are both.
+- **How players of your level score** comes from Lichess's open database (CC0), in the `results` table of the book: games, White's wins and draws after each move of the named lines and one move beyond them, for ratings under 1200, 1200 to 1600, 1600 to 2000 and over 2000. Both players are in the band, and bullet is left out. Nothing is shown from fewer than 400 games. In the ranking a score is compared with the usual one for that side, and counts less the fewer games there are.
+- "Learn this opening" makes it your choice for that slot and starts its lines.
+
+**What goes wrong** (`packages/review_core/lib/src/opening_mistakes.dart`):
+- An opening mistake is a move of the opening phase, in the first 24 plies, that costs at least 0.05 expected points and is not book.
+- Each has one of nine kinds: lost material, king left unsafe, queen out too early, same piece twice, slow development, centre given up, weak pawns, passive piece, or just a better move missed. The kind comes from the position, the engine's reply and the better move. The same rules explain moves in the review (`whyWorse`).
+- **What to play instead** lists the engine's best move, the others within 0.05 of it, and main moves of theory the engine did not look at. A named move is a main move when at least a twentieth as many named lines go on with it as with the most common one. Many poor moves have a name: 2.Qg4 against the Sicilian does.
+- The game report lists the opening mistakes of the game under Opening, and says when it is an opening that keeps losing. In Your openings, the same mistakes are added up over all games, by kind and by move.
 
 **Lines to learn** (`lib/coach/chosen_lines.dart`):
-- There are three slots: as White, against 1.e4 and against 1.d4. Each holds one of the openings in `assets/openings/systems.json`, or the player's own PGN with variations. The choice is kept in the profile (`repertoire.chosen`), so a backup has it.
+- There are three slots: as White, against 1.e4 and against 1.d4. Each holds one of the 16 openings in `assets/openings/systems.json`, or the player's own PGN with variations. The choice is kept in the profile (`repertoire.chosen`), so a backup has it.
 - `LineBook` merges the lines by position. The same trainer as below asks for them, without the book and without your games.
 - A miss becomes a card (`opening:<side>-line:<position>`, `Coach::line_missed`), apart from the leak cards.
 - `test/coach/chosen_lines_test.dart` checks that the lines are legal and, with the engine, that no move costs 0.08 or more.
@@ -298,13 +318,14 @@ Train › Your openings has two parts: lines you choose to learn, and the openin
   - the review's best move there, and the other moves within 0.03 of it.
 - **A leak** is a move of yours that is not book, costs at least 0.05 on average, and is not the best move. The threshold is lower than a game mistake's (0.08) because small losses repeat in every game you reach that position.
 - **Leak cards.** Each leak becomes a card (`opening:<side>:<position>`) that starts with the opponent's move, like a puzzle. Playing the same move in a later game brings its card due again. A move that is already a game-mistake card is not carded twice.
-- **Backfill.** Games learned before the repertoire existed can be added from the Openings screen. Their stored analyses are reviewed again, without the engine.
+- **Backfill.** Games learned before the repertoire existed can be added from the Openings screen. Their stored analyses are reviewed again, without the engine. Games learned before mistakes had a kind are read again once, in the background.
 
 **The screen** (`lib/ui/train/openings_screen.dart`):
-- White and Black are shown apart.
-- Leaks are listed with the line that reaches them and are ordered by points lost over all games. Each one opens its card as a drill.
+- White and Black are shown apart. Openings that keep losing come first, then all of them with their score. Each opens its own page (`opening_detail_screen.dart`): its mistakes, variations and latest games, and practice that starts from its first position.
+- "What goes wrong" adds up the leaks by kind, with advice for each.
+- Leaks are listed with the line that reaches them and are ordered by points lost over all games. Each opens `opening_mistake_screen.dart`: the move and what it runs into, the moves to play instead, each to look at on the board, and its card as a drill.
 - **"Practise your lines"** (`lib/coach/opening_trainer.dart`) plays from the start:
-  - Your opponents answer with the moves they actually played, as often as they played them. Where your games run out, the book's top moves answer.
+  - Your opponents answer with the moves they actually played, as often as they played them. Where your games run out, the book's main moves answer.
   - Your move counts as right if it is the review's best move, one of the moves about as good, or one of your own sound moves (book, or under 0.03 lost).
   - Where you have no games yet, any book move counts as right.
   - After a miss, play waits for the better move. When the position has a leak card, the answer counts as that card's review.

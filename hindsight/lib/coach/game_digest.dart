@@ -116,7 +116,8 @@ const openingPlyLimit = 24;
 
 /// The first moves of [game], both sides', for the coach's repertoire. The
 /// player's own moves carry what they cost, the engine's choice, and the
-/// other moves about as good.
+/// other moves about as good. A costly one also has its kind of mistake and
+/// the engine's line after it.
 List<OpeningPly> openingPliesOf({
   required ImportedGame game,
   required GameReview review,
@@ -128,6 +129,7 @@ List<OpeningPly> openingPliesOf({
   final wp = config.winProbability;
   double ep(EngineLine l) => l.eval.expectedPoints(side, k: wp.k, cpClamp: wp.cpClamp);
   final out = <OpeningPly>[];
+  final mistakes = {for (final x in openingMistakes(game, review, analysis, side, winProbability: wp)) x.ply: x};
   for (final m in review.moves) {
     if (m.ply > openingPlyLimit || m.ply < 1 || m.ply > game.plies.length) continue;
     final mine = m.side == side;
@@ -149,6 +151,8 @@ List<OpeningPly> openingPliesOf({
             for (final l in before.lines.skip(1))
               if (ep(l) >= bestEp - acceptMargin) l.uci,
         ],
+        kind: mistakes[m.ply]?.kind.name,
+        reply: mistakes[m.ply]?.reply.take(6).toList() ?? const [],
       ),
     );
   }

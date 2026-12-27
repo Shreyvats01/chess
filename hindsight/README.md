@@ -46,7 +46,7 @@ tool/check.sh      # before a pull request
 
 | Script | Purpose |
 | --- | --- |
-| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone |
+| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines, and with `--results` how players of each rating band score after each opening move, which the app shows with its suggestions (1.96 million blitz, rapid and classical games from the first days of January, April, July and October 2026). Run it with `--pgn` as well to add frequencies, so Book follows the 50-game rule rather than named lines alone. `tool/build_book_test.py` tests that part |
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
 | `tool/fetch_puzzles.sh` | Downloads the Lichess puzzle export and builds `assets/puzzles/core.sqlite` with `coach-tools build-core` (`PUZZLE_CSV=` uses a file you have) |
 | `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `simulate-habits`, `simulate-training`, `simulate-badges`, `simulate-program`, `synth` (test rows) |

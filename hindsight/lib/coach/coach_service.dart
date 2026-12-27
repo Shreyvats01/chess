@@ -55,7 +55,11 @@ export 'package:coach_bridge/coach_bridge.dart'
         Moments,
         MonthView,
         MoveFact,
+        OpeningGame,
         OpeningPly,
+        OpeningRecord,
+        OpeningVariation,
+        OpeningVerdict,
         OpeningView,
         PackInfo,
         PastPlan,
@@ -344,6 +348,9 @@ class CoachService {
   // ------------------------------------------------------------- openings
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
+
+  /// How the player does with each opening as [side], the most played first.
+  Future<List<cb.OpeningRecord>> openingRecords(Side side) => cb.openingRecords(side: side.name, clock: clock);
 
   /// The card for a move of [side]'s at [fen]: a costly one from the games,
   /// or with [line] one that was missed in a chosen line.

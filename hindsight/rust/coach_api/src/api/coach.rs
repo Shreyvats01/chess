@@ -20,11 +20,11 @@ pub use coach_core::{
     coach::{
         BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult,
         EndgameView, Feedback as DrillFeedback, Feel, Find, GameDigest, GamesSummary, GoalView, IngestReport, Level,
-        Lookalike, Moment, Moments, MonthView, MoveFact, OpeningPly, OpeningView, PackInfo, PastPlan, PathUnit,
-        PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, PlayoutGoal, PlayoutView,
-        Progress, ProofItem, Quest, QuestKind, Question, Quests, Record, Reminder, Repair, RepertoireMove, ReportLine,
-        SessionView, SkillChange, SkillView, SlipPattern, SlipReport, TaskView, ThemeChoice, Today, TrainMode,
-        WantView, WeekCheck, WeekView, Weekly,
+        Lookalike, Moment, Moments, MonthView, MoveFact, OpeningGame, OpeningPly, OpeningRecord, OpeningVariation,
+        OpeningVerdict, OpeningView, PackInfo, PastPlan, PathUnit, PlanChange, PlanNote, PlanOptions, PlanPreview,
+        PlanReport, PlanStatus, PlanView, PlayoutGoal, PlayoutView, Progress, ProofItem, Quest, QuestKind, Question,
+        Quests, Record, Reminder, Repair, RepertoireMove, ReportLine, SessionView, SkillChange, SkillView, SlipPattern,
+        SlipReport, TaskView, ThemeChoice, Today, TrainMode, WantView, WeekCheck, WeekView, Weekly,
     },
     endgames::{EndgameGoal, EndgameJudge},
     habits::Streak,
@@ -358,6 +358,12 @@ pub fn game_drills(game_id: String) -> Result<Vec<Drill>> {
 /// Every move of your repertoire as `side` ("white" or "black"), by position.
 pub fn opening_tree(side: String) -> Result<Vec<RepertoireMove>> {
     with(|c| c.opening_tree(&side))
+}
+
+/// How you do with each opening you play as `side`, the most played first,
+/// and whether one keeps losing.
+pub fn opening_records(side: String, clock: Clock) -> Result<Vec<OpeningRecord>> {
+    with(|c| c.opening_records(&side, clock))
 }
 
 /// Makes a card of a move missed in a line the player chose to learn.
@@ -1233,6 +1239,54 @@ pub struct _OpeningPly {
     pub ep_loss: Option<f64>,
     pub best: Option<String>,
     pub accepted: Vec<String>,
+    pub kind: Option<String>,
+    pub reply: Vec<String>,
+}
+
+#[frb(mirror(OpeningVerdict))]
+pub enum _OpeningVerdict {
+    New,
+    Fine,
+    Good,
+    LostInOpening,
+    LostLater,
+    Losing,
+}
+
+#[frb(mirror(OpeningGame))]
+pub struct _OpeningGame {
+    pub id: String,
+    pub name: String,
+    pub opponent: Option<String>,
+    pub result: f64,
+    pub at_ms: i64,
+    pub after: Option<f64>,
+}
+
+#[frb(mirror(OpeningVariation))]
+pub struct _OpeningVariation {
+    pub name: String,
+    pub games: u32,
+    pub points: f64,
+}
+
+#[frb(mirror(OpeningRecord))]
+pub struct _OpeningRecord {
+    pub side: String,
+    pub name: String,
+    pub games: u32,
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
+    pub accuracy: Option<f64>,
+    pub judged: u32,
+    pub points: f64,
+    pub expected: f64,
+    pub after: Option<f64>,
+    pub cost: Option<f64>,
+    pub verdict: OpeningVerdict,
+    pub variations: Vec<OpeningVariation>,
+    pub latest: Vec<OpeningGame>,
 }
 
 #[frb(mirror(RepertoireMove))]
@@ -1248,6 +1302,10 @@ pub struct _RepertoireMove {
     pub accepted: Vec<String>,
     pub leak: bool,
     pub last_ms: i64,
+    pub kind: Option<String>,
+    pub reply: Vec<String>,
+    pub game: Option<String>,
+    pub ply: Option<u32>,
 }
 
 #[frb(mirror(Cost))]

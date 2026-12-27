@@ -19,6 +19,16 @@ enum LineSlot {
   final String label;
 }
 
+/// How an opening is played.
+enum OpeningStyle {
+  solid('Solid'),
+  balanced('Balanced'),
+  sharp('Sharp');
+
+  const OpeningStyle(this.label);
+  final String label;
+}
+
 /// An opening to choose: a name, its idea and its lines in SAN.
 class OpeningSystem {
   const OpeningSystem({
@@ -27,10 +37,30 @@ class OpeningSystem {
     required this.name,
     required this.idea,
     required this.lines,
+    this.style = OpeningStyle.balanced,
+    this.theory = 2,
+    this.start = const [],
+    this.plans = const [],
   });
   final String id, name, idea;
   final LineSlot slot;
   final List<List<String>> lines;
+  final OpeningStyle style;
+
+  /// How much there is to learn, 1 (little) to 3 (a lot).
+  final int theory;
+
+  /// The moves that make it this opening, against the main answers.
+  final List<String> start;
+
+  /// What to play for, once the lines end.
+  final List<String> plans;
+
+  String get study => switch (theory) {
+    1 => 'Little to learn',
+    2 => 'Some lines to learn',
+    _ => 'A lot to learn',
+  };
 }
 
 List<OpeningSystem> parseSystems(String source) => [
@@ -41,6 +71,10 @@ List<OpeningSystem> parseSystems(String source) => [
       name: s['name']! as String,
       idea: s['idea']! as String,
       lines: [for (final l in (s['lines']! as List).cast<String>()) l.split(' ')],
+      style: OpeningStyle.values.byName(s['style']! as String),
+      theory: s['theory']! as int,
+      start: (s['start']! as String).split(' '),
+      plans: (s['plans']! as List).cast<String>(),
     ),
 ];
 

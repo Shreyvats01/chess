@@ -36,6 +36,7 @@ class OpeningLineTrainer extends ChangeNotifier {
     required this.repertoire,
     required this.book,
     this.lines,
+    this.start = const [],
     this.onJudged,
     this.maxMoves = 8,
     math.Random? random,
@@ -48,6 +49,10 @@ class OpeningLineTrainer extends ChangeNotifier {
 
   /// Lines to know by heart, when that is what is practised.
   final LineBook? lines;
+
+  /// The moves (SAN) that are played before the practice begins, to
+  /// practise one opening.
+  final List<String> start;
 
   /// Told once per position you are asked about: right first time or not.
   final Future<void> Function(Position position, bool right)? onJudged;
@@ -90,7 +95,12 @@ class OpeningLineTrainer extends ChangeNotifier {
   }
 
   Future<void> begin() async {
-    if (side == Side.black) {
+    for (final san in start) {
+      final m = position.parseSan(san);
+      if (m is! NormalMove) break;
+      _apply(m, position.makeSan(m).$2);
+    }
+    if (side != position.turn) {
       await _reply();
     } else {
       await _yourTurn();
@@ -170,7 +180,7 @@ class OpeningLineTrainer extends ChangeNotifier {
     if (weighted.isEmpty && lines == null) {
       final moves = await book(position);
       if (_disposed) return;
-      weighted.addAll([for (final b in moves.take(4)) (b.uci, math.max(1, b.games))]);
+      weighted.addAll([for (final b in moves.take(4)) (b.uci, math.max(1, b.games > 0 ? b.games : b.lines))]);
     }
     busy = false;
     if (weighted.isEmpty) return _finish(outOfLine: true);

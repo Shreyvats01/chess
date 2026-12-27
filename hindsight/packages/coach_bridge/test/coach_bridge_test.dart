@@ -195,8 +195,9 @@ void main() {
           epLoss: 0,
           best: 'e2e4',
           accepted: [],
+          reply: [],
         ),
-        OpeningPly(ply: 2, fen: e4, uci: 'e7e5', san: 'e5', mine: false, book: true, accepted: []),
+        OpeningPly(ply: 2, fen: e4, uci: 'e7e5', san: 'e5', mine: false, book: true, accepted: [], reply: []),
         OpeningPly(
           ply: 3,
           fen: e5,
@@ -207,6 +208,8 @@ void main() {
           epLoss: 0.09,
           best: 'g1f3',
           accepted: ['b1c3'],
+          kind: 'queen',
+          reply: ['b8c6', 'f1c4'],
         ),
       ],
     );
@@ -225,6 +228,8 @@ void main() {
     final qh5 = tree.firstWhere((m) => m.san == 'Qh5');
     expect((qh5.leak, qh5.best), (true, 'g1f3'));
     expect(qh5.accepted, ['b1c3']);
+    expect((qh5.kind, qh5.game, qh5.ply), ('queen', 'o1', 3));
+    expect(qh5.reply, ['b8c6', 'f1c4']);
     expect(qh5.avgLoss, closeTo(0.09, 1e-9));
     expect(qh5.fen, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -');
     expect(tree.firstWhere((m) => m.san == 'e4').leak, isFalse);
@@ -245,6 +250,33 @@ void main() {
     // The same mistake in a later game: counted twice, and the card is due again.
     expect(await backfillGame(game: game('o2'), clock: _at(now.add(const Duration(minutes: 2)))), 1);
     expect((await openingTree(side: 'white')).firstWhere((m) => m.san == 'Qh5').games, 2);
+
+    // How the opening goes: these two games are not enough to say.
+    for (final (id, result) in [('r1', 0.0), ('r2', 1.0)]) {
+      await ingestGame(
+        game: GameDigest(
+          id: id,
+          site: 'test',
+          side: 'white',
+          opening: 'Nimzowitsch-Larsen Attack: $id',
+          result: result,
+          opponent: 'Eve',
+          plies: 30,
+          moments: const [],
+          moves: const [],
+          openingPlies: const [],
+        ),
+        clock: _at(now),
+      );
+    }
+    final larsen = (await openingRecords(
+      side: 'white',
+      clock: _at(now),
+    )).firstWhere((r) => r.name == 'Nimzowitsch-Larsen Attack');
+    expect((larsen.games, larsen.wins, larsen.losses, larsen.verdict), (2, 1, 1, OpeningVerdict.new_));
+    expect(larsen.variations, hasLength(2));
+    expect(larsen.latest.map((g) => g.opponent), ['Eve', 'Eve']);
+    expect(await openingRecords(side: 'black', clock: _at(now)), isNot(contains(larsen)));
 
     // Each game's moves are on record once.
     final slips = (await progress(clock: _at(now.add(const Duration(minutes: 3))))).slips;

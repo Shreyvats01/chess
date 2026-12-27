@@ -24,6 +24,7 @@ No account, no ads, no server. The engine, the coach and your games stay on the 
 
 - **Reviews your games** with Stockfish 19: what every move was worth, both players' accuracy, where the game turned, and why, in plain words. Step through the better line, or try the move again.
 - **Remembers your habits.** The mistakes you repeat get a name ("You miss forks"), are trained on your own positions, and are watched in your later games until they stop.
+- **Works on your openings:** how each one does in your games, the moves that cost you points and what to play instead, and another opening to try when one keeps losing.
 - **Plans your practice.** Four questions, then two to eight weeks built around what costs you the most points. Each day is a session that fits your time.
 - **Trains** puzzles at your level, openings, endgames, strategy, blunder checks and decisions against the clock.
 - **Plays you** at your strength, with a blunder check and hints when you want them, and a focus mode when you don't.
@@ -80,4 +81,4 @@ You don't have to write code: a position where the coach was wrong is one of the
 
 [GPL-3.0-or-later](LICENSE). Hindsight contains Stockfish, so every build you pass on has to come with its complete source under the same licence.
 
-It stands on [Stockfish](https://stockfishchess.org), [Maia](https://maiachess.com), the [Lichess](https://lichess.org) puzzle database and opening names, [shakmaty](https://github.com/niklasf/shakmaty) and [FSRS](https://github.com/open-spaced-repetition). Everything it contains, with its licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Hindsight is not affiliated with Chess.com or Lichess.
+It stands on [Stockfish](https://stockfishchess.org), [Maia](https://maiachess.com), the [Lichess](https://lichess.org) puzzle database, opening results and opening names, [shakmaty](https://github.com/niklasf/shakmaty) and [FSRS](https://github.com/open-spaced-repetition). Everything it contains, with its licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Hindsight is not affiliated with Chess.com or Lichess.

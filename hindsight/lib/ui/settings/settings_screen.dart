@@ -779,6 +779,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Text(
                 'Hindsight analyses games and coaches you on this device with Stockfish (GPLv3). '
                 'Puzzles: Lichess puzzle database (CC0). Opening names: lichess-org/chess-openings (CC0). '
+                'Opening results: Lichess open database (CC0). '
                 'Type: Geist (OFL). Icons: Phosphor (MIT).',
                 textAlign: TextAlign.center,
                 style: HType.caption.copyWith(color: HColors.textTertiary),

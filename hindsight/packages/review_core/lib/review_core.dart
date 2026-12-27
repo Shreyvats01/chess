@@ -11,6 +11,7 @@ export 'src/eval.dart';
 export 'src/explain.dart';
 export 'src/game.dart';
 export 'src/game_rating.dart';
+export 'src/opening_mistakes.dart';
 export 'src/openings.dart';
 export 'src/polyglot.dart';
 export 'src/punish.dart';

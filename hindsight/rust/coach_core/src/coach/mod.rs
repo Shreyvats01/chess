@@ -56,7 +56,7 @@ pub use endgames::EndgameView;
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use finds::{Find, Record};
 pub use fit::{FittedParams, OptimiseJob};
-pub use openings::RepertoireMove;
+pub use openings::{OpeningGame, OpeningRecord, OpeningVariation, OpeningVerdict, RepertoireMove};
 pub use playouts::{PlayoutGoal, PlayoutView};
 pub use program::{
     Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView,
@@ -326,6 +326,12 @@ pub struct OpeningPly {
     pub best: Option<String>,
     /// For the player's moves: other moves about as good as `best`.
     pub accepted: Vec<String>,
+    /// For a costly move of the player's: what kind of mistake it was
+    /// (review_core's OpeningMistakeKind), and the engine's line after it.
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub reply: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

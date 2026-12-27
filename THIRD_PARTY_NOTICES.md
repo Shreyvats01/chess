@@ -8,6 +8,7 @@ Hindsight itself is [GPL-3.0-or-later](LICENSE). It has to be: Stockfish, shakma
 | [Maia-3](https://github.com/CSSLab/maia3) by the University of Toronto's CSSLab, the models of how people play | Downloaded; the small one is in the app | Used with permission. See below |
 | [Lichess puzzle database](https://database.lichess.org/#puzzles) | Downloaded, and bundled as a starter pack | CC0-1.0 |
 | [Lichess opening names](https://github.com/lichess-org/chess-openings) | `assets/openings` | CC0-1.0 |
+| [Lichess open database](https://database.lichess.org/#standard_games), how players score with each opening | Counted in `assets/book/book.sqlite` | CC0-1.0 |
 | Lichess's `Divider`, which finds the phases of a game | Ported in `packages/review_core/lib/src/divider.dart` | MIT, notice in the file |
 | [dartchess](https://pub.dev/packages/dartchess), [shakmaty](https://crates.io/crates/shakmaty), the rules of chess | Packages | GPL-3.0 |
 | [fsrs](https://crates.io/crates/fsrs), spaced repetition | Package | BSD-3-Clause |

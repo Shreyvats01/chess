@@ -242,7 +242,7 @@ impl Coach {
         let mut by_opening: HashMap<String, (u32, f64, Vec<f64>)> = HashMap::new();
         for g in &games {
             let (Some(o), Some(r)) = (&g.opening, g.result) else { continue };
-            let family = o.split(':').next().unwrap_or(o).trim().to_string();
+            let family = super::openings::family(o).to_string();
             let e = by_opening.entry(family).or_default();
             e.0 += 1;
             e.1 += r;

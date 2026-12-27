@@ -38,4 +38,26 @@ void main() {
     final copy = MemoryOpeningBook.fromJson(book.toJson());
     expect(copy.opening(epd)!.eco, book.opening(epd)!.eco);
   });
+
+  test('main moves leave out the odd ones that only have a name', () {
+    Position at(String sans) => sans.split(' ').fold(Chess.initial, (p, m) => p.play(p.parseSan(m)!));
+    final sicilian = book.movesFrom(epdOf(at('e4 c5')));
+    expect(sicilian.first.san, 'Nf3', reason: 'the main line first');
+    expect(sicilian.map((m) => m.san), contains('Qg4'));
+    expect(mainMoves(sicilian).map((m) => m.san), ['Nf3', 'd4', 'Nc3']);
+    // Games count for more than names, when there are any.
+    const played = [
+      BookMove(uci: 'a2a3', san: 'a3', games: 10, lines: 50),
+      BookMove(uci: 'e2e4', san: 'e4', games: 1000, lines: 1),
+      BookMove(uci: 'd2d4', san: 'd4', games: 900),
+    ];
+    expect(mainMoves(played).map((m) => m.san), ['e4', 'd4']);
+    expect(mainMoves(const []), isEmpty);
+    expect(BookMove.fromJson(sicilian.first.toJson()).lines, sicilian.first.lines);
+    expect(
+      BookMove.fromJson(const {'uci': 'e2e4', 'san': 'e4', 'games': 3}).lines,
+      0,
+      reason: 'saved by an earlier version',
+    );
+  });
 }

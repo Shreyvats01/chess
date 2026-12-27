@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:review_core/review_core.dart' show epdOf;
+import 'package:review_core/review_core.dart' show OpeningMistakeKind, epdOf;
 
 import '../../audio/sounds.dart';
 import '../../coach/coach_providers.dart';
 import '../../coach/chosen_lines.dart';
 import '../../coach/coach_service.dart';
+import '../../coach/opening_advice.dart';
+import '../../coach/opening_lesson.dart';
 import '../../coach/opening_trainer.dart';
 import '../../coach/repertoire.dart';
 import '../../design/design.dart';
@@ -16,25 +18,36 @@ import '../../providers.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/chess_board.dart';
 import 'chosen_openings.dart';
-import 'drill_screen.dart';
 import 'drill_widgets.dart';
+import 'opening_detail_screen.dart';
+import 'opening_suggestion_screen.dart';
 
-/// Your openings, from your own games: where you lose points, and line
-/// practice against the moves your opponents actually play.
+/// Your openings, from your own games: how each one does, which to change,
+/// what goes wrong in them and what to play instead, and practice against
+/// the moves your opponents actually play.
 class OpeningsScreen extends ConsumerStatefulWidget {
-  const OpeningsScreen({super.key});
+  const OpeningsScreen({super.key, this.side = Side.white});
+
+  /// The side shown first.
+  final Side side;
 
   @override
   ConsumerState<OpeningsScreen> createState() => _OpeningsScreenState();
 }
 
 class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
-  Side _side = Side.white;
+  late Side _side = widget.side;
   (int, int)? _backfill;
+  bool _allRecords = false;
+
+  static const _shownRecords = 6;
 
   @override
   Widget build(BuildContext context) {
     final rep = ref.watch(repertoireProvider(_side));
+    final advice = ref.watch(openingAdviceProvider(_side)).value ?? const [];
+    final records = ref.watch(openingRecordsProvider(_side)).value ?? const [];
+    final played = rep.value?.isEmpty == false;
     final margin = HSpace.margin(context);
     return Scaffold(
       appBar: AppBar(
@@ -54,7 +67,10 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
                       child: ChoiceChip(
                         label: Center(child: Text(s == Side.white ? 'As White' : 'As Black')),
                         selected: _side == s,
-                        onSelected: (_) => setState(() => _side = s),
+                        onSelected: (_) => setState(() {
+                          _side = s;
+                          _allRecords = false;
+                        }),
                       ),
                     ),
                     if (s == Side.white) const SizedBox(width: HSpace.x2),
@@ -62,13 +78,32 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
                 ],
               ),
               const SizedBox(height: HSpace.x4),
-              ChosenOpeningsCard(side: _side),
-              const SizedBox(height: HSpace.x6),
+              for (final a in advice.take(2)) ...[OpeningAdviceCard(advice: a), const SizedBox(height: HSpace.x6)],
+              if (records.isNotEmpty) ...[
+                HGroup(
+                  label: 'How your openings do',
+                  footer: 'Your share of the points. Tap one for its mistakes, its games and practice.',
+                  children: [
+                    for (final r in _allRecords ? records : records.take(_shownRecords))
+                      OpeningRecordRow(side: _side, record: r),
+                    if (!_allRecords && records.length > _shownRecords)
+                      HRow(
+                        title: 'Show all ${records.length}',
+                        chevron: false,
+                        onTap: () => setState(() => _allRecords = true),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HSpace.x6),
+              ],
+              // With games of your own, what to fix in them comes first.
+              if (!played) ...[ChosenOpeningsCard(side: _side), const SizedBox(height: HSpace.x6)],
               ...rep.when(
                 loading: () => [const Center(child: CircularProgressIndicator())],
                 error: (e, _) => [Text(coachErrorText(e), style: HType.callout)],
                 data: _content,
               ),
+              if (played) ...[const SizedBox(height: HSpace.x6), ChosenOpeningsCard(side: _side)],
             ],
           ),
         ),
@@ -117,39 +152,45 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
             Navigator.push(context, MaterialPageRoute<void>(builder: (_) => OpeningLineScreen(side: _side))),
       ),
       const SizedBox(height: HSpace.x6),
+      if (leaks.isNotEmpty) ...[_kinds(leaks), const SizedBox(height: HSpace.x6)],
       HGroup(
         label: 'Where you lose points',
         footer: leaks.isEmpty
             ? 'None so far: in your games, your moves here cost less than 5% of your expected score.'
-            : 'Moves of yours that cost at least 5% of your expected score on average. Tap one to practise it.',
-        children: [
-          for (final l in leaks.take(12))
-            HRow(
-              title: l.text,
-              subtitle: [
-                'About ${(l.move.avgLoss * 100).round()}% a game',
-                '${l.move.games} ${l.move.games == 1 ? 'game' : 'games'}',
-                if (l.bestSan != null) 'better ${l.bestSan}',
-              ].join('  ·  '),
-              onTap: () => _drill(l),
-            ),
-        ],
+            : 'Moves of yours that cost at least 5% of your expected score on average, by game. Tap one to see what to play instead.',
+        children: [for (final l in leaks.take(12)) OpeningLessonRow(leak: l, lesson: _lessons[l])],
       ),
     ];
   }
 
-  Future<void> _drill(RepertoireLeak l) async {
-    try {
-      final d = await ref.read(coachProvider).openingDrill(_side, l.position.fen);
-      if (!mounted) return;
-      if (d == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No card for this move yet.')));
-        return;
-      }
-      await openDrills(context, ref, ListDrills([d], 'Your openings'));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coachErrorText(e))));
+  Map<RepertoireLeak, OpeningLesson> get _lessons => ref.watch(openingLessonsProvider(_side)).value ?? const {};
+
+  /// The mistakes by kind, what costs most first.
+  Widget _kinds(List<RepertoireLeak> leaks) {
+    final by = <OpeningMistakeKind, List<RepertoireLeak>>{};
+    for (final l in leaks) {
+      by.putIfAbsent(l.kind, () => []).add(l);
     }
+    double cost(OpeningMistakeKind k) => by[k]!.fold(0, (sum, l) => sum + l.cost);
+    final kinds = by.keys.toList()..sort((a, b) => cost(b).compareTo(cost(a)));
+    final total = kinds.fold<double>(0, (sum, k) => sum + cost(k));
+    return HGroup(
+      label: 'What goes wrong',
+      footer: 'Each kind\'s share of what your opening mistakes cost.',
+      children: [
+        for (final k in kinds)
+          HRow(
+            title: k.label,
+            subtitle: '${by[k]!.length} ${by[k]!.length == 1 ? 'move' : 'moves'}',
+            value: '${(cost(k) / total * 100).round()}%',
+            onTap: () => showHSheet<void>(
+              context,
+              title: k.label,
+              builder: (_) => _KindSheet(side: _side, kind: k),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _runBackfill() async {
@@ -168,11 +209,41 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
   }
 }
 
+/// The player's costly moves of one kind, and how to avoid them.
+class _KindSheet extends ConsumerWidget {
+  const _KindSheet({required this.side, required this.kind});
+  final Side side;
+  final OpeningMistakeKind kind;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final leaks =
+        ref.watch(repertoireProvider(side)).value?.leaks.where((l) => l.kind == kind) ?? const <RepertoireLeak>[];
+    final lessons = ref.watch(openingLessonsProvider(side)).value ?? const {};
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(kind.advice, style: HType.body),
+        const SizedBox(height: HSpace.x4),
+        HGroup(
+          children: [for (final l in leaks.take(12)) OpeningLessonRow(leak: l, lesson: lessons[l])],
+        ),
+      ],
+    );
+  }
+}
+
 /// Line practice: you play your side from the start; the opponent answers
 /// with what your opponents actually played.
 class OpeningLineScreen extends ConsumerStatefulWidget {
-  const OpeningLineScreen({super.key, required this.side, this.chosen = false});
+  const OpeningLineScreen({super.key, required this.side, this.chosen = false, this.start = const [], this.title});
   final Side side;
+
+  /// The moves (SAN) played before the practice begins, to practise one
+  /// opening, and its name.
+  final List<String> start;
+  final String? title;
 
   /// The lines that were chosen to learn, and not those of the games.
   final bool chosen;
@@ -213,6 +284,7 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
       final t = OpeningLineTrainer(
         repertoire: rep,
         lines: lines,
+        start: widget.start,
         book: (p) => books.movesFrom(epdOf(p)),
         onJudged: _judged,
       )..addListener(_changed);
@@ -271,7 +343,10 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
-        title: Text('Your lines as ${widget.side == Side.white ? 'White' : 'Black'}', style: HType.headline),
+        title: Text(
+          widget.title ?? 'Your lines as ${widget.side == Side.white ? 'White' : 'Black'}',
+          style: HType.headline,
+        ),
       ),
       body: SafeArea(
         child: _error != null

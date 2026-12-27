@@ -95,7 +95,9 @@ void main() {
     expect(find.text('2 games  ·  3 positions  ·  1 leak'), findsOneWidget);
     expect(find.text('Practise your lines'), findsOneWidget);
     expect(find.text('1.e4 c5 2.Bc4'), findsOneWidget);
-    expect(find.text('About 12% a game  ·  2 games  ·  better Nf3'), findsOneWidget);
+    expect(find.text('Missed a better move  ·  2 games  ·  better Nf3'), findsOneWidget);
+
+    expect(find.text('−12%'), findsOneWidget);
 
     // Black has no games yet: the way to fill it from reviewed games.
     await tester.tap(find.text('As Black'));

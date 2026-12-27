@@ -19,10 +19,17 @@ Iterable<String> savedUsernames(Ref ref) {
   return [for (final site in GameSite.values) ?prefs.getString('fetch.user.${site.name}')];
 }
 
-/// Whether the coach has learned from a game (by review id).
-final learnedGameProvider = FutureProvider.family<bool, String>((ref, id) async {
-  return await ref.watch(coachProvider).profile('learned.$id') != null;
+/// The side whose moves the coach learned from in a game (by review id), or
+/// null when it has not.
+final learnedSideProvider = FutureProvider.family<Side?, String>((ref, id) async {
+  final side = await ref.watch(coachProvider).profile('learned.$id');
+  return side == null ? null : Side.values.asNameMap()[side] ?? Side.white;
 });
+
+/// Whether the coach has learned from a game (by review id).
+final learnedGameProvider = FutureProvider.family<bool, String>(
+  (ref, id) async => await ref.watch(learnedSideProvider(id).future) != null,
+);
 
 final gameLearnerProvider = Provider<GameLearner>(GameLearner.new);
 
@@ -54,6 +61,7 @@ class GameLearner {
     final report = await coach.learn(digest);
     await coach.setProfile('learned.$id', side.name);
     await GameAssists.clear(prefs, id);
+    _ref.invalidate(learnedSideProvider(id));
     _ref.invalidate(learnedGameProvider(id));
     _ref.invalidate(gameDrillsProvider(id));
     // An older game can change what every later one did.

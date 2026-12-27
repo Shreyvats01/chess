@@ -25,6 +25,14 @@ class RepertoireLeak {
 
   /// "1.e4 e5 2.Nf3 Nc6 3.Bc4".
   String get text => formatLine([...line, move.san]);
+
+  /// Expected points it has cost over all games.
+  double get cost => move.avgLoss * move.games;
+
+  OpeningMistakeKind get kind => move.kind == null
+      // Learned before mistakes had a kind, and its game is gone.
+      ? openingMistakeKind(position, parseUciMove(position, move.uci)!, best: [?move.best])
+      : OpeningMistakeKind.parse(move.kind);
 }
 
 /// Your openings as one side: every move from your games, by position.
@@ -63,8 +71,11 @@ class Repertoire {
       if (!m.mine) m,
   ];
 
-  /// The costly moves, the most damaging (loss times games) first.
-  List<RepertoireLeak> get leaks {
+  /// The costly moves, the most damaging (loss times games) first. The same
+  /// objects every time, so that what is known about each can be looked up.
+  late final List<RepertoireLeak> leaks = _findLeaks();
+
+  List<RepertoireLeak> _findLeaks() {
     final out = <RepertoireLeak>[];
     for (final list in _byPosition.values) {
       for (final m in list) {
@@ -83,7 +94,7 @@ class Repertoire {
         );
       }
     }
-    out.sort((a, b) => (b.move.avgLoss * b.move.games).compareTo(a.move.avgLoss * a.move.games));
+    out.sort((a, b) => b.cost.compareTo(a.cost));
     return out;
   }
 
@@ -121,7 +132,7 @@ String formatLine(List<String> sans) {
 
 /// The profile key set once the history has been filled in. The number goes
 /// up when a new record is added, so older games are read again for it.
-const historyBackfilled = 'history.backfilled.3';
+const historyBackfilled = 'history.backfilled.4';
 
 /// Fills the opening repertoire, the move record, the mistake memory and your
 /// ratings at the sites from games the coach learned before they existed: each stored review of a

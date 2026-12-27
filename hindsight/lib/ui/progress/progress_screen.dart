@@ -8,6 +8,7 @@ import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../badges/badges_screen.dart';
 import '../train/drill_screen.dart';
+import '../train/openings_screen.dart';
 import 'fingerprint_group.dart';
 import 'habits_group.dart';
 import 'strength_group.dart';
@@ -41,6 +42,7 @@ class ProgressScreen extends ConsumerWidget {
               await ref.read(coachProvider).setKnowledgeEnabled(on);
               ref.invalidate(progressProvider);
             },
+            onOpenings: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
           ),
         ),
       ),
@@ -84,12 +86,16 @@ class ProgressView extends StatelessWidget {
     this.badges,
     this.habits,
     this.onKnowledge,
+    this.onOpenings,
   });
   final Progress progress;
   final void Function(String id, String name) onSkill;
 
   /// Lets the knowledge memory pitch puzzles, or not.
   final void Function(bool on)? onKnowledge;
+
+  /// Opens the openings section.
+  final VoidCallback? onOpenings;
 
   /// The coach brain's fingerprint group, under the slips (left out in tests
   /// that have no coach brain).
@@ -169,6 +175,7 @@ class ProgressView extends StatelessWidget {
                           '${o.accuracy == null ? '' : '  ·  ${o.accuracy!.toStringAsFixed(0)}% accuracy'}',
                       value: '${(o.score * 100).round()}%',
                     ),
+                  if (onOpenings != null) HRow(title: 'What goes wrong, and what to try', onTap: onOpenings),
                 ],
               ),
               const SizedBox(height: HSpace.x8),

@@ -18,6 +18,20 @@ Side sideFor(ImportedGame game, String? username) {
   return Side.white;
 }
 
+/// Decodes PGN file bytes, preferring UTF-8 and falling back to Latin-1.
+String decodePgnBytes(List<int> bytes) {
+  if (bytes.isEmpty) return '';
+
+  try {
+    final text = utf8.decode(bytes);
+
+    // Remove UTF-8 BOM if present.
+    return text.startsWith('\uFEFF') ? text.substring(1) : text;
+  } on FormatException {
+    return latin1.decode(bytes);
+  }
+}
+
 /// Starts reviewing [game] and shows the Analyzing screen.
 Future<void> startReview(BuildContext context, WidgetRef ref, ImportedGame game, {Side? side, String? username}) async {
   final s = side ?? sideFor(game, username);
@@ -40,8 +54,9 @@ Future<void> openPgnText(BuildContext context, WidgetRef ref, String text, {Stri
     return;
   }
   if (games.length > 1) {
-    final picked = await Navigator.of(context)
-        .push<PgnGameSummary>(MaterialPageRoute(builder: (_) => GamePickerScreen(games: games)));
+    final picked = await Navigator.of(
+      context,
+    ).push<PgnGameSummary>(MaterialPageRoute(builder: (_) => GamePickerScreen(games: games)));
     if (picked == null || !context.mounted) return;
     games = [picked];
   }
@@ -64,7 +79,7 @@ Future<void> openPgnFile(BuildContext context, WidgetRef ref) async {
   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pgn', 'txt']);
   if (file == null || !context.mounted) return;
   final bytes = await file.readAsBytes();
-  final text = utf8.decode(bytes, allowMalformed: true);
+  final text = decodePgnBytes(bytes);
   if (!context.mounted) return;
   await openPgnText(context, ref, text);
 }

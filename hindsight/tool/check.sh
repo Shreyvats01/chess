@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs what a pull request has to pass, and says at the end what failed. The
-# checks on GitHub do the same and add the engine, the budgets, the simulated
-# learners and an APK.
+# checks on GitHub do the parts your change touches (tool/areas.sh), and where
+# it matters the engine, the budgets, the simulated learners and an APK.
 #
 #   tool/check.sh            the app and the Rust coach
 #   tool/check.sh --quick    only the app: enough while you work on it

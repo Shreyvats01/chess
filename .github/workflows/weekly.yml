@@ -1,5 +1,7 @@
 # What takes too long for every pull request, once a week:
 #
+# - every check at once. Pull requests only run what they touch, so this
+#   catches what the list in hindsight/tool/areas.sh might miss.
 # - the Rust coach on the newest stable Rust. The checks pin the toolchain, so
 #   a lint added in a new release shows up here first. Fix what it reports,
 #   then raise the pin in setup-hindsight.
@@ -39,6 +41,11 @@ defaults:
     working-directory: hindsight
 
 jobs:
+  everything:
+    name: Checks
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/android-ci.yml
+
   newest-rust:
     name: Newest Rust
     if: github.event_name != 'pull_request'

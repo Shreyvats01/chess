@@ -1,10 +1,10 @@
-# The checks every change has to pass, side by side: the app, the Rust coach,
-# the engine with its memory and speed budgets, and the simulations of the
-# coach. A test APK is built next to them. "All checks passed" is the one
-# result to look at, or to require in a branch rule.
+# Checks what a change touches, and nothing else: a new colour runs the app's
+# tests, not the engine's. "What to check" decides it, from the list in
+# hindsight/tool/areas.sh. "All checks passed" is the one result to look at,
+# or to require in a branch rule.
 #
-# android-release.yml runs the same checks before it publishes, and
-# weekly.yml does what takes hours.
+# Everything runs before a release (android-release.yml), once a week
+# (weekly.yml), and with "Run workflow", where one area can be chosen too.
 name: Checks
 
 on:
@@ -13,14 +13,24 @@ on:
     paths:
       - hindsight/**
       - '!**.md'
-      - .github/actions/setup-hindsight/**
+      - .github/actions/**
       - .github/workflows/android-ci.yml
   # Every pull request, so that "All checks passed" always gives an answer;
-  # the first job sees whether there is anything to test.
+  # the first job sees what there is to check.
   pull_request:
   workflow_dispatch:
+    inputs:
+      area:
+        description: What to check
+        type: choice
+        options: [everything, app, coach, engine, simulations, apk]
+        default: everything
   workflow_call:
     inputs:
+      area:
+        description: One area, or everything.
+        type: string
+        default: everything
       for-release:
         description: Leaves the test APK out; a release builds its own.
         type: boolean
@@ -33,8 +43,8 @@ concurrency:
   # When the release calls this file, github.workflow is the release, whose
   # own group is another one: the two never wait for each other.
   group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # A new push to a pull request replaces its running checks; every commit on
-  # main gets its own complete run.
+  # A new push to a pull request replaces its running checks. On main they
+  # finish, and what a replaced run did not get to is checked by the next.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -44,33 +54,75 @@ defaults:
 
 jobs:
   changes:
-    name: What changed
+    name: What to check
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.look.outputs.code }}
+      areas: ${{ steps.choose.outputs.areas }}
+      keys: ${{ steps.files.outputs.keys }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 2
 
-      - name: Look for code
-        id: look
-        working-directory: .
+      - name: Look at the files
+        id: files
         run: |
-          code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             # The checkout is the merge, and its first parent is the target.
-            changed=$(git diff --name-only HEAD^1 HEAD -- hindsight .github/actions .github/workflows/android-ci.yml ':!*.md')
-            if [ -z "$changed" ]; then code=false; fi
+            touched=$(git diff --name-only --no-renames HEAD^1 HEAD | tool/areas.sh | xargs)
+            echo "touched=$touched" >> "$GITHUB_OUTPUT"
           fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          keys=$(tool/areas.sh --keys | jq -Rnc '[inputs | split("=") | {(.[0]): "passed-\(.[0])-\(.[1])"}] | add')
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
+
+      # Has an area passed before, with exactly these files? Then a later
+      # push that leaves them alone does not run it again.
+      - id: app
+        uses: actions/cache/restore@v5
+        with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).app }}", lookup-only: true}
+      - id: coach
+        uses: actions/cache/restore@v5
+        with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).coach }}", lookup-only: true}
+      - id: engine
+        uses: actions/cache/restore@v5
+        with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).engine }}", lookup-only: true}
+      - id: simulations
+        uses: actions/cache/restore@v5
+        with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).simulations }}", lookup-only: true}
+      - id: apk
+        uses: actions/cache/restore@v5
+        with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).apk }}", lookup-only: true}
+
+      - name: Choose
+        id: choose
+        env:
+          ASKED: ${{ inputs.area }}
+          FOR_RELEASE: ${{ inputs.for-release }}
+          TOUCHED: ${{ steps.files.outputs.touched }}
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          chosen=()
+          printf '| Area | Runs | Why |\n| --- | --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          for area in app coach engine simulations apk; do
+            runs=no
+            if [ "$area" = apk ] && [ "$FOR_RELEASE" = true ]; then why='The release builds its own'
+            elif [ "$ASKED" = everything ] || [ "$ASKED" = "$area" ]; then runs=yes why='Asked for'
+            elif [ -n "$ASKED" ]; then why='Not asked for'
+            elif [ "$GITHUB_EVENT_NAME" = pull_request ] && [[ " $TOUCHED " != *" $area "* ]]; then why='Not touched'
+            elif [ "$(jq -r --arg area "$area" '.[$area].outputs["cache-hit"]' <<< "$STEPS")" = true ]; then why='Passed before with the same files'
+            else runs=yes why='Changed'; fi
+            if [ "$runs" = yes ]; then chosen+=("$area"); fi
+            echo "$area: $runs ($why)"
+            echo "| $area | $runs | $why |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "areas=$(jq -nc '$ARGS.positional' --args "${chosen[@]}")" >> "$GITHUB_OUTPUT"
 
   app:
     name: App
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.areas), 'app')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -93,10 +145,14 @@ jobs:
         working-directory: hindsight/packages/review_core
         run: dart test
 
+      - uses: ./.github/actions/remember
+        with:
+          key: ${{ fromJSON(needs.changes.outputs.keys).app }}
+
   coach:
     name: Rust coach
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.areas), 'coach')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -132,10 +188,14 @@ jobs:
           cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
           flutter test
 
+      - uses: ./.github/actions/remember
+        with:
+          key: ${{ fromJSON(needs.changes.outputs.keys).coach }}
+
   engine:
     name: Engine and budgets
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.areas), 'engine')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -198,10 +258,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - uses: ./.github/actions/remember
+        with:
+          key: ${{ fromJSON(needs.changes.outputs.keys).engine }}
+
   simulations:
     name: Simulated learners
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.areas), 'simulations')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -243,10 +307,14 @@ jobs:
           done
           exit "$failed"
 
+      - uses: ./.github/actions/remember
+        with:
+          key: ${{ fromJSON(needs.changes.outputs.keys).simulations }}
+
   apk:
     name: Test APK
     needs: changes
-    if: needs.changes.outputs.code == 'true' && !inputs.for-release
+    if: contains(fromJSON(needs.changes.outputs.areas), 'apk')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -288,8 +356,13 @@ jobs:
           # APKs are already compressed.
           compression-level: 0
 
+      - uses: ./.github/actions/remember
+        with:
+          key: ${{ fromJSON(needs.changes.outputs.keys).apk }}
+
   passed:
-    name: All checks passed
+    # One area by hand must not look like all of them to a branch rule.
+    name: ${{ inputs.area && inputs.area != 'everything' && 'Chosen check passed' || 'All checks passed' }}
     if: always()
     needs: [changes, app, coach, engine, simulations, apk]
     runs-on: ubuntu-24.04
@@ -301,7 +374,6 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<< "$RESULTS"
-          # Only the test APK may be left out, or everything when a pull
-          # request changes no code.
-          jq -e '(.changes.outputs.code == "false") as $nothing | to_entries |
-            all(.value.result == "success" or (.value.result == "skipped" and (.key == "apk" or $nothing)))' <<< "$RESULTS" > /dev/null
+          # What was chosen has to pass, and nothing else may have run.
+          jq -e '(.changes.outputs.areas | fromjson) as $areas | .changes.result == "success" and
+            (del(.changes) | to_entries | all(.key as $area | .value.result == (if ($areas | index($area)) then "success" else "skipped" end)))' <<< "$RESULTS" > /dev/null

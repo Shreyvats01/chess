@@ -75,7 +75,7 @@ The code is mapped in [the app's README](hindsight/README.md#layout), and how th
 6. **Note it** under *Unreleased* in [CHANGELOG.md](CHANGELOG.md) if a player would notice.
 7. **Open a pull request** and fill in the template. Draft pull requests are welcome for early questions.
 
-GitHub then runs the same checks and more: the engine and its memory and speed budgets, simulated learners, and a test APK you can install from the run's page. *All checks passed* has to be green. For a first contribution, a maintainer has to start the checks.
+GitHub then checks [only what your change touches](hindsight/docs/releasing.md#only-what-a-change-touches): a new screen runs the app's tests in 2 to 3 minutes, a change to the coach also its simulations. *All checks passed* has to be green. For a first contribution, a maintainer has to start the checks.
 
 A maintainer reviews every pull request. Expect questions, and ask back. Push further commits instead of rewriting the branch while a review is going on. If a week passes without an answer, a friendly comment is fine.
 

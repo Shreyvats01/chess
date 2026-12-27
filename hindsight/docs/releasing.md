@@ -6,9 +6,26 @@ Three GitHub Actions workflows:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [Checks](../../.github/workflows/android-ci.yml) | Every pull request, pushes to `main` that change the app, or *Run workflow* | Side by side: the app's analysis and tests; the Rust coach's lints and tests, with the bridge; the engine with its memory and speed budgets; the simulated learners; and an arm64 test APK, under *Artifacts* on the run's page for 14 days (signed with a throwaway key, for testing only). *All checks passed* sums them up, for a branch rule; when a pull request changes only documents, it passes right away |
+| [Checks](../../.github/workflows/android-ci.yml) | Every pull request, pushes to `main` that change the app, or *Run workflow* | Only the areas the change touches, see below. *All checks passed* sums them up, for a branch rule |
 | [Release](../../.github/workflows/android-release.yml) | *Run workflow*, or a pushed tag like `v1.2.0` | All the checks, then signed APKs (universal and one per ABI) and an app bundle for Google Play, whose contents are checked and which are opened on an Android emulator before they are published with notes and checksums |
-| [Weekly deep check](../../.github/workflows/weekly.yml) | Mondays, or *Run workflow*. The bots also in pull requests that change their strength | The Rust coach on the newest stable Rust; this month's puzzle pack and the coach's experiments on it; the bots against each other, when they changed (up to two hours) |
+| [Weekly deep check](../../.github/workflows/weekly.yml) | Mondays, or *Run workflow*. The bots also in pull requests that change their strength | Every check at once; the Rust coach on the newest stable Rust; this month's puzzle pack and the coach's experiments on it; the bots against each other, when they changed (up to two hours) |
+
+### Only what a change touches
+
+| You change | What runs |
+| --- | --- |
+| Documents, the iOS project | Nothing: *All checks passed* is green within a minute |
+| Screens, words, review logic | **app:** formatting, analysis, the app's and the review's tests, 2 to 3 minutes |
+| How the coach decides (`rust/coach_core`) | **coach:** Rust lints and tests, the bridge. **simulations:** learners with planted weaknesses |
+| Stockfish, the Mind, the phone's memory, lessons and openings | **engine:** the engine's tests, memory and speed budgets |
+| Android, dependencies, native code | **apk:** an arm64 test APK, under *Artifacts* on the run's page for 14 days (signed with a throwaway key, for testing only) |
+
+The full list is [`tool/areas.sh`](../tool/areas.sh), and its first lines show how to ask it about your own change. A file it doesn't know runs everything, so add new folders to it.
+
+- **Later pushes** don't repeat an area that already passed with exactly the same files. One that failed or was cancelled runs again.
+- **By hand:** *Actions › Checks › Run workflow* takes one area or everything, for example *apk* to try a new screen on a phone.
+- **Everything** runs before each release and once a week, in case the list misses something.
+- The run's page says for each area whether it ran, and why.
 
 They share their setup (Java 21, Flutter, Rust, the networks, the puzzle pack and all caches) in [`.github/actions/setup-hindsight`](../../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter and `rust-version` pins the Rust used for linting and tests; change them there when moving to a new release. The app's own Rust build goes through Cargokit, which uses `stable`.
 

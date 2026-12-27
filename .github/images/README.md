@@ -4,7 +4,7 @@ For stores, articles and posts about Hindsight.
 
 | Where | What |
 | --- | --- |
-| [`hindsight-film-1080p.mp4`](hindsight-film-1080p.mp4) | The film: 1 minute, 1920×1080, with sound |
+| [`hindsight-film-1080p.mp4`](hindsight-film-1080p.mp4?raw=true) | The film: 1 minute, 1920×1080, with sound |
 | [`google-play`](google-play) | Eight phone screenshots in the order to upload them (2160×3840), the feature graphic (1024×500) and the icon (512×512) |
 | [`web-and-social`](web-and-social) | Banner (3840×2160), link preview (1280×640), square post (2160×2160) and a large icon |
 | [`plain-screens`](plain-screens) | Twelve screens of the app without captions, light and dark (2060×4340) |

@@ -10,11 +10,7 @@
 //! for the idea *and* its pay-off in the line (a capture, check or mate that
 //! follows), which keeps false positives down.
 
-use shakmaty::{
-    Bitboard, Board, Chess, Color, Move, Position, Role, Square,
-    attacks,
-    uci::UciMove,
-};
+use shakmaty::{Bitboard, Board, Chess, Color, Move, Position, Role, Square, attacks, uci::UciMove};
 
 use crate::{
     Result,
@@ -157,9 +153,8 @@ fn pin(l: &Line<'_>) -> bool {
             let attack = absolute
                 && moved_to != s
                 && b.attacks_from(q).contains(moved_to)
-                && b.role_at(moved_to).is_some_and(|mr| {
-                    value(mr) > value(b.role_at(q).unwrap_or(Role::King)) || undefended(b, moved_to)
-                })
+                && b.role_at(moved_to)
+                    .is_some_and(|mr| value(mr) > value(b.role_at(q).unwrap_or(Role::King)) || undefended(b, moved_to))
                 && i + 1 < l.moves.len();
             escape || attack
         })
@@ -239,9 +234,11 @@ fn hanging_piece(l: &Line<'_>) -> bool {
         return false;
     }
     if let Some((_, prev)) = &l.previous
-        && prev.is_capture() && prev.to() == m.to() {
-            return false; // a recapture: a trade, not a free piece
-        }
+        && prev.is_capture()
+        && prev.to() == m.to()
+    {
+        return false; // a recapture: a trade, not a free piece
+    }
     see(l.pos[0].board(), m.to(), l.us, m.from()) >= value(victim)
 }
 
@@ -300,16 +297,21 @@ fn quiet_move(l: &Line<'_>) -> bool {
     let last = l.moves.len().saturating_sub(1);
     l.solver().filter(|&i| i < last).any(|i| {
         let m = l.moves[i];
-        if m.is_capture() || m.is_promotion() || m.role() == Role::King || l.pos[i].is_check() || l.after(i).is_check() {
+        if m.is_capture() || m.is_promotion() || m.role() == Role::King || l.pos[i].is_check() || l.after(i).is_check()
+        {
             return false;
         }
         let b0 = l.pos[i].board();
         let b1 = l.after(i).board();
         // Nor does it attack anything, or push a pawn far.
-        if (b1.attacks_from(m.to()) & b1.by_color(them)).any() || (m.role() == Role::Pawn && relative_rank(m.to(), l.us) >= 5) {
+        if (b1.attacks_from(m.to()) & b1.by_color(them)).any()
+            || (m.role() == Role::Pawn && relative_rank(m.to(), l.us) >= 5)
+        {
             return false;
         }
-        let new_threat = (b1.by_color(them) & !b1.kings()).into_iter().any(|sq| threat(b1, sq, l.us) > 0 && threat(b0, sq, l.us) == 0);
+        let new_threat = (b1.by_color(them) & !b1.kings())
+            .into_iter()
+            .any(|sq| threat(b1, sq, l.us) > 0 && threat(b0, sq, l.us) == 0);
         !new_threat
     })
 }
@@ -342,7 +344,8 @@ fn attacking_f2f7(l: &Line<'_>) -> bool {
         let b = l.pos[i].board();
         m.to() == target
             && m.capture() == Some(Role::Pawn)
-            && b.king_of(l.them()).is_some_and(|k| relative_rank(k, l.them()) == 0 && (3..=6).contains(&u32::from(k.file())))
+            && b.king_of(l.them())
+                .is_some_and(|k| relative_rank(k, l.them()) == 0 && (3..=6).contains(&u32::from(k.file())))
     })
 }
 
@@ -443,10 +446,18 @@ fn intermezzo(l: &Line<'_>) -> bool {
 
 fn x_ray(l: &Line<'_>) -> bool {
     l.solver().any(|i| {
-        let (Some(a), Some(b), Some(c)) = (l.moves.get(i), l.moves.get(i + 1), l.moves.get(i + 2)) else { return false };
+        let (Some(a), Some(b), Some(c)) = (l.moves.get(i), l.moves.get(i + 1), l.moves.get(i + 2)) else {
+            return false;
+        };
         let t = a.to();
         let (Some(r), Some(s)) = (b.from(), c.from()) else { return false };
-        a.is_capture() && b.is_capture() && c.is_capture() && b.to() == t && c.to() == t && is_slider(c.role()) && attacks::between(s, t).contains(r)
+        a.is_capture()
+            && b.is_capture()
+            && c.is_capture()
+            && b.to() == t
+            && c.to() == t
+            && is_slider(c.role())
+            && attacks::between(s, t).contains(r)
     })
 }
 
@@ -531,9 +542,8 @@ fn mate_patterns(l: &Line<'_>, tags: &mut Vec<&'static str>) {
     let around = neighbours(k);
     let kf = u32::from(k.file());
     let kr = relative_rank(k, them);
-    let defended_by = |sq: Square, role: Role| {
-        (b.attacks_to(sq, l.us, b.occupied()) & b.by_color(l.us) & b.by_role(role)).any()
-    };
+    let defended_by =
+        |sq: Square, role: Role| (b.attacks_to(sq, l.us, b.occupied()) & b.by_color(l.us) & b.by_role(role)).any();
 
     if cr == Role::Knight && (around & !own).is_empty() {
         tags.push("smotheredMate");
@@ -556,14 +566,19 @@ fn mate_patterns(l: &Line<'_>, tags: &mut Vec<&'static str>) {
     if edge_file && matches!(cr, Role::Rook | Role::Queen) && c.file() == k.file() {
         let inward = if kf == 0 { 1 } else { -1 };
         let beside = k.offset(inward);
-        let knight_helps = (b.by_color(l.us) & b.knights()).into_iter().any(|n| (attacks::knight_attacks(n) & around).any());
+        let knight_helps =
+            (b.by_color(l.us) & b.knights()).into_iter().any(|n| (attacks::knight_attacks(n) & around).any());
         if beside.is_some_and(|sq| own.contains(sq)) && knight_helps {
             tags.push("anastasiaMate");
         }
     }
 
     let corner = matches!(k, Square::A1 | Square::H1 | Square::A8 | Square::H8);
-    if cr == Role::Rook && c.distance(k) == 1 && (c.file() == k.file() || c.rank() == k.rank()) && defended_by(c, Role::Knight) {
+    if cr == Role::Rook
+        && c.distance(k) == 1
+        && (c.file() == k.file() || c.rank() == k.rank())
+        && defended_by(c, Role::Knight)
+    {
         if corner {
             tags.push("arabianMate");
         } else {
@@ -606,7 +621,8 @@ fn mate_patterns(l: &Line<'_>, tags: &mut Vec<&'static str>) {
         let file_ok = |o: Option<Square>, along_file: bool| {
             o.is_some_and(|sq| if along_file { sq.rank() == k.rank() } else { sq.file() == k.file() })
         };
-        if file_ok(behind[0], true) && file_ok(behind[1], false) && behind.iter().flatten().all(|&sq| own.contains(sq)) {
+        if file_ok(behind[0], true) && file_ok(behind[1], false) && behind.iter().flatten().all(|&sq| own.contains(sq))
+        {
             tags.push("dovetailMate");
         }
     }
@@ -769,13 +785,23 @@ mod tests {
 
     #[test]
     fn mates() {
-        has("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", &["mate", "mateIn1", "backRankMate", "oneMove"], &["smotheredMate"]);
+        has(
+            "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+            "a1a8",
+            &["mate", "mateIn1", "backRankMate", "oneMove"],
+            &["smotheredMate"],
+        );
         has("6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1", "h6f7", &["mate", "mateIn1", "smotheredMate"], &["backRankMate"]);
     }
 
     #[test]
     fn forks_and_attraction() {
-        has("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", &["fork", "short"], &["pin", "sacrifice", "hangingPiece"]);
+        has(
+            "r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1",
+            "d5c7 e8d7 c7a8",
+            &["fork", "short"],
+            &["pin", "sacrifice", "hangingPiece"],
+        );
         has(
             "6k1/8/8/2N1q3/8/8/8/5R1K w - - 0 1",
             "f1f8 g8f8 c5d7 f8e7 d7e5",
@@ -835,11 +861,21 @@ mod tests {
         // Real puzzles: Qxb7 takes a pawn with the rook behind it, and
         // Rxh2+ one with the king behind it.
         has("rn2kbnr/ppp1qppp/4p3/6N1/8/3P1Q2/PP3PPP/RNB1K2R w KQkq - 2 8", "g5f7 e7f7 f3b7", &[], &["pin"]);
-        has("r6k/4qp1p/p7/1p1Pb1r1/4Q3/2P2P2/PP2BP1P/R4R1K b - - 0 24", "g5h5 f3f4 h5h2 h1h2 e7h4", &["sacrifice"], &["pin"]);
+        has(
+            "r6k/4qp1p/p7/1p1Pb1r1/4Q3/2P2P2/PP2BP1P/R4R1K b - - 0 24",
+            "g5h5 f3f4 h5h2 h1h2 e7h4",
+            &["sacrifice"],
+            &["pin"],
+        );
         // Two rooks on the bishop that shields the king: a pin.
         has("r3k3/p4p1p/bp6/2p5/2p1r3/2P3B1/P2KBPPP/R6R b q - 3 19", "e8c8 d2e1 d8e8 a1c1 e4e2", &["pin"], &[]);
         // Rd8 offers itself, but it attacks the rook.
-        has("5rk1/p5pp/2p1N3/1p6/8/P2R4/1PP2q1P/1K1R4 w - - 0 23", "d3d8 f8d8 d1d8 g8f7 d8f8 f7e6 f8f2", &[], &["quietMove"]);
+        has(
+            "5rk1/p5pp/2p1N3/1p6/8/P2R4/1PP2q1P/1K1R4 w - - 0 23",
+            "d3d8 f8d8 d1d8 g8f7 d8f8 f7e6 f8f2",
+            &[],
+            &["quietMove"],
+        );
     }
 
     #[test]

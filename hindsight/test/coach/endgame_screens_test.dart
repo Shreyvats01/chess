@@ -12,23 +12,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'recorded_tables.dart';
 
-EndgameView _view(String id, String group, String title, {int stars = 0, int attempts = 0, bool due = false}) => EndgameView(
-  id: id,
-  group: group,
-  title: title,
-  goal: EndgameGoal.win,
-  fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1',
-  judge: EndgameJudge.tablebase,
-  limit: 5,
-  skill: 'queen_endgames',
-  skillName: 'Queen endgames',
-  rating: 800,
-  idea: 'Mate on the back rank.',
-  about: 'A first mate.',
-  stars: stars,
-  attempts: attempts,
-  due: due,
-);
+EndgameView _view(String id, String group, String title, {int stars = 0, int attempts = 0, bool due = false}) =>
+    EndgameView(
+      id: id,
+      group: group,
+      title: title,
+      goal: EndgameGoal.win,
+      fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1',
+      judge: EndgameJudge.tablebase,
+      limit: 5,
+      skill: 'queen_endgames',
+      skillName: 'Queen endgames',
+      rating: 800,
+      idea: 'Mate on the back rank.',
+      about: 'A first mate.',
+      stars: stars,
+      attempts: attempts,
+      due: due,
+    );
 
 /// The coach's endgame calls, with real tablebase verdicts.
 class _FakeCoach implements CoachService {
@@ -78,16 +79,20 @@ void main() {
   });
 
   testWidgets('the list shows each group with stars and what is due', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        endgamesProvider.overrideWith((ref) async => [
-          _view('a', 'Basic mates', 'Queen mate', stars: 3, attempts: 2),
-          _view('b', 'Basic mates', 'Rook mate', attempts: 1, due: true),
-          _view('c', 'King and pawn', 'The opposition'),
-        ]),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: const EndgamesScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          endgamesProvider.overrideWith(
+            (ref) async => [
+              _view('a', 'Basic mates', 'Queen mate', stars: 3, attempts: 2),
+              _view('b', 'Basic mates', 'Rook mate', attempts: 1, due: true),
+              _view('c', 'King and pawn', 'The opposition'),
+            ],
+          ),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const EndgamesScreen()),
+      ),
+    );
     await tester.pump();
     expect(find.text('Queen mate'), findsOneWidget);
     expect(find.text('2 tries'), findsOneWidget);
@@ -100,13 +105,15 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(420, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final coach = _FakeCoach();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        coachProvider.overrideWithValue(coach),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: EndgameDrillScreen(def: _view('a', 'Basic mates', 'Queen mate'))),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs), coachProvider.overrideWithValue(coach)],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: EndgameDrillScreen(def: _view('a', 'Basic mates', 'Queen mate')),
+        ),
+      ),
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(find.text('Mate in 1 with best play; you have 5 moves.'), findsOneWidget);

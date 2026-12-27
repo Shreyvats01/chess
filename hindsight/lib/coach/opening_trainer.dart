@@ -147,7 +147,14 @@ class OpeningLineTrainer extends ChangeNotifier {
     _apply(m, san);
     shown = null;
     if (asked >= maxMoves) return _finish();
-    _say(wasRetry ? 'That is the one.' : lines != null ? 'Right.' : (_fromBook ? 'Good: a book move.' : 'Good: your best move here.'), LineTone.good);
+    _say(
+      wasRetry
+          ? 'That is the one.'
+          : lines != null
+          ? 'Right.'
+          : (_fromBook ? 'Good: a book move.' : 'Good: your best move here.'),
+      LineTone.good,
+    );
     await _reply();
   }
 

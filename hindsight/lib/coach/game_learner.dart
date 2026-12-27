@@ -16,9 +16,7 @@ import 'game_digest.dart';
 /// The usernames the player fetched games for (their own accounts).
 Iterable<String> savedUsernames(Ref ref) {
   final prefs = ref.read(sharedPreferencesProvider);
-  return [
-    for (final site in GameSite.values) ?prefs.getString('fetch.user.${site.name}'),
-  ];
+  return [for (final site in GameSite.values) ?prefs.getString('fetch.user.${site.name}')];
 }
 
 /// The side whose moves the coach learned from in a game (by review id), or

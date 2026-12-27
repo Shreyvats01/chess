@@ -35,7 +35,13 @@ void main() {
     expect(names[at('e4 c5 Nf3 d6')]!.name, startsWith('Sicilian Defense: '));
     expect(names[at('e4 c5')]!.name, 'Sicilian Defense');
     expect(await books.lineTo('Sicilian Defense'), ['e4', 'c5']);
-    expect(await books.lineTo('Italian Game'), ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'], reason: 'its own name before a variation');
+    expect(await books.lineTo('Italian Game'), [
+      'e4',
+      'e5',
+      'Nf3',
+      'Nc6',
+      'Bc4',
+    ], reason: 'its own name before a variation');
     expect(await books.lineTo('Sicilian'), isNull);
     expect(await books.lineTo("King's Pawn Game"), ['e4']);
   });

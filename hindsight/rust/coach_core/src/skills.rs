@@ -34,15 +34,33 @@ impl SkillDef {
     pub fn trained_by(&self, themes: &[String]) -> bool {
         let has = |t: &&str| themes.iter().any(|x| x == t);
         self.evidence.iter().any(has)
-            || (self.has_drills() && (self.drill_any.is_empty() || self.drill_any.iter().any(has)) && self.drill_all.iter().all(has))
+            || (self.has_drills()
+                && (self.drill_any.is_empty() || self.drill_any.iter().any(has))
+                && self.drill_all.iter().all(has))
     }
 }
 
 const MATES: &[&str] = &[
-    "mateIn1", "mateIn2", "smotheredMate", "anastasiaMate", "arabianMate", "bodenMate",
-    "doubleBishopMate", "dovetailMate", "hookMate", "killBoxMate", "vukovicMate", "triangleMate",
-    "balestraMate", "blindSwineMate", "cornerMate", "epauletteMate", "morphysMate", "operaMate",
-    "pillsburysMate", "swallowstailMate",
+    "mateIn1",
+    "mateIn2",
+    "smotheredMate",
+    "anastasiaMate",
+    "arabianMate",
+    "bodenMate",
+    "doubleBishopMate",
+    "dovetailMate",
+    "hookMate",
+    "killBoxMate",
+    "vukovicMate",
+    "triangleMate",
+    "balestraMate",
+    "blindSwineMate",
+    "cornerMate",
+    "epauletteMate",
+    "morphysMate",
+    "operaMate",
+    "pillsburysMate",
+    "swallowstailMate",
 ];
 
 pub const SKILLS: &[SkillDef] = &[
@@ -246,10 +264,7 @@ pub fn skill(id: &str) -> Option<&'static SkillDef> {
 
 /// Skills a puzzle with `themes` counts as evidence for.
 pub fn skills_for_themes<'a>(themes: impl IntoIterator<Item = &'a str> + Clone) -> Vec<&'static SkillDef> {
-    SKILLS
-        .iter()
-        .filter(|s| themes.clone().into_iter().any(|t| s.evidence.contains(&t)))
-        .collect()
+    SKILLS.iter().filter(|s| themes.clone().into_iter().any(|t| s.evidence.contains(&t))).collect()
 }
 
 /// The skill an endgame position belongs to, from the theme the tagger
@@ -266,9 +281,7 @@ pub fn endgame_skill(theme: &str) -> Option<&'static str> {
 
 /// Every theme a skill refers to is in the catalogue (checked by tests).
 pub fn all_referenced_themes() -> impl Iterator<Item = &'static str> {
-    SKILLS
-        .iter()
-        .flat_map(|s| s.evidence.iter().chain(s.drill_any).chain(s.drill_all).copied())
+    SKILLS.iter().flat_map(|s| s.evidence.iter().chain(s.drill_any).chain(s.drill_all).copied())
 }
 
 #[cfg(test)]
@@ -299,7 +312,9 @@ mod tests {
 
     #[test]
     fn skills_without_themes_of_their_own_are_trained_by_their_drills() {
-        let trained = |id: &str, themes: &[&str]| skill(id).unwrap().trained_by(&themes.iter().map(|t| t.to_string()).collect::<Vec<_>>());
+        let trained = |id: &str, themes: &[&str]| {
+            skill(id).unwrap().trained_by(&themes.iter().map(|t| t.to_string()).collect::<Vec<_>>())
+        };
         assert!(trained("forks", &["fork", "short"]) && !trained("forks", &["pin"]));
         assert!(trained("blunder_check", &["defensiveMove"]));
         assert!(trained("conversion", &["endgame", "crushing"]) && !trained("conversion", &["endgame"]));

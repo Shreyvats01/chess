@@ -31,8 +31,16 @@ Reason? whyWorse(Position before, NormalMove played, List<String> reply, List<St
   final first = best.isEmpty ? null : parseUciMove(before, best.first);
   if (first == null || first == played) return null;
   final x = _Lines(before, played, first, reply, best);
-  final found = [x.material(), x.sacrifice(), x.king(), x.castling(), x.passedPawn(), x.pawns(), x.development(), x.passive()].nonNulls.toList()
-    ..sort((a, b) => b.size.compareTo(a.size));
+  final found = [
+    x.material(),
+    x.sacrifice(),
+    x.king(),
+    x.castling(),
+    x.passedPawn(),
+    x.pawns(),
+    x.development(),
+    x.passive(),
+  ].nonNulls.toList()..sort((a, b) => b.size.compareTo(a.size));
   return found.firstOrNull;
 }
 
@@ -101,11 +109,21 @@ class _Lines {
     final lost = had - _balance(mine), won = _balance(better) - had;
     final line = numberedLine(mine.first, sanLine(mine.first, reply, max: 5));
     if (lost >= 1 && won > -lost) {
-      return Reason('material', 'It loses ${_worth(lost)}: $line. Before you let go of a move, look for what it allows.', 'lost ${_worth(lost)}', 2.0 * lost);
+      return Reason(
+        'material',
+        'It loses ${_worth(lost)}: $line. Before you let go of a move, look for what it allows.',
+        'lost ${_worth(lost)}',
+        2.0 * lost,
+      );
     }
     if (won >= 1 && lost <= 0) {
       final line = numberedLine(before, sanLine(before, best, max: 5));
-      return Reason('material', '$bestSan wins ${_worth(won)}${had < 0 ? ' back' : ''}: $line. Look at every capture and check first.', 'missed $bestSan', 1.4 * won);
+      return Reason(
+        'material',
+        '$bestSan wins ${_worth(won)}${had < 0 ? ' back' : ''}: $line. Look at every capture and check first.',
+        'missed $bestSan',
+        1.4 * won,
+      );
     }
     return null;
   }
@@ -129,9 +147,11 @@ class _Lines {
     );
   }
 
-  static bool _pawnOn(Board b, Side s, int file) => (b.piecesOf(s, Role.pawn) & SquareSet.fromFile(File(file))).isNotEmpty;
+  static bool _pawnOn(Board b, Side s, int file) =>
+      (b.piecesOf(s, Role.pawn) & SquareSet.fromFile(File(file))).isNotEmpty;
 
-  bool get _heavyAttack => (end.piecesOf(opp, Role.queen).isNotEmpty) && (end.byRole(Role.rook) & end.bySide(opp)).isNotEmpty;
+  bool get _heavyAttack =>
+      (end.piecesOf(opp, Role.queen).isNotEmpty) && (end.byRole(Role.rook) & end.bySide(opp)).isNotEmpty;
 
   Reason? king() {
     final k = end.kingOf(side), was = start.kingOf(side), atBest = bestEnd.kingOf(side);
@@ -200,9 +220,15 @@ class _Lines {
       return out;
     }
 
-    int steps(Board b, Side s) => switch (far(b, s)) { null => 0, final sq => _steps(s, sq) };
+    int steps(Board b, Side s) => switch (far(b, s)) {
+      null => 0,
+      final sq => _steps(s, sq),
+    };
     final now = far(end, opp);
-    if (now != null && _steps(opp, now) >= 4 && steps(bestEnd, opp) < _steps(opp, now) - 1 && steps(start, opp) < _steps(opp, now)) {
+    if (now != null &&
+        _steps(opp, now) >= 4 &&
+        steps(bestEnd, opp) < _steps(opp, now) - 1 &&
+        steps(start, opp) < _steps(opp, now)) {
       return Reason(
         'passed',
         'It lets ${sideName(opp)} have a passed pawn that gets to ${now.name}. No pawn can stop it any more, so a piece has to.',
@@ -227,14 +253,26 @@ class _Lines {
       for (var f = 0; f < 8; f++)
         if (_pawnOn(b, side, f) && (f == 0 || !_pawnOn(b, side, f - 1)) && (f == 7 || !_pawnOn(b, side, f + 1))) f,
     };
-    int doubled(Board b) => [for (var f = 0; f < 8; f++) math.max(0, (b.piecesOf(side, Role.pawn) & SquareSet.fromFile(File(f))).size - 1)].fold(0, (a, n) => a + n);
+    int doubled(Board b) => [
+      for (var f = 0; f < 8; f++) math.max(0, (b.piecesOf(side, Role.pawn) & SquareSet.fromFile(File(f))).size - 1),
+    ].fold(0, (a, n) => a + n);
     final fresh = alone(end).difference(alone(start)).difference(alone(bestEnd));
     final extra = doubled(end) - math.max(doubled(start), doubled(bestEnd));
     if (extra > 0 && fresh.isNotEmpty) {
-      return Reason('pawns', 'It leaves doubled pawns and an isolated one on the ${File(fresh.first).name}-file. They cannot protect each other, so pieces have to.', 'spoiled the pawns', 1.0);
+      return Reason(
+        'pawns',
+        'It leaves doubled pawns and an isolated one on the ${File(fresh.first).name}-file. They cannot protect each other, so pieces have to.',
+        'spoiled the pawns',
+        1.0,
+      );
     }
     if (fresh.isNotEmpty) {
-      return Reason('pawns', 'It leaves an isolated pawn on the ${File(fresh.first).name}-file. No pawn can protect it, so a piece has to.', 'isolated a pawn', 0.8);
+      return Reason(
+        'pawns',
+        'It leaves an isolated pawn on the ${File(fresh.first).name}-file. No pawn can protect it, so a piece has to.',
+        'isolated a pawn',
+        0.8,
+      );
     }
     return null;
   }

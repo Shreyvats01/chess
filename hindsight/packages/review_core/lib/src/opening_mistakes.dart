@@ -110,23 +110,25 @@ List<OpeningMistake> openingMistakes(
     if (before == null || best == null || best.uci == m.uci) continue;
     final ply = game.plies[m.ply - 1];
     final reply = analysis.at(m.ply)?.best?.pv ?? const <String>[];
-    out.add(OpeningMistake(
-      ply: m.ply,
-      uci: m.uci,
-      san: ply.numberedSan,
-      kind: openingMistakeKind(ply.before, ply.move, reply: reply, best: best.pv.isEmpty ? [best.uci] : best.pv),
-      loss: m.epLoss,
-      moveClass: m.moveClass,
-      text: m.comment,
-      options: openingOptions(
-        ply.before,
-        played: m.uci,
-        analysis: [before, analysis.quick[m.ply - 1]].nonNulls,
-        book: book?.movesFrom(epdOf(ply.before)) ?? const [],
-        winProbability: winProbability,
+    out.add(
+      OpeningMistake(
+        ply: m.ply,
+        uci: m.uci,
+        san: ply.numberedSan,
+        kind: openingMistakeKind(ply.before, ply.move, reply: reply, best: best.pv.isEmpty ? [best.uci] : best.pv),
+        loss: m.epLoss,
+        moveClass: m.moveClass,
+        text: m.comment,
+        options: openingOptions(
+          ply.before,
+          played: m.uci,
+          analysis: [before, analysis.quick[m.ply - 1]].nonNulls,
+          book: book?.movesFrom(epdOf(ply.before)) ?? const [],
+          winProbability: winProbability,
+        ),
+        reply: reply,
       ),
-      reply: reply,
-    ));
+    );
   }
   return out;
 }
@@ -151,7 +153,8 @@ List<OpeningOption> openingOptions(
   for (final look in analysis) {
     final best = look.best;
     if (best == null) continue;
-    double ep(EngineLine l) => l.eval.expectedPoints(position.turn, k: winProbability.k, cpClamp: winProbability.cpClamp);
+    double ep(EngineLine l) =>
+        l.eval.expectedPoints(position.turn, k: winProbability.k, cpClamp: winProbability.cpClamp);
     for (final l in look.lines) {
       final behind = ep(best) - ep(l);
       loss.putIfAbsent(l.uci, () => behind < 0 ? 0 : behind);
@@ -160,7 +163,8 @@ List<OpeningOption> openingOptions(
   String san(String uci) => sanOfUci(position, uci);
   final good = [
     for (final e in loss.entries)
-      if (e.key != played && e.value < margin) OpeningOption(uci: e.key, san: san(e.key), loss: e.value, book: known.contains(e.key)),
+      if (e.key != played && e.value < margin)
+        OpeningOption(uci: e.key, san: san(e.key), loss: e.value, book: known.contains(e.key)),
   ];
   // The first look's best stays first; the sort is by loss, and stable.
   final order = {for (final (i, o) in good.indexed) o.uci: i};
@@ -212,11 +216,19 @@ class _Move {
   Role get role => before.board.roleAt(played.from)!;
 
   /// The knights and bishops that have not moved yet.
-  late final SquareSet atHome = (before.board.byRole(Role.knight) | before.board.byRole(Role.bishop)) &
+  late final SquareSet atHome =
+      (before.board.byRole(Role.knight) | before.board.byRole(Role.bishop)) &
       before.board.bySide(side) &
       SquareSet.fromRank(side == Side.white ? Rank.first : Rank.eighth);
 
-  static final _centre = SquareSet.fromSquares(const [Square.c4, Square.d4, Square.e4, Square.c5, Square.d5, Square.e5]);
+  static final _centre = SquareSet.fromSquares(const [
+    Square.c4,
+    Square.d4,
+    Square.e4,
+    Square.c5,
+    Square.d5,
+    Square.e5,
+  ]);
 
   /// The line ends in mate against the player.
   bool matedBy(List<String> line) {
@@ -232,7 +244,8 @@ class _Move {
 
   /// Something can be taken after the move that the better one looks after.
   bool get losesMaterial {
-    int net(NormalMove m) => (hangingPieces(before.play(m), side, minValue: 1).firstOrNull?.loss ?? 0) - capturedValue(before, m);
+    int net(NormalMove m) =>
+        (hangingPieces(before.play(m), side, minValue: 1).firstOrNull?.loss ?? 0) - capturedValue(before, m);
     final b = better;
     return net(played) >= 1 && b != null && net(played) > net(b);
   }

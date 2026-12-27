@@ -30,7 +30,11 @@ fn check(tier: &'static mind::Tier, golden: &str) {
     let queries: Vec<Query<'_>> = cases
         .iter()
         .zip(&positions)
-        .map(|(c, p)| Query { position: p, elo_self: c["elo_self"].as_f64().unwrap() as f32, elo_oppo: c["elo_oppo"].as_f64().unwrap() as f32 })
+        .map(|(c, p)| Query {
+            position: p,
+            elo_self: c["elo_self"].as_f64().unwrap() as f32,
+            elo_oppo: c["elo_oppo"].as_f64().unwrap() as f32,
+        })
         .collect();
     let mut worst = 0.0f32;
     for (chunk, cs) in queries.chunks(mind::maia::MAX_BATCH).zip(cases.chunks(mind::maia::MAX_BATCH)) {

@@ -56,7 +56,11 @@ class OpeningSystem {
   /// What to play for, once the lines end.
   final List<String> plans;
 
-  String get study => switch (theory) { 1 => 'Little to learn', 2 => 'Some lines to learn', _ => 'A lot to learn' };
+  String get study => switch (theory) {
+    1 => 'Little to learn',
+    2 => 'Some lines to learn',
+    _ => 'A lot to learn',
+  };
 }
 
 List<OpeningSystem> parseSystems(String source) => [
@@ -201,5 +205,7 @@ class ChosenOpenings extends AsyncNotifier<Map<LineSlot, OpeningSystem>> {
 final chosenOpeningsProvider = AsyncNotifierProvider<ChosenOpenings, Map<LineSlot, OpeningSystem>>(ChosenOpenings.new);
 
 /// The chosen lines as one side, for practice.
-LineBook lineBook(Side side, Map<LineSlot, OpeningSystem> chosen) =>
-    LineBook(side, [for (final s in chosen.values) if (s.slot.side == side) ...s.lines]);
+LineBook lineBook(Side side, Map<LineSlot, OpeningSystem> chosen) => LineBook(side, [
+  for (final s in chosen.values)
+    if (s.slot.side == side) ...s.lines,
+]);

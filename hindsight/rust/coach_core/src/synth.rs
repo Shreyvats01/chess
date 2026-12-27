@@ -138,6 +138,9 @@ mod tests {
         }
         assert_eq!(ok + bad, 300);
         assert!(bad > 0 && bad < 40, "{bad} invalid");
-        assert_eq!(rows(&SynthOptions { rows: 50, seed: 3, invalid_share: 0.0 }), rows(&SynthOptions { rows: 50, seed: 3, invalid_share: 0.0 }));
+        assert_eq!(
+            rows(&SynthOptions { rows: 50, seed: 3, invalid_share: 0.0 }),
+            rows(&SynthOptions { rows: 50, seed: 3, invalid_share: 0.0 })
+        );
     }
 }

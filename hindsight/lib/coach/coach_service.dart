@@ -215,7 +215,8 @@ class CoachService {
     required List<String> bestLine,
     required double epBefore,
     required double gap,
-  }) => cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
+  }) =>
+      cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
 
   /// A short session on one habit.
   Future<cb.SessionView> startHabit(String key) => cb.startHabit(key: key, clock: clock);
@@ -308,7 +309,8 @@ class CoachService {
   Future<cb.PlanView?> setPlanMinutes(int minutes) => cb.setPlanMinutes(minutes: minutes, clock: clock);
 
   /// What the session follows, and the minute of the day to be reminded at.
-  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) => cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
+  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) =>
+      cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
   Future<cb.PlanView?> movePlan(cb.PlanStep step) => cb.movePlan(step: step, clock: clock);
   Future<cb.PlanReport> planReport(int id) => cb.planReport(id: id, clock: clock);
 
@@ -346,6 +348,7 @@ class CoachService {
   // ------------------------------------------------------------- openings
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
+
   /// How the player does with each opening as [side], the most played first.
   Future<List<cb.OpeningRecord>> openingRecords(Side side) => cb.openingRecords(side: side.name, clock: clock);
 

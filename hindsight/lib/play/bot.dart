@@ -113,10 +113,8 @@ class BotStrength {
     (2863, 12.0),
   ];
 
-  static BotStrength forRating(int rating) => BotStrength(
-    level: between(_levels, rating),
-    careless: between(_careless, rating),
-  );
+  static BotStrength forRating(int rating) =>
+      BotStrength(level: between(_levels, rating), careless: between(_careless, rating));
 
   /// The value at [x] in a [table] of points in order, on a straight line
   /// from one to the next.
@@ -199,15 +197,17 @@ class StockfishBot extends Bot {
     final level = strength.level.floor() + (_random.nextDouble() < strength.level % 1 ? 1 : 0);
     final e = await engine();
     if (id != _turn) return null;
-    final search = e.search(SearchRequest(
-      fen: turn.startFen,
-      moves: turn.ucis,
-      // Level n picks its move at depth 1 + n: more would change nothing.
-      depth: careless ? 1 : 1 + level,
-      multiPv: careless ? 250 : 1,
-      movetimeMs: thinkBudget(turn.timeLeft, turn.increment).inMilliseconds,
-      strength: careless ? null : StrengthLimit.skill(level),
-    ));
+    final search = e.search(
+      SearchRequest(
+        fen: turn.startFen,
+        moves: turn.ucis,
+        // Level n picks its move at depth 1 + n: more would change nothing.
+        depth: careless ? 1 : 1 + level,
+        multiPv: careless ? 250 : 1,
+        movetimeMs: thinkBudget(turn.timeLeft, turn.increment).inMilliseconds,
+        strength: careless ? null : StrengthLimit.skill(level),
+      ),
+    );
     _search = search;
     final result = await search.result;
     if (identical(_search, search)) _search = null;
@@ -218,7 +218,9 @@ class StockfishBot extends Bot {
       if (id != _turn) return null;
     }
     final top = result.lines.isEmpty ? null : result.lines.first.score;
-    final uci = careless && result.lines.isNotEmpty ? pickCareless(result.lines, _random.nextDouble()) : result.bestMove!;
+    final uci = careless && result.lines.isNotEmpty
+        ? pickCareless(result.lines, _random.nextDouble())
+        : result.bestMove!;
     return BotMove(uci, scoreCp: top?.cp, mate: top?.mate);
   }
 

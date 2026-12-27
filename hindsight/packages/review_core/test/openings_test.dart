@@ -54,6 +54,10 @@ void main() {
     expect(mainMoves(played).map((m) => m.san), ['e4', 'd4']);
     expect(mainMoves(const []), isEmpty);
     expect(BookMove.fromJson(sicilian.first.toJson()).lines, sicilian.first.lines);
-    expect(BookMove.fromJson(const {'uci': 'e2e4', 'san': 'e4', 'games': 3}).lines, 0, reason: 'saved by an earlier version');
+    expect(
+      BookMove.fromJson(const {'uci': 'e2e4', 'san': 'e4', 'games': 3}).lines,
+      0,
+      reason: 'saved by an earlier version',
+    );
   });
 }

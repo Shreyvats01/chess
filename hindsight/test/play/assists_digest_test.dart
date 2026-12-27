@@ -22,9 +22,13 @@ void main() {
   /// The side with a found moment, and that moment's ply.
   (Side, int) found() {
     for (final side in Side.values) {
-      final m = trainingMoments(game, review, analysis, side, winProbability: config.winProbability)
-          .where((m) => m.kind == MomentKind.found)
-          .firstOrNull;
+      final m = trainingMoments(
+        game,
+        review,
+        analysis,
+        side,
+        winProbability: config.winProbability,
+      ).where((m) => m.kind == MomentKind.found).firstOrNull;
       if (m != null) return (side, m.ply);
     }
     fail('the fixture has no found moment');
@@ -49,15 +53,8 @@ void main() {
     note: 'The blunder check stopped a3.',
   );
 
-  GameDigest digest(Side side, GameAssists? assists) => digestGame(
-    id: 'g',
-    game: game,
-    review: review,
-    analysis: analysis,
-    side: side,
-    config: config,
-    assists: assists,
-  );
+  GameDigest digest(Side side, GameAssists? assists) =>
+      digestGame(id: 'g', game: game, review: review, analysis: analysis, side: side, config: config, assists: assists);
 
   test('a move found after help earns no credit; caught blunders are learned', () {
     final (side, ply) = found();
@@ -74,7 +71,10 @@ void main() {
     expect(c.phase, review.moves.firstWhere((m) => m.ply == ply).phase.name);
     expect(c.clockMs, 61000);
     // Everything else is unchanged.
-    expect(helped.moments.where((m) => m.kind == 'mistake').length, plain.moments.where((m) => m.kind == 'mistake').length);
+    expect(
+      helped.moments.where((m) => m.kind == 'mistake').length,
+      plain.moments.where((m) => m.kind == 'mistake').length,
+    );
   });
 
   test('think times come from the clocks and the increment', () {

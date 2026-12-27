@@ -6,16 +6,16 @@ use std::sync::atomic::Ordering;
 use anyhow::Result;
 use coach_core::store::MindSample;
 use mind::{
-    HumanModel, Query,
     fingerprint::{Fingerprint, Group, Phase},
     maia::MAX_BATCH,
     personal::{self, Case, Recent, SlipReport, Slips, Style, StyleReport},
+    HumanModel, Query,
 };
 use serde::{Deserialize, Serialize};
-use shakmaty::{Chess, Move, uci::UciMove};
+use shakmaty::{uci::UciMove, Chess, Move};
 
 use crate::api::coach::with;
-use crate::api::mind::{CANCEL, PROGRESS, phase, position};
+use crate::api::mind::{phase, position, CANCEL, PROGRESS};
 
 /// Profile key of the personal models in use (only those that passed their
 /// held-out test).
@@ -99,12 +99,14 @@ pub(crate) fn recorded(samples: &[MindSample]) -> Vec<Recorded> {
 /// The network's prediction for each recorded move at the rating the player
 /// plays such moves at, then the style residual and slip model fitted on
 /// them. Progress runs from `from` to 1.
-pub(crate) fn learn_personal(maia: &dyn HumanModel, f: &Fingerprint, samples: &[Recorded], from: f32) -> Result<Learned> {
-    let parsed: Vec<(usize, u32)> = samples
-        .iter()
-        .enumerate()
-        .filter_map(|(i, s)| Some((i, rating_for(f, s.phase, s.low_clock)?)))
-        .collect();
+pub(crate) fn learn_personal(
+    maia: &dyn HumanModel,
+    f: &Fingerprint,
+    samples: &[Recorded],
+    from: f32,
+) -> Result<Learned> {
+    let parsed: Vec<(usize, u32)> =
+        samples.iter().enumerate().filter_map(|(i, s)| Some((i, rating_for(f, s.phase, s.low_clock)?))).collect();
     let mut cases = Vec::with_capacity(parsed.len());
     for chunk in parsed.chunks(MAX_BATCH) {
         if CANCEL.load(Ordering::SeqCst) {
@@ -132,4 +134,3 @@ pub(crate) fn learn_personal(maia: &dyn HumanModel, f: &Fingerprint, samples: &[
     }
     Ok((personal::fit_style(&cases), personal::fit_slips(&cases)))
 }
-

@@ -19,14 +19,19 @@ String shortDate(int day) => switch (dateOf(day)) {
 String dateSpan(int first, int last) {
   if (first == last) return shortDate(first);
   final a = dateOf(first), b = dateOf(last);
-  return a.month == b.month && a.year == b.year ? '${a.day} to ${shortDate(last)}' : '${shortDate(first)} to ${shortDate(last)}';
+  return a.month == b.month && a.year == b.year
+      ? '${a.day} to ${shortDate(last)}'
+      : '${shortDate(first)} to ${shortDate(last)}';
 }
 
 String weekdayOf(int day) => _names[dateOf(day).weekday - 1];
 
 /// The training days in words: Monday is the lowest bit.
 String daysText(int days) {
-  final on = [for (var i = 0; i < 7; i++) if (days & (1 << i) != 0) i];
+  final on = [
+    for (var i = 0; i < 7; i++)
+      if (days & (1 << i) != 0) i,
+  ];
   return switch (days) {
     0x7F => 'Every day',
     0x1F => 'Monday to Friday',
@@ -84,18 +89,21 @@ class DayDots extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: '$trained of $planned days trained',
     excludeSemantics: true,
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < planned; i++)
-        Container(
-          margin: const EdgeInsets.only(left: 5),
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: i < trained ? HColors.text : null,
-            border: Border.all(color: i < trained ? HColors.text : HColors.textTertiary, width: 1.5),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < planned; i++)
+          Container(
+            margin: const EdgeInsets.only(left: 5),
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < trained ? HColors.text : null,
+              border: Border.all(color: i < trained ? HColors.text : HColors.textTertiary, width: 1.5),
+            ),
           ),
-        ),
-    ]),
+      ],
+    ),
   );
 }

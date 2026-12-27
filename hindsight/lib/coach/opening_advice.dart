@@ -29,7 +29,8 @@ List<Position> positionsAlong(Iterable<String> sans) {
 
 extension OpeningVerdictText on OpeningVerdict {
   /// Whether the player keeps losing with it.
-  bool get losing => this == OpeningVerdict.lostInOpening || this == OpeningVerdict.lostLater || this == OpeningVerdict.losing;
+  bool get losing =>
+      this == OpeningVerdict.lostInOpening || this == OpeningVerdict.lostLater || this == OpeningVerdict.losing;
 }
 
 /// A line of a system that goes through some opening, and the ply at which
@@ -87,7 +88,16 @@ enum SuggestionKind {
 
 /// Something else to play instead of an opening that keeps losing.
 class OpeningSuggestion {
-  const OpeningSuggestion({required this.system, required this.kind, required this.line, this.instead, this.record, this.results, this.now, this.score = 0});
+  const OpeningSuggestion({
+    required this.system,
+    required this.kind,
+    required this.line,
+    this.instead,
+    this.record,
+    this.results,
+    this.now,
+    this.score = 0,
+  });
 
   final OpeningSystem system;
   final SuggestionKind kind;
@@ -218,17 +228,37 @@ List<OpeningAdvice> openingAdvice({
     final at = known(line);
     final now = known(kind == SuggestionKind.change ? start : [...line.take(line.length - 1), instead!]);
     // Their own move does better at their level: not the one to change.
-    if (kind == SuggestionKind.improve && at != null && now != null && at.score(side) < now.score(side) - 0.01) return null;
+    if (kind == SuggestionKind.improve && at != null && now != null && at.score(side) < now.score(side) - 0.01) {
+      return null;
+    }
     // What is usual for the side to score, before the choice is made.
     final usual = known([if (side == Side.black) ?start.firstOrNull])?.score(side) ?? 0.5;
-    final score = (kind == SuggestionKind.change ? 0.5 : 0.0) +
-        switch (s.style) { OpeningStyle.solid => 0.8, OpeningStyle.balanced => 0.4, OpeningStyle.sharp => 0.0 } -
+    final score =
+        (kind == SuggestionKind.change ? 0.5 : 0.0) +
+        switch (s.style) {
+          OpeningStyle.solid => 0.8,
+          OpeningStyle.balanced => 0.4,
+          OpeningStyle.sharp => 0.0,
+        } -
         (s.theory - 1) * _studyCost(rating) +
-        switch (own?.verdict) { OpeningVerdict.good => 1.5, OpeningVerdict.fine => 0.5, _ => 0.0 } +
+        switch (own?.verdict) {
+          OpeningVerdict.good => 1.5,
+          OpeningVerdict.fine => 0.5,
+          _ => 0.0,
+        } +
         // Ten points of a hundred weigh as much as an own opening that does
         // well; the fewer games, the less.
         (at == null ? 0 : (at.score(side) - usual) * 15 * at.games / (at.games + 1000));
-    return OpeningSuggestion(system: s, kind: kind, line: line, instead: instead, record: own, results: at, now: now, score: score);
+    return OpeningSuggestion(
+      system: s,
+      kind: kind,
+      line: line,
+      instead: instead,
+      record: own,
+      results: at,
+      now: now,
+      score: score,
+    );
   }
 
   return [
@@ -240,9 +270,7 @@ List<OpeningAdvice> openingAdvice({
             : LineSlot.values.where((s) => s.side == Side.black && s.name == start.firstOrNull).firstOrNull;
         final all = slot == null || start.isEmpty
             ? <OpeningSuggestion>[]
-            : [
-                for (final s in systems.where((s) => s.slot == slot)) ?suggest(s, r, start),
-              ];
+            : [for (final s in systems.where((s) => s.slot == slot)) ?suggest(s, r, start)];
         // Sorted by score; what was chosen already, or comes first in the
         // catalogue, wins a tie.
         final order = {for (final (i, s) in all.indexed) s: s.system.id == chosen[slot]?.id ? -1 : i};
@@ -315,12 +343,13 @@ final openingAdviceProvider = FutureProvider.family<List<OpeningAdvice>, Side>((
   final books = ref.watch(bookRepositoryProvider);
   final systems = await ref.watch(openingSystemsProvider.future);
   final rating = await ref.watch(playerRatingProvider.future);
-  final starts = <String, List<String>>{
-    for (final r in losing) r.name: ?await books.lineTo(r.name),
-  };
+  final starts = <String, List<String>>{for (final r in losing) r.name: ?await books.lineTo(r.name)};
   final repertoire = await ref.watch(repertoireProvider(side).future);
   final at = {
-    for (final l in [...starts.values, for (final s in systems) ...[s.start, ...s.lines]])
+    for (final l in [
+      ...starts.values,
+      for (final s in systems) ...[s.start, ...s.lines],
+    ])
       for (final p in positionsAlong(l)) epdOf(p): p,
   };
   final results = await books.resultsAt([
@@ -348,7 +377,9 @@ final openingAdviceProvider = FutureProvider.family<List<OpeningAdvice>, Side>((
 final leakFamiliesProvider = FutureProvider.family<Map<String, List<RepertoireLeak>>, Side>((ref, side) async {
   final leaks = (await ref.watch(repertoireProvider(side).future)).leaks;
   if (leaks.isEmpty) return const {};
-  final paths = {for (final l in leaks) l: positionsAlong([...l.line, l.move.san])};
+  final paths = {
+    for (final l in leaks) l: positionsAlong([...l.line, l.move.san]),
+  };
   final names = await ref.watch(bookRepositoryProvider).namesAt([
     for (final path in paths.values)
       for (final p in path) epdOf(p),

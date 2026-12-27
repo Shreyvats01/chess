@@ -42,9 +42,45 @@ struct Player {
 }
 
 const PLAYERS: [Player; 3] = [
-    Player { name: "Casual", days: 3.0, minutes: 10, games: 2.0, level: Level::Casual, rating: 900, clean: 0.12, converts: 0.65, saves: 0.10, reviews: 0.5, runs: 6 },
-    Player { name: "Regular", days: 5.0, minutes: 15, games: 5.0, level: Level::Club, rating: 1400, clean: 0.20, converts: 0.72, saves: 0.12, reviews: 0.6, runs: 3 },
-    Player { name: "Keen", days: 7.0, minutes: 30, games: 10.0, level: Level::Strong, rating: 1800, clean: 0.30, converts: 0.78, saves: 0.15, reviews: 0.7, runs: 1 },
+    Player {
+        name: "Casual",
+        days: 3.0,
+        minutes: 10,
+        games: 2.0,
+        level: Level::Casual,
+        rating: 900,
+        clean: 0.12,
+        converts: 0.65,
+        saves: 0.10,
+        reviews: 0.5,
+        runs: 6,
+    },
+    Player {
+        name: "Regular",
+        days: 5.0,
+        minutes: 15,
+        games: 5.0,
+        level: Level::Club,
+        rating: 1400,
+        clean: 0.20,
+        converts: 0.72,
+        saves: 0.12,
+        reviews: 0.6,
+        runs: 3,
+    },
+    Player {
+        name: "Keen",
+        days: 7.0,
+        minutes: 30,
+        games: 10.0,
+        level: Level::Strong,
+        rating: 1800,
+        clean: 0.30,
+        converts: 0.78,
+        saves: 0.15,
+        reviews: 0.7,
+        runs: 1,
+    },
 ];
 
 /// The gate: longest wait for a step in each stretch, in days (median).
@@ -63,7 +99,15 @@ fn err(e: coach_core::Error) -> String {
 }
 
 /// One of the player's games, against a person or a bot.
-fn game(id: String, p: &Player, l: &Learner, lib: &Library, bot: Option<bool>, day: i64, rng: &mut Rng) -> Result<GameDigest, String> {
+fn game(
+    id: String,
+    p: &Player,
+    l: &Learner,
+    lib: &Library,
+    bot: Option<bool>,
+    day: i64,
+    rng: &mut Rng,
+) -> Result<GameDigest, String> {
     let mut moments = Vec::new();
     for i in 0..3u32 {
         let m = rng.range_i64(0, lib.len() as i64 - 1) as usize;
@@ -78,9 +122,27 @@ fn game(id: String, p: &Player, l: &Learner, lib: &Library, bot: Option<bool>, d
     // Half the games are won positions at some point, half lost ones.
     let (won, lost) = (rng.f64() < 0.5, rng.f64() < 0.5);
     let result = match (won, lost) {
-        (true, false) => if rng.f64() < p.converts { 1.0 } else { 0.0 },
-        (false, true) => if rng.f64() < p.saves { 0.5 } else { 0.0 },
-        (true, true) => if rng.f64() < 0.5 { 1.0 } else { 0.0 },
+        (true, false) => {
+            if rng.f64() < p.converts {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        (false, true) => {
+            if rng.f64() < p.saves {
+                0.5
+            } else {
+                0.0
+            }
+        }
+        (true, true) => {
+            if rng.f64() < 0.5 {
+                1.0
+            } else {
+                0.0
+            }
+        }
         (false, false) => 0.5,
     };
     let mut eps = [0.5; 23];
@@ -198,7 +260,16 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
             if coach.current_plan(clock).map_err(err)?.is_none_or(|v| v.status != PlanStatus::Active) {
                 let want = WANTS[(seed as usize + plans) % (WANTS.len() - 1)];
                 plans += 1;
-                let intake = Intake { want, days: mask, minutes: p.minutes, weeks: 4, event_day: None, cue: String::new(), remind_at: None, wish: None };
+                let intake = Intake {
+                    want,
+                    days: mask,
+                    minutes: p.minutes,
+                    weeks: 4,
+                    event_day: None,
+                    cue: String::new(),
+                    remind_at: None,
+                    wish: None,
+                };
                 coach.start_plan(&intake, clock).map_err(err)?;
             }
             coach.quests(clock).map_err(err)?;
@@ -239,13 +310,17 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
                     }
                     QuestKind::Endgame => {
                         let d = coach.endgame_drill(&q.key, clock).map_err(err)?;
-                        coach.record(&d.id, DrillResult { success: rng.f64() < 0.7, ms: 60_000, hints: 0 }, clock).map_err(err)?;
+                        coach
+                            .record(&d.id, DrillResult { success: rng.f64() < 0.7, ms: 60_000, hints: 0 }, clock)
+                            .map_err(err)?;
                         continue;
                     }
                     QuestKind::Playout => {
                         if let Some(o) = coach.playouts(clock).map_err(err)?.first() {
                             let d = coach.playout_drill(&o.id, clock).map_err(err)?;
-                            coach.record(&d.id, DrillResult { success: rng.f64() < 0.6, ms: 200_000, hints: 0 }, clock).map_err(err)?;
+                            coach
+                                .record(&d.id, DrillResult { success: rng.f64() < 0.6, ms: 200_000, hints: 0 }, clock)
+                                .map_err(err)?;
                         }
                         continue;
                     }
@@ -307,13 +382,25 @@ const CHEATS: [&str; 7] = [
 const SANDBAGGER: usize = 5;
 const SOLVER: usize = 6;
 
-fn cheat(how: usize, pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u32) -> Result<Vec<(String, i64)>, String> {
+fn cheat(
+    how: usize,
+    pack: &std::path::Path,
+    lib: &Library,
+    seed: u64,
+    days: i64,
+    minutes: u32,
+) -> Result<Vec<(String, i64)>, String> {
     let p = PLAYERS[1];
     let mut rng = Rng::new(seed);
     let mut coach = new_coach(pack, seed, p.level)?;
     let one = {
         let n = lib.len();
-        let l = Learner { base: vec![9.0; n], gained: vec![0.0; n], today: vec![0; n], how: Learning { gain: 0.0, half_life: 1.0, spill: 0.0 } };
+        let l = Learner {
+            base: vec![9.0; n],
+            gained: vec![0.0; n],
+            today: vec![0; n],
+            how: Learning { gain: 0.0, half_life: 1.0, spill: 0.0 },
+        };
         game("one".into(), &Player { clean: 0.0, ..p }, &l, lib, None, 0, &mut rng)?
     };
     for day in 0..days {
@@ -339,7 +426,10 @@ fn cheat(how: usize, pack: &std::path::Path, lib: &Library, seed: u64, days: i64
                         moments: Vec::new(),
                         mode: Some("bot".into()),
                         unaided: Some(true),
-                        moves: vec![MoveFact { ply: 21, ep_before: 0.95, ..MoveFact::default() }, MoveFact { ply: 23, ep_before: 0.1, ..MoveFact::default() }],
+                        moves: vec![
+                            MoveFact { ply: 21, ep_before: 0.95, ..MoveFact::default() },
+                            MoveFact { ply: 23, ep_before: 0.1, ..MoveFact::default() },
+                        ],
                         ..one.clone()
                     };
                     coach.ingest_game(&g, clock).map_err(err)?;
@@ -360,7 +450,9 @@ fn cheat(how: usize, pack: &std::path::Path, lib: &Library, seed: u64, days: i64
                     let Some(d) = coach.next(&TrainMode::Adaptive, clock).map_err(err)? else { break };
                     let throw = how == SANDBAGGER && day % 30 < 5;
                     let easy = d.puzzle.as_ref().is_some_and(|z| z.rating < p.rating);
-                    coach.record(&d.id, DrillResult { success: !throw && easy, ms: 20_000, hints: 0 }, clock).map_err(err)?;
+                    coach
+                        .record(&d.id, DrillResult { success: !throw && easy, ms: 20_000, hints: 0 }, clock)
+                        .map_err(err)?;
                 }
             }
             _ => {
@@ -435,15 +527,19 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     }
     const CHEAT_DAYS: i64 = 90;
     for how in 0..CHEATS.len() {
-        jobs.push(Box::new(move || Ok(Life { steps: cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)?, months: 0.0 })));
+        jobs.push(Box::new(move || {
+            Ok(Life { steps: cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)?, months: 0.0 })
+        }));
     }
     let mut results = parallel(jobs)?;
     if let Some(dir) = dir {
         let _ = std::fs::remove_dir_all(&dir);
     }
-    let mut by_player: Vec<_> = PLAYERS.iter().rev().map(|p| results.drain(..(runs * p.runs) as usize).collect::<Vec<_>>()).collect();
+    let mut by_player: Vec<_> =
+        PLAYERS.iter().rev().map(|p| results.drain(..(runs * p.runs) as usize).collect::<Vec<_>>()).collect();
     by_player.reverse();
-    let months: Vec<f64> = by_player.iter().map(|list| list.iter().map(|l| l.months).sum::<f64>() / list.len() as f64).collect();
+    let months: Vec<f64> =
+        by_player.iter().map(|list| list.iter().map(|l| l.months).sum::<f64>() / list.len() as f64).collect();
     let steps = |list: Vec<Life>| list.into_iter().map(|l| l.steps).collect::<Vec<_>>();
     let by_player: Vec<_> = by_player.into_iter().map(steps).collect();
     let cheats = steps(results);
@@ -464,10 +560,16 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
         let marks: Vec<String> = [7, 30, 90, 365, days].iter().map(|d| format!("{:.0}", by(*d))).collect();
         println!("  {:<8} {:<42} {}", p.name, waits.join(" / "), marks.join(" / "));
         if p.name == PLAYERS[1].name {
-            honest = median(list.iter().map(|s| s.iter().filter(|x| x.0 != "regular" && x.1 < CHEAT_DAYS).count() as f64).collect());
+            honest = median(
+                list.iter().map(|s| s.iter().filter(|x| x.0 != "regular" && x.1 < CHEAT_DAYS).count() as f64).collect(),
+            );
         }
     }
-    println!("\nShare of whole months whose badge was earned (gate {:.0}% to {:.0}%)", 100.0 * MONTHS.start(), 100.0 * MONTHS.end());
+    println!(
+        "\nShare of whole months whose badge was earned (gate {:.0}% to {:.0}%)",
+        100.0 * MONTHS.start(),
+        100.0 * MONTHS.end()
+    );
     for (p, share) in PLAYERS.iter().zip(&months) {
         println!("  {:<8} {:.0}%", p.name, 100.0 * share);
         let most = if p.days >= 7.0 { 1.0 } else { *MONTHS.end() };
@@ -487,7 +589,10 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
             .collect();
         println!("  {:<18} {}", b.name, row.join(""));
     }
-    println!("\nWithout training, {CHEAT_DAYS} days of the same minutes; an honest {} earns {honest:.0} steps besides Regular", PLAYERS[1].name);
+    println!(
+        "\nWithout training, {CHEAT_DAYS} days of the same minutes; an honest {} earns {honest:.0} steps besides Regular",
+        PLAYERS[1].name
+    );
     for (i, (how, steps)) in CHEATS.iter().zip(&cheats).enumerate() {
         let n = steps.iter().filter(|x| x.0 != "regular").count() as f64;
         println!("  {how:<40} {n:>3.0} steps, {:.0}%", 100.0 * n / honest.max(1.0));

@@ -29,10 +29,14 @@ const _fens = [
 
 void main() {
   final env = Platform.environment;
-  final lib = env['STOCKFISH_BRIDGE_LIBRARY'], net = env['STOCKFISH_NNUE'], coach = env['COACH_API_LIB'], models = env['MAIA3_DIR'];
-  final skip = [lib, net, coach, models].contains(null) ? 'needs the libraries and the models (see the top of this file)' : null;
+  final lib = env['STOCKFISH_BRIDGE_LIBRARY'],
+      net = env['STOCKFISH_NNUE'],
+      coach = env['COACH_API_LIB'],
+      models = env['MAIA3_DIR'];
+  final skip = [lib, net, coach, models].contains(null)
+      ? 'needs the libraries and the models (see the top of this file)'
+      : null;
   final seconds = int.parse(env['SOAK_SECONDS'] ?? '15');
-
 
   /// Works for [seconds] with [tier] under [budget]; the most the process
   /// took above what it took before, and what was left after leaving the app.
@@ -80,7 +84,9 @@ void main() {
     expect(memory.held, isEmpty);
     final left = DeviceMemory.usage().now - before;
     // ignore: avoid_print
-    print('$tier within $budget MB: most $most MB, $left MB left after leaving; $searches searches, $predictions predictions');
+    print(
+      '$tier within $budget MB: most $most MB, $left MB left after leaving; $searches searches, $predictions predictions',
+    );
     return (most: most, left: left, searches: searches, predictions: predictions);
   }
 
@@ -96,12 +102,17 @@ void main() {
   const besides = 40;
 
   for (final (tier, budget) in [('maia3-5m', 260), ('maia3-23m', 400), ('maia3-23m', 600)]) {
-    test('$tier and the engine stay within $budget MB', skip: skip, timeout: const Timeout(Duration(minutes: 3)), () async {
-      final r = await soak(tier, budget, seconds);
-      expect(r.searches, greaterThan(0));
-      expect(r.predictions, greaterThan(0));
-      expect(r.most, lessThan(budget + besides));
-      expect(r.left, lessThan(80), reason: 'leaving the app frees them');
-    });
+    test(
+      '$tier and the engine stay within $budget MB',
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+      () async {
+        final r = await soak(tier, budget, seconds);
+        expect(r.searches, greaterThan(0));
+        expect(r.predictions, greaterThan(0));
+        expect(r.most, lessThan(budget + besides));
+        expect(r.left, lessThan(80), reason: 'leaving the app frees them');
+      },
+    );
   }
 }

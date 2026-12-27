@@ -28,10 +28,16 @@ class DebugScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
-        title: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Engine details'),
-          Text('${a.fullCount} of ${a.length} positions refined', style: HType.caption.copyWith(color: HColors.textTertiary)),
-        ]),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Engine details'),
+            Text(
+              '${a.fullCount} of ${a.length} positions refined',
+              style: HType.caption.copyWith(color: HColors.textTertiary),
+            ),
+          ],
+        ),
       ),
       body: ListView.separated(
         padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context), vertical: HSpace.x2),
@@ -42,22 +48,32 @@ class DebugScreen extends ConsumerWidget {
           final cls = s.review != null && i > 0 ? s.review!.moves[i - 1].moveClass : null;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: HSpace.x2),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 96,
-                child: Row(children: [
-                  if (cls != null) ...[ClassDot(cls), const SizedBox(width: 6)],
-                  Flexible(child: Text(label, style: HType.callout.copyWith(fontWeight: FontWeight.w600))),
-                ]),
-              ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('quick  ${line(a.quick[i], i)}', style: mono),
-                  Text('full   ${line(a.full[i], i)}', style: mono.copyWith(color: HColors.textSecondary)),
-                  if (cls != null) Text(cls.label, style: HType.caption),
-                ]),
-              ),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Row(
+                    children: [
+                      if (cls != null) ...[ClassDot(cls), const SizedBox(width: 6)],
+                      Flexible(
+                        child: Text(label, style: HType.callout.copyWith(fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('quick  ${line(a.quick[i], i)}', style: mono),
+                      Text('full   ${line(a.full[i], i)}', style: mono.copyWith(color: HColors.textSecondary)),
+                      if (cls != null) Text(cls.label, style: HType.caption),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),

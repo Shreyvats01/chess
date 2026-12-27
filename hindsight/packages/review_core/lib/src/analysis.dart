@@ -54,10 +54,7 @@ class PositionEval {
   static PositionEval fromJson(Map<String, Object?> j) => PositionEval(
     eval: Eval.fromJson((j['eval']! as Map).cast<String, Object?>()),
     depth: j['depth'] as int? ?? 0,
-    lines: [
-      for (final l in (j['lines'] as List? ?? const []))
-        EngineLine.fromJson((l as Map).cast<String, Object?>()),
-    ],
+    lines: [for (final l in (j['lines'] as List? ?? const [])) EngineLine.fromJson((l as Map).cast<String, Object?>())],
   );
 }
 
@@ -68,8 +65,7 @@ class PositionEval {
 /// 2 at the chosen strength) and is preferred for everything else; until a
 /// position has a full result the quick result stands in.
 class GameAnalysis {
-  GameAnalysis({required this.quick, required this.full})
-    : assert(quick.length == full.length);
+  GameAnalysis({required this.quick, required this.full}) : assert(quick.length == full.length);
 
   factory GameAnalysis.empty(int positions) => GameAnalysis(
     quick: List<PositionEval?>.filled(positions, null),
@@ -94,13 +90,7 @@ class GameAnalysis {
   };
 
   static GameAnalysis fromJson(Map<String, Object?> j) => GameAnalysis(
-    quick: [
-      for (final e in (j['quick']! as List))
-        e == null ? null : PositionEval.fromJson((e as Map).cast()),
-    ],
-    full: [
-      for (final e in (j['full']! as List))
-        e == null ? null : PositionEval.fromJson((e as Map).cast()),
-    ],
+    quick: [for (final e in (j['quick']! as List)) e == null ? null : PositionEval.fromJson((e as Map).cast())],
+    full: [for (final e in (j['full']! as List)) e == null ? null : PositionEval.fromJson((e as Map).cast())],
   );
 }

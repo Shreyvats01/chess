@@ -8,31 +8,35 @@
 use std::{
     path::Path,
     sync::{
-        Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU64, Ordering},
+        Mutex, MutexGuard,
     },
 };
 
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 pub use coach_core::{
     backup::SnapshotInfo,
-    coach::{
-        BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
-        Level, Moment, MoveFact, OpeningGame, OpeningPly, OpeningRecord, OpeningVariation, OpeningVerdict, OpeningView, PackInfo, PlayoutGoal, PlayoutView, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
-        Today, TrainMode, Weekly,
-        Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
-    },
     badges::{Piece, Proof, Rank},
+    coach::{
+        BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult,
+        EndgameView, Feedback as DrillFeedback, Feel, Find, GameDigest, GamesSummary, GoalView, IngestReport, Level,
+        Lookalike, Moment, Moments, MonthView, MoveFact, OpeningGame, OpeningPly, OpeningRecord, OpeningVariation,
+        OpeningVerdict, OpeningView, PackInfo, PastPlan, PathUnit, PlanChange, PlanNote, PlanOptions, PlanPreview,
+        PlanReport, PlanStatus, PlanView, PlayoutGoal, PlayoutView, Progress, ProofItem, Quest, QuestKind, Question,
+        Quests, Record, Reminder, Repair, RepertoireMove, ReportLine, SessionView, SkillChange, SkillView, SlipPattern,
+        SlipReport, TaskView, ThemeChoice, Today, TrainMode, WantView, WeekCheck, WeekView, Weekly,
+    },
+    endgames::{EndgameGoal, EndgameJudge},
     habits::Streak,
-    mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
+    mistakes::habit::{
+        Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits,
+    },
     pack::Puzzle,
-    strength::Strength,
-    endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
     program::{Intake, Purpose, TaskKind, Verdict, Want},
+    strength::Strength,
     tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
     util::Clock,
 };

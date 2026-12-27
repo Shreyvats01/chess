@@ -146,7 +146,11 @@ fn elo(own: i32, opponent: i32) -> f64 {
 /// Results with each opening, the most played first. `after` has, by game,
 /// what the player could expect as the opening ended and what it had cost.
 /// `games` are all of one side's, the latest first.
-pub fn opening_records(side: &str, games: &[OpeningGameRow], after: &HashMap<String, (f64, f64)>) -> Vec<OpeningRecord> {
+pub fn opening_records(
+    side: &str,
+    games: &[OpeningGameRow],
+    after: &HashMap<String, (f64, f64)>,
+) -> Vec<OpeningRecord> {
     let mut by: HashMap<&str, Vec<&OpeningGameRow>> = HashMap::new();
     for g in games {
         by.entry(family(&g.opening)).or_default().push(g);
@@ -166,7 +170,8 @@ pub fn opening_records(side: &str, games: &[OpeningGameRow], after: &HashMap<Str
                 let (points, n) = totals[usize::from(bot)];
                 let mine: Vec<f64> = all.iter().filter(|g| g.bot == bot).map(|g| g.result).collect();
                 // Two draws more, so that a handful of games decides little.
-                ((points - mine.iter().sum::<f64>() + 1.0) / (n - mine.len() as f64 + 2.0)).clamp(EXPECTED.0, EXPECTED.1)
+                ((points - mine.iter().sum::<f64>() + 1.0) / (n - mine.len() as f64 + 2.0))
+                    .clamp(EXPECTED.0, EXPECTED.1)
             };
             let base = [elsewhere(false), elsewhere(true)];
             let (mut points, mut expected, mut variance) = (0.0, 0.0, 0.0);
@@ -457,7 +462,10 @@ mod tests {
         let e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
         assert!(c.opening_drill("black", e4).unwrap().is_none(), "not a costly move of a game");
         let d = c.opening_drill("black-line", e4).unwrap().unwrap();
-        assert_eq!((d.why.as_str(), d.accepted.as_slice()), ("A move from the lines you chose.", &["e7e5".to_string()][..]));
+        assert_eq!(
+            (d.why.as_str(), d.accepted.as_slice()),
+            ("A move from the lines you chose.", &["e7e5".to_string()][..])
+        );
         assert!(c.line_missed("black", start, "e2e4", &["e2e4".into()], now).is_err());
     }
 
@@ -505,7 +513,10 @@ mod tests {
         assert!(coach.opening_tree("black").unwrap().is_empty());
 
         // The card starts from the opponent's move, like a puzzle.
-        let d = coach.opening_drill("white", "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 9 9").unwrap().unwrap();
+        let d = coach
+            .opening_drill("white", "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 9 9")
+            .unwrap()
+            .unwrap();
         let pz = d.puzzle.as_ref().unwrap();
         assert_eq!(pz.moves, ["b8c6", "f1b5"]);
         assert_eq!(d.accepted, ["d2d4"]);
@@ -579,20 +590,34 @@ mod tests {
         next.opening_plies[4].kind = Some("development".into());
         coach.ingest_game(&next, day0).unwrap();
         let m = bc4(&coach);
-        assert_eq!((m.kind.as_deref(), m.game.as_deref(), m.ply, m.games), (Some("development"), Some("new"), Some(5), 2));
+        assert_eq!(
+            (m.kind.as_deref(), m.game.as_deref(), m.ply, m.games),
+            (Some("development"), Some("new"), Some(5), 2)
+        );
         assert_eq!(m.reply, ["g8f6"], "a game without a line takes none away");
     }
 
     fn game(id: usize, opening: &str, result: f64) -> OpeningGameRow {
-        OpeningGameRow { id: id.to_string(), at_ms: 1_000 - id as i64, opening: opening.into(), result, ..OpeningGameRow::default() }
+        OpeningGameRow {
+            id: id.to_string(),
+            at_ms: 1_000 - id as i64,
+            opening: opening.into(),
+            result,
+            ..OpeningGameRow::default()
+        }
     }
 
     /// `results` with one opening, among 20 level games with another.
     fn records(results: &[f64], after: Option<f64>, ratings: Option<(i32, i32)>) -> OpeningRecord {
-        let mut games: Vec<OpeningGameRow> =
-            results.iter().enumerate().map(|(i, r)| OpeningGameRow { ratings, ..game(i, "Pirc Defense: Classical Variation", *r) }).collect();
+        let mut games: Vec<OpeningGameRow> = results
+            .iter()
+            .enumerate()
+            .map(|(i, r)| OpeningGameRow { ratings, ..game(i, "Pirc Defense: Classical Variation", *r) })
+            .collect();
         games.extend((100..120).map(|i| game(i, "Caro-Kann Defense", if i % 2 == 0 { 1.0 } else { 0.0 })));
-        let known = after.map(|ep| results.iter().enumerate().map(|(i, _)| (i.to_string(), (ep, 0.1))).collect()).unwrap_or_default();
+        let known = after
+            .map(|ep| results.iter().enumerate().map(|(i, _)| (i.to_string(), (ep, 0.1))).collect())
+            .unwrap_or_default();
         let all = opening_records("black", &games, &known);
         let caro = all.iter().find(|r| r.name == "Caro-Kann Defense").unwrap();
         assert_eq!(caro.verdict, OpeningVerdict::Fine, "half the points are half the points");
@@ -662,13 +687,21 @@ mod tests {
             let mut g = italian(&format!("g{i}"), 0.06);
             g.opening = Some((*name).into());
             g.result = Some(if i == 0 { 1.0 } else { 0.0 });
-            g.moves = vec![fact(5, "opening", 0.5, 0.06), fact(7, "opening", 0.45, 0.1), fact(9, "middlegame", 0.3, 0.0), fact(11, "middlegame", 0.9, 0.2)];
+            g.moves = vec![
+                fact(5, "opening", 0.5, 0.06),
+                fact(7, "opening", 0.45, 0.1),
+                fact(9, "middlegame", 0.3, 0.0),
+                fact(11, "middlegame", 0.9, 0.2),
+            ];
             coach.ingest_game(&g, day0).unwrap();
         }
         let all = coach.opening_records("white", day0).unwrap();
         assert_eq!(all.len(), 1);
         let r = &all[0];
-        assert_eq!((r.name.as_str(), r.games, r.wins, r.losses, r.verdict), ("Italian Game", 3, 1, 2, OpeningVerdict::New));
+        assert_eq!(
+            (r.name.as_str(), r.games, r.wins, r.losses, r.verdict),
+            ("Italian Game", 3, 1, 2, OpeningVerdict::New)
+        );
         assert_eq!((r.variations[0].name.as_str(), r.variations[0].games), ("Italian Game", 2));
         assert_eq!(r.after, Some(0.3), "as the middlegame began");
         assert!((r.cost.unwrap() - 0.16).abs() < 1e-9);

@@ -58,7 +58,9 @@ impl PlayoutGoal {
 
     pub(super) fn why(self) -> &'static str {
         match self {
-            PlayoutGoal::Win => "You were winning here, and the win got away. Play it again from the move where it turned.",
+            PlayoutGoal::Win => {
+                "You were winning here, and the win got away. Play it again from the move where it turned."
+            }
             PlayoutGoal::Hold => "This game was still open here, and one move lost it. Play it again from that move.",
         }
     }
@@ -146,7 +148,12 @@ impl Coach {
         let mut out = Vec::new();
         for c in &cards {
             let goal = PlayoutGoal::of_skill(c.skill.as_deref());
-            let view = self.playout_view(c.reference.clone(), goal, c.fen.clone(), c.moves.first().cloned().unwrap_or_default())?;
+            let view = self.playout_view(
+                c.reference.clone(),
+                goal,
+                c.fen.clone(),
+                c.moves.first().cloned().unwrap_or_default(),
+            )?;
             out.extend(view.map(|v| PlayoutView {
                 attempts: c.reps,
                 passed: grades.get(&c.id).is_some_and(|g| *g > Grade::Again as u32),
@@ -156,7 +163,10 @@ impl Coach {
         }
         let known: HashSet<&str> = cards.iter().map(|c| c.reference.as_str()).collect();
         let turns = self.store.turning_points(WON, OPEN, HELD)?;
-        let new = turns.iter().filter(|t| !known.contains(reference(&t.game, t.ply).as_str()) && worth_playing(t)).take(LISTED);
+        let new = turns
+            .iter()
+            .filter(|t| !known.contains(reference(&t.game, t.ply).as_str()) && worth_playing(t))
+            .take(LISTED);
         for t in new {
             let goal = if t.ep_before >= WON { PlayoutGoal::Win } else { PlayoutGoal::Hold };
             out.extend(self.playout_view(reference(&t.game, t.ply), goal, t.fen.clone(), t.played.clone())?);
@@ -169,8 +179,13 @@ impl Coach {
     /// and any day when the plan's week still wants one. Of the new ones,
     /// those about the plan's goal go first. With it, how many days ago the
     /// last one was played.
-    pub(super) fn next_playout(&self, day: Option<&ProgramDay>, clock: Clock) -> Result<(Option<PlayoutPick>, Option<i64>)> {
-        let (wait, last) = self.wait(BlockKind::Playout, self.store.waiting(CardKind::Playout, clock.now_ms)?, clock)?;
+    pub(super) fn next_playout(
+        &self,
+        day: Option<&ProgramDay>,
+        clock: Clock,
+    ) -> Result<(Option<PlayoutPick>, Option<i64>)> {
+        let (wait, last) =
+            self.wait(BlockKind::Playout, self.store.waiting(CardKind::Playout, clock.now_ms)?, clock)?;
         let all = self.playouts(clock)?;
         let soon = last.is_some_and(|d| d < if day.is_some_and(|d| d.playout) { 1 } else { NEW_DAYS });
         let goal = day.and_then(|d| d.main.as_deref());
@@ -237,7 +252,13 @@ impl Coach {
         fb.xp = habits::xp_for_review(grade);
         let rating = d.puzzle.as_ref().map_or(card.rating, |p| p.rating);
         if let Some(def) = card.skill.as_deref().and_then(skills::skill) {
-            fb.skills = self.update_skills(&[def.id], f64::from(rating), PUZZLE_RD, model::puzzle_score(r.success, r.hints), clock)?;
+            fb.skills = self.update_skills(
+                &[def.id],
+                f64::from(rating),
+                PUZZLE_RD,
+                model::puzzle_score(r.success, r.hints),
+                clock,
+            )?;
         }
         Ok(())
     }
@@ -245,7 +266,11 @@ impl Coach {
     /// Whether the player has played positions out to win them. That says
     /// how well they convert, and puzzles no longer do.
     pub(super) fn plays_out(&self) -> Result<bool> {
-        Ok(self.store.cards_of(CardKind::Playout)?.iter().any(|c| c.reps > 0 && c.skill.as_deref() == Some(PlayoutGoal::Win.skill())))
+        Ok(self
+            .store
+            .cards_of(CardKind::Playout)?
+            .iter()
+            .any(|c| c.reps > 0 && c.skill.as_deref() == Some(PlayoutGoal::Win.skill())))
     }
 }
 
@@ -400,7 +425,9 @@ pub(super) mod tests {
         // The endgames and openings of the day are out of the way.
         c.store.set_json("put_off.Endgame", &at(2).local_day()).unwrap();
         let s = c.start_session(Some(10), at(2)).unwrap();
-        let block = |s: &SessionView| s.blocks.iter().find(|b| b.kind == BlockKind::Playout).map(|b| (b.title.clone(), b.done, b.count));
+        let block = |s: &SessionView| {
+            s.blocks.iter().find(|b| b.kind == BlockKind::Playout).map(|b| (b.title.clone(), b.done, b.count))
+        };
         assert_eq!(block(&s), Some(("Play it out".into(), 0, 1)), "{:?}", s.blocks);
         play(&mut c, "playout:w0:45", true, at(2));
         assert_eq!(block(&c.session(s.id).unwrap()).unwrap().1, 1);

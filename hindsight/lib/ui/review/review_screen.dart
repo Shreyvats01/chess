@@ -77,9 +77,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   /// Retry: the piece to move is marked.
   bool _hinted = false;
-  late final ExploreEngine _engine = ExploreEngine(ref)..onUpdate = (a) {
-    if (mounted) setState(() => _live = a);
-  };
+  late final ExploreEngine _engine = ExploreEngine(ref)
+    ..onUpdate = (a) {
+      if (mounted) setState(() => _live = a);
+    };
   // Out of sight, the live search would go on for nobody.
   late final AppLifecycleListener _lifecycle;
   late final _track = ReviewTrack.of(_id ?? '');
@@ -99,9 +100,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void initState() {
     super.initState();
     _id = widget.gameId ?? ref.read(reviewSessionProvider)?.id;
-    _lifecycle = AppLifecycleListener(onHide: _engine.stop, onShow: () {
-      if (_mode == _Mode.explore) _analyseLine();
-    });
+    _lifecycle = AppLifecycleListener(
+      onHide: _engine.stop,
+      onShow: () {
+        if (_mode == _Mode.explore) _analyseLine();
+      },
+    );
     _track.see(_ply);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollMoveList(animate: false));
   }
@@ -124,12 +128,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           _say(const SnackBar(content: Text('Reviewed to the end.')));
         }
       } else if (await coach.reviewOpen(s.id) && mounted) {
-        _say(SnackBar(
-          content: Text(left.length == 1 ? 'One mistake of yours is left to try again.' : '${left.length} mistakes of yours are left to try again.'),
-          action: SnackBarAction(label: 'Show', onPressed: () {
-            if (mounted) _go(left.first, sound: false);
-          }),
-        ));
+        _say(
+          SnackBar(
+            content: Text(
+              left.length == 1
+                  ? 'One mistake of yours is left to try again.'
+                  : '${left.length} mistakes of yours are left to try again.',
+            ),
+            action: SnackBarAction(
+              label: 'Show',
+              onPressed: () {
+                if (mounted) _go(left.first, sound: false);
+              },
+            ),
+          ),
+        );
       }
     } catch (e) {
       debugPrint('The review of ${s.id} was not marked: $e');
@@ -181,8 +194,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   void _scrollMoveList({bool animate = true}) {
     if (!_moveList.hasClients) return;
-    final offset = ((_ply - 1) * _itemWidth - _moveList.position.viewportDimension / 2 + _itemWidth / 2)
-        .clamp(0.0, _moveList.position.maxScrollExtent);
+    final offset = ((_ply - 1) * _itemWidth - _moveList.position.viewportDimension / 2 + _itemWidth / 2).clamp(
+      0.0,
+      _moveList.position.maxScrollExtent,
+    );
     if (animate && !HMotion.reduced(context)) {
       _moveList.animateTo(offset, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
     } else {
@@ -341,7 +356,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     } else {
       for (final pe in [s.analysis.full[_base], s.analysis.quick[_base]]) {
         if (pe?.lineFor(uci) case EngineLine(:final eval, pv: [_, final reply, ...final rest])) {
-          answer = PositionEval(eval: eval, lines: [EngineLine(uci: reply, eval: eval, pv: [reply, ...rest])]);
+          answer = PositionEval(
+            eval: eval,
+            lines: [
+              EngineLine(uci: reply, eval: eval, pv: [reply, ...rest]),
+            ],
+          );
           break;
         }
       }
@@ -426,29 +446,32 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (_mode == _Mode.game && m == null) return;
     if (_mode == _Mode.line) return;
     final session = _session;
-    showHSheet<void>(context, builder: (sheet) => _CoachSheet(
-      mode: _mode,
-      move: m,
-      live: _live,
-      livePosition: _mode == _Mode.game ? game.positions[_ply] : _linePosition(),
-      evalText: (e) => evalLabel(e, settings.evalFormat, config),
-      canBest: _canBest(session),
-      canRetry: m != null && m.moveClass.canRetry,
-      habits: m == null || _mode != _Mode.game ? null : _HabitNotes(
-        game: session.id,
-        ply: _ply,
-        onHabit: (key) {
-          Navigator.pop(sheet);
-          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HabitScreen(habitKey: key)));
-        },
-        onAlike: (l) {
-          Navigator.pop(sheet);
-          unawaited(openSavedReview(context, ref, l.game, ply: l.ply));
-        },
-      ),
-      level: switch ((m, review.ratingsUsed[m?.side])) {
-        (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book =>
-          AtYourLevel(
+    showHSheet<void>(
+      context,
+      builder: (sheet) => _CoachSheet(
+        mode: _mode,
+        move: m,
+        live: _live,
+        livePosition: _mode == _Mode.game ? game.positions[_ply] : _linePosition(),
+        evalText: (e) => evalLabel(e, settings.evalFormat, config),
+        canBest: _canBest(session),
+        canRetry: m != null && m.moveClass.canRetry,
+        habits: m == null || _mode != _Mode.game
+            ? null
+            : _HabitNotes(
+                game: session.id,
+                ply: _ply,
+                onHabit: (key) {
+                  Navigator.pop(sheet);
+                  Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HabitScreen(habitKey: key)));
+                },
+                onAlike: (l) {
+                  Navigator.pop(sheet);
+                  unawaited(openSavedReview(context, ref, l.game, ply: l.ply));
+                },
+              ),
+        level: switch ((m, review.ratingsUsed[m?.side])) {
+          (final m?, final rating?) when _mode == _Mode.game && m.moveClass != MoveClass.book => AtYourLevel(
             before: game.positions[_ply - 1],
             played: m.uci,
             best: m.bestUci,
@@ -465,17 +488,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ),
             ],
           ),
-        _ => null,
-      },
-      onBest: () {
-        Navigator.pop(sheet);
-        _showBest();
-      },
-      onRetry: () {
-        Navigator.pop(sheet);
-        _startRetry();
-      },
-    ));
+          _ => null,
+        },
+        onBest: () {
+          Navigator.pop(sheet);
+          _showBest();
+        },
+        onRetry: () {
+          Navigator.pop(sheet);
+          _startRetry();
+        },
+      ),
+    );
   }
 
   // ---- build --------------------------------------------------------------
@@ -489,12 +513,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (s == null || review == null || s.id != _id) {
       final failed = s != null && s.id == _id && s.stage == SessionStage.error;
       return Scaffold(
-        appBar: AppBar(leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context))),
+        appBar: AppBar(
+          leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+        ),
         body: Center(
           child: failed
               ? Padding(
                   padding: const EdgeInsets.all(HSpace.x8),
-                  child: Text('This review could not be opened. ${s.error ?? ''}', style: HType.body, textAlign: TextAlign.center),
+                  child: Text(
+                    'This review could not be opened. ${s.error ?? ''}',
+                    style: HType.body,
+                    textAlign: TextAlign.center,
+                  ),
                 )
               : const CircularProgressIndicator(),
         ),
@@ -511,12 +541,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         : (_ply > 0 ? game.plies[_ply - 1].move : null);
     String evalText(Eval e) => evalLabel(e, settings.evalFormat, config);
 
-    final showArrow = !inLine &&
+    final showArrow =
+        !inLine &&
         settings.autoBestArrow &&
         move != null &&
         move.bestUci != null &&
         move.bestUci != move.uci &&
-        !{MoveClass.best, MoveClass.book, MoveClass.forced, MoveClass.brilliant, MoveClass.great}.contains(move.moveClass);
+        !{
+          MoveClass.best,
+          MoveClass.book,
+          MoveClass.forced,
+          MoveClass.brilliant,
+          MoveClass.great,
+        }.contains(move.moveClass);
     final arrows = <BoardArrow>[];
     if (showArrow) {
       final bm = parseUciMove(game.positions[_ply - 1], move.bestUci!);
@@ -536,7 +573,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       _Mode.line => _lineEval ?? review.evals[_base],
       _ => _live?.eval ?? review.evals[_base],
     };
-    final hint = _mode == _Mode.retry && _hinted && _line.isEmpty && move?.bestUci != null ? parseUciMove(position, move!.bestUci!) : null;
+    final hint = _mode == _Mode.retry && _hinted && _line.isEmpty && move?.bestUci != null
+        ? parseUciMove(position, move!.bestUci!)
+        : null;
 
     final board = ChessBoard(
       position: position,
@@ -546,7 +585,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       coordinates: settings.coordinates,
       lastMove: lastMove,
       // The verdict on the squares themselves, as well as on the badge.
-      lastMoveColor: !inLine && move != null && settings.badgesOnBoard ? HColors.ofClass(move.moveClass).withValues(alpha: 0.55) : null,
+      lastMoveColor: !inLine && move != null && settings.badgesOnBoard
+          ? HColors.ofClass(move.moveClass).withValues(alpha: 0.55)
+          : null,
       marks: [?hint?.from],
       arrows: arrows,
       animate: !HMotion.reduced(context),
@@ -597,7 +638,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final next = ToolItem(HIcons.forward, atEnd ? 'Done' : 'Next', () => _next(review, game), strong: true);
     final actions = BoardToolbar(switch (_mode) {
       _Mode.game => [
-        ToolItem(HIcons.back, 'Back', _ply > 0 ? () => _go(widget.keyMovesOnly ? (prevKey ?? 0) : _ply - 1, sound: false) : null),
+        ToolItem(
+          HIcons.back,
+          'Back',
+          _ply > 0 ? () => _go(widget.keyMovesOnly ? (prevKey ?? 0) : _ply - 1, sound: false) : null,
+        ),
         ToolItem(HIcons.star, 'Best', _canBest(s) ? _showBest : null),
         ToolItem(HIcons.retry, 'Retry', move != null && move.moveClass.canRetry ? _startRetry : null),
         ToolItem(HIcons.followUp, 'Follow-up', _canFollow(s) ? _showFollowUp : null),
@@ -614,7 +659,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       _Mode.retry when _retryCorrect == true => [toGame, next],
       _Mode.retry => [
         toGame,
-        ToolItem(HIcons.lightbulb, 'Hint', _hinted || _line.isNotEmpty || move?.bestUci == null ? null : () => setState(() => _hinted = true)),
+        ToolItem(
+          HIcons.lightbulb,
+          'Hint',
+          _hinted || _line.isNotEmpty || move?.bestUci == null ? null : () => setState(() => _hinted = true),
+        ),
         ToolItem(HIcons.eye, 'Answer', _canBest(s) ? _showBest : null),
       ],
     });
@@ -655,16 +704,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       onTap: (p) => _go(p, sound: false),
     );
 
-    final movesRow = Row(children: [
-      Expanded(child: moveList),
-      HIconButton(
-        HIcons.cpu,
-        tooltip: settings.reviewEngine ? 'Show the graph' : 'Show the engine\'s lines',
-        color: settings.reviewEngine ? HColors.accent : HColors.textTertiary,
-        onPressed: () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(reviewEngine: !x.reviewEngine)),
-      ),
-      const SizedBox(width: HSpace.x1),
-    ]);
+    final movesRow = Row(
+      children: [
+        Expanded(child: moveList),
+        HIconButton(
+          HIcons.cpu,
+          tooltip: settings.reviewEngine ? 'Show the graph' : 'Show the engine\'s lines',
+          color: settings.reviewEngine ? HColors.accent : HColors.textTertiary,
+          onPressed: () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(reviewEngine: !x.reviewEngine)),
+        ),
+        const SizedBox(width: HSpace.x1),
+      ],
+    );
 
     final keyIndex = keys.indexOf(_ply);
     final title = _mode == _Mode.explore
@@ -710,7 +761,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 if (v == 'flip') setState(() => _orientation = orientation.opposite);
                 if (v == 'first') _go(0, sound: false);
                 if (v == 'last') _go(game.plies.length, sound: false);
-                if (v == 'settings') Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+                if (v == 'settings') {
+                  Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+                }
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'flip', child: Text('Flip board')),
@@ -724,95 +777,125 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(2),
             child: s.analysing
-                ? Semantics(label: s.progress?.label ?? 'Refining analysis', child: LinearProgressIndicator(value: s.progress?.fraction, minHeight: 2))
+                ? Semantics(
+                    label: s.progress?.label ?? 'Refining analysis',
+                    child: LinearProgressIndicator(value: s.progress?.fraction, minHeight: 2),
+                  )
                 : const SizedBox(height: 2),
           ),
         ),
-        body: LayoutBuilder(builder: (context, c) {
-          final stripHeight = PlayerStrip.heightFor(context);
-          final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 640;
-          if (landscape) {
-            final side = (c.maxHeight - 2 * stripHeight).clamp(200.0, c.maxWidth * 0.56);
-            return SafeArea(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const SizedBox(width: HSpace.x4),
-                SizedBox(
-                  width: side + 14,
-                  child: Column(children: [
-                    strip(orientation.opposite),
+        body: LayoutBuilder(
+          builder: (context, c) {
+            final stripHeight = PlayerStrip.heightFor(context);
+            final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 640;
+            if (landscape) {
+              final side = (c.maxHeight - 2 * stripHeight).clamp(200.0, c.maxWidth * 0.56);
+              return SafeArea(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(width: HSpace.x4),
                     SizedBox(
-                      height: side,
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        EvalBar(eval: evalNow, config: config, orientation: orientation),
-                        const SizedBox(width: 6),
-                        Expanded(child: board),
-                      ]),
-                    ),
-                    strip(orientation),
-                  ]),
-                ),
-                const SizedBox(width: HSpace.x4),
-                Expanded(
-                  child: Column(children: [
-                    const SizedBox(height: HSpace.x2),
-                    Expanded(child: SingleChildScrollView(child: _coachSwitcher(coachFor(fill: false)))),
-                    SizedBox(height: _listHeight, child: movesRow),
-                    SizedBox(height: 84, child: under),
-                    const SizedBox(height: HSpace.x2),
-                    actions,
-                  ]),
-                ),
-                const SizedBox(width: HSpace.x4),
-              ]),
-            );
-          }
-          return Column(children: [
-            Expanded(
-              child: LayoutBuilder(builder: (context, b) {
-                const evalHeight = 18.0;
-                final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
-                final coachMin = 104 * scale.clamp(1.0, 1.5);
-                final fixed = 2 * stripHeight + evalHeight + _listHeight + HSpace.x2;
-                // The full width where the screen is tall enough for the coach too.
-                final side = math.min(b.maxWidth, b.maxHeight - fixed - coachMin).clamp(120.0, 720.0);
-                final rest = b.maxHeight - fixed - side;
-                // What is left goes to the coach first, then to the graph.
-                final underHeight = rest < coachMin + 52 ? 0.0 : (rest - coachMin * 1.25).clamp(48.0, 96.0);
-                final coachHeight = math.max(0.0, rest - underHeight);
-                return Column(children: [
-                  SizedBox(
-                    height: coachHeight,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onHorizontalDragEnd: (d) {
-                          final v = d.primaryVelocity ?? 0;
-                          if (v < -200) _mode == _Mode.line ? _lineForward() : _next(review, game);
-                          if (v > 200) inLine ? _lineBack() : _go(_ply - 1, sound: false);
-                        },
-                        child: _coachSwitcher(coachFor()),
+                      width: side + 14,
+                      child: Column(
+                        children: [
+                          strip(orientation.opposite),
+                          SizedBox(
+                            height: side,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                EvalBar(eval: evalNow, config: config, orientation: orientation),
+                                const SizedBox(width: 6),
+                                Expanded(child: board),
+                              ],
+                            ),
+                          ),
+                          strip(orientation),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: HSpace.x4),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          const SizedBox(height: HSpace.x2),
+                          Expanded(child: SingleChildScrollView(child: _coachSwitcher(coachFor(fill: false)))),
+                          SizedBox(height: _listHeight, child: movesRow),
+                          SizedBox(height: 84, child: under),
+                          const SizedBox(height: HSpace.x2),
+                          actions,
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: HSpace.x4),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, b) {
+                      const evalHeight = 18.0;
+                      final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
+                      final coachMin = 104 * scale.clamp(1.0, 1.5);
+                      final fixed = 2 * stripHeight + evalHeight + _listHeight + HSpace.x2;
+                      // The full width where the screen is tall enough for the coach too.
+                      final side = math.min(b.maxWidth, b.maxHeight - fixed - coachMin).clamp(120.0, 720.0);
+                      final rest = b.maxHeight - fixed - side;
+                      // What is left goes to the coach first, then to the graph.
+                      final underHeight = rest < coachMin + 52 ? 0.0 : (rest - coachMin * 1.25).clamp(48.0, 96.0);
+                      final coachHeight = math.max(0.0, rest - underHeight);
+                      return Column(
+                        children: [
+                          SizedBox(
+                            height: coachHeight,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onHorizontalDragEnd: (d) {
+                                  final v = d.primaryVelocity ?? 0;
+                                  if (v < -200) _mode == _Mode.line ? _lineForward() : _next(review, game);
+                                  if (v > 200) inLine ? _lineBack() : _go(_ply - 1, sound: false);
+                                },
+                                child: _coachSwitcher(coachFor()),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: side, child: strip(orientation.opposite)),
+                          SizedBox(
+                            width: side,
+                            height: evalHeight,
+                            child: EvalStrip(
+                              eval: evalNow,
+                              config: config,
+                              text: evalText(evalNow),
+                              height: evalHeight,
+                            ),
+                          ),
+                          SizedBox.square(dimension: side, child: board),
+                          SizedBox(width: side, child: strip(orientation)),
+                          SizedBox(height: _listHeight, child: movesRow),
+                          if (underHeight > 0)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
+                              child: SizedBox(height: underHeight, child: under),
+                            )
+                          else
+                            const SizedBox(height: HSpace.x2),
+                        ],
+                      );
+                    },
                   ),
-                  SizedBox(width: side, child: strip(orientation.opposite)),
-                  SizedBox(width: side, height: evalHeight, child: EvalStrip(eval: evalNow, config: config, text: evalText(evalNow), height: evalHeight)),
-                  SizedBox.square(dimension: side, child: board),
-                  SizedBox(width: side, child: strip(orientation)),
-                  SizedBox(height: _listHeight, child: movesRow),
-                  if (underHeight > 0)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
-                      child: SizedBox(height: underHeight, child: under),
-                    )
-                  else
-                    const SizedBox(height: HSpace.x2),
-                ]);
-              }),
-            ),
-            actions,
-          ]);
-        }),
+                ),
+                actions,
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -822,9 +905,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     switchInCurve: Curves.easeOutCubic,
     transitionBuilder: (child, a) => FadeTransition(
       opacity: a,
-      child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: child),
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a),
+        child: child,
+      ),
     ),
-    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, fit: StackFit.passthrough, children: [...previous, ?current]),
+    layoutBuilder: (current, previous) =>
+        Stack(alignment: Alignment.topCenter, fit: StackFit.passthrough, children: [...previous, ?current]),
     child: coach,
   );
 }
@@ -886,7 +973,8 @@ class _CoachStrip extends StatelessWidget {
         final l = live;
         leading = const _IconDisc(HIcons.compass);
         headline = l?.eval == null ? 'Your own line' : standingInWords(l!.eval!);
-        detail = l?.error ??
+        detail =
+            l?.error ??
             (l == null || l.lines.isEmpty
                 ? 'Thinking…'
                 : 'Best now: ${numberedLine(livePosition, sanLine(livePosition, l.lines.first.pv, max: 5))}');
@@ -906,7 +994,8 @@ class _CoachStrip extends StatelessWidget {
       case _Mode.retry:
         leading = retryCorrect == true ? const ClassBadge(MoveClass.best, size: 32) : const _IconDisc(HIcons.retry);
         headline = retryCorrect == true ? 'That is the move' : 'Find a better move for ${sideName(m!.side)}';
-        detail = retryMessage ??
+        detail =
+            retryMessage ??
             (hinted && m?.bestUci != null
                 ? 'Move the ${roleName(livePosition.board.pieceAt(Square.fromName(m!.bestUci!.substring(0, 2)))?.role ?? Role.pawn)} that is marked.'
                 : 'Play it on the board. Instead of ${m!.san}, what would you do?');
@@ -935,45 +1024,65 @@ class _CoachStrip extends StatelessWidget {
       hint: tappable ? 'Opens the full explanation' : null,
       child: Material(
         color: HColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.card), side: BorderSide(color: HColors.hairline)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HRadius.card),
+          side: BorderSide(color: HColors.hairline),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: tappable ? onTap : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x3, HSpace.x3, 0),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              leading,
-              const SizedBox(width: HSpace.x3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-                  children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(child: Text(headline, maxLines: 2, overflow: TextOverflow.ellipsis, style: HType.headline)),
-                      if (trailing != null) ...[
-                        const SizedBox(width: HSpace.x2),
-                        Padding(padding: const EdgeInsets.only(top: 4), child: Text(trailing, style: HType.caption.copyWith(color: HColors.textTertiary))),
-                      ],
-                      if (tappable && mode == _Mode.game) ...[
-                        const SizedBox(width: HSpace.x1),
-                        Padding(padding: const EdgeInsets.only(top: 4), child: Icon(HIcons.info, size: 16, color: HColors.textTertiary)),
-                      ],
-                    ]),
-                    const SizedBox(height: 2),
-                    if (fill)
-                      Expanded(
-                        child: SingleChildScrollView(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                leading,
+                const SizedBox(width: HSpace.x3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(headline, maxLines: 2, overflow: TextOverflow.ellipsis, style: HType.headline),
+                          ),
+                          if (trailing != null) ...[
+                            const SizedBox(width: HSpace.x2),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(trailing, style: HType.caption.copyWith(color: HColors.textTertiary)),
+                            ),
+                          ],
+                          if (tappable && mode == _Mode.game) ...[
+                            const SizedBox(width: HSpace.x1),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Icon(HIcons.info, size: 16, color: HColors.textTertiary),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      if (fill)
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(bottom: HSpace.x3),
+                            child: SizedBox(width: double.infinity, child: text),
+                          ),
+                        )
+                      else
+                        Padding(
                           padding: const EdgeInsets.only(bottom: HSpace.x3),
-                          child: SizedBox(width: double.infinity, child: text),
+                          child: text,
                         ),
-                      )
-                    else
-                      Padding(padding: const EdgeInsets.only(bottom: HSpace.x3), child: text),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ),
         ),
       ),
@@ -1030,56 +1139,80 @@ class _CoachSheet extends StatelessWidget {
     final m = move;
     if (mode == _Mode.explore) {
       final l = live;
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Engine lines', style: HType.title2),
-        const SizedBox(height: HSpace.x3),
-        if (l == null || l.lines.isEmpty) Text('Thinking…', style: HType.body.copyWith(color: HColors.textSecondary)),
-        if (l != null)
-          for (final e in l.lines)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: HSpace.x2),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 64, child: Text(evalText(e.eval), style: HType.headline)),
-                Expanded(child: Text(numberedLine(livePosition, sanLine(livePosition, e.pv, max: 10)), style: HType.body)),
-              ]),
-            ),
-      ]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Engine lines', style: HType.title2),
+          const SizedBox(height: HSpace.x3),
+          if (l == null || l.lines.isEmpty) Text('Thinking…', style: HType.body.copyWith(color: HColors.textSecondary)),
+          if (l != null)
+            for (final e in l.lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: HSpace.x2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 64, child: Text(evalText(e.eval), style: HType.headline)),
+                    Expanded(
+                      child: Text(numberedLine(livePosition, sanLine(livePosition, e.pv, max: 10)), style: HType.body),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      );
     }
     if (m == null) return const SizedBox.shrink();
     final playedBest = m.bestUci == null || m.bestUci == m.uci;
     final rest = m.comment.startsWith(m.headline)
         ? m.comment.substring(m.headline.length).replaceFirst(RegExp(r'^[.!]\s*'), '')
         : m.comment;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        ClassBadge(m.moveClass, size: 36),
-        const SizedBox(width: HSpace.x3),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.headline, style: HType.title2),
-            Text('${numberedMove(m)} · ${evalText(m.evalBefore)} → ${evalText(m.evalAfter)}', style: HType.caption),
-          ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            ClassBadge(m.moveClass, size: 36),
+            const SizedBox(width: HSpace.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.headline, style: HType.title2),
+                  Text(
+                    '${numberedMove(m)} · ${evalText(m.evalBefore)} → ${evalText(m.evalAfter)}',
+                    style: HType.caption,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
-      if (rest.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x4),
-        Text(rest, style: HType.body),
+        if (rest.isNotEmpty) ...[const SizedBox(height: HSpace.x4), Text(rest, style: HType.body)],
+        if (!playedBest && m.bestLine.isNotEmpty && m.moveClass != MoveClass.book) ...[
+          const SizedBox(height: HSpace.x5),
+          const HOverline('Best line'),
+          const SizedBox(height: HSpace.x2),
+          Text(m.bestLine, style: HType.body.copyWith(color: HColors.textSecondary)),
+        ],
+        ?habits,
+        ?level,
+        const SizedBox(height: HSpace.x6),
+        Row(
+          children: [
+            if (canBest && !playedBest)
+              Expanded(
+                child: HButton('Show best', icon: HIcons.play, kind: HButtonKind.ghost, onPressed: onBest),
+              ),
+            if (canBest && !playedBest && canRetry) const SizedBox(width: HSpace.x3),
+            if (canRetry)
+              Expanded(
+                child: HButton('Retry', icon: HIcons.retry, onPressed: onRetry),
+              ),
+          ],
+        ),
       ],
-      if (!playedBest && m.bestLine.isNotEmpty && m.moveClass != MoveClass.book) ...[
-        const SizedBox(height: HSpace.x5),
-        const HOverline('Best line'),
-        const SizedBox(height: HSpace.x2),
-        Text(m.bestLine, style: HType.body.copyWith(color: HColors.textSecondary)),
-      ],
-      ?habits,
-      ?level,
-      const SizedBox(height: HSpace.x6),
-      Row(children: [
-        if (canBest && !playedBest) Expanded(child: HButton('Show best', icon: HIcons.play, kind: HButtonKind.ghost, onPressed: onBest)),
-        if (canBest && !playedBest && canRetry) const SizedBox(width: HSpace.x3),
-        if (canRetry) Expanded(child: HButton('Retry', icon: HIcons.retry, onPressed: onRetry)),
-      ]),
-    ]);
+    );
   }
 }
 
@@ -1090,7 +1223,11 @@ List<({String key, String label, int before})> habitsAt(Habits habits, String ga
     // Their mistakes are listed the latest first; one the blunder check
     // stopped is not the move that was played.
     if (h.moments.indexWhere((m) => m.game == game && m.ply == ply && !m.caught) case final i when i >= 0)
-      (key: h.key, label: h.kind == HabitKind.missed ? h.label : '${h.label} (what this move allowed)', before: h.misses - 1 - i),
+      (
+        key: h.key,
+        label: h.kind == HabitKind.missed ? h.label : '${h.label} (what this move allowed)',
+        before: h.misses - 1 - i,
+      ),
 ];
 
 /// The habit a move worked against, by taking a chance the player tends to
@@ -1104,7 +1241,9 @@ List<({String key, String label, int before})> habitsAt(Habits habits, String ga
       return (
         key: h.key,
         title: 'You took this chance',
-        subtitle: t.streak == 1 ? '$noun: the first since you last missed one.' : '$noun: ${t.streak} chances in a row.',
+        subtitle: t.streak == 1
+            ? '$noun: the first since you last missed one.'
+            : '$noun: ${t.streak} chances in a row.',
       );
     }
   }
@@ -1125,46 +1264,51 @@ class _HabitNotes extends ConsumerWidget {
     final held = habits == null ? null : habitHeldAt(habits, game, ply);
     if (notes.isEmpty && held == null) return const SizedBox.shrink();
     final settings = ref.watch(settingsProvider);
-    final alike = {for (final l in ref.watch(lookalikesProvider((game: game, ply: ply))).value ?? const <Lookalike>[]) l.key: l};
+    final alike = {
+      for (final l in ref.watch(lookalikesProvider((game: game, ply: ply))).value ?? const <Lookalike>[]) l.key: l,
+    };
     return Padding(
       padding: const EdgeInsets.only(top: HSpace.x5),
-      child: HGroup(label: 'One of your habits', children: [
-        if (held != null)
-          HRow(
-            leading: Icon(HIcons.check, size: 20, color: HColors.textSecondary),
-            title: held.title,
-            subtitle: held.subtitle,
-            onTap: () => onHabit(held.key),
-          ),
-        for (final n in notes) ...[
-          HRow(
-            leading: Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
-            title: n.label,
-            subtitle: switch (n.before) {
-              0 => 'This was the first time.',
-              1 => 'You had done this once before.',
-              final k => 'You had done this $k times before.',
-            },
-            onTap: () => onHabit(n.key),
-          ),
-          if (alike[n.key] case final l?)
+      child: HGroup(
+        label: 'One of your habits',
+        children: [
+          if (held != null)
             HRow(
-              leading: MiniBoard.fen(
-                l.fen,
-                orientation: l.fen.split(' ').elementAtOrNull(1) == 'b' ? Side.black : Side.white,
-                theme: settings.boardTheme,
-                pieceSet: settings.pieceSet,
-                size: 44,
-              ),
-              title: 'Most like this one',
-              subtitle: [
-                'Move ${(l.ply + 1) ~/ 2}${l.opponent == null ? '' : ' against ${l.opponent}'}',
-                relativeDate(DateTime.fromMillisecondsSinceEpoch(l.atMs.toInt())),
-              ].join(' · '),
-              onTap: () => onAlike(l),
+              leading: Icon(HIcons.check, size: 20, color: HColors.textSecondary),
+              title: held.title,
+              subtitle: held.subtitle,
+              onTap: () => onHabit(held.key),
             ),
+          for (final n in notes) ...[
+            HRow(
+              leading: Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
+              title: n.label,
+              subtitle: switch (n.before) {
+                0 => 'This was the first time.',
+                1 => 'You had done this once before.',
+                final k => 'You had done this $k times before.',
+              },
+              onTap: () => onHabit(n.key),
+            ),
+            if (alike[n.key] case final l?)
+              HRow(
+                leading: MiniBoard.fen(
+                  l.fen,
+                  orientation: l.fen.split(' ').elementAtOrNull(1) == 'b' ? Side.black : Side.white,
+                  theme: settings.boardTheme,
+                  pieceSet: settings.pieceSet,
+                  size: 44,
+                ),
+                title: 'Most like this one',
+                subtitle: [
+                  'Move ${(l.ply + 1) ~/ 2}${l.opponent == null ? '' : ' against ${l.opponent}'}',
+                  relativeDate(DateTime.fromMillisecondsSinceEpoch(l.atMs.toInt())),
+                ].join(' · '),
+                onTap: () => onAlike(l),
+              ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -1198,46 +1342,64 @@ class PlayerStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: heightFor(context),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: HSpace.x3), child: Row(children: [
-        SideSwatch(side, size: 14),
-        const SizedBox(width: HSpace.x2),
-        Expanded(
-          child: Row(children: [
-            Flexible(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: playerName(player), style: HType.callout.copyWith(fontWeight: FontWeight.w600)),
-                  // The app's own bots carry their rating in the name.
-                  if (player.rating != null && !player.name.endsWith('${player.rating}'))
-                    TextSpan(text: '  ${player.rating}', style: HType.caption.copyWith(color: HColors.textTertiary)),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HSpace.x3),
+        child: Row(
+          children: [
+            SideSwatch(side, size: 14),
             const SizedBox(width: HSpace.x2),
-            CapturedPieces(board: board, side: side, pieceSet: pieceSet),
-          ]),
-        ),
-        if (clock != null)
-          Semantics(
-            label: '${sideName(side)} clock ${formatClock(clock!)}',
-            excludeSemantics: true,
-            child: AnimatedContainer(
-              duration: HMotion.of(context, const Duration(milliseconds: 160)),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: toMove ? HColors.primary : HColors.raised,
-                borderRadius: BorderRadius.circular(HRadius.chip),
-                border: Border.all(color: toMove ? HColors.primary : HColors.hairline),
-              ),
-              child: Text(
-                formatClock(clock!),
-                style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: toMove ? HColors.onPrimary : HColors.textSecondary),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: playerName(player),
+                            style: HType.callout.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          // The app's own bots carry their rating in the name.
+                          if (player.rating != null && !player.name.endsWith('${player.rating}'))
+                            TextSpan(
+                              text: '  ${player.rating}',
+                              style: HType.caption.copyWith(color: HColors.textTertiary),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: HSpace.x2),
+                  CapturedPieces(board: board, side: side, pieceSet: pieceSet),
+                ],
               ),
             ),
-          ),
-      ])),
+            if (clock != null)
+              Semantics(
+                label: '${sideName(side)} clock ${formatClock(clock!)}',
+                excludeSemantics: true,
+                child: AnimatedContainer(
+                  duration: HMotion.of(context, const Duration(milliseconds: 160)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: toMove ? HColors.primary : HColors.raised,
+                    borderRadius: BorderRadius.circular(HRadius.chip),
+                    border: Border.all(color: toMove ? HColors.primary : HColors.hairline),
+                  ),
+                  child: Text(
+                    formatClock(clock!),
+                    style: HType.callout.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: toMove ? HColors.onPrimary : HColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1257,11 +1419,14 @@ class _KeyStepper extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: HColors.hairline),
     ),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      _stepButton(HIcons.back, 'Previous key move', onPrev),
-      Icon(HIcons.starFill, size: 14, color: HColors.textSecondary),
-      _stepButton(HIcons.forward, 'Next key move', onNext),
-    ]),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _stepButton(HIcons.back, 'Previous key move', onPrev),
+        Icon(HIcons.starFill, size: 14, color: HColors.textSecondary),
+        _stepButton(HIcons.forward, 'Next key move', onNext),
+      ],
+    ),
   );
 
   Widget _stepButton(IconData icon, String tooltip, VoidCallback? onTap) => Tooltip(
@@ -1277,7 +1442,11 @@ class _KeyStepper extends StatelessWidget {
         child: SizedBox(
           width: 40,
           height: 36,
-          child: Icon(icon, size: 16, color: onTap == null ? HColors.textTertiary.withValues(alpha: 0.5) : HColors.text),
+          child: Icon(
+            icon,
+            size: 16,
+            color: onTap == null ? HColors.textTertiary.withValues(alpha: 0.5) : HColors.text,
+          ),
         ),
       ),
     ),
@@ -1338,26 +1507,35 @@ class _MoveStrip extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(HRadius.chip),
               onTap: () => onTap(ply),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (_marked.contains(m.moveClass)) ...[ClassDot(m.moveClass, size: 7), const SizedBox(width: 5)],
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      if (gp.side == Side.white) TextSpan(text: '${gp.moveNumber}.', style: HType.caption.copyWith(color: HColors.textTertiary)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_marked.contains(m.moveClass)) ...[ClassDot(m.moveClass, size: 7), const SizedBox(width: 5)],
+                  Flexible(
+                    child: Text.rich(
                       TextSpan(
-                        text: gp.san,
-                        style: HType.callout.copyWith(
-                          color: active ? HColors.accent : HColors.textSecondary,
-                          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        ),
+                        children: [
+                          if (gp.side == Side.white)
+                            TextSpan(
+                              text: '${gp.moveNumber}.',
+                              style: HType.caption.copyWith(color: HColors.textTertiary),
+                            ),
+                          TextSpan(
+                            text: gp.san,
+                            style: HType.callout.copyWith(
+                              color: active ? HColors.accent : HColors.textSecondary,
+                              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                    ]),
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                    ),
                   ),
-                ),
-                if (key) ...[const SizedBox(width: 3), Icon(HIcons.starFill, size: 9, color: HColors.textTertiary)],
-              ]),
+                  if (key) ...[const SizedBox(width: 3), Icon(HIcons.starFill, size: 9, color: HColors.textTertiary)],
+                ],
+              ),
             ),
           ),
         ),

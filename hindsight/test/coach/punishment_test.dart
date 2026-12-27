@@ -101,7 +101,10 @@ class _FakeJudge implements PositionJudge {
 
 PositionEval verdict(int cp, String line) {
   final pv = line.split(' ');
-  return PositionEval(eval: Eval.cp(cp), lines: [EngineLine(uci: pv.first, eval: Eval.cp(cp), pv: pv)]);
+  return PositionEval(
+    eval: Eval.cp(cp),
+    lines: [EngineLine(uci: pv.first, eval: Eval.cp(cp), pv: pv)],
+  );
 }
 
 void main() {
@@ -156,16 +159,21 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          coachProvider.overrideWithValue(coach),
-          refuterJudgeProvider.overrideWithValue(judge),
-          refuterEngineProvider.overrideWithValue(() async => throw EngineUnavailable('none')),
-        ],
-        child: MaterialApp(theme: buildTheme(), home: const DrillScreen(source: SessionDrills(1, 'Practice'))),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            coachProvider.overrideWithValue(coach),
+            refuterJudgeProvider.overrideWithValue(judge),
+            refuterEngineProvider.overrideWithValue(() async => throw EngineUnavailable('none')),
+          ],
+          child: MaterialApp(
+            theme: buildTheme(),
+            home: const DrillScreen(source: SessionDrills(1, 'Practice')),
+          ),
+        ),
+      );
       // The puzzle loads, and the opponent moves after a beat.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
@@ -266,10 +274,13 @@ void main() {
 
     testWidgets('leaving at any moment is clean', (tester) async {
       for (final wait in [0, 100, 340, 900]) {
-        final container = await open(tester, _FakeJudge((_) async {
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-          return verdict(-20, 'e8d7');
-        }));
+        final container = await open(
+          tester,
+          _FakeJudge((_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            return verdict(-20, 'e8d7');
+          }),
+        );
         await play(tester, 'd5f4');
         await tester.pump(Duration(milliseconds: wait));
         final navigator = tester.state<NavigatorState>(find.byType(Navigator));

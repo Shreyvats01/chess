@@ -112,7 +112,8 @@ fn read_pgn(text: &str) -> Vec<Game> {
                 flush(&mut cur, &mut movetext, &mut games);
             }
             let mut parts = tag.splitn(2, ' ');
-            let (name, value) = (parts.next().unwrap_or(""), parts.next().unwrap_or("").trim_end_matches(']').trim_matches('"'));
+            let (name, value) =
+                (parts.next().unwrap_or(""), parts.next().unwrap_or("").trim_end_matches(']').trim_matches('"'));
             match name {
                 "White" => cur.white = value.to_string(),
                 "Black" => cur.black = value.to_string(),
@@ -184,7 +185,12 @@ pub fn fingerprint(args: &Args) -> Result<(), String> {
                     .and_then(|s| s.to_move(&pos).ok())
                     .ok_or_else(|| format!("{file}: cannot play {san} at ply {}", ply + 1))?;
                 if pos.turn() == side && pos.legal_moves().len() > 1 {
-                    samples.push(Sample { position: pos.clone(), played: m, phase: phase(&pos, ply), low_clock: false });
+                    samples.push(Sample {
+                        position: pos.clone(),
+                        played: m,
+                        phase: phase(&pos, ply),
+                        low_clock: false,
+                    });
                 }
                 pos.play_unchecked(m);
             }
@@ -301,20 +307,53 @@ pub fn compare_mind(args: &Args) -> Result<(), String> {
     println!("largest probability gap:  {gap_max:.4}");
     println!("expected-score gap:       mean {:.5}", value_sum / n);
     if top1 < min_top1 || kl > max_kl {
-        return Err(format!("outside the gate: first move {:.2}% (≥ {:.0}%), KL {kl:.4} (≤ {max_kl})", top1 * 100.0, min_top1 * 100.0));
+        return Err(format!(
+            "outside the gate: first move {:.2}% (≥ {:.0}%), KL {kl:.4} (≤ {max_kl})",
+            top1 * 100.0,
+            min_top1 * 100.0
+        ));
     }
     Ok(())
 }
 
 /// Tactical motifs of the puzzle themes, for judging what similar codes share.
 const MOTIFS: [&str; 22] = [
-    "fork", "pin", "skewer", "discoveredAttack", "hangingPiece", "backRankMate", "doubleCheck", "deflection",
-    "attraction", "trappedPiece", "promotion", "advancedPawn", "kingsideAttack", "queensideAttack", "sacrifice",
-    "exposedKing", "capturingDefender", "interference", "xRayAttack", "quietMove", "intermezzo", "clearance",
+    "fork",
+    "pin",
+    "skewer",
+    "discoveredAttack",
+    "hangingPiece",
+    "backRankMate",
+    "doubleCheck",
+    "deflection",
+    "attraction",
+    "trappedPiece",
+    "promotion",
+    "advancedPawn",
+    "kingsideAttack",
+    "queensideAttack",
+    "sacrifice",
+    "exposedKing",
+    "capturingDefender",
+    "interference",
+    "xRayAttack",
+    "quietMove",
+    "intermezzo",
+    "clearance",
 ];
 /// Themes that say nothing of what a position is like.
 const UNLIKE: [&str; 11] = [
-    "oneMove", "short", "long", "veryLong", "advantage", "crushing", "equality", "master", "masterVsMaster", "superGM", "mate",
+    "oneMove",
+    "short",
+    "long",
+    "veryLong",
+    "advantage",
+    "crushing",
+    "equality",
+    "master",
+    "masterVsMaster",
+    "superGM",
+    "mate",
 ];
 const PHASES: [&str; 3] = ["opening", "middlegame", "endgame"];
 
@@ -384,9 +423,11 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
             if !seen.insert(p.id.clone()) || items.len() >= want {
                 continue;
             }
-            let Ok(mut pos) = p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
-                f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
-            }) else {
+            let Ok(mut pos) =
+                p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
+                    f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
+                })
+            else {
                 continue;
             };
             let Some(first) = p.moves.first().and_then(|u| u.parse::<shakmaty::uci::UciMove>().ok()) else { continue };
@@ -403,7 +444,8 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     let t = Instant::now();
     let mut codes = Vec::with_capacity(items.len());
     for chunk in items.chunks(mind::maia::MAX_BATCH) {
-        let qs: Vec<Query<'_>> = chunk.iter().map(|i| Query { position: &i.pos, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
+        let qs: Vec<Query<'_>> =
+            chunk.iter().map(|i| Query { position: &i.pos, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
         for pr in maia.predict_with_code(&qs).map_err(|e| e.to_string())? {
             codes.push(normalised(pr.code));
         }
@@ -411,15 +453,21 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     let boards: Vec<Vec<f32>> = items.iter().map(|i| normalised(board_code(&i.pos))).collect();
     let n = items.len();
     // What the app keeps of each code.
-    let folded: Vec<Vec<f32>> =
-        codes.iter().map(|c| normalised(Code::fold(c).to_bytes().iter().map(|b| f32::from(*b as i8)).collect())).collect();
+    let folded: Vec<Vec<f32>> = codes
+        .iter()
+        .map(|c| normalised(Code::fold(c).to_bytes().iter().map(|b| f32::from(*b as i8)).collect()))
+        .collect();
     // The same from the average position: what is particular to each.
     let centred: Vec<Vec<f32>> = {
         let w = folded.first().map_or(0, Vec::len);
         let mean: Vec<f32> = (0..w).map(|d| folded.iter().map(|c| c[d]).sum::<f32>() / n as f32).collect();
         folded.iter().map(|c| normalised(c.iter().zip(&mean).map(|(x, m)| x - m).collect())).collect()
     };
-    println!("{n} puzzle positions with a motif, coded in {:.1} s ({} values each)", t.elapsed().as_secs_f64(), maia.code_width());
+    println!(
+        "{n} puzzle positions with a motif, coded in {:.1} s ({} values each)",
+        t.elapsed().as_secs_f64(),
+        maia.code_width()
+    );
     let shares = |i: usize, j: usize| !items[i].motifs.is_disjoint(&items[j].motifs);
     let same_phase = |i: usize, j: usize| items[i].phase.is_some() && items[i].phase == items[j].phase;
     let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>();
@@ -427,7 +475,8 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     let neighbours = |rep: &[Vec<f32>]| -> Vec<Vec<(usize, f32)>> {
         (0..n)
             .map(|i| {
-                let mut sims: Vec<(usize, f32)> = (0..n).filter(|&j| j != i).map(|j| (j, dot(&rep[i], &rep[j]))).collect();
+                let mut sims: Vec<(usize, f32)> =
+                    (0..n).filter(|&j| j != i).map(|j| (j, dot(&rep[i], &rep[j]))).collect();
                 sims.sort_by(|a, b| b.1.total_cmp(&a.1));
                 sims.truncate(k);
                 sims
@@ -443,16 +492,19 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
                 c += 1;
             }
         }
-        println!("{name:<22} motif shared {:>5.1}% · same phase {:>5.1}%", 100.0 * m as f64 / c as f64, 100.0 * ph as f64 / c as f64);
+        println!(
+            "{name:<22} motif shared {:>5.1}% · same phase {:>5.1}%",
+            100.0 * m as f64 / c as f64,
+            100.0 * ph as f64 / c as f64
+        );
     };
     let code_nn = neighbours(&codes);
     let folded_nn = neighbours(&folded);
     let centred_nn = neighbours(&centred);
     let board_nn = neighbours(&boards);
     let mut r = Rng::new(11);
-    let random: Vec<Vec<(usize, f32)>> = (0..n)
-        .map(|i| (0..k).map(|_| ((i + 1 + (r.next_u64() as usize % (n - 1))) % n, 0.0)).collect())
-        .collect();
+    let random: Vec<Vec<(usize, f32)>> =
+        (0..n).map(|i| (0..k).map(|_| ((i + 1 + (r.next_u64() as usize % (n - 1))) % n, 0.0)).collect()).collect();
     println!("nearest {k} of each, by cosine similarity:");
     report("network codes", &code_nn);
     report("  folded for the app", &folded_nn);
@@ -460,7 +512,8 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     report("board one-hot", &board_nn);
     report("random pairs", &random);
     // What folding costs: the change in similarity.
-    let mut off: Vec<f32> = (0..n).map(|i| (dot(&codes[i], &codes[(i + 1) % n]) - dot(&folded[i], &folded[(i + 1) % n])).abs()).collect();
+    let mut off: Vec<f32> =
+        (0..n).map(|i| (dot(&codes[i], &codes[(i + 1) % n]) - dot(&folded[i], &folded[(i + 1) % n])).abs()).collect();
     off.sort_by(f32::total_cmp);
     println!("folding moves a similarity by {:.3} (median), {:.3} (95%)", off[n / 2], off[n * 95 / 100]);
     // Motif agreement of the nearest neighbour by its similarity.
@@ -511,7 +564,11 @@ pub fn probe_codes(args: &Args) -> Result<(), String> {
     println!("  any of them         {:.3}", any / m);
     for ((sum, sq), name) in gain.iter().zip(["board one-hot", "folded", "folded and centred"]) {
         let mean = sum / m;
-        println!("  the closest 3 by {name}: {:.3} ({mean:+.3} ± {:.3})", any / m + mean, ((sq / m - mean * mean).max(0.0) / m).sqrt());
+        println!(
+            "  the closest 3 by {name}: {:.3} ({mean:+.3} ± {:.3})",
+            any / m + mean,
+            ((sq / m - mean * mean).max(0.0) / m).sqrt()
+        );
     }
     Ok(())
 }
@@ -531,9 +588,9 @@ const CONCEPTS: [&str; 8] = [
 
 fn hangs(pos: &Chess, side: Color) -> bool {
     let b = pos.board();
-    (b.by_color(side) & !b.kings()).into_iter().any(|sq| {
-        b.attacks_to(sq, !side, b.occupied()).any() && !b.attacks_to(sq, side, b.occupied()).any()
-    })
+    (b.by_color(side) & !b.kings())
+        .into_iter()
+        .any(|sq| b.attacks_to(sq, !side, b.occupied()).any() && !b.attacks_to(sq, side, b.occupied()).any())
 }
 
 fn passed(pos: &Chess, side: Color) -> bool {
@@ -708,15 +765,19 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
             if !seen.insert(p.id.clone()) || items.len() >= want {
                 continue;
             }
-            let Ok(mut pos) = p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
-                f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
-            }) else {
+            let Ok(mut pos) =
+                p.fen.parse::<shakmaty::fen::Fen>().map_err(|e| e.to_string()).and_then(|f| {
+                    f.into_position::<Chess>(shakmaty::CastlingMode::Standard).map_err(|e| e.to_string())
+                })
+            else {
                 continue;
             };
             let mut line = Vec::new();
             let mut cur = pos.clone();
             for u in &p.moves {
-                let Some(m) = u.parse::<shakmaty::uci::UciMove>().ok().and_then(|u| u.to_move(&cur).ok()) else { break };
+                let Some(m) = u.parse::<shakmaty::uci::UciMove>().ok().and_then(|u| u.to_move(&cur).ok()) else {
+                    break;
+                };
                 line.push(m);
                 cur.play_unchecked(m);
             }
@@ -735,7 +796,8 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
         let maia = Maia::load_with_code(&model, tier, threads, node).map_err(|e| e.to_string())?;
         let (mut codes, mut firsts) = (Vec::with_capacity(n), Vec::with_capacity(n));
         for chunk in items.chunks(mind::maia::MAX_BATCH) {
-            let qs: Vec<Query<'_>> = chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
+            let qs: Vec<Query<'_>> =
+                chunk.iter().map(|(p, _, _)| Query { position: p, elo_self: 1500.0, elo_oppo: 1500.0 }).collect();
             for p in maia.predict_with_code(&qs).map_err(|e| e.to_string())? {
                 firsts.push(p.moves.first().map(|m| m.0));
                 codes.push(p.code);
@@ -746,7 +808,11 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
     let (pooled, firsts) = run("/model/last_ln/LayerNormalization")?;
     let (squares, _) = run(mind::maia::CODE_NODE)?;
     let width = squares[0].len() / 64;
-    println!("{n} puzzle positions, read in {:.1} s ({} pooled, 64 × {width} per square)", t.elapsed().as_secs_f64(), pooled[0].len());
+    println!(
+        "{n} puzzle positions, read in {:.1} s ({} pooled, 64 × {width} per square)",
+        t.elapsed().as_secs_f64(),
+        pooled[0].len()
+    );
 
     let mut order: Vec<usize> = (0..n).collect();
     let mut r = Rng::new(3);
@@ -757,8 +823,10 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
     let labels: Vec<[bool; 8]> = items.iter().map(|(p, m, _)| concepts(p, *m)).collect();
     let mut x_pool = pooled.clone();
     standardise(&mut x_pool, train);
-    let mut x_mean: Vec<Vec<f32>> =
-        squares.iter().map(|v| (0..width).map(|j| (0..64).map(|s| v[s * width + j]).sum::<f32>() / 64.0).collect()).collect();
+    let mut x_mean: Vec<Vec<f32>> = squares
+        .iter()
+        .map(|v| (0..width).map(|j| (0..64).map(|s| v[s * width + j]).sum::<f32>() / 64.0).collect())
+        .collect();
     standardise(&mut x_mean, train);
     let mut x_board: Vec<Vec<f32>> = items.iter().map(|(p, _, _)| board_code(p)).collect();
     standardise(&mut x_board, train);
@@ -803,17 +871,26 @@ pub fn probe_concepts(args: &Args) -> Result<(), String> {
             (0..64).map(|s| (0..12).map(|k| b[k * 64 + s]).collect()).collect()
         })
         .collect();
-    println!(
-        "look-ahead (E4), on {} held-out puzzles with a second solver move, top-1 square:",
-        te.len()
-    );
+    println!("look-ahead (E4), on {} held-out puzzles with a second solver move, top-1 square:", te.len());
     let policy = te.iter().filter(|&&i| firsts[i].is_some_and(|m| frame(&items[i].0, m.to()) == now_target[i])).count();
-    println!("  the solution's square, the network's own first choice: {:.1}%", 100.0 * policy as f32 / te.len().max(1) as f32);
-    println!("  the solution's square, per-square states: {:.1}%", 100.0 * square_probe(&h, &now_target, &tr, &te, 0.01));
+    println!(
+        "  the solution's square, the network's own first choice: {:.1}%",
+        100.0 * policy as f32 / te.len().max(1) as f32
+    );
+    println!(
+        "  the solution's square, per-square states: {:.1}%",
+        100.0 * square_probe(&h, &now_target, &tr, &te, 0.01)
+    );
     println!("  two plies ahead, per-square states:       {:.1}%", 100.0 * square_probe(&h, &target, &tr, &te, 0.01));
-    println!("  two plies ahead, pieces on squares:        {:.1}%", 100.0 * square_probe(&board_sq, &target, &tr, &te, 0.01));
+    println!(
+        "  two plies ahead, pieces on squares:        {:.1}%",
+        100.0 * square_probe(&board_sq, &target, &tr, &te, 0.01)
+    );
     let same = ahead.iter().filter(|&&i| target[i] == now_target[i]).count();
-    println!("  (the second move lands where the first did in {:.1}% of them)", 100.0 * same as f32 / ahead.len().max(1) as f32);
+    println!(
+        "  (the second move lands where the first did in {:.1}% of them)",
+        100.0 * same as f32 / ahead.len().max(1) as f32
+    );
     Ok(())
 }
 

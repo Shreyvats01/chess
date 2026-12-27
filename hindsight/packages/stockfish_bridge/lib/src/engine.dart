@@ -6,22 +6,14 @@ import 'uci_parser.dart';
 
 /// Engine settings applied with `setoption`.
 class EngineOptions {
-  const EngineOptions({
-    required this.evalFile,
-    this.threads = 1,
-    this.hashMb = 64,
-  });
+  const EngineOptions({required this.evalFile, this.threads = 1, this.hashMb = 64});
 
   /// Absolute path of the NNUE network file.
   final String evalFile;
   final int threads;
   final int hashMb;
 
-  Map<String, Object?> toJson() => {
-    'evalFile': evalFile,
-    'threads': threads,
-    'hash': hashMb,
-  };
+  Map<String, Object?> toJson() => {'evalFile': evalFile, 'threads': threads, 'hash': hashMb};
 }
 
 /// Plays weaker than full strength, for games against the engine.
@@ -99,11 +91,7 @@ class SearchRequest {
 
 /// The outcome of a search.
 class SearchResult {
-  const SearchResult({
-    required this.bestMove,
-    required this.lines,
-    required this.stopped,
-  });
+  const SearchResult({required this.bestMove, required this.lines, required this.stopped});
 
   /// The engine's move in UCI notation, or null if the side to move has no
   /// legal move.
@@ -119,9 +107,7 @@ class SearchResult {
 
   static SearchResult fromJson(Map<String, Object?> json) => SearchResult(
     bestMove: json['bestmove'] as String?,
-    lines: (json['lines']! as List)
-        .map((l) => UciLine.fromJson((l as Map).cast<String, Object?>()))
-        .toList(),
+    lines: (json['lines']! as List).map((l) => UciLine.fromJson((l as Map).cast<String, Object?>())).toList(),
     stopped: json['stopped']! as bool,
   );
 }
@@ -132,8 +118,7 @@ class EngineSearch {
 
   final StockfishEngine _engine;
   final int _id;
-  final StreamController<List<UciLine>> _updates =
-      StreamController<List<UciLine>>.broadcast();
+  final StreamController<List<UciLine>> _updates = StreamController<List<UciLine>>.broadcast();
   final Completer<SearchResult> _result = Completer<SearchResult>();
 
   /// Intermediate lines (best first), throttled to about 10 per second.
@@ -165,11 +150,10 @@ class StockfishEngine {
   /// native library location (used by host-side tests).
   static Future<StockfishEngine> spawn({String? libraryPath}) async {
     final engine = StockfishEngine._(ReceivePort());
-    engine._isolate = await Isolate.spawn(
-      _workerMain,
-      [engine._fromWorker.sendPort, libraryPath],
-      debugName: 'stockfish',
-    );
+    engine._isolate = await Isolate.spawn(_workerMain, [
+      engine._fromWorker.sendPort,
+      libraryPath,
+    ], debugName: 'stockfish');
     await engine._connected.future;
     await engine._call(['hello']);
     return engine;
@@ -262,16 +246,12 @@ class StockfishEngine {
       case 'done':
         _calls.remove(id)?.complete(message.length > 2 ? message[2] : null);
       case 'update':
-        final lines = (message[2] as List)
-            .map((l) => UciLine.fromJson((l as Map).cast<String, Object?>()))
-            .toList();
+        final lines = (message[2] as List).map((l) => UciLine.fromJson((l as Map).cast<String, Object?>())).toList();
         _searches[id]?._updates.add(lines);
       case 'result':
         final search = _over(id);
         if (search != null) {
-          search._result.complete(
-            SearchResult.fromJson((message[2] as Map).cast<String, Object?>()),
-          );
+          search._result.complete(SearchResult.fromJson((message[2] as Map).cast<String, Object?>()));
           search._updates.close();
         }
       case 'error':
@@ -295,8 +275,7 @@ void _workerMain(List<Object?> args) {
 }
 
 class _Worker {
-  _Worker(String? libraryPath, this._reply)
-    : _channel = UciChannel.open(libraryPath) {
+  _Worker(String? libraryPath, this._reply) : _channel = UciChannel.open(libraryPath) {
     if (_channel.start()) {
       _channel.send('uci');
       _readUntil((l) => l == 'uciok');
@@ -422,9 +401,7 @@ class _Worker {
 
     _applyStrength((r['strength'] as Map?)?.cast<String, Object?>());
     _channel.send('setoption name MultiPV value $multiPv');
-    final position = StringBuffer(
-      fen == 'startpos' ? 'position startpos' : 'position fen $fen',
-    );
+    final position = StringBuffer(fen == 'startpos' ? 'position startpos' : 'position fen $fen');
     if (moves.isNotEmpty) position.write(' moves ${moves.join(' ')}');
     _channel.send(position.toString());
 

@@ -215,7 +215,14 @@ mod tests {
     fn an_old_games_rating_is_filled_in_once() {
         let mut c = Coach::in_memory(1).unwrap();
         let clock = Clock::new(1_700_000_000_000, 0);
-        let g = GameDigest { id: "a".into(), site: "lichess".into(), side: "white".into(), time_control: Some("300".into()), plies: 60, ..GameDigest::default() };
+        let g = GameDigest {
+            id: "a".into(),
+            site: "lichess".into(),
+            side: "white".into(),
+            time_control: Some("300".into()),
+            plies: 60,
+            ..GameDigest::default()
+        };
         c.ingest_game(&g, clock).unwrap();
         assert!(c.strengths(clock).unwrap().is_empty());
         for rating in [1412, 1500] {

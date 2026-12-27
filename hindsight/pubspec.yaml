@@ -1,5 +1,5 @@
 name: hindsight
-description: "Hindsight: on-device chess game review."
+description: "Hindsight: an offline chess coach that reviews your games and plans your practice."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

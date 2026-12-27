@@ -111,7 +111,8 @@ impl Rng {
 /// 26.2.17).
 pub fn normal_cdf(z: f64) -> f64 {
     let t = 1.0 / (1.0 + 0.231_641_9 * z.abs());
-    let poly = t * (0.319_381_530 + t * (-0.356_563_782 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
+    let poly =
+        t * (0.319_381_530 + t * (-0.356_563_782 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
     let tail = (-0.5 * z * z).exp() / std::f64::consts::TAU.sqrt() * poly;
     if z >= 0.0 { 1.0 - tail } else { tail }
 }
@@ -193,7 +194,10 @@ mod tests {
                     let x = (a + 1.0) / (a + b + 2.0);
                     let x = f64::from_bits((x.to_bits() as i64 + ulps) as u64);
                     let p = beta_cdf(a, b, x);
-                    assert!((0.0..=1.0).contains(&p) && (p + beta_cdf(b, a, 1.0 - x) - 1.0).abs() < 1e-6, "{a} {b} {x}: {p}");
+                    assert!(
+                        (0.0..=1.0).contains(&p) && (p + beta_cdf(b, a, 1.0 - x) - 1.0).abs() < 1e-6,
+                        "{a} {b} {x}: {p}"
+                    );
                 }
             }
         }

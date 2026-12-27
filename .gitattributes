@@ -1,0 +1,15 @@
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.webp binary
+*.ttf binary
+*.sqlite binary
+
+# Not this project's own code, for GitHub's statistics and diffs.
+hindsight/packages/stockfish_bridge/src/stockfish/** linguist-vendored
+hindsight/packages/coach_bridge/cargokit/** linguist-vendored
+hindsight/packages/coach_bridge/lib/src/rust/** linguist-generated
+hindsight/rust/coach_api/src/frb_generated.rs linguist-generated
+hindsight/pubspec.lock linguist-generated
+hindsight/rust/Cargo.lock linguist-generated
+hindsight/packages/review_core/test/fixtures/*.json linguist-generated

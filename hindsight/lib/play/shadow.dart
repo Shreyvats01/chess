@@ -26,7 +26,10 @@ HumanBot shadowBot({
   String name = 'Your shadow',
   math.Random? random,
 }) {
-  final ratings = {for (final g in fingerprint.groups) if (g.rating != null) g.group: g.rating!};
+  final ratings = {
+    for (final g in fingerprint.groups)
+      if (g.rating != null) g.group: g.rating!,
+  };
   final overall = ratings['all'] ?? 1500;
   Repertoire? loaded;
   return HumanBot(

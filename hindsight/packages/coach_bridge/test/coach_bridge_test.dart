@@ -150,7 +150,9 @@ void main() {
       clock: _at(now.add(const Duration(minutes: 1))),
     );
     expect(fb.nextReviewDays, greaterThan(0));
-    final after = (await endgames(clock: _at(now.add(const Duration(minutes: 2))))).firstWhere((e) => e.id == 'kqk-centre');
+    final after = (await endgames(
+      clock: _at(now.add(const Duration(minutes: 2))),
+    )).firstWhere((e) => e.id == 'kqk-centre');
     expect((after.stars, after.attempts), (3, 1));
 
     final p = (await tablebaseProbe(fen: e.fen))!;
@@ -171,10 +173,30 @@ void main() {
       plies: 30,
       moments: const [],
       moves: const [
-        MoveFact(ply: 3, fen: e5, played: 'd1h5', best: 'g1f3', epBefore: 0.52, epLoss: 0.09, class_: 'mistake', phase: 'opening'),
+        MoveFact(
+          ply: 3,
+          fen: e5,
+          played: 'd1h5',
+          best: 'g1f3',
+          epBefore: 0.52,
+          epLoss: 0.09,
+          class_: 'mistake',
+          phase: 'opening',
+        ),
       ],
       openingPlies: const [
-        OpeningPly(ply: 1, fen: start, uci: 'e2e4', san: 'e4', mine: true, book: true, epLoss: 0, best: 'e2e4', accepted: [], reply: []),
+        OpeningPly(
+          ply: 1,
+          fen: start,
+          uci: 'e2e4',
+          san: 'e4',
+          mine: true,
+          book: true,
+          epLoss: 0,
+          best: 'e2e4',
+          accepted: [],
+          reply: [],
+        ),
         OpeningPly(ply: 2, fen: e4, uci: 'e7e5', san: 'e5', mine: false, book: true, accepted: [], reply: []),
         OpeningPly(
           ply: 3,
@@ -192,10 +214,17 @@ void main() {
       ],
     );
     expect(await backfillGame(game: game('o1'), clock: _at(now)), 1);
-    expect(await backfillGame(game: game('o1'), clock: _at(now)), 0, reason: 'each game counts once');
+    expect(
+      await backfillGame(game: game('o1'), clock: _at(now)),
+      0,
+      reason: 'each game counts once',
+    );
 
     final tree = await openingTree(side: 'white');
-    expect(tree.map((m) => (m.san, m.mine, m.games)), unorderedEquals([('e4', true, 1), ('e5', false, 1), ('Qh5', true, 1)]));
+    expect(
+      tree.map((m) => (m.san, m.mine, m.games)),
+      unorderedEquals([('e4', true, 1), ('e5', false, 1), ('Qh5', true, 1)]),
+    );
     final qh5 = tree.firstWhere((m) => m.san == 'Qh5');
     expect((qh5.leak, qh5.best), (true, 'g1f3'));
     expect(qh5.accepted, ['b1c3']);
@@ -240,7 +269,10 @@ void main() {
         clock: _at(now),
       );
     }
-    final larsen = (await openingRecords(side: 'white', clock: _at(now))).firstWhere((r) => r.name == 'Nimzowitsch-Larsen Attack');
+    final larsen = (await openingRecords(
+      side: 'white',
+      clock: _at(now),
+    )).firstWhere((r) => r.name == 'Nimzowitsch-Larsen Attack');
     expect((larsen.games, larsen.wins, larsen.losses, larsen.verdict), (2, 1, 1, OpeningVerdict.new_));
     expect(larsen.variations, hasLength(2));
     expect(larsen.latest.map((g) => g.opponent), ['Eve', 'Eve']);
@@ -261,9 +293,15 @@ void main() {
     expect(tiers.map((t) => t.id), ['maia3-5m', 'maia3-23m']);
     expect(await mindLoaded(), isNull);
     final junk = File('${dir.path}/junk.onnx')..writeAsStringSync('hello');
-    await expectLater(mindIdentify(path: junk.path), throwsA(predicate((e) => '$e'.contains('not a known Maia-3 model'))));
+    await expectLater(
+      mindIdentify(path: junk.path),
+      throwsA(predicate((e) => '$e'.contains('not a known Maia-3 model'))),
+    );
     await expectLater(mindLoad(path: junk.path, threads: 1), throwsA(anything));
-    await expectLater(mindPredict(fen: 'k7/8/8/8/8/8/8/K7 w - - 0 1', eloSelf: 1500, eloOppo: 1500, top: 3), throwsA(anything));
+    await expectLater(
+      mindPredict(fen: 'k7/8/8/8/8/8/8/K7 w - - 0 1', eloSelf: 1500, eloOppo: 1500, top: 3),
+      throwsA(anything),
+    );
     expect(await mindSavedFingerprint(), isNull);
 
     final models = Platform.environment['MAIA3_DIR'];
@@ -271,7 +309,11 @@ void main() {
     final tier = await mindLoad(path: '$models/maia3-5m.fp16.onnx', threads: 2);
     expect((tier.id, (await mindLoaded())?.id), ('maia3-5m', 'maia3-5m'));
     final p = await mindPredict(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, top: 3);
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      eloSelf: 800,
+      eloOppo: 800,
+      top: 3,
+    );
     expect(p.moves.first.uci, 'e2e4');
     expect(p.moves.length, 3);
     expect(p.win + p.draw + p.loss, closeTo(1, 1e-4));
@@ -286,15 +328,38 @@ void main() {
     expect((await mindSavedFingerprint())!.atMs, now + 1000);
     expect((again.style, again.slips), (null, null), reason: 'too few moves for personal models');
     final asYou = await mindPredictAsYou(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lowClock: false, lastMoves: const [], top: 3);
-    expect([for (final m in asYou.moves) m.uci], [for (final m in p.moves) m.uci], reason: 'no style model: the network as is');
-    expect(await mindTraps(fens: const ['k7/8/8/8/8/8/8/K6R b - - 0 1'], phases: const ['endgame'], elo: 1500, lowClock: false), isNull,
-        reason: 'no slip model in use');
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      eloSelf: 800,
+      eloOppo: 800,
+      lowClock: false,
+      lastMoves: const [],
+      top: 3,
+    );
+    expect(
+      [for (final m in asYou.moves) m.uci],
+      [for (final m in p.moves) m.uci],
+      reason: 'no style model: the network as is',
+    );
+    expect(
+      await mindTraps(
+        fens: const ['k7/8/8/8/8/8/8/K6R b - - 0 1'],
+        phases: const ['endgame'],
+        elo: 1500,
+        lowClock: false,
+      ),
+      isNull,
+      reason: 'no slip model in use',
+    );
     final rival = await mindRival(
       name: 'rival',
       site: 'Lichess',
       moves: const [
-        MindGameMove(game: 'g0', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', played: 'e2e4', phase: 'opening'),
+        MindGameMove(
+          game: 'g0',
+          fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          played: 'e2e4',
+          phase: 'opening',
+        ),
         MindGameMove(game: 'g0', fen: 'not a position', played: 'e2e4', phase: 'opening'),
       ],
       openings: const [MindHabit(epd: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -', uci: 'e2e4', games: 1)],
@@ -303,7 +368,12 @@ void main() {
     expect((rival.moves, rival.games, rival.style), (1, 1, null), reason: 'the unreadable move is left out');
     expect((await mindSavedRival())!.openings.single.uci, 'e2e4');
     final asRival = await mindPredictAsRival(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', eloSelf: 800, eloOppo: 800, lastMoves: const ['d2d4', 'd7d5'], top: 3);
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      eloSelf: 800,
+      eloOppo: 800,
+      lastMoves: const ['d2d4', 'd7d5'],
+      top: 3,
+    );
     expect(asRival.moves.first.uci, 'e2e4');
 
     // The player's mistakes: read once each, then compared by how they look.
@@ -316,7 +386,10 @@ void main() {
       gap: 0.3,
     );
     expect(await known(), isNull, reason: 'nothing read yet');
-    await ingestGame(game: _missedFork('g2', opponent: 'Ann'), clock: _at(DateTime.utc(2026, 3, 6)));
+    await ingestGame(
+      game: _missedFork('g2', opponent: 'Ann'),
+      clock: _at(DateTime.utc(2026, 3, 6)),
+    );
     expect(await lookalikes(game: 'g2', ply: 21), isEmpty);
     expect(await mindReadMoments(limit: 1), 1);
     expect(await mindReadMoments(limit: 8), 1);
@@ -328,7 +401,10 @@ void main() {
     final again2 = (await mindDejaVu(fen: _fork, key: 'missed:fork'))!;
     expect((again2.game, again2.opponent, again2.best), ('g2', 'Ann', 'd5c7'), reason: 'the later of two as close');
     expect(await mindDejaVu(fen: _fork, key: 'missed:pin'), isNull);
-    expect(await mindDejaVu(fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', key: 'missed:fork'), isNull);
+    expect(
+      await mindDejaVu(fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', key: 'missed:fork'),
+      isNull,
+    );
 
     // Practice for a habit starts with the puzzles most like the mistakes.
     await ingestGame(game: _missedFork('g3'), clock: _at(DateTime.utc(2026, 3, 7)));
@@ -336,7 +412,11 @@ void main() {
     final habit = (await habits()).habits.firstWhere((h) => h.key == 'missed:fork');
     final session = await startHabit(key: habit.key, clock: clock);
     expect(await mindRankPractice(session: session.id, clock: clock), inInclusiveRange(2, 6));
-    expect(await mindRankPractice(session: session.id, clock: clock), 0, reason: 'done already');
+    expect(
+      await mindRankPractice(session: session.id, clock: clock),
+      0,
+      reason: 'done already',
+    );
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);
@@ -482,6 +562,9 @@ void main() {
     expect((await habits()).games, 1);
 
     final other = File('${dir.path}/other')..writeAsStringSync('1. e4 e5 *');
-    await expectLater(checkSnapshot(path: other.path), throwsA(predicate((e) => '$e'.contains('not a Hindsight backup'))));
+    await expectLater(
+      checkSnapshot(path: other.path),
+      throwsA(predicate((e) => '$e'.contains('not a Hindsight backup'))),
+    );
   }, skip: lib == null ? 'libcoach_api not built' : false);
 }

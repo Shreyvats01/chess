@@ -191,9 +191,7 @@ void main() {
     });
 
     test('accepted moves and your sound moves count as right', () async {
-      final r = Repertoire(Side.white, [
-        move([], 'd4', games: 2, best: 'e2e4', loss: 0.01),
-      ]);
+      final r = Repertoire(Side.white, [move([], 'd4', games: 2, best: 'e2e4', loss: 0.01)]);
       final t = OpeningLineTrainer(repertoire: r, book: book, maxMoves: 1, random: math.Random(1));
       await t.begin();
       await t.play(uci('d2d4'));
@@ -246,7 +244,9 @@ void main() {
       expect(t.sans, ['e4', 'c5']);
       expect(t.yourTurn, isTrue);
       await t.play(uci('g1f3'));
-      expect(asked.map(epdOf), [epdOf(after(['e4', 'c5']))], reason: 'the moves to it are not asked');
+      expect(asked.map(epdOf), [
+        epdOf(after(['e4', 'c5'])),
+      ], reason: 'the moves to it are not asked');
 
       // When the opening ends with your move, the opponent answers first.
       final reply = OpeningLineTrainer(repertoire: white(), start: const ['e4'], book: (_) async => const []);

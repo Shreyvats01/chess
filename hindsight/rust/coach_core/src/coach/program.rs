@@ -19,7 +19,9 @@ use crate::{
     badges::{GAME_MOVES, LOSING, PUZZLES_ABOVE, WINNING},
     mistakes::habit::{self, HabitStatus},
     planner::ProgramDay,
-    program::{self, Candidate, Choice, GoalKind, Intake, Measure, Purpose, Shape, Task, TaskKind, Verdict, WANTS, Want},
+    program::{
+        self, Candidate, Choice, GoalKind, Intake, Measure, Purpose, Shape, Task, TaskKind, Verdict, WANTS, Want,
+    },
     store::{GameFact, ProgramChangeRow, ProgramRow, ProgramWeekRow},
     util::MINUTE_MS,
 };
@@ -342,7 +344,10 @@ fn training_days(days: u32, first: i64, last: i64) -> u32 {
 }
 
 fn purpose_of(s: &str) -> Purpose {
-    [Purpose::Learn, Purpose::Drill, Purpose::Apply, Purpose::Prove].into_iter().find(|p| p.name() == s).unwrap_or(Purpose::Drill)
+    [Purpose::Learn, Purpose::Drill, Purpose::Apply, Purpose::Prove]
+        .into_iter()
+        .find(|p| p.name() == s)
+        .unwrap_or(Purpose::Drill)
 }
 
 fn tasks_of(w: &ProgramWeekRow) -> Result<Vec<Task>> {
@@ -399,16 +404,36 @@ fn told(id: &str, before: &Measure, since: &Measure) -> String {
     let good = |m: &Measure| m.of - m.bad as u32;
     match program::parse(id) {
         Some((GoalKind::Habit, key)) if key.starts_with("allowed:") => {
-            format!("It happened in {} of {}{}", since.bad, plural(since.of, "game", "games"), was(format!("{} of {}", before.bad, before.of)))
+            format!(
+                "It happened in {} of {}{}",
+                since.bad,
+                plural(since.of, "game", "games"),
+                was(format!("{} of {}", before.bad, before.of))
+            )
         }
         Some((GoalKind::Habit, _)) => {
-            format!("You missed {} of {}{}", since.bad, plural(since.of, "chance", "chances"), was(format!("{} of {}", before.bad, before.of)))
+            format!(
+                "You missed {} of {}{}",
+                since.bad,
+                plural(since.of, "chance", "chances"),
+                was(format!("{} of {}", before.bad, before.of))
+            )
         }
         Some((GoalKind::Winning, _)) => {
-            format!("You won {} of the {} you were winning{}", good(since), plural(since.of, "game", "games"), was(format!("{} of {}", good(before), before.of)))
+            format!(
+                "You won {} of the {} you were winning{}",
+                good(since),
+                plural(since.of, "game", "games"),
+                was(format!("{} of {}", good(before), before.of))
+            )
         }
         Some((GoalKind::Saving, _)) => {
-            format!("You saved {} of the {} you were losing{}", good(since), plural(since.of, "game", "games"), was(format!("{} of {}", good(before), before.of)))
+            format!(
+                "You saved {} of the {} you were losing{}",
+                good(since),
+                plural(since.of, "game", "games"),
+                was(format!("{} of {}", good(before), before.of))
+            )
         }
         _ => format!("It cost {:.2} points a game{}", since.rate(), was(format!("{:.2}", before.rate()))),
     }
@@ -548,7 +573,8 @@ impl Coach {
     }
 
     fn note(&self, p: &Program, reason: &str, detail: String, clock: Clock) -> Result<()> {
-        self.store.add_program_change(p.row.id, &ProgramChangeRow { at_ms: clock.now_ms, reason: reason.into(), detail })
+        self.store
+            .add_program_change(p.row.id, &ProgramChangeRow { at_ms: clock.now_ms, reason: reason.into(), detail })
     }
 
     fn evidence(&mut self) -> Result<Evidence> {
@@ -600,7 +626,12 @@ impl Coach {
         let known = |n: u32| f64::from(n) / (f64::from(n) + 10.0);
         for h in self.habits()?.habits {
             if h.status != HabitStatus::Fixed && h.priority() > 0.0 {
-                out.push(Candidate { id: format!("habit:{}", h.key), cost: h.cost, still: h.active_p, why: format!("{}. {}", h.label, h.summary) });
+                out.push(Candidate {
+                    id: format!("habit:{}", h.key),
+                    cost: h.cost,
+                    still: h.active_p,
+                    why: format!("{}. {}", h.label, h.summary),
+                });
             }
         }
         let rows = self.store.skills()?;
@@ -613,15 +644,29 @@ impl Coach {
             let row = model::skill_or_new(&rows, def.id, &overall, clock.now_ms);
             let id = format!("skill:{}", def.id);
             if row.impact_games >= 5 && row.impact > 0.005 {
-                let why = format!("{} cost you about {:.2} points a game.", capital(&program::goal_noun(&id)), row.impact);
+                let why =
+                    format!("{} cost you about {:.2} points a game.", capital(&program::goal_noun(&id)), row.impact);
                 out.push(Candidate { id, cost: row.impact, still: known(row.impact_games), why });
             } else {
                 // Nothing to go by: the first ideas first, and what the
                 // player's puzzles say is weak.
                 let tier = lessons::unit(def.id).map_or(4, |u| u.tier);
                 let weak = row.n >= 10 && overall.rating - row.glicko.rating > 80.0;
-                let why = if weak { format!("Your {} rating is {:.0} below your overall one.", def.name.to_lowercase(), overall.rating - row.glicko.rating) } else { String::new() };
-                out.push(Candidate { id, cost: 0.1 * model::priority(&row, &overall) / f64::from(tier), still: 0.5, why });
+                let why = if weak {
+                    format!(
+                        "Your {} rating is {:.0} below your overall one.",
+                        def.name.to_lowercase(),
+                        overall.rating - row.glicko.rating
+                    )
+                } else {
+                    String::new()
+                };
+                out.push(Candidate {
+                    id,
+                    cost: 0.1 * model::priority(&row, &overall) / f64::from(tier),
+                    still: 0.5,
+                    why,
+                });
             }
         }
         let m = ev.goal("winning", span.clone());
@@ -650,12 +695,21 @@ impl Coach {
             let why = format!("You saved {} of the {} games you were losing.", m.of - m.bad as u32, m.of);
             out.push(Candidate { id: "saving".into(), cost, still: known(m.of), why });
         }
-        for (id, words) in [("endgames", "Endgames cost you about"), ("openings", "The opening costs you about"), ("clock", "Short of time you lose about")] {
+        for (id, words) in [
+            ("endgames", "Endgames cost you about"),
+            ("openings", "The opening costs you about"),
+            ("clock", "Short of time you lose about"),
+        ] {
             let m = ev.goal(id, span.clone());
             let each = m.bad / judged.max(1) as f64;
             if m.of >= 5 && each > 0.005 {
                 let whose = if id == "endgames" { "in each game that gets there" } else { "a game" };
-                out.push(Candidate { id: id.into(), cost: each, still: known(m.of), why: format!("{words} {:.2} points {whose}.", m.rate()) });
+                out.push(Candidate {
+                    id: id.into(),
+                    cost: each,
+                    still: known(m.of),
+                    why: format!("{words} {:.2} points {whose}.", m.rate()),
+                });
             } else if id != "clock" {
                 out.push(Candidate { id: id.into(), cost: 0.001, still: 0.5, why: String::new() });
             }
@@ -693,7 +747,10 @@ impl Coach {
         let mut wants: Vec<(f64, WantView)> = WANTS
             .into_iter()
             .map(|want| {
-                let best = all.iter().filter(|c| want != Want::Event && program::serves(want, &c.id)).max_by(|a, b| a.value().total_cmp(&b.value()));
+                let best = all
+                    .iter()
+                    .filter(|c| want != Want::Event && program::serves(want, &c.id))
+                    .max_by(|a, b| a.value().total_cmp(&b.value()));
                 let why = best.map_or(String::new(), |c| c.why.clone());
                 let value = best.filter(|c| !c.why.is_empty()).map_or(0.0, Candidate::value);
                 (value, WantView { want, title: want_title(want).into(), why })
@@ -734,7 +791,13 @@ impl Coach {
                 end_day: None,
             },
             lost: ev.all_lost(clock.now_ms - BEFORE_DAYS * DAY_MS..clock.now_ms),
-            state: State { marked: today, since: today, remind_from: today, check: !Self::knows_enough(&ev, clock), ..State::default() },
+            state: State {
+                marked: today,
+                since: today,
+                remind_from: today,
+                check: !Self::knows_enough(&ev, clock),
+                ..State::default()
+            },
             weeks: Vec::new(),
             goals,
             intake,
@@ -765,14 +828,23 @@ impl Coach {
 
     /// How big a wished-for rating is.
     fn wish(&self, wish: Option<u32>, clock: Clock) -> Result<String> {
-        let (Some(wish), Some(now)) = (wish, self.strengths(clock)?.into_iter().filter(|s| s.needs == 0).max_by_key(|s| (s.rd.is_none(), s.games))) else {
+        let (Some(wish), Some(now)) = (
+            wish,
+            self.strengths(clock)?.into_iter().filter(|s| s.needs == 0).max_by_key(|s| (s.rd.is_none(), s.games)),
+        ) else {
             return Ok(String::new());
         };
         let points = f64::from(wish) - now.rating;
         Ok(if points < 25.0 {
             format!("You are at {:.0} already ({}).", now.rating, now.name)
         } else {
-            let size = if points <= 60.0 { "a small step" } else if points <= 175.0 { "a real step" } else { "a long way" };
+            let size = if points <= 60.0 {
+                "a small step"
+            } else if points <= 175.0 {
+                "a real step"
+            } else {
+                "a long way"
+            };
             let games = program::games_to_show(points);
             let games = if games >= 100 { games.div_ceil(50) * 50 } else { games.div_ceil(5) * 5 };
             format!(
@@ -787,10 +859,14 @@ impl Coach {
         let (mut p, _) = self.draft(intake, clock)?;
         self.store.begin()?;
         let today = clock.local_day();
-        let done = self.stop_running(clock).and_then(|()| self.save(&mut p)).and_then(|()| self.set_budget_min(p.intake.minutes)).and_then(|()| {
-            // Days off begin tomorrow, so that no plan rescues a streak.
-            if p.intake.trains_on(today) { self.mark_day(&p, today) } else { Ok(()) }
-        });
+        let done = self
+            .stop_running(clock)
+            .and_then(|()| self.save(&mut p))
+            .and_then(|()| self.set_budget_min(p.intake.minutes))
+            .and_then(|()| {
+                // Days off begin tomorrow, so that no plan rescues a streak.
+                if p.intake.trains_on(today) { self.mark_day(&p, today) } else { Ok(()) }
+            });
         match done {
             Ok(()) => self.store.commit()?,
             Err(e) => {
@@ -826,8 +902,14 @@ impl Coach {
         let open = |s: &str| lessons::unit(s).is_some() && !done.get(s).is_some_and(|l| lessons::is_complete(l.step));
         let goals = p.main().into_iter().chain(p.side()).flat_map(|g| program::goal_skills(&g.id));
         // Lessons the weeks before have already planned, when this looks ahead.
-        let planned: Vec<String> =
-            p.weeks.iter().filter(|w| w.closed_ms.is_none()).flat_map(|w| tasks_of(w).unwrap_or_default()).filter(|t| t.kind == TaskKind::Lesson).map(|t| t.key).collect();
+        let planned: Vec<String> = p
+            .weeks
+            .iter()
+            .filter(|w| w.closed_ms.is_none())
+            .flat_map(|w| tasks_of(w).unwrap_or_default())
+            .filter(|t| t.kind == TaskKind::Lesson)
+            .map(|t| t.key)
+            .collect();
         let mut path: Vec<&lessons::Unit> = lessons::units().iter().collect();
         path.sort_by_key(|u| u.tier);
         let mut all = goals.chain(path.into_iter().map(|u| u.skill.as_str()));
@@ -891,8 +973,12 @@ impl Coach {
         let span = time_of(first, last, clock);
         // Whatever was tried counts: a miss teaches too.
         let mut tried = HashSet::new();
-        let attempts: Vec<AttemptRow> =
-            self.store.attempts_between(first, last)?.into_iter().filter(|a| a.mode != "rush" && tried.insert(a.pid.clone())).collect();
+        let attempts: Vec<AttemptRow> = self
+            .store
+            .attempts_between(first, last)?
+            .into_iter()
+            .filter(|a| a.mode != "rush" && tried.insert(a.pid.clone()))
+            .collect();
         let reviews = self.store.reviews_between(span.clone())?;
         // Not the cards of a habit: those serve a puzzle, which is counted.
         let cards = |f: &dyn Fn(&str) -> bool| {
@@ -904,15 +990,23 @@ impl Coach {
             reviews.iter().filter(|(k, s)| fits(k, s)).count()
         };
         let games: Vec<GameFact> = self.store.game_facts()?.into_iter().filter(|g| g.own_moves >= GAME_MOVES).collect();
-        let played = |alone: bool| games.iter().filter(|g| span.contains(&g.at_ms) && (!alone || !g.bot || g.unaided == Some(true))).count();
+        let played = |alone: bool| {
+            games.iter().filter(|g| span.contains(&g.at_ms) && (!alone || !g.bot || g.unaided == Some(true))).count()
+        };
         let lessons = self.store.lessons()?;
         tasks
             .iter()
             .map(|t| {
                 Ok(match t.kind {
                     TaskKind::Lesson => {
-                        let again = self.store.get_json::<i64>(&lesson_key(&t.key))?.is_some_and(|at| span.contains(&at));
-                        usize::from(again || lessons.get(&t.key).is_some_and(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)))
+                        let again =
+                            self.store.get_json::<i64>(&lesson_key(&t.key))?.is_some_and(|at| span.contains(&at));
+                        usize::from(
+                            again
+                                || lessons
+                                    .get(&t.key)
+                                    .is_some_and(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)),
+                        )
                     }
                     TaskKind::Goal => {
                         let of: Vec<&str> = t.key.split(',').flat_map(program::goal_skills).collect();
@@ -926,7 +1020,9 @@ impl Coach {
                     TaskKind::Playouts => reviews.iter().filter(|(k, _)| *k == CardKind::Playout).count(),
                     TaskKind::Games => played(false),
                     TaskKind::Alone => played(true),
-                    TaskKind::Reviews => games.iter().filter(|g| g.reviewed_ms.is_some_and(|at| span.contains(&at))).count(),
+                    TaskKind::Reviews => {
+                        games.iter().filter(|g| g.reviewed_ms.is_some_and(|at| span.contains(&at))).count()
+                    }
                 } as u32)
             })
             .collect()
@@ -1025,7 +1121,15 @@ impl Coach {
         Ok(())
     }
 
-    fn adapt(&mut self, p: &mut Program, week: u32, feel: Option<Feel>, trained: u32, planned: u32, clock: Clock) -> Result<()> {
+    fn adapt(
+        &mut self,
+        p: &mut Program,
+        week: u32,
+        feel: Option<Feel>,
+        trained: u32,
+        planned: u32,
+        clock: Clock,
+    ) -> Result<()> {
         match feel {
             Some(Feel::TooHard) if p.state.shift < 0.15 => {
                 p.state.shift += FEEL_STEP;
@@ -1052,7 +1156,12 @@ impl Coach {
         }
         if busy {
             let kept = p.main().map(|g| program::goal_noun(&g.id)).unwrap_or_default();
-            self.note(p, "busy", format!("A busy week. The next one keeps the work on {kept} and leaves the extras out."), clock)?;
+            self.note(
+                p,
+                "busy",
+                format!("A busy week. The next one keeps the work on {kept} and leaves the extras out."),
+                clock,
+            )?;
         }
         self.review_goals(p, week, clock)
     }
@@ -1104,12 +1213,22 @@ impl Coach {
                 None => return Ok(()),
             };
             self.note(p, if holds { "held" } else { "round" }, text, clock)?;
-        } else if main.again.is_none() && !prove && week + 1 - main.week >= 2 && since.of >= SETTLED && program::better(counts, &main.before, &since) < 0.5 {
+        } else if main.again.is_none()
+            && !prove
+            && week + 1 - main.week >= 2
+            && since.of >= SETTLED
+            && program::better(counts, &main.before, &since) < 0.5
+        {
             p.state.shift = (p.state.shift + FEEL_STEP).min(0.15);
             if let Some(g) = p.goals.iter_mut().find(|g| g.main && !g.over) {
                 g.again = Some(week + 1);
             }
-            self.note(p, "again", "The drills are not carrying over to your games yet. Back to the idea, with easier positions.".into(), clock)?;
+            self.note(
+                p,
+                "again",
+                "The drills are not carrying over to your games yet. Back to the idea, with easier positions.".into(),
+                clock,
+            )?;
         }
         Ok(())
     }
@@ -1117,7 +1236,14 @@ impl Coach {
     /// Chooses the goals again. One that `holds` makes way, and the side
     /// goal moves up; otherwise the most costly are taken as they are now,
     /// which may be the same. The main goal's id, if there is one.
-    fn next_goal(&mut self, p: &mut Program, week: u32, holds: bool, ev: &Evidence, clock: Clock) -> Result<Option<String>> {
+    fn next_goal(
+        &mut self,
+        p: &mut Program,
+        week: u32,
+        holds: bool,
+        ev: &Evidence,
+        clock: Clock,
+    ) -> Result<Option<String>> {
         let all = self.candidates(ev, clock)?;
         if let Some(g) = p.goals.iter_mut().find(|g| g.main && !g.over) {
             g.held |= holds;
@@ -1125,7 +1251,11 @@ impl Coach {
         }
         let mut done: Vec<String> = p.goals.iter().filter(|g| g.held).map(|g| g.id.clone()).collect();
         let want = p.intake.want;
-        let up = p.side().filter(|_| holds).map(|g| g.id.clone()).or_else(|| program::choose(&all, want, &done).map(|c| c.main.id));
+        let up = p
+            .side()
+            .filter(|_| holds)
+            .map(|g| g.id.clone())
+            .or_else(|| program::choose(&all, want, &done).map(|c| c.main.id));
         let Some(up) = up else { return Ok(None) };
         done.push(up.clone());
         let side = program::choose(&all, want, &done).map(|c| c.main.id);
@@ -1160,20 +1290,28 @@ impl Coach {
         let Some(w) = p.weeks.last() else { return Ok(None) };
         let tasks = tasks_of(w)?;
         let done = self.week_progress(&p, w, &tasks, clock)?;
-        let left = |kind: TaskKind| tasks.iter().zip(&done).find(|(t, _)| t.kind == kind).map_or(0, |(t, n)| t.target.saturating_sub(*n));
+        let left = |kind: TaskKind| {
+            tasks.iter().zip(&done).find(|(t, _)| t.kind == kind).map_or(0, |(t, n)| t.target.saturating_sub(*n))
+        };
         let purpose = purpose_of(&w.purpose);
         let (first, last) = p.span(w);
         let days_left = training_days(w.days, today, last).max(1);
         let games = left(TaskKind::Games).max(left(TaskKind::Alone));
         let easy = p.state.easy == Some(today);
-        let lesson = tasks.iter().zip(&done).find(|(t, n)| t.kind == TaskKind::Lesson && **n < t.target).map(|(t, _)| t.key.clone());
+        let lesson = tasks
+            .iter()
+            .zip(&done)
+            .find(|(t, n)| t.kind == TaskKind::Lesson && **n < t.target)
+            .map(|(t, _)| t.key.clone());
         // The goal is owed time while it has had less than its share so far.
         let goal = tasks.iter().zip(&done).find(|(t, _)| t.kind == TaskKind::Goal);
         let gone = f64::from(training_days(w.days, first, today)) / f64::from(p.planned(w).max(1));
         let owed = goal.is_some_and(|(t, n)| f64::from(*n) < f64::from(t.target) * gone.min(1.0));
         // Endgames keep a day ahead: one may not fit beside a lesson or a game.
         let ahead = gone + 1.0 / f64::from(p.planned(w).max(1));
-        let behind = |kind| tasks.iter().zip(&done).any(|(t, n)| t.kind == kind && f64::from(*n) < f64::from(t.target) * ahead.min(1.0));
+        let behind = |kind| {
+            tasks.iter().zip(&done).any(|(t, n)| t.kind == kind && f64::from(*n) < f64::from(t.target) * ahead.min(1.0))
+        };
         let main = p.main().map(|g| g.id.clone()).unwrap_or_default();
         let side = p.side().map(|g| g.id.clone());
         let skills = |id: &str| program::goal_skills(id).into_iter().map(String::from).collect::<Vec<_>>();
@@ -1197,7 +1335,11 @@ impl Coach {
             openings: main == "openings",
             playouts: program::by_playing(&main),
             // On the last days, one more of them than it takes.
-            check: if days_left <= 1 + program::CHECK.div_ceil(p.intake.minutes.max(1)) { left(TaskKind::Check) } else { 0 },
+            check: if days_left <= 1 + program::CHECK.div_ceil(p.intake.minutes.max(1)) {
+                left(TaskKind::Check)
+            } else {
+                0
+            },
             shift: p.state.shift,
             easy,
         }))
@@ -1234,7 +1376,10 @@ impl Coach {
             TaskKind::Reviews => Some(QuestKind::Review),
             _ => None,
         };
-        Ok((open.iter().filter_map(quest).collect(), open.iter().find(|t| t.kind == TaskKind::Lesson).map(|t| t.key.clone())))
+        Ok((
+            open.iter().filter_map(quest).collect(),
+            open.iter().find(|t| t.kind == TaskKind::Lesson).map(|t| t.key.clone()),
+        ))
     }
 
     /// What today is, when the plan has something to say about it.
@@ -1249,7 +1394,11 @@ impl Coach {
         }
         const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
         let next = (today + 1..today + 8).find(|d| p.intake.trains_on(*d)).unwrap_or(today + 1);
-        let when = if next == today + 1 { "tomorrow".to_string() } else { format!("on {}", DAYS[program::weekday(next) as usize]) };
+        let when = if next == today + 1 {
+            "tomorrow".to_string()
+        } else {
+            format!("on {}", DAYS[program::weekday(next) as usize])
+        };
         Ok(Some(format!("A day off. Your plan goes on {when}.")))
     }
 
@@ -1266,7 +1415,8 @@ impl Coach {
     pub(super) fn check_like(&self, clock: Clock) -> Result<Option<(i32, Vec<String>)>> {
         let Some(p) = self.active_program()? else { return Ok(None) };
         let first = p.weeks.last().map_or(p.row.start_day, |w| w.first_day);
-        let done = self.store.attempts_between(first, clock.local_day())?.iter().filter(|a| a.mode == CHECK_MODE).count();
+        let done =
+            self.store.attempts_between(first, clock.local_day())?.iter().filter(|a| a.mode == CHECK_MODE).count();
         Ok(self.first_ten(&p)?.into_iter().nth(done).map(|a| (a.rating, a.themes)))
     }
 
@@ -1274,7 +1424,11 @@ impl Coach {
         let mut tried = HashSet::new();
         let all = self.store.attempts_between(p.row.start_day, p.row.end_day.unwrap_or(i64::MAX))?;
         let session = |a: &AttemptRow| a.mode == "session" && a.at_ms >= p.row.created_ms;
-        Ok(all.into_iter().filter(|a| session(a) && tried.insert(a.pid.clone())).take(program::CHECK as usize).collect())
+        Ok(all
+            .into_iter()
+            .filter(|a| session(a) && tried.insert(a.pid.clone()))
+            .take(program::CHECK as usize)
+            .collect())
     }
 
     // ------------------------------------------------------------- views --
@@ -1303,17 +1457,47 @@ impl Coach {
         let n = t.target;
         let about = |ids: &str| ids.split(',').map(program::goal_noun).collect::<Vec<_>>().join(" and ");
         let (title, detail) = match t.kind {
-            TaskKind::Lesson => (format!("Lesson: {}", lessons::unit(&t.key).map_or("", |u| u.title.as_str())), "The card, two examples and practice".into()),
+            TaskKind::Lesson => (
+                format!("Lesson: {}", lessons::unit(&t.key).map_or("", |u| u.title.as_str())),
+                "The card, two examples and practice".into(),
+            ),
             TaskKind::Goal => (plural(n, "position", "positions"), format!("On {}", about(&t.key))),
-            TaskKind::Mixed => (plural(n, "mixed position", "mixed positions"), "Without being told what to look for".into()),
-            TaskKind::Endgames => (format!("Play out {}", plural(n, "endgame", "endgames")), "Against the best defence".into()),
-            TaskKind::Playouts => (format!("Play out {}", plural(n, "position", "positions")), "From your own games, where they turned".into()),
-            TaskKind::Games => (format!("Play {}", plural(n, "game", "games")), "Here, or brought in from Chess.com or Lichess".into()),
-            TaskKind::Alone => (format!("Play {} without help", plural(n, "game", "games")), if purpose == Purpose::Prove { "This is where it shows".into() } else { "So your coach sees how you play".into() }),
-            TaskKind::Reviews => (format!("Review {} to the end", if n == 1 { "a game".into() } else { plural(n, "game", "games") }), "Every key moment, and your mistakes tried again".into()),
+            TaskKind::Mixed => {
+                (plural(n, "mixed position", "mixed positions"), "Without being told what to look for".into())
+            }
+            TaskKind::Endgames => {
+                (format!("Play out {}", plural(n, "endgame", "endgames")), "Against the best defence".into())
+            }
+            TaskKind::Playouts => (
+                format!("Play out {}", plural(n, "position", "positions")),
+                "From your own games, where they turned".into(),
+            ),
+            TaskKind::Games => {
+                (format!("Play {}", plural(n, "game", "games")), "Here, or brought in from Chess.com or Lichess".into())
+            }
+            TaskKind::Alone => (
+                format!("Play {} without help", plural(n, "game", "games")),
+                if purpose == Purpose::Prove {
+                    "This is where it shows".into()
+                } else {
+                    "So your coach sees how you play".into()
+                },
+            ),
+            TaskKind::Reviews => (
+                format!("Review {} to the end", if n == 1 { "a game".into() } else { plural(n, "game", "games") }),
+                "Every key moment, and your mistakes tried again".into(),
+            ),
             TaskKind::Check => ("The closing check".into(), "Ten puzzles like your first ten".into()),
         };
-        TaskView { kind: t.kind, title, detail, key: t.key.clone(), target: n, progress: progress.min(n), done: progress >= n }
+        TaskView {
+            kind: t.kind,
+            title,
+            detail,
+            key: t.key.clone(),
+            target: n,
+            progress: progress.min(n),
+            done: progress >= n,
+        }
     }
 
     fn week_view(&self, p: &Program, w: &ProgramWeekRow, begun: bool, clock: Clock) -> Result<WeekView> {
@@ -1329,7 +1513,13 @@ impl Coach {
             first_day,
             last_day,
             planned: p.planned(w),
-            trained: if w.closed_ms.is_some() { w.trained } else if begun { self.store.days_trained(first_day, last_day)? } else { 0 },
+            trained: if w.closed_ms.is_some() {
+                w.trained
+            } else if begun {
+                self.store.days_trained(first_day, last_day)?
+            } else {
+                0
+            },
             tasks: tasks.iter().zip(done).map(|(t, n)| self.task_view(t, purpose, n)).collect(),
             begun,
             closed: w.closed_ms.is_some(),
@@ -1340,7 +1530,8 @@ impl Coach {
     fn week_views(&self, p: &Program, clock: Clock) -> Result<Vec<WeekView>> {
         // A preview has not begun.
         let begun = p.row.id != 0;
-        let mut out: Vec<WeekView> = p.weeks.iter().map(|w| self.week_view(p, w, begun, clock)).collect::<Result<_>>()?;
+        let mut out: Vec<WeekView> =
+            p.weeks.iter().map(|w| self.week_view(p, w, begun, clock)).collect::<Result<_>>()?;
         let mut ahead = Program {
             row: p.row.clone(),
             intake: p.intake.clone(),
@@ -1365,7 +1556,9 @@ impl Coach {
     /// something to say.
     pub fn current_plan(&mut self, clock: Clock) -> Result<Option<PlanView>> {
         self.settle_program(clock)?;
-        let Some(row) = self.store.programs()?.into_iter().next().filter(|r| r.status != "stopped") else { return Ok(None) };
+        let Some(row) = self.store.programs()?.into_iter().next().filter(|r| r.status != "stopped") else {
+            return Ok(None);
+        };
         let p = self.program(row)?;
         let today = clock.local_day();
         let ev = self.evidence()?;
@@ -1379,9 +1572,14 @@ impl Coach {
             return Ok(None);
         }
         let trains_today = p.intake.trains_on(today);
-        let changes: Vec<PlanNote> =
-            self.store.program_changes(p.row.id)?.into_iter().map(|c| PlanNote { at_ms: c.at_ms, text: c.detail }).collect();
-        let plays = p.active() && p.weeks.last().is_some_and(|w| matches!(p.purpose(w.week), Purpose::Apply | Purpose::Prove));
+        let changes: Vec<PlanNote> = self
+            .store
+            .program_changes(p.row.id)?
+            .into_iter()
+            .map(|c| PlanNote { at_ms: c.at_ms, text: c.detail })
+            .collect();
+        let plays =
+            p.active() && p.weeks.last().is_some_and(|w| matches!(p.purpose(w.week), Purpose::Apply | Purpose::Prove));
         let offer = p.state.offer.filter(|_| p.active()).map_or(String::new(), |(days, minutes)| {
             format!("{} of {minutes} minutes would fit better.", capital(&in_words(days.count_ones(), "day", "days")))
         });
@@ -1462,7 +1660,9 @@ impl Coach {
             if kind.is_some_and(GoalKind::counted) && now.of >= 2 && g.before.of > 0 && now.rate() < g.before.rate() {
                 let line = told(&g.id, &g.before, &now);
                 return Ok(match kind {
-                    Some(GoalKind::Habit) => format!("{}: {}", capital(&program::goal_noun(&g.id)), mistakes::uncapital(&line)),
+                    Some(GoalKind::Habit) => {
+                        format!("{}: {}", capital(&program::goal_noun(&g.id)), mistakes::uncapital(&line))
+                    }
                     _ => line,
                 });
             }
@@ -1484,7 +1684,11 @@ impl Coach {
         let tasks = tasks_of(w)?;
         let done = self.week_progress(p, w, &tasks, clock)?;
         let n = tasks.iter().zip(&done).filter(|(t, n)| **n >= t.target).count() as u32;
-        Ok(if n > 0 { format!("You did {n} of the {} things this week asked for.", tasks.len()) } else { "The ground is laid. The rest shows in your games.".into() })
+        Ok(if n > 0 {
+            format!("You did {n} of the {} things this week asked for.", tasks.len())
+        } else {
+            "The ground is laid. The rest shows in your games.".into()
+        })
     }
 
     /// Changes the plan that is running, or paused.
@@ -1568,8 +1772,14 @@ impl Coach {
         for g in &p.goals {
             let since = ev.goal(&g.id, g.from_ms..i64::MAX);
             let counts = program::parse(&g.id).is_some_and(|(k, _)| k.counted());
-            if g.told.is_some_and(|t| t < Verdict::Clear) && program::verdict(counts, &g.before, &since) == Verdict::Clear {
-                return format!("Now clear: {}, {} since your plan began.", program::goal_noun(&g.id), counted(&g.id, &since));
+            if g.told.is_some_and(|t| t < Verdict::Clear)
+                && program::verdict(counts, &g.before, &since) == Verdict::Clear
+            {
+                return format!(
+                    "Now clear: {}, {} since your plan began.",
+                    program::goal_noun(&g.id),
+                    counted(&g.id, &since)
+                );
             }
         }
         String::new()
@@ -1577,7 +1787,12 @@ impl Coach {
 
     /// What a plan came to. It goes on counting the games played since.
     pub fn plan_report(&mut self, id: i64, clock: Clock) -> Result<PlanReport> {
-        let row = self.store.programs()?.into_iter().find(|r| r.id == id).ok_or_else(|| Error::NotFound(format!("plan {id}")))?;
+        let row = self
+            .store
+            .programs()?
+            .into_iter()
+            .find(|r| r.id == id)
+            .ok_or_else(|| Error::NotFound(format!("plan {id}")))?;
         let p = self.program(row)?;
         let ev = self.evidence()?;
         let first_day = p.row.start_day;
@@ -1605,12 +1820,19 @@ impl Coach {
             .collect::<Result<_>>()?;
         let since = ev.all_lost(p.row.created_ms..i64::MAX);
         let lost = (p.lost.of >= 5 && since.of >= 5).then(|| {
-            let text = format!("{:.2} points a game, over {} games (before: {:.2}).", since.rate(), since.of, p.lost.rate());
+            let text =
+                format!("{:.2} points a game, over {} games (before: {:.2}).", since.rate(), since.of, p.lost.rate());
             line("Points lost to mistakes".into(), text, false, &p.lost, &since)
         });
         let days = self.store.daily_range(first_day, last_day)?;
         let of_plan: Vec<&GameFact> = ev.games.iter().filter(|g| g.own_moves >= GAME_MOVES).collect();
-        let done: Vec<u32> = self.store.attempts_between(first_day, last_day)?.iter().filter(|a| a.mode == CHECK_MODE).map(|a| u32::from(a.success)).collect();
+        let done: Vec<u32> = self
+            .store
+            .attempts_between(first_day, last_day)?
+            .iter()
+            .filter(|a| a.mode == CHECK_MODE)
+            .map(|a| u32::from(a.success))
+            .collect();
         let start = self.first_ten(&p)?;
         let check = (done.len() == program::CHECK as usize && start.len() == done.len())
             .then(|| (start.iter().filter(|a| a.success && a.hints == 0).count() as u32, done.iter().sum()));
@@ -1626,7 +1848,8 @@ impl Coach {
             puzzles: days.iter().map(|d| d.puzzles).sum(),
             games: of_plan.iter().filter(|g| span.contains(&g.at_ms)).count() as u32,
             reviews: of_plan.iter().filter(|g| g.reviewed_ms.is_some_and(|at| span.contains(&at))).count() as u32,
-            lessons: lessons.values().filter(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)).count() as u32,
+            lessons: lessons.values().filter(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)).count()
+                as u32,
             lost,
             goals,
             check,
@@ -1707,7 +1930,14 @@ mod tests {
             ..Moment::default()
         };
         if found {
-            m = Moment { played: m.best.clone(), ep_loss: 0.0, class: "best".into(), kind: "found".into(), punish_line: Vec::new(), ..m };
+            m = Moment {
+                played: m.best.clone(),
+                ep_loss: 0.0,
+                class: "best".into(),
+                kind: "found".into(),
+                punish_line: Vec::new(),
+                ..m
+            };
         }
         GameDigest {
             id: format!("g{n}-{i}"),
@@ -1719,7 +1949,12 @@ mod tests {
             usual_think_ms: Some(9_000),
             moments: vec![m],
             moves: (0..22)
-                .map(|i| MoveFact { ply: 21 + 2 * i, ep_before: if i == 9 { 0.9 } else { 0.55 }, phase: "middlegame".into(), ..MoveFact::default() })
+                .map(|i| MoveFact {
+                    ply: 21 + 2 * i,
+                    ep_before: if i == 9 { 0.9 } else { 0.55 },
+                    phase: "middlegame".into(),
+                    ..MoveFact::default()
+                })
                 .collect(),
             ..GameDigest::default()
         }
@@ -1740,7 +1975,11 @@ mod tests {
         let s = c.start_session(None, clock).unwrap();
         while let Some(d) = c.session_next(s.id, clock).unwrap() {
             if d.kind == DrillKind::Game {
-                let g = GameDigest { mode: Some("bot".into()), unaided: Some(true), ..game(clock.local_day(), 9, true, 1.0) };
+                let g = GameDigest {
+                    mode: Some("bot".into()),
+                    unaided: Some(true),
+                    ..game(clock.local_day(), 9, true, 1.0)
+                };
                 c.ingest_game(&GameDigest { played_ms: Some(clock.now_ms), ..g }, clock).unwrap();
                 c.game_played(60, 600_000, clock).unwrap();
                 continue;
@@ -1762,12 +2001,21 @@ mod tests {
         let mut c = misses_forks("preview", 24);
         let o = c.plan_options(at(MONDAY)).unwrap();
         assert!(o.informed && o.wants.len() == WANTS.len());
-        assert_eq!((o.wants[0].want, o.wants[0].why.as_str()), (Want::Tactics, "You miss forks. You missed 8 of your last 10 chances."));
+        assert_eq!(
+            (o.wants[0].want, o.wants[0].why.as_str()),
+            (Want::Tactics, "You miss forks. You missed 8 of your last 10 chances.")
+        );
 
         let p = c.preview_plan(&intake(Want::Tactics, WORKDAYS, 10, 4), at(MONDAY)).unwrap();
-        assert_eq!((p.goals[0].id.as_str(), p.goals[0].title.as_str(), p.goals[0].before.as_str()), ("habit:missed:fork", "Find forks", "missed 19 of 24"));
+        assert_eq!(
+            (p.goals[0].id.as_str(), p.goals[0].title.as_str(), p.goals[0].before.as_str()),
+            ("habit:missed:fork", "Find forks", "missed 19 of 24")
+        );
         assert!(p.goals.len() == 2 && p.goals[0].main && !p.goals[1].main && p.goals[1].id != "skill:forks");
-        assert_eq!(p.weeks.iter().map(|w| w.purpose).collect::<Vec<_>>(), [Purpose::Learn, Purpose::Drill, Purpose::Apply, Purpose::Prove]);
+        assert_eq!(
+            p.weeks.iter().map(|w| w.purpose).collect::<Vec<_>>(),
+            [Purpose::Learn, Purpose::Drill, Purpose::Apply, Purpose::Prove]
+        );
         assert!(!p.check, "24 games say enough");
         let w = &p.weeks[0];
         assert_eq!((w.planned, w.last_day - w.first_day), (5, 6));
@@ -1775,7 +2023,11 @@ mod tests {
         assert!(w.tasks.iter().any(|t| t.kind == TaskKind::Goal && t.detail == "On forks"), "{:?}", w.tasks);
         assert!(p.weeks.iter().all(|w| !w.begun && w.tasks.iter().all(|t| t.progress == 0 && !t.title.is_empty())));
         // Every week has another lesson, and the last has none.
-        let lessons: Vec<&str> = p.weeks.iter().filter_map(|w| Some(w.tasks.iter().find(|t| t.kind == TaskKind::Lesson)?.key.as_str())).collect();
+        let lessons: Vec<&str> = p
+            .weeks
+            .iter()
+            .filter_map(|w| Some(w.tasks.iter().find(|t| t.kind == TaskKind::Lesson)?.key.as_str()))
+            .collect();
         assert!(lessons.len() == 3 && lessons.iter().collect::<HashSet<_>>().len() == 3, "{lessons:?}");
         assert!(c.store.programs().unwrap().is_empty() && c.current_plan(at(MONDAY)).unwrap().is_none());
 
@@ -1799,7 +2051,10 @@ mod tests {
                 if want == Want::Event {
                     // Ready the day before, in the weeks there are.
                     assert_eq!((p.weeks.len(), p.weeks[2].last_day), (3, at(MONDAY).local_day() + 16));
-                    assert_eq!((p.weeks[0].first_day, p.weeks[0].last_day), (at(MONDAY).local_day(), at(MONDAY).local_day() + 2));
+                    assert_eq!(
+                        (p.weeks[0].first_day, p.weeks[0].last_day),
+                        (at(MONDAY).local_day(), at(MONDAY).local_day() + 2)
+                    );
                 } else {
                     assert_eq!(p.weeks.len(), weeks as usize);
                 }
@@ -1807,7 +2062,11 @@ mod tests {
             }
         }
         let first = &c.preview_plan(&intake(Want::Tactics, WORKDAYS, 10, 4), at(MONDAY)).unwrap().weeks[0];
-        assert!(first.tasks.iter().any(|t| t.kind == TaskKind::Alone), "a game without help shows what to work on: {:?}", first.tasks);
+        assert!(
+            first.tasks.iter().any(|t| t.kind == TaskKind::Alone),
+            "a game without help shows what to work on: {:?}",
+            first.tasks
+        );
     }
 
     #[test]
@@ -1869,7 +2128,10 @@ mod tests {
             c.ingest_game(&game(end, i, true, 1.0), at(end)).unwrap();
         }
         let v = plan(&mut c, end + 1);
-        assert_eq!((v.news.as_str(), v.goals[0].verdict), ("Now clear: forks, missed 0 of 12 since your plan began.", Verdict::Clear));
+        assert_eq!(
+            (v.news.as_str(), v.goals[0].verdict),
+            ("Now clear: forks, missed 0 of 12 since your plan began.", Verdict::Clear)
+        );
         assert!(c.change_plan(&PlanChange::Seen, at(end + 1)).unwrap().is_none());
     }
 
@@ -1947,10 +2209,17 @@ mod tests {
         let back = MONDAY + 12;
         let v = plan(&mut c, back);
         assert_eq!((v.week, week(&v, 1).first_day), (1, at(back).local_day()));
-        assert_eq!(v.changes.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["Good to see you. Ten minutes to get back in. Week 1 starts again today."]);
+        assert_eq!(
+            v.changes.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            ["Good to see you. Ten minutes to get back in. Week 1 starts again today."]
+        );
         assert_eq!(c.today(at(back)).unwrap().coach_line, "Good to see you. Ten minutes to get back in.");
         let s = c.start_session(None, at(back)).unwrap();
-        assert!(s.budget_min == 10 && !s.blocks.iter().any(|b| matches!(b.kind, BlockKind::Lesson | BlockKind::Game)), "{:?}", s.blocks);
+        assert!(
+            s.budget_min == 10 && !s.blocks.iter().any(|b| matches!(b.kind, BlockKind::Lesson | BlockKind::Game)),
+            "{:?}",
+            s.blocks
+        );
         // Looking in now and then without training says nothing more.
         for day in [back + 1, back + 9, back + 20] {
             assert_eq!(plan(&mut c, day).changes.len(), 1);
@@ -2013,12 +2282,21 @@ mod tests {
         for r in &r {
             assert!(r.text.len() <= 120 && r.text.ends_with(['.', '?']), "{}", r.text);
             let low = r.text.to_lowercase();
-            assert!(!["streak", "miss out", "!", "behind", "lose", "forget to", "last chance"].iter().any(|w| low.contains(w)), "{}", r.text);
+            assert!(
+                !["streak", "miss out", "!", "behind", "lose", "forget to", "last chance"]
+                    .iter()
+                    .any(|w| low.contains(w)),
+                "{}",
+                r.text
+            );
         }
         // An endgame that is due is named, and a position to play out.
         assert_eq!(c.to_play_out(at(MONDAY + 60).now_ms).unwrap(), (None, false));
         c.ingest_game(&playouts::tests::thrown_away("away", MONDAY - 1), at(MONDAY)).unwrap();
-        for d in [c.endgame_drill("krk-centre", at(MONDAY)).unwrap(), c.playout_drill("playout:away:45", at(MONDAY)).unwrap()] {
+        for d in [
+            c.endgame_drill("krk-centre", at(MONDAY)).unwrap(),
+            c.playout_drill("playout:away:45", at(MONDAY)).unwrap(),
+        ] {
             c.record(&d.id, DrillResult { success: true, ms: 200_000, hints: 0 }, at(MONDAY)).unwrap();
         }
         let title = crate::endgames::get("krk-centre").unwrap().title.clone();
@@ -2059,7 +2337,8 @@ mod tests {
 
     #[test]
     fn every_goal_has_a_line_for_the_board() {
-        let ids = mistakes::MOTIFS.iter().flat_map(|m| [format!("habit:missed:{}", m.id), format!("habit:allowed:{}", m.id)]);
+        let ids =
+            mistakes::MOTIFS.iter().flat_map(|m| [format!("habit:missed:{}", m.id), format!("habit:allowed:{}", m.id)]);
         let skills = crate::skills::SKILLS.iter().map(|s| format!("skill:{}", s.id));
         let rest = ["winning", "saving", "clock", "endgames", "openings"].map(String::from);
         for id in ids.chain(skills).chain(rest).filter(|id| program::parse(id).is_some()) {
@@ -2116,7 +2395,10 @@ mod tests {
         assert_eq!((v.week, week(&v, 5).purpose), (5, Purpose::Learn));
         // Forks were not seen in a game since, and still cost the most.
         assert!(v.goals[0].id == main && v.goals[0].main && !v.goals[0].over);
-        assert_eq!(v.changes.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["Forks: still the most to gain, so this goal stays."]);
+        assert_eq!(
+            v.changes.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            ["Forks: still the most to gain, so this goal stays."]
+        );
         assert!(v.goals.iter().filter(|g| !g.over).count() == 2 && v.goals.iter().any(|g| g.id == side));
     }
 
@@ -2124,12 +2406,20 @@ mod tests {
     fn a_wish_is_sized_honestly() {
         let mut c = misses_forks("wish", 0);
         for i in 0..12 {
-            let g = GameDigest { own_rating: Some(1200), site: "lichess".into(), time_control: Some("600+0".into()), ..game(MONDAY - 1 - i, 0, true, 1.0) };
+            let g = GameDigest {
+                own_rating: Some(1200),
+                site: "lichess".into(),
+                time_control: Some("600+0".into()),
+                ..game(MONDAY - 1 - i, 0, true, 1.0)
+            };
             c.ingest_game(&g, at(MONDAY)).unwrap();
         }
         let wish = |c: &Coach, r| c.wish(Some(r), at(MONDAY)).unwrap();
         let far = wish(&c, 1500);
-        assert!(far.starts_with("From 1200 (") && far.contains("300 points, a long way. It takes about 10 rated games"), "{far}");
+        assert!(
+            far.starts_with("From 1200 (") && far.contains("300 points, a long way. It takes about 10 rated games"),
+            "{far}"
+        );
         assert!(wish(&c, 1250).contains("a small step"), "{}", wish(&c, 1250));
         assert!(wish(&c, 1200).starts_with("You are at 1200 already"), "{}", wish(&c, 1200));
         assert_eq!(c.wish(None, at(MONDAY)).unwrap(), "");

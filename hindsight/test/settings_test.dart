@@ -35,7 +35,13 @@ void main() {
   });
 
   test('unknown or out-of-range stored values fall back safely', () {
-    final s = AppSettings.fromJson({'strength': 'ludicrous', 'hashMb': 1, 'exploreLines': 40, 'pieceSet': 9, 'boardTheme': 7});
+    final s = AppSettings.fromJson({
+      'strength': 'ludicrous',
+      'hashMb': 1,
+      'exploreLines': 40,
+      'pieceSet': 9,
+      'boardTheme': 7,
+    });
     expect(s.strength, const AppSettings().strength);
     expect(s.hashMb, 16);
     expect(s.exploreLines, 5);

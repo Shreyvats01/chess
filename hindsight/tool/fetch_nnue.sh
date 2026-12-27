@@ -3,6 +3,8 @@
 # assets/nnue/, where the app bundles it. The file is ~98 MB and is not
 # committed to git.
 set -euo pipefail
+# Older versions of macOS only have shasum.
+command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }
 NET=nn-1a298aa575a0.nnue
 SHA256=1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2
 DIR="$(cd "$(dirname "$0")/.." && pwd)/assets/nnue"

@@ -156,7 +156,11 @@ class _BoardDrillScreenState<C extends BoardDrill> extends ConsumerState<BoardDr
     if (_sound) Sounds.instance.move();
     await played;
     // The reply, if there was one.
-    if (mounted && _sound && c.lastMove != before && c.position.turn == c.player && c.status == BoardDrillStatus.playing) {
+    if (mounted &&
+        _sound &&
+        c.lastMove != before &&
+        c.position.turn == c.player &&
+        c.status == BoardDrillStatus.playing) {
       Sounds.instance.move();
     }
   }
@@ -204,40 +208,55 @@ class _BoardDrillScreenState<C extends BoardDrill> extends ConsumerState<BoardDr
       semanticLabel: '${widget.board}, you play ${c.player == Side.white ? 'White' : 'Black'}',
     );
     final info = widget.info(c, _feedback);
-    final actions = BoardDrillActions(
-      controller: c,
-      onRetry: _start,
-      onDone: () => Navigator.maybePop(context),
-    );
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth > box.maxHeight * 1.1 && box.maxWidth >= 720;
-      final margin = HSpace.margin(context);
-      if (wide) {
-        return Padding(
-          padding: EdgeInsets.all(margin),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxHeight - 2 * margin), child: board),
-            const SizedBox(width: HSpace.x6),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: SingleChildScrollView(child: info)),
-                actions,
-              ]),
+    final actions = BoardDrillActions(controller: c, onRetry: _start, onDone: () => Navigator.maybePop(context));
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth > box.maxHeight * 1.1 && box.maxWidth >= 720;
+        final margin = HSpace.margin(context);
+        if (wide) {
+          return Padding(
+            padding: EdgeInsets.all(margin),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxHeight - 2 * margin),
+                  child: board,
+                ),
+                const SizedBox(width: HSpace.x6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: SingleChildScrollView(child: info)),
+                      actions,
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ]),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+                children: [
+                  Center(
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: board),
+                  ),
+                  const SizedBox(height: HSpace.x4),
+                  info,
+                ],
+              ),
+            ),
+            Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
+          ],
         );
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-            Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: board)),
-            const SizedBox(height: HSpace.x4),
-            info,
-          ]),
-        ),
-        Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
-      ]);
-    });
+      },
+    );
   }
 }
 
@@ -270,35 +289,37 @@ class BoardDrillInfo extends StatelessWidget {
       DrillTone.neutral => HColors.text,
     };
     final fb = feedback, earned = stars;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(caption, style: HType.caption),
-      const SizedBox(height: HSpace.x2),
-      Semantics(
-        liveRegion: true,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(c.message, style: HType.headline.copyWith(color: color))),
-          if (c.busy || c.status == BoardDrillStatus.loading)
-            const Padding(
-              padding: EdgeInsets.only(left: HSpace.x2, top: 4),
-              child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            ),
-        ]),
-      ),
-      if (c.finished) ...[
-        const SizedBox(height: HSpace.x3),
-        if (earned != null) ...[
-          Stars(earned, size: 22),
-          const SizedBox(height: HSpace.x2),
-        ],
-        Text(c.summary, style: HType.body),
-        if (fb != null) ...[
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(caption, style: HType.caption),
+        const SizedBox(height: HSpace.x2),
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(c.message, style: HType.headline.copyWith(color: color)),
+              ),
+              if (c.busy || c.status == BoardDrillStatus.loading)
+                const Padding(
+                  padding: EdgeInsets.only(left: HSpace.x2, top: 4),
+                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+            ],
+          ),
+        ),
+        if (c.finished) ...[
           const SizedBox(height: HSpace.x3),
-          FeedbackRow(feedback: fb),
+          if (earned != null) ...[Stars(earned, size: 22), const SizedBox(height: HSpace.x2)],
+          Text(c.summary, style: HType.body),
+          if (fb != null) ...[const SizedBox(height: HSpace.x3), FeedbackRow(feedback: fb)],
         ],
+        const SizedBox(height: HSpace.x4),
+        callout,
       ],
-      const SizedBox(height: HSpace.x4),
-      callout,
-    ]);
+    );
   }
 }
 
@@ -332,7 +353,12 @@ class BoardDrillActions extends StatelessWidget {
         };
         return HPair(
           HButton(hintLabel, kind: HButtonKind.ghost, icon: HIcons.lightbulb, onPressed: c.canHint ? c.showHint : null),
-          HButton('Take back', kind: HButtonKind.ghost, icon: HIcons.undo, onPressed: c.canTakeBack ? c.takeBack : null),
+          HButton(
+            'Take back',
+            kind: HButtonKind.ghost,
+            icon: HIcons.undo,
+            onPressed: c.canTakeBack ? c.takeBack : null,
+          ),
         );
     }
   }

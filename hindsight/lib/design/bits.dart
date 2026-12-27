@@ -78,11 +78,18 @@ class ResultMark extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Container(width: 7, height: 7, decoration: BoxDecoration(color: outcome.color, shape: BoxShape.circle)),
-    const SizedBox(width: 6),
-    Text(outcome.label, style: style ?? HType.caption),
-  ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: outcome.color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(outcome.label, style: style ?? HType.caption),
+    ],
+  );
 }
 
 /// Light haptics tied to meaning.
@@ -94,7 +101,13 @@ abstract final class Haptics {
 
 /// A quiet surface block (no shadow).
 class HSurface extends StatelessWidget {
-  const HSurface({super.key, required this.child, this.padding = const EdgeInsets.all(HSpace.x4), this.onTap, this.color});
+  const HSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(HSpace.x4),
+    this.onTap,
+    this.color,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -176,19 +189,22 @@ class HDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Step ${index + 1} of $count',
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < count; i++)
-        AnimatedContainer(
-          duration: HMotion.of(context, HMotion.coach),
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: i == index ? 18 : 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: i <= index ? HColors.accent : HColors.overlay,
-            borderRadius: BorderRadius.circular(3),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: HMotion.of(context, HMotion.coach),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == index ? 18 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i <= index ? HColors.accent : HColors.overlay,
+              borderRadius: BorderRadius.circular(3),
+            ),
           ),
-        ),
-    ]),
+      ],
+    ),
   );
 }
 
@@ -216,7 +232,20 @@ class HPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) => c.maxWidth < MediaQuery.textScalerOf(context).scale(270)
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, const SizedBox(height: HSpace.x2), second])
-        : Row(children: [Expanded(child: first), const SizedBox(width: HSpace.x3), Expanded(child: second)]),
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              first,
+              const SizedBox(height: HSpace.x2),
+              second,
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: HSpace.x3),
+              Expanded(child: second),
+            ],
+          ),
   );
 }

@@ -18,7 +18,15 @@ class _Coach implements CoachService {
   @override
   Future<DrillFeedback> strategyDone(String id, int right, int total, int ms) async {
     done = (id, right, total);
-    return const DrillFeedback(xp: 13, skills: [], retired: false, goalMetNow: false, streak: Streak(current: 1, best: 1, todayMet: true), sessionDone: false, sessionXp: 0);
+    return const DrillFeedback(
+      xp: 13,
+      skills: [],
+      retired: false,
+      goalMetNow: false,
+      streak: Streak(current: 1, best: 1, todayMet: true),
+      sessionDone: false,
+      sessionXp: 0,
+    );
   }
 
   @override
@@ -33,10 +41,15 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final lesson = parseStrategy(io.File('assets/lessons/strategy.json').readAsStringSync()).first;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs), coachProvider.overrideWithValue(coach)],
-      child: MaterialApp(theme: buildTheme(), home: StrategyLessonScreen(lesson: lesson)),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs), coachProvider.overrideWithValue(coach)],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: StrategyLessonScreen(lesson: lesson),
+        ),
+      ),
+    );
     Future<void> tap(String text) async {
       await tester.ensureVisible(find.text(text));
       await tester.tap(find.text(text));

@@ -18,11 +18,8 @@ class Division {
 
   Map<String, Object?> toJson() => {'middle': middle, 'end': end, 'plies': plies};
 
-  static Division fromJson(Map<String, Object?> j) => Division(
-    middle: j['middle'] as int?,
-    end: j['end'] as int?,
-    plies: j['plies']! as int,
-  );
+  static Division fromJson(Map<String, Object?> j) =>
+      Division(middle: j['middle'] as int?, end: j['end'] as int?, plies: j['plies']! as int);
 
   @override
   String toString() => 'Division(middle: $middle, end: $end, plies: $plies)';
@@ -54,14 +51,12 @@ Division divide(List<Board> boards, PhaseConfig c) {
 }
 
 /// Queens, rooks, bishops and knights of both sides.
-int majorsAndMinors(Board board) =>
-    board.occupied.diff(board.kings | board.pawns).size;
+int majorsAndMinors(Board board) => board.occupied.diff(board.kings | board.pawns).size;
 
 /// Fewer than [below] white pieces on rank 1, or black pieces on rank 8:
 /// pieces have been developed.
 bool backrankSparse(Board board, [int below = 4]) =>
-    (SquareSet.firstRank & board.white).size < below ||
-    (SquareSet.eighthRank & board.black).size < below;
+    (SquareSet.firstRank & board.white).size < below || (SquareSet.eighthRank & board.black).size < below;
 
 /// Score of one 2×2 region at height [y] (1 = ranks 1–2 … 7 = ranks 7–8)
 /// holding [white] white and [black] black pieces.

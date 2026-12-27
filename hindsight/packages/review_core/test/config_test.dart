@@ -17,7 +17,10 @@ void main() {
   group('Game Rating parameters by scale and time control', () {
     final config = withGameRating((gr) {
       gr['byTimeControl'] = {
-        'blitz': {'consistency': 0.6, 'sensitivity': {'intercept': 0.25}},
+        'blitz': {
+          'consistency': 0.6,
+          'sensitivity': {'intercept': 0.25},
+        },
       };
       gr['ratingScales'] = {
         'lichess': {
@@ -55,8 +58,7 @@ void main() {
   });
 
   group('time-control category', () {
-    ImportedGame game(String site, String tc) =>
-        importPgn('[Site "$site"]\n[TimeControl "$tc"]\n\n1. e4 e5 *');
+    ImportedGame game(String site, String tc) => importPgn('[Site "$site"]\n[TimeControl "$tc"]\n\n1. e4 e5 *');
 
     test('Chess.com: rapid from 10 minutes, no classical', () {
       expect(game('Chess.com', '120+1').timeControlCategory, 'bullet');

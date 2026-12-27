@@ -112,10 +112,7 @@ Explanation explainMove(ExplainInput x) {
 
   if (cls == MoveClass.book) {
     final name = x.openingName;
-    return Explanation(
-      headline: name == null ? headline : '$headline in the $name',
-      detail: '',
-    );
+    return Explanation(headline: name == null ? headline : '$headline in the $name', detail: '');
   }
   if (cls == MoveClass.forced) {
     return Explanation(headline: headline, detail: 'It was the only legal move.');
@@ -128,7 +125,8 @@ Explanation explainMove(ExplainInput x) {
     return r;
   }
 
-  final found = named(Motif.mate, d.mate()) ??
+  final found =
+      named(Motif.mate, d.mate()) ??
       named(Motif.hanging, d.hanging()) ??
       named(Motif.missedMaterial, d.missedMaterial()) ??
       named(Motif.fork, d.fork()) ??
@@ -158,23 +156,17 @@ class _Detectors {
   Position get after => x.ply.after;
   bool get playedBest => bestUci != null && bestUci == x.ply.uci;
   bool get isError => x.moveClass.isError;
-  bool get isGood => const {
-    MoveClass.brilliant,
-    MoveClass.great,
-    MoveClass.best,
-    MoveClass.excellent,
-  }.contains(x.moveClass);
+  bool get isGood =>
+      const {MoveClass.brilliant, MoveClass.great, MoveClass.best, MoveClass.excellent}.contains(x.moveClass);
 
   String? get bestSan => bestUci == null ? null : sanOfUci(before, bestUci!);
   String? get replySan => replyUci == null ? null : sanOfUci(after, replyUci!);
 
   /// Best line from the position before, numbered, up to [plies].
-  String bestLine([int plies = 4]) =>
-      numberedLine(before, sanLine(before, x.before.best?.pv ?? const [], max: plies));
+  String bestLine([int plies = 4]) => numberedLine(before, sanLine(before, x.before.best?.pv ?? const [], max: plies));
 
   /// Opponent's best line after the played move.
-  String replyLine([int plies = 4]) =>
-      numberedLine(after, sanLine(after, x.after.best?.pv ?? const [], max: plies));
+  String replyLine([int plies = 4]) => numberedLine(after, sanLine(after, x.after.best?.pv ?? const [], max: plies));
 
   // 1. Mate -----------------------------------------------------------------
   (String, String?)? mate() {
@@ -186,10 +178,7 @@ class _Detectors {
       final n = ea.mate!.abs();
       final reply = replySan;
       if (n == 1 && reply != null) return ('It allows $reply.', 'allowed mate');
-      return (
-        'It allows a forced mate in $n${reply == null ? '' : ', starting with $reply'}.',
-        'allowed mate',
-      );
+      return ('It allows a forced mate in $n${reply == null ? '' : ', starting with $reply'}.', 'allowed mate');
     }
     final moverMatesBefore = eb.isMate && eb.matingSide == mover && eb.mate != 0;
     final moverMatesAfter = ea.isMate && ea.matingSide == mover;
@@ -224,9 +213,7 @@ class _Detectors {
     final gain = seeCapture(after.board, reply.from, reply.to);
     if (gain <= 0) return null;
     final capturer = after.board.roleAt(reply.from)!;
-    final exchange = victim.role == Role.rook &&
-        (capturer == Role.knight || capturer == Role.bishop) &&
-        gain <= 2;
+    final exchange = victim.role == Role.rook && (capturer == Role.knight || capturer == Role.bishop) && gain <= 2;
     final phrase = exchange ? 'gave up the exchange' : 'hung the ${roleName(victim.role)}';
     final what = exchange
         ? 'It gives up the exchange: ${replySan!} wins the ${_piece(victim.role, reply.to)}.'
@@ -244,14 +231,10 @@ class _Detectors {
     final gain = seeCapture(before.board, best.from, best.to);
     if (gain < 2) return null;
     final bs = bestSan!;
-    final hungByOpponent = x.previous != null &&
-        (x.previous!.move.to == best.to ||
-            (x.previousClass?.isError ?? false));
+    final hungByOpponent =
+        x.previous != null && (x.previous!.move.to == best.to || (x.previousClass?.isError ?? false));
     if (hungByOpponent && x.moveClass == MoveClass.miss) {
-      return (
-        '${sideName(opp)} just hung the ${roleName(victim.role)}; $bs wins it.',
-        'missed $bs',
-      );
+      return ('${sideName(opp)} just hung the ${roleName(victim.role)}; $bs wins it.', 'missed $bs');
     }
     if (!isError && x.moveClass != MoveClass.good) return null;
     return ('$bs was stronger, winning the ${_piece(victim.role, best.to)}.', 'missed $bs');
@@ -259,8 +242,7 @@ class _Detectors {
 
   // 4. Fork or double attack --------------------------------------------------
   (String, String?)? fork() {
-    String describe(List<(Square, Role)> t) =>
-        _list([for (final (sq, r) in t.take(2)) 'the ${_piece(r, sq)}']);
+    String describe(List<(Square, Role)> t) => _list([for (final (sq, r) in t.take(2)) 'the ${_piece(r, sq)}']);
 
     if (isError && replyUci != null) {
       final reply = parseUciMove(after, replyUci!);
@@ -289,8 +271,7 @@ class _Detectors {
       final attacked = notableAttacks(after, to);
       if (attacked.length >= 2) {
         final names = [
-          for (final (sq, r) in attacked.take(2))
-            r == Role.pawn ? 'the weak ${sq.name} pawn' : 'the ${roleName(r)}',
+          for (final (sq, r) in attacked.take(2)) r == Role.pawn ? 'the weak ${sq.name} pawn' : 'the ${roleName(r)}',
         ];
         return ('It attacks ${_list(names)}.', null);
       }
@@ -342,10 +323,7 @@ class _Detectors {
     if (!playedBest && bestUci != null && !isGood) {
       final mateMove = _backRankMateIn(before, x.before.best?.pv ?? const []);
       if (mateMove != null) {
-        return (
-          '${sideName(opp)}\'s back rank was weak: ${bestLine(6)}.',
-          'missed a back-rank mate',
-        );
+        return ('${sideName(opp)}\'s back rank was weak: ${bestLine(6)}.', 'missed a back-rank mate');
       }
     }
     return null;
@@ -374,7 +352,10 @@ class _Detectors {
       return ('Trading pieces while ahead brings ${sideName(mover)} closer to a won endgame.', 'simplified');
     }
     if (x.epBefore <= 0.30) {
-      return ('Trades help the side that is ahead; ${sideName(mover)} should avoid swapping pieces while behind.', 'traded while behind');
+      return (
+        'Trades help the side that is ahead; ${sideName(mover)} should avoid swapping pieces while behind.',
+        'traded while behind',
+      );
     }
     return null;
   }

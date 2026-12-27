@@ -1,0 +1,13 @@
+# Sorts the pull requests in the notes that a release writes by itself.
+changelog:
+  exclude:
+    labels: [dependencies]
+  categories:
+    - title: New
+      labels: [enhancement]
+    - title: Fixed
+      labels: [bug]
+    - title: The coach
+      labels: [coach]
+    - title: Everything else
+      labels: ['*']

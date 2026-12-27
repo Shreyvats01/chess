@@ -66,7 +66,10 @@ void main() {
     expect(capped.phaseOf(39), GamePhase.opening);
     expect(capped.phaseOf(40), GamePhase.endgame);
     // Middlegame without an endgame, and an endgame straight from the opening.
-    expect(PhaseSplit.extend(const Division(middle: 30, plies: 61), firstNonBookPly: 10).phaseOf(60), GamePhase.middlegame);
+    expect(
+      PhaseSplit.extend(const Division(middle: 30, plies: 61), firstNonBookPly: 10).phaseOf(60),
+      GamePhase.middlegame,
+    );
     final noMiddle = PhaseSplit.extend(const Division(end: 30, plies: 61), firstNonBookPly: 10);
     expect(noMiddle.has(GamePhase.middlegame), isFalse);
     expect(noMiddle.phaseOf(29), GamePhase.opening);
@@ -85,20 +88,16 @@ void main() {
   // produced by tool/fetch_lichess_divisions.py (needs network access to
   // lichess.org); the test is skipped when it is absent.
   final lichessFixture = io.File('test/fixtures/lichess_divisions.jsonl');
-  test(
-    'matches Lichess division on the recorded games',
-    () {
-      final lines = lichessFixture.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
-      expect(lines.length, greaterThanOrEqualTo(50));
-      for (final line in lines) {
-        final j = (jsonDecode(line) as Map).cast<String, Object?>();
-        final game = importPgn(j['pgn']! as String);
-        final d = divide([for (final p in game.positions) p.board], config.phases);
-        final division = (j['division'] as Map?)?.cast<String, Object?>() ?? const {};
-        expect(d.middle, division['middle'], reason: '${j['id']} middle');
-        expect(d.end, division['end'], reason: '${j['id']} end');
-      }
-    },
-    skip: lichessFixture.existsSync() ? false : 'run tool/fetch_lichess_divisions.py to record the fixture',
-  );
+  test('matches Lichess division on the recorded games', () {
+    final lines = lichessFixture.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
+    expect(lines.length, greaterThanOrEqualTo(50));
+    for (final line in lines) {
+      final j = (jsonDecode(line) as Map).cast<String, Object?>();
+      final game = importPgn(j['pgn']! as String);
+      final d = divide([for (final p in game.positions) p.board], config.phases);
+      final division = (j['division'] as Map?)?.cast<String, Object?>() ?? const {};
+      expect(d.middle, division['middle'], reason: '${j['id']} middle');
+      expect(d.end, division['end'], reason: '${j['id']} end');
+    }
+  }, skip: lichessFixture.existsSync() ? false : 'run tool/fetch_lichess_divisions.py to record the fixture');
 }

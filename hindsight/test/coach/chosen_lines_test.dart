@@ -56,34 +56,44 @@ void main() {
     expect(b.yours, 4);
   });
 
-  test('the engine finds no mistake in them', () async {
-    final host = EngineHost(io.Directory.systemTemp.createTempSync('lines'), memory: MemoryGovernor(budgetMb: 600), libraryPath: lib, networkPath: net);
-    final judge = EngineJudge(() => host.configured(threads: 4, hashMb: 64));
-    final curve = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync()).winProbability;
-    final known = <String, (double, String?)>{};
-    Future<(double, String?)> white(Position p) async {
-      if (known[epdOf(p)] case final v?) return v;
-      final e = (await judge.judge(startFen: p.fen, ucis: const [], position: p, depth: 15))!;
-      return known[epdOf(p)] = (e.eval.expectedPoints(Side.white, k: curve.k, cpClamp: curve.cpClamp), e.best?.uci);
-    }
+  test(
+    'the engine finds no mistake in them',
+    () async {
+      final host = EngineHost(
+        io.Directory.systemTemp.createTempSync('lines'),
+        memory: MemoryGovernor(budgetMb: 600),
+        libraryPath: lib,
+        networkPath: net,
+      );
+      final judge = EngineJudge(() => host.configured(threads: 4, hashMb: 64));
+      final curve = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync()).winProbability;
+      final known = <String, (double, String?)>{};
+      Future<(double, String?)> white(Position p) async {
+        if (known[epdOf(p)] case final v?) return v;
+        final e = (await judge.judge(startFen: p.fen, ucis: const [], position: p, depth: 15))!;
+        return known[epdOf(p)] = (e.eval.expectedPoints(Side.white, k: curve.k, cpClamp: curve.cpClamp), e.best?.uci);
+      }
 
-    final wrong = <String>{};
-    for (final s in systems) {
-      for (final line in s.lines) {
-        Position p = Chess.initial;
-        for (final san in line) {
-          final next = p.play(p.parseSan(san)!);
-          if (p.turn == s.slot.side) {
-            final (before, best) = await white(p);
-            final loss = (before - (await white(next)).$1) * (p.turn == Side.white ? 1 : -1);
-            if (loss >= 0.08) wrong.add('${s.id}: $san costs ${loss.toStringAsFixed(2)} in ${p.fen}, best $best');
+      final wrong = <String>{};
+      for (final s in systems) {
+        for (final line in s.lines) {
+          Position p = Chess.initial;
+          for (final san in line) {
+            final next = p.play(p.parseSan(san)!);
+            if (p.turn == s.slot.side) {
+              final (before, best) = await white(p);
+              final loss = (before - (await white(next)).$1) * (p.turn == Side.white ? 1 : -1);
+              if (loss >= 0.08) wrong.add('${s.id}: $san costs ${loss.toStringAsFixed(2)} in ${p.fen}, best $best');
+            }
+            p = next;
           }
-          p = next;
         }
       }
-    }
-    // ignore: avoid_print
-    print('${known.length} positions');
-    expect(wrong, isEmpty);
-  }, skip: lib == null || net == null ? 'needs the engine (see the top of this file)' : null, timeout: const Timeout(Duration(minutes: 5)));
+      // ignore: avoid_print
+      print('${known.length} positions');
+      expect(wrong, isEmpty);
+    },
+    skip: lib == null || net == null ? 'needs the engine (see the top of this file)' : null,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }

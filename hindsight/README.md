@@ -1,32 +1,23 @@
-# Hindsight
+# The app
 
-Hindsight is an on-device chess coach for Android and iOS, built with Flutter. It reviews your games, remembers what went wrong, and builds a few minutes of practice for you every day.
+Everything of Hindsight lives in this folder: the Flutter app, its packages, the Rust coach and the tools. What it is and how it looks: [the main README](../README.md). How to change it: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-- **Today:** a session planned for your time budget. It includes warm-up, spaced review of positions you missed, your own mistakes, endgames and positions from your own games to play out, moves from your openings, one skill to focus on, a mix, and in longer sessions a game. Every item says why it is there. Streak, XP and a daily goal keep the habit going.
-- **Your plan:** four questions, and the coach plans two to eight weeks around what costs you the most, on the days you choose. Each week has a purpose and ends with a short look back. The plan ends with a report that says how sure it is that your games got better. Reminders are optional and set on the phone itself.
-- **Badges:** twelve ladders from pawn to king that measure your chess, not your time: clean games, saved games, habits broken for good. Three quests a day add up to a badge for each month. One switch hides them.
-- **Train:** puzzles at your level, by theme, Puzzle Rush, and a skill path of short lessons. Puzzles come from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0): a bundled starter pack, plus the full library (1–3 million puzzles) downloaded and indexed on the phone.
-- **Review:** a finished game, analysed by Stockfish 19 on the device. For each game you get:
-  - what each move was worth (Best, Excellent, Good, Inaccuracy, Mistake, Blunder, and Book, Forced, Brilliant, Great and Miss);
-  - accuracy and Game Rating;
-  - phase grades;
-  - an opening report;
-  - plain-language coach notes.
+```sh
+tool/setup.sh      # once
+flutter run
+tool/check.sh      # before a pull request
+```
 
-  Reviews of your own games feed the coach.
-- **Your habits:** the mistakes you repeat, named ("You miss forks"), trained on your own positions and new ones like them, and checked in your later games until they stop.
-- **Your openings:** how each one does in your games, what your opening mistakes are (by kind, and move by move) with what to play instead, and practice for them. When an opening keeps losing, the coach says so and suggests another one, or another way to play it.
-- **Progress:** your puzzle rating, your habits, what is costing you points, a rating for each of 21 skills, accuracy by phase, and your openings.
+## Guides
 
-The coach's models are small and explainable:
-- Glicko-2 ratings per skill;
-- the expected points each skill costs you per game;
-- FSRS spaced repetition;
-- a planner that uses Thompson sampling.
-
-They run in a Rust core on the phone. No language model writes the advice. There are no accounts or ads, and everything works offline except fetching games by username and downloading the full puzzle library. How it works: [docs/coach-architecture.md](docs/coach-architecture.md).
-
-The name, logo, icons, palette and piece sets are original. The review screens are described in [docs/ui-redesign-plan.md](docs/ui-redesign-plan.md).
+| Read | For |
+| --- | --- |
+| [Building and testing](docs/building.md) | Requirements, the files that are not in git, tests, troubleshooting |
+| [The coach: architecture](docs/coach-architecture.md) | How the pieces fit, the models behind the advice, the data |
+| [How a game is reviewed](docs/review.md) | The review pipeline, every threshold, calibration |
+| [Stockfish in the app](docs/engine.md) | How the engine is built in, and how to update it |
+| [Checks and releases](docs/releasing.md) | The workflows, publishing, the signing key |
+| [All documents](docs/README.md) | Also the plans the features were built from |
 
 ## Layout
 
@@ -44,256 +35,14 @@ The name, logo, icons, palette and piece sets are original. The review screens a
 | `assets/fonts/` | Geist and Geist Mono (OFL) and Phosphor icon fonts (MIT) |
 | `packages/review_core/` | Pure Dart scoring package: classification, accuracy, Game Rating, Divider port, openings, coach text. No Flutter, fully unit-tested |
 | `packages/stockfish_bridge/` | Flutter FFI plugin that compiles Stockfish 19 into the app |
-| `assets/config/review_config.json` | Every threshold and weight used by the review (see [Tuning](#tuning-the-review)) |
+| `assets/config/review_config.json` | Every threshold and weight used by the review (see [Tuning](docs/review.md#tuning)) |
 | `assets/book/book.sqlite` | Opening book (built by `tool/build_book.py`) |
 | `assets/openings/` | Named opening lines from lichess-org/chess-openings (CC0) |
 | `assets/nnue/` | Stockfish's network; downloaded, not committed |
 | `assets/mind/` | The coach brain's Light model; downloaded, not committed |
-| `tool/` | Data and calibration scripts (Python) |
+| `tool/` | Setup, checks, and data scripts |
 
-## Building
-
-You need:
-
-- Flutter 3.50 or later (Dart 3.14).
-- Rust 1.97 or later (stable, via rustup). cargokit adds the Android and iOS targets it needs on the first build.
-- For Android: the Android SDK with an NDK and CMake. The engine is C++.
-- For iOS: Xcode and CocoaPods.
-- Python 3 for the tools.
-
-```sh
-tool/fetch_nnue.sh          # Stockfish 19's network, ~98 MB, checked by SHA-256
-tool/fetch_maia3.sh         # the coach brain, from this repository's release (needs gh)
-tool/fetch_puzzles.sh       # the bundled puzzle pack (~270 MB download, optional)
-flutter pub get
-flutter run                 # a connected phone or emulator
-
-flutter build apk --release --split-per-abi
-flutter build ipa --release
-```
-
-Without the puzzle pack the app still runs. Settings › Puzzle library downloads the Lichess export and builds the library on the device. A file you downloaded yourself also works.
-
-After changing the Rust API (`rust/coach_api/src/api/`), regenerate the bindings:
-
-```sh
-cargo install flutter_rust_bridge_codegen --version 2.13.0
-cd packages/coach_bridge && flutter_rust_bridge_codegen generate
-```
-
-### Chess.com contact address
-
-Chess.com asks API clients to put a contact address in their User-Agent. The app sends `Hindsight/1.0 (chess game review app)`. To add your address, build with:
-
-```sh
-flutter build apk --dart-define=CONTACT_EMAIL=you@example.com
-```
-
-### Desktop development builds
-
-`flutter run -d linux` works for development: the engine builds for Linux too. Two environment variables stand in for phone features:
-
-- `HINDSIGHT_OPEN_PGN=/path/game.pgn` opens a file at launch, like "Open with".
-- `HINDSIGHT_TEXT_SCALE=1.6` simulates a large system text size.
-
-Sound needs GStreamer's WAV plugin (`gstreamer1.0-plugins-good`).
-
-### Tests
-
-```sh
-cd packages/review_core && dart test     # scoring package, motifs, training moments
-flutter test                              # app: Today, Progress, puzzles, batch pass, import, settings
-(cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings)
-(cd rust && cargo build -p coach_api) && (cd packages/coach_bridge && flutter test)   # the bridge
-(cd rust && cargo run -p coach_tools -- simulate-planner)   # planner on synthetic learners
-python3 tool/calibrate.py selftest        # calibration model vs the Dart package
-```
-
-The Divider acceptance test compares the port with Lichess's own split on 50 games. It is skipped until the fixture exists:
-
-```sh
-python3 packages/review_core/tool/fetch_lichess_divisions.py --user <lichess-user> --max 60
-```
-
-## Releases and CI
-
-Three GitHub Actions workflows:
-
-| Workflow | Runs on | Does |
-| --- | --- | --- |
-| [Checks](../.github/workflows/android-ci.yml) | Pull requests and pushes to `main` that change `hindsight/`, or *Run workflow* | Side by side: the app's analysis and tests; the Rust coach's lints and tests, with the bridge; the engine with its memory and speed budgets; the simulated learners; and an arm64 test APK, under *Artifacts* on the run's page for 14 days (signed with a throwaway key, for testing only). *All checks passed* sums them up, for a branch rule |
-| [Release](../.github/workflows/android-release.yml) | *Run workflow*, or a pushed tag like `v1.2.0` | All the checks, then signed APKs (universal and one per ABI) and an app bundle for Google Play, whose contents are checked and which are opened on an Android emulator before they are published with notes and checksums |
-| [Weekly deep check](../.github/workflows/weekly.yml) | Mondays, or *Run workflow*. The bots also in pull requests that change their strength | The Rust coach on the newest stable Rust; this month's puzzle pack and the coach's experiments on it; the bots against each other, when they changed (up to two hours) |
-
-They share their setup (Java 21, Flutter, Rust, the networks, the puzzle pack and all caches) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter and `rust-version` pins the Rust used for linting and tests; change them there when moving to a new release. The app's own Rust build goes through Cargokit, which uses `stable`.
-
-### Publishing a release
-
-*Actions → Release → Run workflow*. Leave the version empty for the next one: `pubspec.yaml`'s version if it is not published yet, else the newest release with its last number raised. A pushed tag does the same:
-
-```sh
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-A suffix (`1.3.0-beta.1`) makes a pre-release. With *publish* off, or from another branch than `main`, everything runs but nothing is published; the files are under *Artifacts*.
-
-The newest release is always at the same address, for a website or a message:
-
-    https://github.com/Shreyvats01/chess/releases/latest/download/hindsight.apk
-
-The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. `tool/smoke_test.sh` is the test on the emulator; it also works with a phone on USB.
-
-### Signing key (once, before the first public release)
-
-Android installs an update only if it is signed with the same key as the installed app. Create an upload key and keep a backup of it outside the repository: if it is lost, everyone has to uninstall the app (and lose their saved reviews) to get later versions.
-
-```sh
-keytool -genkeypair -v -keystore upload-keystore.jks -storetype PKCS12 \
-  -keyalg RSA -keysize 4096 -validity 10000 -alias upload
-```
-
-Add it as repository secrets (Settings → Secrets and variables → Actions), or with the GitHub CLI:
-
-```sh
-base64 -w0 upload-keystore.jks | gh secret set ANDROID_KEYSTORE_BASE64   # macOS: base64 -i upload-keystore.jks
-gh secret set ANDROID_KEYSTORE_PASSWORD
-gh secret set ANDROID_KEY_ALIAS --body upload
-gh secret set ANDROID_KEY_PASSWORD        # optional: PKCS12 keys share the store password
-```
-
-Without these secrets *Release* publishes a preview (`1.0.0-preview.7`), signed with a temporary key: a pre-release with a warning, never the latest one that the address above leads to.
-
-To sign local release builds with the same key, create `android/key.properties` (ignored by git):
-
-```properties
-storeFile=/absolute/path/to/upload-keystore.jks
-storePassword=...
-keyAlias=upload
-keyPassword=...
-```
-
-### Who can download
-
-Releases and artifacts of a private repository are visible only to people with access to it. For anyone to download the app, the repository has to be public, which also meets Stockfish's GPLv3 condition that the source be offered with the binaries. On a private repository, Actions minutes count against the account's monthly allowance.
-
-## How Stockfish is bundled
-
-`packages/stockfish_bridge` vendors the Stockfish 19 source (`src/stockfish`, with one small patch listed in `PATCHES.md`) and compiles it into the app:
-
-- **Android:** the plugin's Gradle file builds `src/CMakeLists.txt` with the NDK for arm64-v8a, armeabi-v7a and x86_64.
-- **iOS:** the podspec compiles the same sources for arm64 and the simulators.
-- **Linux:** `linux/CMakeLists.txt`, for development.
-
-How it runs:
-
-- The engine runs in-process, on its own native thread. `stockfish_bridge.cpp` redirects its UCI input and output to in-memory queues and exposes them over C.
-- Dart drives it from a background isolate (`StockfishEngine`), so analysis never blocks the UI.
-- The NNUE network is an app asset. On first launch it is copied to app storage, then passed with `setoption name EvalFile`.
-- Threads and hash come from Advanced Settings.
-- Analysis pauses while the app is in the background.
-
-To update Stockfish:
-
-1. Replace `src/stockfish` and reapply `PATCHES.md`.
-2. Update the network name and SHA-256 in `tool/fetch_nnue.sh` and `lib/engine/engine_host.dart`.
-3. Change the `sf19` prefix of `AppSettings.engineKey` so cached reviews are marked stale.
-
-### Licence (GPLv3)
-
-Stockfish is GPLv3, and Hindsight links it into the app binary. So any build you distribute must be under the GPLv3 (or a compatible licence), with its complete source offered to users.
-
-If you need a closed-source app, the engine has to be replaced with one whose licence allows that. Decide this before distributing.
-
-Other licences:
-
-- Puzzles: the Lichess puzzle database, CC0.
-- Rust crates: shakmaty (GPL-3.0), fsrs (BSD-3-Clause), rusqlite (MIT), ruzstd (MIT), flutter_rust_bridge (MIT/Apache-2.0).
-- Opening names: CC0.
-- How players score with each opening: the Lichess open database, CC0.
-- `divider.dart`: a port of Lichess's MIT-licensed `Divider.scala`; the notice is kept in the file.
-- Geist and Geist Mono: SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
-- Phosphor icons: MIT (`assets/fonts/Phosphor-LICENSE.txt`). The font files are bundled and used through `lib/design/icons.dart` rather than the `phosphor_flutter` package, which fails to compile on Flutter 3.50 (it subclasses `IconData`, which that release forbids).
-
-## The review pipeline
-
-1. **Import.** The app parses the main line of the PGN; variations and comments are ignored, except `[%clk]`. It reads SetUp/FEN, players, ratings and time control.
-2. **Quick pass.** Depth 12, MultiPV 5, on every position. This drives the first summary, and Game Rating needs its top five moves.
-3. **Full pass.** At the chosen strength (Fast 12, Standard 18, Deep 22 or Custom), MultiPV 2. It refines the review live while you read it.
-4. **Scoring** (`review_core`):
-   - Expected points use slope k = 0.00368208, bent by rating when rating-aware.
-   - Moves are classified.
-   - Accuracy uses Lichess's formula.
-   - Game Rating uses the Regan–Haworth move-choice model with a rating prior.
-   - Phases use the Divider port, then get grades, the opening report, key moments and coach text.
-5. **Cache.** Analyses are stored by a hash of the game (start position and moves), together with the engine settings they used.
-   - Opening a cached game re-scores it from the stored analysis with the current classification settings and config.
-   - If the engine settings have changed since, the review is marked stale and the app offers to re-run it.
-
-## Tuning the review
-
-`assets/config/review_config.json` holds every number. **Bump `version` whenever you change it**, so cached reviews are recomputed.
-
-| Section | Controls |
-| --- | --- |
-| `winProbability` | EP curve slope `k`, centipawn clamp, and the rating-aware bend (`ratingAware.base`/`slope`/`min`/`max`) |
-| `classification.thresholds` | Expected-points loss limits: Excellent ≤ 0.02, Good ≤ 0.05, Inaccuracy ≤ 0.10, Mistake ≤ 0.20 (inclusive), else Blunder |
-| `classification.strictness` | Multipliers on those limits for Lenient / Standard / Strict |
-| `classification.book` | Book frequency (`minGames` 50), soundness (`maxLoss` 0.05), and the thematic allowlist (Bongcloud and friends) |
-| `classification.brilliant` | Sacrifice size (`minSacrifice` 3 points, or 2 below rating 1200), and the conditions it must meet |
-| `classification.great` | Only-move gap, turnaround bands, check escapes, `winningCaptureMinGain` (see below) |
-| `classification.miss` | When failing to cash in a winning position counts as a Miss |
-| `accuracy` | Lichess accuracy constants, volatility window and weights, accuracy credited to Book moves |
-| `gameRating` | Rating grid, sensitivity s(R), consistency c, tempering τ, lapse rate, prior (opponent weight w, σ₀), scoring-move rules; `byTimeControl` and `ratingScales` hold fitted overrides |
-| `phases` | Divider thresholds |
-| `phaseGrades` | Minimum scoring moves, performance prior, Δ bands for each icon, blunder overrides |
-| `keyMoments` | How many key moments, and the minimum swing |
-
-Choices to know about:
-
-- **Great excludes winning captures.** A capture that wins material by static exchange (`winningCaptureMinGain`, 2 points) is graded Best, not Great. Finding a free piece is not a great move. Set it to 0 to turn this off.
-- **Lapse rate.** `lapseRate` 0.02 mixes a small uniform chance into the Game Rating model, so one wild move can't send the estimate to the grid's edge.
-- **Rating scales.** Lichess and Chess.com ratings are different scales. The game's Site header picks the parameter table. Chess.com games use Chess.com's time-control boundaries (rapid from 10 minutes).
-
-## Calibration
-
-The Game Rating starting parameters are principled guesses. `tool/calibrate.py` fits them to real games, offline, once per release.
-
-```sh
-pip install -r tool/requirements-calibration.txt
-
-# 1. Collect rated games, filling every 100-point band of each time class.
-python3 tool/calibrate.py collect-chesscom --seeds seeds.txt \
-    --contact you@example.com --out data/chesscom.jsonl
-#    Optional, on its own rating scale:
-python3 tool/calibrate.py collect-lichess-db \
-    --pgn lichess_db_standard_rated_2026-10.pgn.zst --out data/lichess.jsonl
-
-# 2-5. Analyse with Stockfish at the app's quick-pass settings, run the
-#      app's review on every game, fit, and write the config.
-python3 tool/calibrate.py run --games data/chesscom.jsonl data/lichess.jsonl \
-    --stockfish /usr/local/bin/stockfish --recorded data/recorded.csv \
-    --work data/work --out assets/config/review_config.json
-```
-
-What `fit` does:
-
-- **s(R) and c(R)** are fitted per time control by maximum likelihood, with R = each player's listed rating.
-- **τ** is set so the 80% intervals contain the listed rating 80% of the time on held-out games.
-- **w and σ₀** are set to minimise the mean absolute error against Game Ratings that Chess.com displayed. The target is ≤ 150 on held-out players.
-- **Phase-icon band edges** are fitted when you record phase icons.
-
-Fitting needs the recorded file. Chess.com's API doesn't include Game Rating, so it is recorded by hand: `url,side,game_rating[,opening,middlegame,endgame]`, one row per reviewed player. Phase columns hold icon names (`best`, `mistake`, …) or `-`.
-
-The script also:
-
-- checks on every run that its port of the model reproduces the app's Game Rating;
-- writes a `_calibration` block with the fit statistics;
-- bumps `version`.
-
-Run `selftest` after changing either implementation.
-
-## Other tools
+## Tools
 
 | Script | Purpose |
 | --- | --- |
@@ -301,5 +50,8 @@ Run `selftest` after changing either implementation.
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
 | `tool/fetch_puzzles.sh` | Downloads the Lichess puzzle export and builds `assets/puzzles/core.sqlite` with `coach-tools build-core` (`PUZZLE_CSV=` uses a file you have) |
 | `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `simulate-habits`, `simulate-training`, `simulate-badges`, `simulate-program`, `synth` (test rows) |
-| `tool/make_icons.py` | Draws the launcher icons (Android legacy and adaptive, iOS): the ivory mark on graphite, the same glyph the app paints in `HindsightMark` |
+| `tool/make_icons.py` | Draws the launcher icons (Android legacy and adaptive, iOS): white on tournament green, the same glyph the app paints in `HindsightMark` |
 | `tool/make_sounds.py` | Synthesises the four sound effects |
+| `tool/setup.sh` | Everything a fresh clone needs |
+| `tool/check.sh`, `tool/format.sh` | What a pull request has to pass, and the formatting it expects |
+| `tool/check_apk.sh`, `tool/smoke_test.sh` | What has to be inside an APK, and whether it opens on a phone or emulator |

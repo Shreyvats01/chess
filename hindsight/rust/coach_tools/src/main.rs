@@ -139,7 +139,12 @@ fn import(args: &Args) -> Result<(), String> {
     let t = Instant::now();
     let r = builder::import_full(&input, &out, &FullOptions { quality, max_count: max }, &source(args), &mut |p| {
         if p.total_bytes > 0 {
-            eprint!("\r{:5.1}% · {} rows · {} kept", 100.0 * p.bytes_read as f64 / p.total_bytes as f64, p.rows, p.written);
+            eprint!(
+                "\r{:5.1}% · {} rows · {} kept",
+                100.0 * p.bytes_read as f64 / p.total_bytes as f64,
+                p.rows,
+                p.written
+            );
         }
         true
     })
@@ -288,10 +293,8 @@ fn sim_learner(pack: &Path, seed: u64, l: u64, days: i64, habits: Habits, knowle
     let mut rng = Rng::new(seed * 1000 + l);
     let base = 1000.0 + 800.0 * rng.f64();
     let weak = tactics[rng.range_i64(0, tactics.len() as i64 - 1) as usize];
-    let truth: HashMap<&str, f64> = tactics
-        .iter()
-        .map(|s| (*s, if *s == weak { base - 350.0 } else { base + 80.0 * rng.normal() }))
-        .collect();
+    let truth: HashMap<&str, f64> =
+        tactics.iter().map(|s| (*s, if *s == weak { base - 350.0 } else { base + 80.0 * rng.normal() })).collect();
     let mut coach = Coach::in_memory(seed + l).map_err(|e| e.to_string())?;
     coach.set_packs(Some(pack), None).map_err(|e| e.to_string())?;
     coach.set_level(Level::Casual, Clock::new(0, 0)).map_err(|e| e.to_string())?;
@@ -318,7 +321,8 @@ fn sim_learner(pack: &Path, seed: u64, l: u64, days: i64, habits: Habits, knowle
                     let defs = skills::skills_for_themes(p.themes.iter().map(String::as_str));
                     let strength = defs.iter().filter_map(|s| truth.get(s.id)).copied().fold(f64::INFINITY, f64::min);
                     let strength = if strength.is_finite() { strength } else { base };
-                    let idle = defs.iter().filter_map(|s| practised.get(s.id)).map(|&d| (day - d) as f64).fold(30.0, f64::min);
+                    let idle =
+                        defs.iter().filter_map(|s| practised.get(s.id)).map(|&d| (day - d) as f64).fold(30.0, f64::min);
                     let p_win = Glicko::new(strength, 50.0).expected(f64::from(p.rating), 50.0).clamp(1e-6, 1.0 - 1e-6);
                     let logit = (p_win / (1.0 - p_win)).ln()
                         - habits.forget * (1.0 + idle).ln()
@@ -330,7 +334,10 @@ fn sim_learner(pack: &Path, seed: u64, l: u64, days: i64, habits: Habits, knowle
                     let solved = rng.f64() < 1.0 / (1.0 + (-logit).exp());
                     if day >= days / 2
                         && d.kind == DrillKind::Puzzle
-                        && matches!(d.block, Some(coach_core::planner::BlockKind::Focus | coach_core::planner::BlockKind::Mix))
+                        && matches!(
+                            d.block,
+                            Some(coach_core::planner::BlockKind::Focus | coach_core::planner::BlockKind::Mix)
+                        )
                     {
                         late += 1;
                         late_solved += u32::from(solved);
@@ -378,12 +385,15 @@ fn simulate_planner(args: &Args) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("coach-sim-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let csv = dir.join("synth.csv");
-    std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 })).map_err(|e| e.to_string())?;
+    std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 }))
+        .map_err(|e| e.to_string())?;
     let pack = dir.join("core.sqlite");
-    let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
+    let opts =
+        CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
     builder::build_core(&csv, &pack, &opts, &SourceInfo::default()).map_err(|e| e.to_string())?;
 
-    let tactics = skills::SKILLS.iter().filter(|s| s.group == skills::SkillGroup::Tactics && !s.evidence.is_empty()).count();
+    let tactics =
+        skills::SKILLS.iter().filter(|s| s.group == skills::SkillGroup::Tactics && !s.evidence.is_empty()).count();
     let mut found_weak = 0;
     let mut weak_focus_share = 0.0;
     let mut errors = Vec::new();
@@ -506,7 +516,13 @@ fn bench_pack(args: &Args) -> Result<(), String> {
         ms.sort_by(f64::total_cmp);
         let at = |q: f64| ms[((ms.len() - 1) as f64 * q).round() as usize];
         let p95 = at(0.95);
-        println!("  {kind:<10} n {:>4} · p50 {:>6.2} ms · p95 {:>6.2} ms · max {:>6.2} ms", ms.len(), at(0.5), p95, at(1.0));
+        println!(
+            "  {kind:<10} n {:>4} · p50 {:>6.2} ms · p95 {:>6.2} ms · max {:>6.2} ms",
+            ms.len(),
+            at(0.5),
+            p95,
+            at(1.0)
+        );
         if p95 > budget_ms {
             over.push(format!("{kind} p95 {p95:.1} ms"));
         }
@@ -531,7 +547,13 @@ fn probe(args: &Args) -> Result<(), String> {
         return Ok(());
     }
     let plies = |p: Option<u32>| p.map_or(String::new(), |n| format!(" in {n} plies"));
-    println!("{:?}: {:?}{} for the side to move ({:.0} ms)", p.ending, p.outcome, plies(p.plies), t.elapsed().as_secs_f64() * 1e3);
+    println!(
+        "{:?}: {:?}{} for the side to move ({:.0} ms)",
+        p.ending,
+        p.outcome,
+        plies(p.plies),
+        t.elapsed().as_secs_f64() * 1e3
+    );
     for m in &p.moves {
         println!("  {:<6} {:?}{}", m.uci, m.outcome, plies(m.plies));
     }

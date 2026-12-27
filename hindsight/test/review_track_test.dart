@@ -12,7 +12,9 @@ const _fixtures = 'packages/review_core/test/fixtures';
 void main() {
   final config = ReviewConfig.parse(File('assets/config/review_config.json').readAsStringSync());
   final game = importPgn(File('$_fixtures/beginner_500.pgn').readAsStringSync());
-  final analysis = GameAnalysis.fromJson((jsonDecode(File('$_fixtures/beginner_500.analysis.json').readAsStringSync()) as Map).cast());
+  final analysis = GameAnalysis.fromJson(
+    (jsonDecode(File('$_fixtures/beginner_500.analysis.json').readAsStringSync()) as Map).cast(),
+  );
   final review = ReviewJob(config, MemoryOpeningBook(), game, analysis, const ReviewSettings()).run();
   final keys = review.keyMoments.where((k) => k >= 1).toList();
 

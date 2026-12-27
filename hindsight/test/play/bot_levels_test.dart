@@ -25,9 +25,8 @@ import 'package:stockfish_bridge/stockfish_bridge.dart';
 
 import 'bot_match.dart';
 
-UciLine _line(String uci, int cp, {int? mate}) => parseInfoLine(
-  'info depth 1 multipv 1 score ${mate == null ? 'cp $cp' : 'mate $mate'} nodes 1 pv $uci',
-)!;
+UciLine _line(String uci, int cp, {int? mate}) =>
+    parseInfoLine('info depth 1 multipv 1 score ${mate == null ? 'cp $cp' : 'mate $mate'} nodes 1 pv $uci')!;
 
 void main() {
   test('a higher rating is a higher level and fewer careless moves', () {
@@ -52,7 +51,12 @@ void main() {
     expect(counts['e2e4']! / counts['d1h5']!, closeTo(0.37, 0.02));
     // A mate counts as winning by a lot, not by everything.
     final mates = [_line('d8h4', 0, mate: 1), _line('d8d5', 1500), _line('e8e7', 0, mate: -2)];
-    expect([for (final r in [0.1, 0.9]) pickCareless(mates, r)], ['d8h4', 'd8d5']);
+    expect(
+      [
+        for (final r in [0.1, 0.9]) pickCareless(mates, r),
+      ],
+      ['d8h4', 'd8d5'],
+    );
   });
 
   test('a person\'s level is lower on the Coach bot\'s scale, and still in order', () {
@@ -62,10 +66,16 @@ void main() {
   });
 
   final env = Platform.environment;
-  final lib = env['STOCKFISH_BRIDGE_LIBRARY'], net = env['STOCKFISH_NNUE'], coach = env['COACH_API_LIB'], models = env['MAIA3_DIR'];
+  final lib = env['STOCKFISH_BRIDGE_LIBRARY'],
+      net = env['STOCKFISH_NNUE'],
+      coach = env['COACH_API_LIB'],
+      models = env['MAIA3_DIR'];
   final games = int.tryParse(env['BOT_GAMES'] ?? '') ?? 0;
-  final from = int.parse(env['BOT_FROM'] ?? '${PlaySetup.minRating}'), to = int.parse(env['BOT_TO'] ?? '${PlaySetup.maxRating}');
-  final skip = games == 0 || lib == null || net == null ? 'set BOT_GAMES and the libraries (see the top of this file)' : null;
+  final from = int.parse(env['BOT_FROM'] ?? '${PlaySetup.minRating}'),
+      to = int.parse(env['BOT_TO'] ?? '${PlaySetup.maxRating}');
+  final skip = games == 0 || lib == null || net == null
+      ? 'set BOT_GAMES and the libraries (see the top of this file)'
+      : null;
 
   group('with the real engine', skip: skip, () {
     late StockfishEngine engine;
@@ -100,7 +110,12 @@ void main() {
           final level = HumanBot.strengthOf(r);
           if (level < from || level > to) continue;
           test('people of $r play like a bot of $level', timeout: Timeout.none, () async {
-            final m = await playMatch(HumanBot(rating: r, mind: mind, delays: false), coachBot(level), games, beforeGame: engine.newGame);
+            final m = await playMatch(
+              HumanBot(rating: r, mind: mind, delays: false),
+              coachBot(level),
+              games,
+              beforeGame: engine.newGame,
+            );
             // ignore: avoid_print
             print('LEVELS $tier at $r against $level: $m');
             // The two models differ by some, and share a table.

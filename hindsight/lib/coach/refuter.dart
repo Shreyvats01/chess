@@ -77,10 +77,12 @@ class Refuter {
 }
 
 /// The engine for this: the shared Stockfish with the user's settings.
-final refuterEngineProvider = Provider((ref) => () {
-  final s = ref.read(settingsProvider);
-  return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb);
-});
+final refuterEngineProvider = Provider(
+  (ref) => () {
+    final s = ref.read(settingsProvider);
+    return ref.read(engineHostProvider).configured(threads: s.threads, hashMb: s.hashMb);
+  },
+);
 
 /// Judges a wrong answer. Tests replace it.
 final refuterJudgeProvider = Provider<PositionJudge>((ref) => EngineJudge(ref.read(refuterEngineProvider)));

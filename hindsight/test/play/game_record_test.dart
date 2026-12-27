@@ -93,7 +93,9 @@ void main() {
   });
 
   test('PGN from a position with black to move', () {
-    final r = _from('4k3/8/8/8/8/8/4P3/4K3 b - - 0 12')..playUci('e8d7')..playUci('e2e4');
+    final r = _from('4k3/8/8/8/8/8/4P3/4K3 b - - 0 12')
+      ..playUci('e8d7')
+      ..playUci('e2e4');
     final pgn = r.toPgn(headers: const {'White': 'A', 'Black': 'B'});
     expect(pgn, contains('[FEN "4k3/8/8/8/8/8/4P3/4K3 b - - 0 12"]'));
     expect(pgn, contains('12... Kd7 13. e4 *'));

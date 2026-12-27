@@ -11,15 +11,10 @@ void main() {
     final full = [...start.full]..[2] = const PositionEval(eval: Eval.cp(30));
     final asked = <int>[];
     final seen = <(int, int)>[];
-    final out = await quickPass(
-      game,
-      GameAnalysis(quick: quick, full: full),
-      (g, i) async {
-        asked.add(i);
-        return PositionEval(eval: Eval.cp(i * 10), depth: 12);
-      },
-      onPosition: (i, n) => seen.add((i, n)),
-    );
+    final out = await quickPass(game, GameAnalysis(quick: quick, full: full), (g, i) async {
+      asked.add(i);
+      return PositionEval(eval: Eval.cp(i * 10), depth: 12);
+    }, onPosition: (i, n) => seen.add((i, n)));
     expect(asked, [1, 3, 4]);
     expect(seen, [(1, 5), (3, 5), (4, 5)]);
     expect(out!.quick[0]!.eval, const Eval.cp(20));
@@ -41,15 +36,10 @@ void main() {
 
   test('cancelling stops the pass', () async {
     var calls = 0;
-    final out = await quickPass(
-      game,
-      GameAnalysis.empty(game.plies.length + 1),
-      (g, i) async {
-        calls++;
-        return const PositionEval(eval: Eval.cp(0));
-      },
-      cancelled: () => calls >= 2,
-    );
+    final out = await quickPass(game, GameAnalysis.empty(game.plies.length + 1), (g, i) async {
+      calls++;
+      return const PositionEval(eval: Eval.cp(0));
+    }, cancelled: () => calls >= 2);
     expect(out, isNull);
     expect(calls, 2);
   });

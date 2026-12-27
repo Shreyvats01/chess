@@ -40,8 +40,14 @@ String styleText(MindStyle s) {
     return 'Your moves are not yet different enough from players of your rating to model '
         '(checked on your newest ${s.test} moves).';
   }
-  final more = [for (final t in s.traits) if (t.size > 0) _styleNames[t.name] ?? t.name];
-  final less = [for (final t in s.traits) if (t.size < 0) _styleNames[t.name] ?? t.name];
+  final more = [
+    for (final t in s.traits)
+      if (t.size > 0) _styleNames[t.name] ?? t.name,
+  ];
+  final less = [
+    for (final t in s.traits)
+      if (t.size < 0) _styleNames[t.name] ?? t.name,
+  ];
   final traits = [
     if (more.isNotEmpty) 'More ${more.join(', ')}',
     if (less.isNotEmpty) '${more.isEmpty ? 'Fewer' : 'fewer'} ${less.join(', ')}',
@@ -57,8 +63,14 @@ String slipsText(MindSlips s) {
     return 'No pattern clear enough to predict your slips yet (checked on your newest ${s.test} moves).';
   }
   String factor(MindFactor f) => '${f.name} (×${f.size.toStringAsFixed(1)})';
-  final more = [for (final f in s.factors) if (f.size > 1) factor(f)];
-  final less = [for (final f in s.factors) if (f.size < 1) f.name];
+  final more = [
+    for (final f in s.factors)
+      if (f.size > 1) factor(f),
+  ];
+  final less = [
+    for (final f in s.factors)
+      if (f.size < 1) f.name,
+  ];
   return [
     if (more.isNotEmpty) 'Likelier ${more.join(', ')}.',
     if (less.isNotEmpty) 'Less likely ${less.join(', ')}.',
@@ -153,16 +165,22 @@ class _FingerprintGroupState extends ConsumerState<FingerprintGroup> {
     final tier = installed.value;
     final f = saved.value;
     if (tier == null) {
-      return HGroup(label: label, children: [
-        HRow(
-          title: 'Add the coach brain',
-          subtitle: 'It measures the rating your moves match, in each phase of the game.',
-          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CoachBrainScreen())),
-        ),
-      ]);
+      return HGroup(
+        label: label,
+        children: [
+          HRow(
+            title: 'Add the coach brain',
+            subtitle: 'It measures the rating your moves match, in each phase of the game.',
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CoachBrainScreen())),
+          ),
+        ],
+      );
     }
     final current = f != null && f.model == tier.id;
-    if (current && !_autoTried && !_measuring && _now().difference(DateTime.fromMillisecondsSinceEpoch(f.atMs)) > FingerprintGroup.stale) {
+    if (current &&
+        !_autoTried &&
+        !_measuring &&
+        _now().difference(DateTime.fromMillisecondsSinceEpoch(f.atMs)) > FingerprintGroup.stale) {
       _autoTried = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_measure());
@@ -192,7 +210,8 @@ class _FingerprintGroupState extends ConsumerState<FingerprintGroup> {
         : '';
     return HGroup(
       label: label,
-      footer: _error ??
+      footer:
+          _error ??
           '${trend}From your last ${f.moves} recorded moves, with the ${tier.name} model. A group needs '
               '${f.minMoves} moves before it says anything.',
       children: [

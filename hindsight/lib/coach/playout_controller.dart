@@ -14,7 +14,14 @@ import 'coach_service.dart';
 
 /// A play-out left in the middle: as it stood when it was last your move.
 class SavedPlayout {
-  const SavedPlayout({required this.id, this.ucis = const [], this.help = 0, this.missed = false, this.ms = 0, this.keep});
+  const SavedPlayout({
+    required this.id,
+    this.ucis = const [],
+    this.help = 0,
+    this.missed = false,
+    this.ms = 0,
+    this.keep,
+  });
 
   /// One at a time: a new one takes the place of the last.
   static const key = 'playout.current';
@@ -58,8 +65,14 @@ class SavedPlayout {
 /// move in the game did stops play until it is taken back. The goal is
 /// reached by mate, or by still having enough after the last move.
 class PlayoutController extends BoardDrill {
-  PlayoutController({required this.def, required this.judge, required this.bot, required this.curve, this.saved, this.onSave})
-    : _record = GameRecord(Chess.fromSetup(Setup.parseFen(def.fen)));
+  PlayoutController({
+    required this.def,
+    required this.judge,
+    required this.bot,
+    required this.curve,
+    this.saved,
+    this.onSave,
+  }) : _record = GameRecord(Chess.fromSetup(Setup.parseFen(def.fen)));
 
   final PlayoutView def;
   final PositionJudge judge;
@@ -216,7 +229,9 @@ class PlayoutController extends BoardDrill {
     if (reply == null) throw StateError('no reply');
     _record.playUci(reply.uci);
     if (position.isCheckmate) return end('Checkmated.');
-    if (_record.automaticOutcome() != null) return winGoal ? end('The game ended in a draw.') : done('A draw. That saves it.');
+    if (_record.automaticOutcome() != null) {
+      return winGoal ? end('The game ended in a draw.') : done('A draw. That saves it.');
+    }
   }
 
   /// What the slip allows, and whether it was the game's own.
@@ -233,11 +248,17 @@ class PlayoutController extends BoardDrill {
   void _comment(double has, double loss) {
     final fine = loss < 0.06 && has >= _keep;
     final text = has < _keep
-        ? winGoal ? 'The win is getting thin.' : 'This is getting hard.'
+        ? winGoal
+              ? 'The win is getting thin.'
+              : 'This is getting hard.'
         : !fine
-        ? winGoal ? 'Still winning, but there was better.' : 'Still a game, but there was better.'
+        ? winGoal
+              ? 'Still winning, but there was better.'
+              : 'Still a game, but there was better.'
         : winGoal
-        ? has >= 0.95 ? 'Good. This is winning clearly.' : 'Good. Still winning.'
+        ? has >= 0.95
+              ? 'Good. This is winning clearly.'
+              : 'Good. Still winning.'
         : has >= 0.65
         ? 'Good. You are the one who is better now.'
         : 'Good. Still a game.';
@@ -298,13 +319,15 @@ class PlayoutController extends BoardDrill {
     final slipped = status == BoardDrillStatus.slipped;
     if (!slipped && status != BoardDrillStatus.playing) return;
     final ucis = _record.ucis;
-    keep(SavedPlayout(
-      id: def.id,
-      ucis: slipped ? ucis.sublist(0, ucis.length - 1) : ucis,
-      help: help,
-      missed: missed,
-      ms: ms,
-      keep: _keep,
-    ));
+    keep(
+      SavedPlayout(
+        id: def.id,
+        ucis: slipped ? ucis.sublist(0, ucis.length - 1) : ucis,
+        help: help,
+        missed: missed,
+        ms: ms,
+        keep: _keep,
+      ),
+    );
   }
 }

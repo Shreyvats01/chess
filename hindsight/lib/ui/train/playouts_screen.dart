@@ -51,38 +51,62 @@ class PlayoutsScreen extends ConsumerWidget {
         data: (all) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  'Positions from your own games, from the move where they turned. You play on against a bot at your level, '
-                  'and every move is checked.',
-                  style: HType.caption,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'Positions from your own games, from the move where they turned. You play on against a bot at your level, '
+                    'and every move is checked.',
+                    style: HType.caption,
+                  ),
                 ),
-              ),
-              const SizedBox(height: HSpace.x4),
-              if (all.isEmpty)
-                HSurface(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Nothing to play out yet', style: HType.headline),
-                    const SizedBox(height: HSpace.x1),
-                    Text(
-                      'When a win gets away from you, or one move loses a game that was still open, the position waits here. '
-                      'Your coach finds them in the games you play or review.',
-                      style: HType.callout,
+                const SizedBox(height: HSpace.x4),
+                if (all.isEmpty)
+                  HSurface(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Nothing to play out yet', style: HType.headline),
+                        const SizedBox(height: HSpace.x1),
+                        Text(
+                          'When a win gets away from you, or one move loses a game that was still open, the position waits here. '
+                          'Your coach finds them in the games you play or review.',
+                          style: HType.callout,
+                        ),
+                      ],
                     ),
-                  ]),
-                ),
-              for (final (label, items) in [
-                ('Due again', [for (final p in all) if (p.due) p]),
-                ('New', [for (final p in all) if (p.attempts == 0) p]),
-                ('Played', [for (final p in all) if (p.attempts > 0 && !p.due) p]),
-              ])
-                if (items.isNotEmpty) ...[
-                  HGroup(label: label, children: [for (final p in items) _Row(p)]),
-                  const SizedBox(height: HSpace.x6),
-                ],
-            ]),
+                  ),
+                for (final (label, items) in [
+                  (
+                    'Due again',
+                    [
+                      for (final p in all)
+                        if (p.due) p,
+                    ],
+                  ),
+                  (
+                    'New',
+                    [
+                      for (final p in all)
+                        if (p.attempts == 0) p,
+                    ],
+                  ),
+                  (
+                    'Played',
+                    [
+                      for (final p in all)
+                        if (p.attempts > 0 && !p.due) p,
+                    ],
+                  ),
+                ])
+                  if (items.isNotEmpty) ...[
+                    HGroup(label: label, children: [for (final p in items) _Row(p)]),
+                    const SizedBox(height: HSpace.x6),
+                  ],
+              ],
+            ),
           ),
         ),
       ),
@@ -100,12 +124,15 @@ class _Row extends ConsumerWidget {
     final setup = Setup.parseFen(p.fen);
     final begun = SavedPlayout.load(ref.watch(sharedPreferencesProvider))?.id == p.id;
     return HRow(
-      leading: MiniBoard(board: setup.board, orientation: setup.turn, theme: settings.boardTheme, pieceSet: settings.pieceSet, size: 52),
+      leading: MiniBoard(
+        board: setup.board,
+        orientation: setup.turn,
+        theme: settings.boardTheme,
+        pieceSet: settings.pieceSet,
+        size: 52,
+      ),
       title: p.title,
-      subtitle: [
-        p.where,
-        if (begun) 'begun' else if (p.attempts > 0) p.passed ? 'went well' : 'not yet',
-      ].join('  ·  '),
+      subtitle: [p.where, if (begun) 'begun' else if (p.attempts > 0) p.passed ? 'went well' : 'not yet'].join('  ·  '),
       onTap: () => openPlayout(context, ref, p),
     );
   }

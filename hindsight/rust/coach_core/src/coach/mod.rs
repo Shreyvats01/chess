@@ -21,11 +21,11 @@ use crate::{
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
     mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
-    strength::{self, Strength},
     pack::{Pack, Puzzle, PuzzleFilter},
     planner::{self, Block, BlockKind, HabitStep, Plan},
     skills::{self, OVERALL, SkillDef, SkillGroup},
     store::{AttemptRow, CardKind, CardRow, DailyRow, EventRow, GameRow, LessonRow, SkillRow, Store},
+    strength::{self, Strength},
     tagger, themes,
     util::{Clock, DAY_MS, Rng},
 };
@@ -48,18 +48,21 @@ mod quests;
 mod sessions;
 mod views;
 
+pub use crate::mistakes::low_clock;
 pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use checks::{CheckRecord, CheckView};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
-pub use finds::{Find, Record};
-pub use program::{Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView};
-pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
-pub use crate::mistakes::low_clock;
+pub use finds::{Find, Record};
+pub use fit::{FittedParams, OptimiseJob};
 pub use openings::{OpeningGame, OpeningRecord, OpeningVariation, OpeningVerdict, RepertoireMove};
 pub use playouts::{PlayoutGoal, PlayoutView};
-pub use fit::{FittedParams, OptimiseJob};
+pub use program::{
+    Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView,
+    Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
+};
+pub use quests::{MonthView, Quest, QuestKind, Quests};
 
 /// Puzzles attempted this recently are not served again.
 const SEEN_DAYS: i64 = 90;
@@ -577,7 +580,9 @@ fn block_title(b: &Block) -> String {
         BlockKind::Warmup => "Warm-up".into(),
         BlockKind::Review => "Review".into(),
         BlockKind::OwnMistakes => "From your games".into(),
-        BlockKind::Lesson => format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str())),
+        BlockKind::Lesson => {
+            format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str()))
+        }
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
         BlockKind::Endgame => match b.item.as_deref().and_then(crate::endgames::get) {

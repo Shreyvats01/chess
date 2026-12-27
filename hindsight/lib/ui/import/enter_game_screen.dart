@@ -46,12 +46,14 @@ class _EnterGameScreenState extends ConsumerState<EnterGameScreen> {
     String two(int n) => n.toString().padLeft(2, '0');
     final other = _opponent.text.trim().isEmpty ? 'Opponent' : _opponent.text.trim();
     final pgn = _record
-        .toPgn(headers: {
-          'Event': 'Entered by hand',
-          'Date': '${now.year}.${two(now.month)}.${two(now.day)}',
-          'White': _side == Side.white ? 'You' : other,
-          'Black': _side == Side.black ? 'You' : other,
-        })
+        .toPgn(
+          headers: {
+            'Event': 'Entered by hand',
+            'Date': '${now.year}.${two(now.month)}.${two(now.day)}',
+            'White': _side == Side.white ? 'You' : other,
+            'Black': _side == Side.black ? 'You' : other,
+          },
+        )
         .replaceFirst('[Result "*"]', '[Result "$_result"]')
         .replaceFirst(RegExp(r'\*\s*$'), '$_result\n');
     await startReview(context, ref, importPgn(pgn), side: _side);
@@ -71,51 +73,63 @@ class _EnterGameScreenState extends ConsumerState<EnterGameScreen> {
         actions: [HIconButton(HIcons.undo, tooltip: 'Undo', onPressed: n == 0 ? null : _undo)],
       ),
       body: SafeArea(
-        child: Column(children: [
-          Expanded(
-            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: ChessBoard(
-                    position: p,
-                    orientation: _side,
-                    theme: settings.boardTheme,
-                    pieceSet: settings.pieceSet,
-                    coordinates: settings.coordinates,
-                    lastMove: _record.lastMove,
-                    onMove: p.isGameOver ? null : _play,
-                    semanticLabel: 'Board, ${p.turn == Side.white ? 'White' : 'Black'} to move',
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: ChessBoard(
+                        position: p,
+                        orientation: _side,
+                        theme: settings.boardTheme,
+                        pieceSet: settings.pieceSet,
+                        coordinates: settings.coordinates,
+                        lastMove: _record.lastMove,
+                        onMove: p.isGameOver ? null : _play,
+                        semanticLabel: 'Board, ${p.turn == Side.white ? 'White' : 'Black'} to move',
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: HSpace.x3),
+                  Text(
+                    last == null
+                        ? 'Play both sides\' moves.'
+                        : 'Last move $last  ·  ${p.turn == Side.white ? 'White' : 'Black'} to move',
+                    style: HType.callout,
+                  ),
+                  const SizedBox(height: HSpace.x4),
+                  _Choice(
+                    label: 'You played',
+                    options: const {'White': Side.white, 'Black': Side.black},
+                    value: _side,
+                    onChanged: (v) => setState(() => _side = v),
+                  ),
+                  const SizedBox(height: HSpace.x3),
+                  _Choice(
+                    label: 'Result',
+                    options: const {'White won': '1-0', 'Black won': '0-1', 'Draw': '1/2-1/2', 'Unfinished': '*'},
+                    value: _result,
+                    onChanged: (v) => setState(() => _result = v),
+                  ),
+                  const SizedBox(height: HSpace.x3),
+                  TextField(
+                    controller: _opponent,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Opponent (optional)'),
+                  ),
+                ],
               ),
-              const SizedBox(height: HSpace.x3),
-              Text(
-                last == null ? 'Play both sides\' moves.' : 'Last move $last  ·  ${p.turn == Side.white ? 'White' : 'Black'} to move',
-                style: HType.callout,
-              ),
-              const SizedBox(height: HSpace.x4),
-              _Choice(label: 'You played', options: const {'White': Side.white, 'Black': Side.black}, value: _side, onChanged: (v) => setState(() => _side = v)),
-              const SizedBox(height: HSpace.x3),
-              _Choice(
-                label: 'Result',
-                options: const {'White won': '1-0', 'Black won': '0-1', 'Draw': '1/2-1/2', 'Unfinished': '*'},
-                value: _result,
-                onChanged: (v) => setState(() => _result = v),
-              ),
-              const SizedBox(height: HSpace.x3),
-              TextField(
-                controller: _opponent,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Opponent (optional)'),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
-            child: HButton('Review this game', expand: true, onPressed: n < 2 ? null : _review),
-          ),
-        ]),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
+              child: HButton('Review this game', expand: true, onPressed: n < 2 ? null : _review),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -129,12 +143,19 @@ class _Choice<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: HType.caption),
-    const SizedBox(height: HSpace.x1),
-    Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-      for (final MapEntry(key: name, value: v) in options.entries)
-        ChoiceChip(label: Text(name), selected: v == value, onSelected: (_) => onChanged(v)),
-    ]),
-  ]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: HType.caption),
+      const SizedBox(height: HSpace.x1),
+      Wrap(
+        spacing: HSpace.x2,
+        runSpacing: HSpace.x2,
+        children: [
+          for (final MapEntry(key: name, value: v) in options.entries)
+            ChoiceChip(label: Text(name), selected: v == value, onSelected: (_) => onChanged(v)),
+        ],
+      ),
+    ],
+  );
 }

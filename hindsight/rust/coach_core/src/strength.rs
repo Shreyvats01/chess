@@ -169,11 +169,23 @@ mod tests {
     use super::*;
 
     fn bot(day: i64, opponent: i32, result: f64) -> RatedGame {
-        RatedGame { at_ms: day * DAY_MS, bot: true, result: Some(result), opponent: Some(opponent), ..RatedGame::default() }
+        RatedGame {
+            at_ms: day * DAY_MS,
+            bot: true,
+            result: Some(result),
+            opponent: Some(opponent),
+            ..RatedGame::default()
+        }
     }
 
     fn own(day: i64, site: &str, time: &str, rating: i32) -> RatedGame {
-        RatedGame { at_ms: day * DAY_MS, site: site.into(), time_control: Some(time.into()), own: Some(rating), ..RatedGame::default() }
+        RatedGame {
+            at_ms: day * DAY_MS,
+            site: site.into(),
+            time_control: Some(time.into()),
+            own: Some(rating),
+            ..RatedGame::default()
+        }
     }
 
     #[test]
@@ -211,7 +223,13 @@ mod tests {
         assert!(s.line.is_empty());
         assert!(scales(&[], 0).is_empty());
         // A game without a result, or against a bot of unknown strength.
-        assert!(scales(&[RatedGame { opponent: None, ..bot(0, 0, 1.0) }, RatedGame { result: None, ..bot(0, 900, 0.0) }], 0).is_empty());
+        assert!(
+            scales(
+                &[RatedGame { opponent: None, ..bot(0, 0, 1.0) }, RatedGame { result: None, ..bot(0, 900, 0.0) }],
+                0
+            )
+            .is_empty()
+        );
     }
 
     #[test]

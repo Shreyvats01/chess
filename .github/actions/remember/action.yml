@@ -1,0 +1,17 @@
+name: Remember that this passed
+description: >-
+  Leaves a mark that an area passed with exactly these files, so that the next
+  run does not check them again. See "What to check" in android-ci.yml.
+inputs:
+  key:
+    description: The area's name and the fingerprint of its files.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo passed > "$GITHUB_WORKSPACE/.passed"
+    - uses: actions/cache/save@v5
+      with:
+        path: .passed
+        key: ${{ inputs.key }}

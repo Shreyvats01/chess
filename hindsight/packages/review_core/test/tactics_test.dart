@@ -55,9 +55,7 @@ void main() {
   });
 
   test('a pawn capture of a defended pawn is not a sacrifice', () {
-    final p = Chess.initial
-        .play(NormalMove.fromUci('e2e4'))
-        .play(NormalMove.fromUci('d7d5'));
+    final p = Chess.initial.play(NormalMove.fromUci('e2e4')).play(NormalMove.fromUci('d7d5'));
     final m = NormalMove.fromUci('e4d5');
     expect(findSacrifice(p, m, p.play(m), minLoss: 2), isNull);
   });

@@ -47,7 +47,12 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
   }
 
   void _openReview(int ply, {bool keyMoves = false}) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ReviewScreen(initialPly: ply, keyMovesOnly: keyMoves)));
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ReviewScreen(initialPly: ply, keyMovesOnly: keyMoves),
+      ),
+    );
   }
 
   void _openClass(GameReview review, Side side, MoveClass cls) {
@@ -101,47 +106,55 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       if (keyMoves.isNotEmpty) ...[
         const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Key moves')),
         const SizedBox(height: HSpace.x2),
-        HGroup(children: [
-          for (final m in keyMoves)
-            _KeyMoveRow(move: m, settings: settings, config: config, onTap: () => _openReview(m.ply)),
-        ]),
+        HGroup(
+          children: [
+            for (final m in keyMoves)
+              _KeyMoveRow(move: m, settings: settings, config: config, onTap: () => _openReview(m.ply)),
+          ],
+        ),
         const SizedBox(height: HSpace.x8),
       ],
       const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Opening')),
       const SizedBox(height: HSpace.x2),
-      HGroup(children: [
-        HRow(
-          leading: const ClassBadge(MoveClass.book, size: 28),
-          title: review.opening.title,
-          subtitle: _openingSubtitle(review.opening),
-          onTap: () => _showOpening(review, game),
-        ),
-        for (final m in mistakes)
+      HGroup(
+        children: [
           HRow(
-            leading: ClassBadge(m.moveClass, size: 28),
-            title: m.san,
-            subtitle: '${m.kind.label}  ·  better ${m.options.take(2).map((o) => o.san).join(' or ')}',
-            value: '−${(m.loss * 100).round()}%',
-            semanticLabel: '${m.san}, ${m.kind.label}. Better ${m.options.take(2).map((o) => o.san).join(' or ')}. '
-                'It cost ${(m.loss * 100).round()}% of the expected score.',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => OpeningMistakeScreen(lesson: OpeningLesson.mistake(side, game, m, id: s.id), fromGame: true),
+            leading: const ClassBadge(MoveClass.book, size: 28),
+            title: review.opening.title,
+            subtitle: _openingSubtitle(review.opening),
+            onTap: () => _showOpening(review, game),
+          ),
+          for (final m in mistakes)
+            HRow(
+              leading: ClassBadge(m.moveClass, size: 28),
+              title: m.san,
+              subtitle: '${m.kind.label}  ·  better ${m.options.take(2).map((o) => o.san).join(' or ')}',
+              value: '−${(m.loss * 100).round()}%',
+              semanticLabel:
+                  '${m.san}, ${m.kind.label}. Better ${m.options.take(2).map((o) => o.san).join(' or ')}. '
+                  'It cost ${(m.loss * 100).round()}% of the expected score.',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      OpeningMistakeScreen(lesson: OpeningLesson.mistake(side, game, m, id: s.id), fromGame: true),
+                ),
               ),
             ),
-          ),
-        if (losing != null)
-          HRow(
-            leading: SizedBox(width: 28, child: Icon(HIcons.trendDown, size: 22, color: HColors.danger)),
-            title: losing.title,
-            subtitle: 'See what to change, or what to play instead',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => OpeningDetailScreen(side: side, name: losing.record.name)),
+          if (losing != null)
+            HRow(
+              leading: SizedBox(width: 28, child: Icon(HIcons.trendDown, size: 22, color: HColors.danger)),
+              title: losing.title,
+              subtitle: 'See what to change, or what to play instead',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => OpeningDetailScreen(side: side, name: losing.record.name),
+                ),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     ];
 
     final topSection = <Widget>[
@@ -165,14 +178,20 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
         ? Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, HSpace.x4, 120), children: topSection),
-                ),
-                Expanded(
-                  child: ListView(padding: EdgeInsets.fromLTRB(HSpace.x4, HSpace.x2, margin, 120), children: details),
-                ),
-              ]),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(margin, HSpace.x2, HSpace.x4, 120),
+                      children: topSection,
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(padding: EdgeInsets.fromLTRB(HSpace.x4, HSpace.x2, margin, 120), children: details),
+                  ),
+                ],
+              ),
             ),
           )
         : Center(
@@ -180,7 +199,11 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               constraints: const BoxConstraints(maxWidth: 640),
               child: ListView(
                 padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, 128),
-                children: [...topSection, const SizedBox(height: HSpace.x8), ...details],
+                children: [
+                  ...topSection,
+                  const SizedBox(height: HSpace.x8),
+                  ...details,
+                ],
               ),
             ),
           );
@@ -189,10 +212,13 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: HIconButton(HIcons.back, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
-        title: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Game report', style: HType.headline),
-          if (meta.isNotEmpty) Text(meta, style: HType.caption.copyWith(color: HColors.textTertiary)),
-        ]),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Game report', style: HType.headline),
+            if (meta.isNotEmpty) Text(meta, style: HType.caption.copyWith(color: HColors.textTertiary)),
+          ],
+        ),
         actions: [
           HIconButton(
             HIcons.flip,
@@ -228,24 +254,33 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               : const SizedBox(height: 2),
         ),
       ),
-      body: Stack(children: [
-        Positioned.fill(child: body),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: _BottomActions(
-            onStart: () => _openReview(0),
-            onKeyMoves: review.keyMoments.isEmpty ? null : () => _openReview(review.keyMoments.first, keyMoves: true),
+      body: Stack(
+        children: [
+          Positioned.fill(child: body),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _BottomActions(
+              onStart: () => _openReview(0),
+              onKeyMoves: review.keyMoments.isEmpty ? null : () => _openReview(review.keyMoments.first, keyMoves: true),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 
   /// The costliest mistakes in the opening, up to five, in game order.
   List<OpeningMistake> _openingMistakes(ReviewSession s, GameReview review, ReviewConfig config) {
-    final all = openingMistakes(s.game, review, s.analysis, s.reviewSide, winProbability: config.winProbability, book: s.book);
+    final all = openingMistakes(
+      s.game,
+      review,
+      s.analysis,
+      s.reviewSide,
+      winProbability: config.winProbability,
+      book: s.book,
+    );
     if (all.length <= 5) return all;
     final keep = ([...all]..sort((a, b) => b.loss.compareTo(a.loss))).take(5).toSet();
     return all.where(keep.contains).toList();
@@ -272,7 +307,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     if (moves.length <= 5) return moves;
     final top = [...moves]..sort((a, b) => b.epLoss.compareTo(a.epLoss));
     final keep = top.take(5).toSet();
-    return [for (final m in moves) if (keep.contains(m)) m];
+    return [
+      for (final m in moves)
+        if (keep.contains(m)) m,
+    ];
   }
 
   String _openingSubtitle(OpeningReport o) {
@@ -287,31 +325,40 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       GamePhase.middlegame => review.split.middle,
       GamePhase.endgame => review.split.end,
     };
-    showHSheet<void>(context, title: phase.label, builder: (sheet) => _PhaseSheet(
-      review: review,
-      game: game,
-      phase: phase,
-      onOpen: start == null
-          ? null
-          : () {
-              Navigator.pop(sheet);
-              _openReview(start == 0 ? 0 : start - 1);
-            },
-    ));
+    showHSheet<void>(
+      context,
+      title: phase.label,
+      builder: (sheet) => _PhaseSheet(
+        review: review,
+        game: game,
+        phase: phase,
+        onOpen: start == null
+            ? null
+            : () {
+                Navigator.pop(sheet);
+                _openReview(start == 0 ? 0 : start - 1);
+              },
+      ),
+    );
   }
 
   void _showOpening(GameReview review, ImportedGame game) {
     final o = review.opening;
-    showHSheet<void>(context, title: o.title, subtitle: o.opening?.eco, builder: (sheet) => _OpeningSheet(
-      review: review,
-      game: game,
-      onOpen: o.firstNonBookPly == null
-          ? null
-          : () {
-              Navigator.pop(sheet);
-              _openReview(o.firstNonBookPly!);
-            },
-    ));
+    showHSheet<void>(
+      context,
+      title: o.title,
+      subtitle: o.opening?.eco,
+      builder: (sheet) => _OpeningSheet(
+        review: review,
+        game: game,
+        onOpen: o.firstNonBookPly == null
+            ? null
+            : () {
+                Navigator.pop(sheet);
+                _openReview(o.firstNonBookPly!);
+              },
+      ),
+    );
   }
 }
 
@@ -357,8 +404,16 @@ class _ScoreTableState extends State<_ScoreTable> {
     MoveClass.blunder,
   ];
   static const _every = [
-    MoveClass.brilliant, MoveClass.great, MoveClass.best, MoveClass.excellent, MoveClass.good,
-    MoveClass.book, MoveClass.inaccuracy, MoveClass.mistake, MoveClass.miss, MoveClass.blunder,
+    MoveClass.brilliant,
+    MoveClass.great,
+    MoveClass.best,
+    MoveClass.excellent,
+    MoveClass.good,
+    MoveClass.book,
+    MoveClass.inaccuracy,
+    MoveClass.mistake,
+    MoveClass.miss,
+    MoveClass.blunder,
   ];
 
   @override
@@ -367,11 +422,13 @@ class _ScoreTableState extends State<_ScoreTable> {
     // Wide enough for a rating; the names in the middle need the rest.
     const width = 92.0;
 
-    Widget row(Widget white, Widget middle, Widget black) => Row(children: [
-      SizedBox(width: width, child: white),
-      Expanded(child: middle),
-      SizedBox(width: width, child: black),
-    ]);
+    Widget row(Widget white, Widget middle, Widget black) => Row(
+      children: [
+        SizedBox(width: width, child: white),
+        Expanded(child: middle),
+        SizedBox(width: width, child: black),
+      ],
+    );
 
     Widget count(Side side, MoveClass cls) {
       final n = review.side(side).counts[cls] ?? 0;
@@ -387,7 +444,9 @@ class _ScoreTableState extends State<_ScoreTable> {
             child: Text(
               '$n',
               textAlign: TextAlign.center,
-              style: HType.headline.copyWith(color: n > 0 ? HColors.ofClassText(cls) : HColors.textTertiary.withValues(alpha: 0.6)),
+              style: HType.headline.copyWith(
+                color: n > 0 ? HColors.ofClassText(cls) : HColors.textTertiary.withValues(alpha: 0.6),
+              ),
             ),
           ),
         ),
@@ -408,10 +467,13 @@ class _ScoreTableState extends State<_ScoreTable> {
         excludeSemantics: true,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(children: [
-            Text(r == null ? '—' : '${r.rating}', style: HType.headline),
-            if (r != null) Text('${r.lowRounded}–${r.highRounded}', style: HType.caption.copyWith(color: HColors.textTertiary)),
-          ]),
+          child: Column(
+            children: [
+              Text(r == null ? '—' : '${r.rating}', style: HType.headline),
+              if (r != null)
+                Text('${r.lowRounded}–${r.highRounded}', style: HType.caption.copyWith(color: HColors.textTertiary)),
+            ],
+          ),
         ),
       );
     }
@@ -419,54 +481,85 @@ class _ScoreTableState extends State<_ScoreTable> {
     final middle = HType.callout.copyWith(color: HColors.textSecondary);
     return HSurface(
       padding: const EdgeInsets.symmetric(horizontal: HSpace.x2, vertical: HSpace.x4),
-      child: Column(children: [
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final side in const [Side.white, Side.black]) ...[
-              if (side == Side.black) const SizedBox(width: HSpace.x2),
-              Expanded(
-                child: _Player(game: widget.game, review: review, side: side, selected: widget.side == side, onTap: () => widget.onPick(side)),
-              ),
-            ],
-          ]),
-        ),
-        const SizedBox(height: HSpace.x3),
-        for (final cls in _all ? _every : _main)
-          row(
-            count(Side.white, cls),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              ClassBadge(cls, size: 22),
-              const SizedBox(width: HSpace.x2),
-              Flexible(child: Text(cls.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout)),
-            ]),
-            count(Side.black, cls),
-          ),
-        HButton(_all ? 'Fewer' : 'All moves', kind: HButtonKind.text, compact: true, onPressed: () => setState(() => _all = !_all)),
-        const Divider(indent: HSpace.x3, endIndent: HSpace.x3),
-        const SizedBox(height: HSpace.x3),
-        row(rating(Side.white), Text('Played like', textAlign: TextAlign.center, style: middle), rating(Side.black)),
-        const SizedBox(height: HSpace.x2),
-        for (final p in GamePhase.values)
-          Semantics(
-            button: true,
-            label: '${p.label}. Opens the details.',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(HRadius.chip),
-              onTap: () => widget.onPhase(p),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: row(phase(Side.white, p), Text(p.label, textAlign: TextAlign.center, style: middle), phase(Side.black, p)),
-              ),
+      child: Column(
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final side in const [Side.white, Side.black]) ...[
+                  if (side == Side.black) const SizedBox(width: HSpace.x2),
+                  Expanded(
+                    child: _Player(
+                      game: widget.game,
+                      review: review,
+                      side: side,
+                      selected: widget.side == side,
+                      onTap: () => widget.onPick(side),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-      ]),
+          const SizedBox(height: HSpace.x3),
+          for (final cls in _all ? _every : _main)
+            row(
+              count(Side.white, cls),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ClassBadge(cls, size: 22),
+                  const SizedBox(width: HSpace.x2),
+                  Flexible(
+                    child: Text(cls.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout),
+                  ),
+                ],
+              ),
+              count(Side.black, cls),
+            ),
+          HButton(
+            _all ? 'Fewer' : 'All moves',
+            kind: HButtonKind.text,
+            compact: true,
+            onPressed: () => setState(() => _all = !_all),
+          ),
+          const Divider(indent: HSpace.x3, endIndent: HSpace.x3),
+          const SizedBox(height: HSpace.x3),
+          row(rating(Side.white), Text('Played like', textAlign: TextAlign.center, style: middle), rating(Side.black)),
+          const SizedBox(height: HSpace.x2),
+          for (final p in GamePhase.values)
+            Semantics(
+              button: true,
+              label: '${p.label}. Opens the details.',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(HRadius.chip),
+                onTap: () => widget.onPhase(p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: row(
+                    phase(Side.white, p),
+                    Text(p.label, textAlign: TextAlign.center, style: middle),
+                    phase(Side.black, p),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// A player and their accuracy; the one under review stands on green.
 class _Player extends StatelessWidget {
-  const _Player({required this.game, required this.review, required this.side, required this.selected, required this.onTap});
+  const _Player({
+    required this.game,
+    required this.review,
+    required this.side,
+    required this.selected,
+    required this.onTap,
+  });
 
   final ImportedGame game;
   final GameReview review;
@@ -484,7 +577,8 @@ class _Player extends StatelessWidget {
     return Semantics(
       button: !selected,
       selected: selected,
-      label: '${sideName(side)}, ${playerName(p)}${p.rating == null ? '' : ', rated ${p.rating}'}. '
+      label:
+          '${sideName(side)}, ${playerName(p)}${p.rating == null ? '' : ', rated ${p.rating}'}. '
           'Accuracy ${acc == null ? 'not available' : acc.toStringAsFixed(1)}. '
           '${selected ? 'Reviewing these moves.' : 'Tap to review these moves.'}',
       excludeSemantics: true,
@@ -496,29 +590,43 @@ class _Player extends StatelessWidget {
           onTap: selected ? null : onTap,
           child: Padding(
             padding: const EdgeInsets.all(HSpace.x3),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                SideSwatch(side),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(playerName(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: ink)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SideSwatch(side),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        playerName(p),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: ink),
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
-              const SizedBox(height: HSpace.x2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: acc == null
-                    ? Text('—', style: HType.display.copyWith(fontSize: 40, height: 1.1, color: soft))
-                    : CountUp(value: acc, format: (v) => v.toStringAsFixed(1), style: HType.display.copyWith(fontSize: 40, height: 1.1, color: ink)),
-              ),
-              Text('accuracy', style: HType.caption.copyWith(color: soft)),
-              const SizedBox(height: HSpace.x1),
-              Text(
-                [if (p.rating != null) '${p.rating}', if (outcome != GameOutcome.unknown) outcome.label].join(' · '),
-                style: HType.caption.copyWith(color: soft),
-              ),
-            ]),
+                const SizedBox(height: HSpace.x2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: acc == null
+                      ? Text('—', style: HType.display.copyWith(fontSize: 40, height: 1.1, color: soft))
+                      : CountUp(
+                          value: acc,
+                          format: (v) => v.toStringAsFixed(1),
+                          style: HType.display.copyWith(fontSize: 40, height: 1.1, color: ink),
+                        ),
+                ),
+                Text('accuracy', style: HType.caption.copyWith(color: soft)),
+                const SizedBox(height: HSpace.x1),
+                Text(
+                  [if (p.rating != null) '${p.rating}', if (outcome != GameOutcome.unknown) outcome.label].join(' · '),
+                  style: HType.caption.copyWith(color: soft),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -537,34 +645,46 @@ class _CoachLine extends StatelessWidget {
   final VoidCallback onToggle;
 
   @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const HindsightMark(size: 40),
-    const SizedBox(width: HSpace.x3),
-    Expanded(
-      child: AnimatedSize(
-        duration: HMotion.of(context, HMotion.coach),
-        alignment: Alignment.topCenter,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(open && rest.isNotEmpty ? '$lead $rest' : lead, style: HType.headline.copyWith(fontWeight: FontWeight.w500)),
-          ),
-          if (rest.isNotEmpty)
-            Semantics(
-              button: true,
-              child: InkWell(
-                onTap: onToggle,
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(open ? 'Show less' : 'Read more', style: HType.callout.copyWith(color: HColors.accent)),
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const HindsightMark(size: 40),
+      const SizedBox(width: HSpace.x3),
+      Expanded(
+        child: AnimatedSize(
+          duration: HMotion.of(context, HMotion.coach),
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  open && rest.isNotEmpty ? '$lead $rest' : lead,
+                  style: HType.headline.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
-            ),
-        ]),
+              if (rest.isNotEmpty)
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: onToggle,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                        open ? 'Show less' : 'Read more',
+                        style: HType.callout.copyWith(color: HColors.accent),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
-    ),
-  ]);
+    ],
+  );
 }
 
 class _StaleNote extends StatelessWidget {
@@ -574,12 +694,19 @@ class _StaleNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HSurface(
     padding: const EdgeInsets.fromLTRB(HSpace.x4, HSpace.x1, HSpace.x1, HSpace.x1),
-    child: Row(children: [
-      Icon(HIcons.info, size: 18, color: HColors.textSecondary),
-      const SizedBox(width: HSpace.x3),
-      Expanded(child: Text('Reviewed with older engine settings.', style: HType.callout.copyWith(color: HColors.textSecondary))),
-      HButton('Re-run', kind: HButtonKind.text, compact: true, onPressed: onRerun),
-    ]),
+    child: Row(
+      children: [
+        Icon(HIcons.info, size: 18, color: HColors.textSecondary),
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: Text(
+            'Reviewed with older engine settings.',
+            style: HType.callout.copyWith(color: HColors.textSecondary),
+          ),
+        ),
+        HButton('Re-run', kind: HButtonKind.text, compact: true, onPressed: onRerun),
+      ],
+    ),
   );
 }
 
@@ -623,7 +750,10 @@ class _EmptyMark extends StatelessWidget {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: HColors.hairlineStrong, width: 1.5)),
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: HColors.hairlineStrong, width: 1.5),
+    ),
     child: accuracy == null
         ? null
         : Text(
@@ -661,13 +791,15 @@ class _BottomActions extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
-              child: Row(children: [
-                if (onKeyMoves != null) ...[
-                  HButton('Key moves', icon: HIcons.star, kind: HButtonKind.ghost, onPressed: onKeyMoves),
-                  const SizedBox(width: HSpace.x3),
+              child: Row(
+                children: [
+                  if (onKeyMoves != null) ...[
+                    HButton('Key moves', icon: HIcons.star, kind: HButtonKind.ghost, onPressed: onKeyMoves),
+                    const SizedBox(width: HSpace.x3),
+                  ],
+                  Expanded(child: HButton('Start review', expand: true, onPressed: onStart)),
                 ],
-                Expanded(child: HButton('Start review', expand: true, onPressed: onStart)),
-              ]),
+              ),
             ),
           ),
         ),
@@ -694,45 +826,63 @@ class _PhaseSheet extends StatelessWidget {
       final line = summary?.lines[side];
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: HSpace.x4),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (g.icon == null) _EmptyMark(size: 32, accuracy: g.accuracy) else ClassBadge(g.icon!, size: 32),
-          const SizedBox(width: HSpace.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                SideSwatch(side, size: 10),
-                const SizedBox(width: 6),
-                Flexible(child: Text(playerName(game.player(side)), maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.headline)),
-              ]),
-              const SizedBox(height: 2),
-              Text(
-                g.accuracy == null
-                    ? (g.allBook ? 'All book moves' : 'No moves in this phase')
-                    : [
-                        'Accuracy ${g.accuracy!.toStringAsFixed(1)}',
-                        if (g.performance != null) 'played like ${g.performance!.round()}',
-                      ].join(' · '),
-                style: HType.callout.copyWith(color: HColors.textSecondary),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (g.icon == null) _EmptyMark(size: 32, accuracy: g.accuracy) else ClassBadge(g.icon!, size: 32),
+            const SizedBox(width: HSpace.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      SideSwatch(side, size: 10),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          playerName(game.player(side)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: HType.headline,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    g.accuracy == null
+                        ? (g.allBook ? 'All book moves' : 'No moves in this phase')
+                        : [
+                            'Accuracy ${g.accuracy!.toStringAsFixed(1)}',
+                            if (g.performance != null) 'played like ${g.performance!.round()}',
+                          ].join(' · '),
+                    style: HType.callout.copyWith(color: HColors.textSecondary),
+                  ),
+                  if (line != null && line.isNotEmpty) ...[
+                    const SizedBox(height: HSpace.x2),
+                    Text(line, style: HType.body),
+                  ],
+                ],
               ),
-              if (line != null && line.isNotEmpty) ...[
-                const SizedBox(height: HSpace.x2),
-                Text(line, style: HType.body),
-              ],
-            ]),
-          ),
-        ]),
+            ),
+          ],
+        ),
       );
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      player(Side.white),
-      const Divider(),
-      player(Side.black),
-      if (onOpen != null) ...[
-        const SizedBox(height: HSpace.x4),
-        HButton('Review this phase', kind: HButtonKind.ghost, expand: true, onPressed: onOpen),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        player(Side.white),
+        const Divider(),
+        player(Side.black),
+        if (onOpen != null) ...[
+          const SizedBox(height: HSpace.x4),
+          HButton('Review this phase', kind: HButtonKind.ghost, expand: true, onPressed: onOpen),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -757,19 +907,28 @@ class _OpeningSheet extends StatelessWidget {
       ('End of theory', o.evalWords),
     ];
     final labelWidth = MediaQuery.textScalerOf(context).scale(128).clamp(128.0, 200.0);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (k, v) in rows)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: HSpace.x3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: labelWidth, child: Text(k, style: HType.callout.copyWith(color: HColors.textSecondary))),
-            Expanded(child: Text(v, style: HType.body)),
-          ]),
-        ),
-      if (onOpen != null) ...[
-        const SizedBox(height: HSpace.x4),
-        HButton('Review from here', kind: HButtonKind.ghost, expand: true, onPressed: onOpen),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (k, v) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: HSpace.x3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: labelWidth,
+                  child: Text(k, style: HType.callout.copyWith(color: HColors.textSecondary)),
+                ),
+                Expanded(child: Text(v, style: HType.body)),
+              ],
+            ),
+          ),
+        if (onOpen != null) ...[
+          const SizedBox(height: HSpace.x4),
+          HButton('Review from here', kind: HButtonKind.ghost, expand: true, onPressed: onOpen),
+        ],
       ],
-    ]);
+    );
   }
 }

@@ -45,7 +45,10 @@ void main() {
       analysis: [
         PositionEval(eval: Eval.cp(40), lines: [line('g1f3', 40), line('b1c3', 25)]),
         // A quicker look, on its own scale: the same best move, and more of them.
-        PositionEval(eval: Eval.cp(60), lines: [line('g1f3', 60), line('f1c4', 50), line('d1h5', 55), line('a2a4', -90)]),
+        PositionEval(
+          eval: Eval.cp(60),
+          lines: [line('g1f3', 60), line('f1c4', 50), line('d1h5', 55), line('a2a4', -90)],
+        ),
       ],
       book: const [
         BookMove(uci: 'g1f3', san: 'Nf3', games: 0, lines: 692),
@@ -68,7 +71,14 @@ void main() {
     final review = GameReviewer(config: config, book: book).review(game, analysis, const ReviewSettings());
     var n = 0;
     for (final side in Side.values) {
-      for (final m in openingMistakes(game, review, analysis, side, winProbability: config.winProbability, book: book)) {
+      for (final m in openingMistakes(
+        game,
+        review,
+        analysis,
+        side,
+        winProbability: config.winProbability,
+        book: book,
+      )) {
         n++;
         expect(m.loss, greaterThanOrEqualTo(openingMistakeLoss));
         expect(m.text, isNotEmpty);

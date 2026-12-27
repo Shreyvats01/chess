@@ -41,7 +41,14 @@ class HumanBot extends Bot {
   /// the more so the better they are. Measured with both models
   /// (`test/play/bot_levels_test.dart`).
   static int strengthOf(int rating) => BotStrength.between(_strength, rating).round();
-  static const _strength = [(600, 830.0), (1000, 1240.0), (1400, 1370.0), (1800, 1560.0), (2200, 1650.0), (2600, 1720.0)];
+  static const _strength = [
+    (600, 830.0),
+    (1000, 1240.0),
+    (1400, 1370.0),
+    (1800, 1560.0),
+    (2200, 1650.0),
+    (2600, 1720.0),
+  ];
 
   final MindService mind;
 

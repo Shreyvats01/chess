@@ -120,17 +120,12 @@ void main() {
           if (q == null || game.positions[i].turn == Side.white || q.lines.length < 2) return q;
           final lines = [
             q.lines.first,
-            for (final l in q.lines.skip(1))
-              EngineLine(uci: l.uci, eval: const Eval.cp(900), pv: l.pv),
+            for (final l in q.lines.skip(1)) EngineLine(uci: l.uci, eval: const Eval.cp(900), pv: l.pv),
           ];
           return PositionEval(eval: q.eval, lines: lines, depth: q.depth);
         }(),
     ];
-    final changed = reviewer.review(
-      game,
-      GameAnalysis(quick: quick, full: analysis.full),
-      const ReviewSettings(),
-    );
+    final changed = reviewer.review(game, GameAnalysis(quick: quick, full: analysis.full), const ReviewSettings());
     expect(changed.black.gameRating!.mean, isNot(closeTo(base.black.gameRating!.mean, 1)));
     expect(changed.white.gameRating!.mean, base.white.gameRating!.mean);
     expect(changed.white.gameRating!.low, base.white.gameRating!.low);
@@ -147,17 +142,26 @@ void main() {
   test('strictness changes the counts in the expected direction', () {
     final (game, analysis) = loadAnalysedGame('long_annotated');
     int errors(GameReview r) => r.moves.where((m) => m.moveClass.isError).length;
-    final lenient = reviewer.review(game, analysis,
-        const ReviewSettings(classification: ClassificationOptions(strictness: 'lenient')));
-    final strict = reviewer.review(game, analysis,
-        const ReviewSettings(classification: ClassificationOptions(strictness: 'strict')));
+    final lenient = reviewer.review(
+      game,
+      analysis,
+      const ReviewSettings(classification: ClassificationOptions(strictness: 'lenient')),
+    );
+    final strict = reviewer.review(
+      game,
+      analysis,
+      const ReviewSettings(classification: ClassificationOptions(strictness: 'strict')),
+    );
     expect(errors(lenient), lessThanOrEqualTo(errors(strict)));
   });
 
   test('turning Brilliant and Great off removes them', () {
     final (game, analysis) = loadAnalysedGame('deep_blue_kasparov_1997_g6');
-    final r = reviewer.review(game, analysis,
-        const ReviewSettings(classification: ClassificationOptions(showBrilliantAndGreat: false)));
+    final r = reviewer.review(
+      game,
+      analysis,
+      const ReviewSettings(classification: ClassificationOptions(showBrilliantAndGreat: false)),
+    );
     expect(r.moves.where((m) => m.moveClass == MoveClass.great || m.moveClass == MoveClass.brilliant), isEmpty);
   });
 }

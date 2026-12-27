@@ -8,17 +8,10 @@ class PlayerInfo {
   final int? rating;
   final String? title;
 
-  Map<String, Object?> toJson() => {
-    'name': name,
-    'rating': rating,
-    'title': title,
-  };
+  Map<String, Object?> toJson() => {'name': name, 'rating': rating, 'title': title};
 
-  static PlayerInfo fromJson(Map<String, Object?> j) => PlayerInfo(
-    name: j['name']! as String,
-    rating: j['rating'] as int?,
-    title: j['title'] as String?,
-  );
+  static PlayerInfo fromJson(Map<String, Object?> j) =>
+      PlayerInfo(name: j['name']! as String, rating: j['rating'] as int?, title: j['title'] as String?);
 }
 
 /// One half-move of the game's main line.
@@ -54,18 +47,12 @@ class GamePly {
   int get moveNumber => before.fullmoves;
 
   /// `12.Nf3` or `12...Nf3`.
-  String get numberedSan =>
-      side == Side.white ? '$moveNumber.$san' : '$moveNumber...$san';
+  String get numberedSan => side == Side.white ? '$moveNumber.$san' : '$moveNumber...$san';
 }
 
 /// A parsed game: headers, players and the main line with every position.
 class ImportedGame {
-  ImportedGame({
-    required this.headers,
-    required this.start,
-    required this.plies,
-    required this.pgn,
-  });
+  ImportedGame({required this.headers, required this.start, required this.plies, required this.pgn});
 
   /// Original PGN text, kept for caching and re-analysis.
   final String pgn;
@@ -74,10 +61,7 @@ class ImportedGame {
   final List<GamePly> plies;
 
   /// Positions P0 … Pn (P0 = start, Pk = after ply k).
-  late final List<Position> positions = [
-    start,
-    for (final p in plies) p.after,
-  ];
+  late final List<Position> positions = [start, for (final p in plies) p.after];
 
   String get startFen => start.fen;
   bool get isStandardStart => start.fen == Chess.initial.fen;
@@ -139,9 +123,7 @@ class ImportedGame {
     if (base == null) return null;
     final inc = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
     final minutes = base / 60;
-    final m = minutes == minutes.roundToDouble()
-        ? minutes.round().toString()
-        : minutes.toStringAsFixed(1);
+    final m = minutes == minutes.roundToDouble() ? minutes.round().toString() : minutes.toStringAsFixed(1);
     return inc == 0 ? '$m min' : '$m+$inc';
   }
 
@@ -227,18 +209,13 @@ ImportedGame importPgn(String text) {
   final headers = Map<String, String>.of(game.headers);
 
   final variant = headers['Variant'];
-  if (variant != null &&
-      !const {'standard', 'chess', 'from position'}.contains(variant.toLowerCase())) {
-    throw PgnImportException(
-      'Only standard chess can be reviewed (this game is "$variant").',
-    );
+  if (variant != null && !const {'standard', 'chess', 'from position'}.contains(variant.toLowerCase())) {
+    throw PgnImportException('Only standard chess can be reviewed (this game is "$variant").');
   }
 
   Position position;
   try {
-    position = headers.containsKey('FEN')
-        ? Chess.fromSetup(Setup.parseFen(headers['FEN']!))
-        : Chess.initial;
+    position = headers.containsKey('FEN') ? Chess.fromSetup(Setup.parseFen(headers['FEN']!)) : Chess.initial;
   } catch (e) {
     throw PgnImportException('The starting position (FEN header) is invalid.');
   }
@@ -253,11 +230,7 @@ ImportedGame importPgn(String text) {
       final number = position.turn == Side.white
           ? '${position.fullmoves}.${data.san}'
           : '${position.fullmoves}...${data.san}';
-      throw PgnImportException(
-        'Illegal move $number',
-        line: _lineOfMainlineToken(source, i),
-        moveText: number,
-      );
+      throw PgnImportException('Illegal move $number', line: _lineOfMainlineToken(source, i), moveText: number);
     }
     final (after, san) = position.makeSan(move);
     Duration? clock;
@@ -290,9 +263,7 @@ String standardUci(Position position, NormalMove move) {
   final piece = position.board.pieceAt(move.from);
   if (piece?.role == Role.king) {
     final target = position.board.pieceAt(move.to);
-    if (target != null &&
-        target.color == piece!.color &&
-        target.role == Role.rook) {
+    if (target != null && target.color == piece!.color && target.role == Role.rook) {
       final file = move.to > move.from ? File.g : File.c;
       final to = Square.fromCoords(file, move.from.rank);
       return move.from.name + to.name;
@@ -355,8 +326,7 @@ String numberedLine(Position position, List<String> sans) {
 /// EPD key of a position: the first four FEN fields, with the en passant
 /// square only when an en passant capture is legal (as python-chess writes
 /// it), so transpositions match.
-String epdOf(Position position) =>
-    position.fen.split(' ').take(4).join(' ');
+String epdOf(Position position) => position.fen.split(' ').take(4).join(' ');
 
 /// Finds the source line of the [index]-th main-line move token, skipping
 /// headers, comments, variations, NAGs and move numbers.
@@ -419,9 +389,7 @@ int? _lineOfMainlineToken(String text, int index) {
     if (depth > 0) continue;
     // Strip a leading move number such as "12." or "12...".
     token = token.replaceFirst(RegExp(r'^\d+\.+'), '');
-    if (token.isEmpty ||
-        token.startsWith(r'$') ||
-        const {'1-0', '0-1', '1/2-1/2', '*'}.contains(token)) {
+    if (token.isEmpty || token.startsWith(r'$') || const {'1-0', '0-1', '1/2-1/2', '*'}.contains(token)) {
       continue;
     }
     if (count == index) return line;

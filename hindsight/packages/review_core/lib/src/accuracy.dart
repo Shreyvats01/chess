@@ -77,17 +77,10 @@ double? weightedAccuracy(
 }
 
 /// Game accuracy for both players: (white, black).
-(double?, double?) gameAccuracy(
-  List<double> whiteWin,
-  List<AccuracyMove> moves,
-  AccuracyConfig c,
-) {
+(double?, double?) gameAccuracy(List<double> whiteWin, List<AccuracyMove> moves, AccuracyConfig c) {
   assert(whiteWin.length == moves.length + 1);
   final weights = accuracyWeights(whiteWin, c);
-  return (
-    weightedAccuracy(moves, weights, white: true),
-    weightedAccuracy(moves, weights, white: false),
-  );
+  return (weightedAccuracy(moves, weights, white: true), weightedAccuracy(moves, weights, white: false));
 }
 
 double _stdDev(List<double> xs) {

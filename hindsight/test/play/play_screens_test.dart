@@ -37,16 +37,17 @@ void main() {
   });
 
   ProviderContainer container(Bot bot) {
-    final c = ProviderContainer(overrides: [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      botFactoryProvider.overrideWithValue((_) => bot),
-    ]);
+    final c = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs), botFactoryProvider.overrideWithValue((_) => bot)],
+    );
     addTearDown(c.dispose);
     return c;
   }
 
-  Widget app(ProviderContainer c, Widget home) =>
-      UncontrolledProviderScope(container: c, child: MaterialApp(theme: buildTheme(), home: home));
+  Widget app(ProviderContainer c, Widget home) => UncontrolledProviderScope(
+    container: c,
+    child: MaterialApp(theme: buildTheme(), home: home),
+  );
 
   testWidgets('the Play tab sets up a game and opens it', (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 1400));
@@ -81,9 +82,11 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(420, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final c = container(_Bot(['e7e5', 'e7e5', 'd8h4']));
-    await c.read(playControllerProvider.notifier).start(
-      const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.hints),
-    );
+    await c
+        .read(playControllerProvider.notifier)
+        .start(
+          const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.hints),
+        );
     await tester.pumpWidget(app(c, const GameScreen()));
     await tester.pump();
     expect(find.text('Long-press the board to flip it'), findsOneWidget);
@@ -115,7 +118,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final c = container(_Bot(['e7e5', 'b8c6']));
     final play = c.read(playControllerProvider.notifier);
-    await play.start(const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.off));
+    await play.start(
+      const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.off),
+    );
     await tester.pumpWidget(app(c, const GameScreen()));
     await play.move(const NormalMove(from: Square.e2, to: Square.e4));
     await tester.pump();
@@ -143,7 +148,14 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final c = container(_Bot(['e7e5', 'd8h4']));
     final play = c.read(playControllerProvider.notifier);
-    await play.start(const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.blunderCheck));
+    await play.start(
+      const PlaySetup(
+        botRating: 1500,
+        side: Side.white,
+        control: TimeControl.untimed(),
+        guidance: Guidance.blunderCheck,
+      ),
+    );
     await tester.pumpWidget(app(c, const GameScreen()));
     await tester.pump();
     await tester.tap(find.byTooltip('Focus mode'));

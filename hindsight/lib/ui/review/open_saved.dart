@@ -27,7 +27,8 @@ Future<void> openSavedReview(BuildContext context, WidgetRef ref, String id, {in
     return;
   }
   final analysis = row.analysis;
-  final looked = analysis != null &&
+  final looked =
+      analysis != null &&
       analysis.length == game.plies.length + 1 &&
       [for (var i = 0; i < analysis.length; i++) analysis.quick[i] ?? analysis.full[i]].every((e) => e != null);
   if (!looked) {
@@ -39,6 +40,11 @@ Future<void> openSavedReview(BuildContext context, WidgetRef ref, String id, {in
   final goesOn = before != null && before.id != id && (before.analysing || before.stage == SessionStage.done);
   session.cancel(); // Keeps what it has found so far.
   unawaited(session.open(game, reviewSide: row.reviewSide));
-  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ReviewScreen(gameId: id, initialPly: ply)));
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => ReviewScreen(gameId: id, initialPly: ply),
+    ),
+  );
   if (goesOn) unawaited(session.open(before.game, reviewSide: before.reviewSide));
 }

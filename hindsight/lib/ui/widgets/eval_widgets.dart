@@ -42,15 +42,27 @@ class EvalBar extends StatelessWidget {
           curve: Curves.easeOutCubic,
           builder: (context, v, _) => ClipRRect(
             borderRadius: BorderRadius.circular(width / 2),
-            child: Stack(children: [
-              Positioned.fill(child: ColoredBox(color: HColors.blackSide)),
-              Align(
-                alignment: orientation == Side.white ? Alignment.bottomCenter : Alignment.topCenter,
-                child: FractionallySizedBox(heightFactor: v, widthFactor: 1, child: const ColoredBox(color: HColors.whiteSide)),
-              ),
-              // A hairline at the midpoint so small edges are readable.
-              const Align(child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: Color(0x40000000)))),
-            ]),
+            child: Stack(
+              children: [
+                Positioned.fill(child: ColoredBox(color: HColors.blackSide)),
+                Align(
+                  alignment: orientation == Side.white ? Alignment.bottomCenter : Alignment.topCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: v,
+                    widthFactor: 1,
+                    child: const ColoredBox(color: HColors.whiteSide),
+                  ),
+                ),
+                // A hairline at the midpoint so small edges are readable.
+                const Align(
+                  child: SizedBox(
+                    height: 1,
+                    width: double.infinity,
+                    child: ColoredBox(color: Color(0x40000000)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -81,14 +93,20 @@ class EvalStrip extends StatelessWidget {
           tween: Tween(end: share),
           duration: HMotion.of(context, HMotion.evalBar),
           curve: Curves.easeOutCubic,
-          builder: (context, v, child) => Stack(children: [
-            Positioned.fill(child: ColoredBox(color: HColors.graphBlack)),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: const ColoredBox(color: HColors.whiteSide)),
-            ),
-            child!,
-          ]),
+          builder: (context, v, child) => Stack(
+            children: [
+              Positioned.fill(child: ColoredBox(color: HColors.graphBlack)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: v,
+                  heightFactor: 1,
+                  child: const ColoredBox(color: HColors.whiteSide),
+                ),
+              ),
+              child!,
+            ],
+          ),
           child: Align(
             alignment: white ? Alignment.centerLeft : Alignment.centerRight,
             child: Padding(
@@ -96,7 +114,12 @@ class EvalStrip extends StatelessWidget {
               child: Text(
                 text,
                 textScaler: TextScaler.noScaling,
-                style: HType.caption.copyWith(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w700, color: white ? HPalette.light.text : Colors.white),
+                style: HType.caption.copyWith(
+                  fontSize: 11.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: white ? HPalette.light.text : Colors.white,
+                ),
               ),
             ),
           ),
@@ -145,25 +168,27 @@ class EvalGraph extends StatelessWidget {
     label: onSelect == null ? 'Evaluation graph' : 'Evaluation graph. Tap to open a move.',
     child: SizedBox(
       height: height,
-      child: LayoutBuilder(builder: (context, c) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
-        onHorizontalDragUpdate: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: HColors.hairlineStrong),
-            ),
-            child: CustomPaint(
-              size: Size(c.maxWidth, height),
-              painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
+      child: LayoutBuilder(
+        builder: (context, c) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
+          onHorizontalDragUpdate: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: HColors.hairlineStrong),
+              ),
+              child: CustomPaint(
+                size: Size(c.maxWidth, height),
+                painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
+              ),
             ),
           ),
         ),
-      )),
+      ),
     ),
   );
 }
@@ -178,7 +203,13 @@ class _GraphPainter extends CustomPainter {
 
   final HPalette palette = HColors.palette;
 
-  static const _dotClasses = {MoveClass.brilliant, MoveClass.great, MoveClass.miss, MoveClass.mistake, MoveClass.blunder};
+  static const _dotClasses = {
+    MoveClass.brilliant,
+    MoveClass.great,
+    MoveClass.miss,
+    MoveClass.mistake,
+    MoveClass.blunder,
+  };
 
   double _y(Eval e, double h) {
     final pawns = e.pawnsFor(Side.white, mateCap: 8).clamp(-8.0, 8.0);
@@ -202,18 +233,26 @@ class _GraphPainter extends CustomPainter {
       ..lineTo(w, h)
       ..close();
     canvas.drawPath(area, Paint()..color = HColors.graphWhite);
-    canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2), Paint()
-      ..color = const Color(0x55808C86)
-      ..strokeWidth = 1);
+    canvas.drawLine(
+      Offset(0, h / 2),
+      Offset(w, h / 2),
+      Paint()
+        ..color = const Color(0x55808C86)
+        ..strokeWidth = 1,
+    );
     for (final m in phaseMarks) {
       final px = x(m);
       _dashed(canvas, Offset(px, 0), Offset(px, h), const Color(0x73808C86));
     }
     if (selected != null) {
       final px = x(selected!.clamp(0, n));
-      canvas.drawLine(Offset(px, 0), Offset(px, h), Paint()
-        ..color = HColors.brass
-        ..strokeWidth = 1.5);
+      canvas.drawLine(
+        Offset(px, 0),
+        Offset(px, h),
+        Paint()
+          ..color = HColors.brass
+          ..strokeWidth = 1.5,
+      );
     }
     if (!showDots) return;
     for (var ply = 1; ply <= n && ply <= classes.length; ply++) {
@@ -239,7 +278,11 @@ class _GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GraphPainter old) =>
-      old.evals != evals || old.classes != classes || old.selected != selected || old.showDots != showDots || old.palette != palette;
+      old.evals != evals ||
+      old.classes != classes ||
+      old.selected != selected ||
+      old.showDots != showDots ||
+      old.palette != palette;
 }
 
 /// Hindsight's mark: a white ring that runs backwards around a pawn, on
@@ -310,7 +353,10 @@ void paintHindsightGlyph(Canvas canvas, Offset c, double s, Color color) {
     ..close();
   canvas.drawPath(body, fill);
   canvas.drawRRect(
-    RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, s * 0.13), width: s * 0.22, height: s * 0.035), Radius.circular(s * 0.02)),
+    RRect.fromRectAndRadius(
+      Rect.fromCenter(center: c + Offset(0, s * 0.13), width: s * 0.22, height: s * 0.035),
+      Radius.circular(s * 0.02),
+    ),
     fill,
   );
 }

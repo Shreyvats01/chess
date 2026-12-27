@@ -47,10 +47,15 @@ class OpeningLesson {
       playedUci: m.uci,
       title: l.text,
       kind: l.kind,
-      text: 'You have played ${m.san} here $times. It costs about ${(m.avgLoss * 100).round()}% of your expected score${m.games == 1 ? '' : ' each time'}.',
+      text:
+          'You have played ${m.san} here $times. It costs about ${(m.avgLoss * 100).round()}% of your expected score${m.games == 1 ? '' : ' each time'}.',
       options: [
         for (final (i, u) in engine.indexed)
-          LessonOption(uci: u, san: sanOfUci(l.position, u), label: _label(i, looked: true, book: known.contains(u))),
+          LessonOption(
+            uci: u,
+            san: sanOfUci(l.position, u),
+            label: _label(i, looked: true, book: known.contains(u)),
+          ),
         for (final b in mainMoves(theory))
           if (b.uci != m.uci && !engine.contains(b.uci))
             LessonOption(uci: b.uci, san: b.san, label: _label(1, looked: false, book: true)),
@@ -71,7 +76,11 @@ class OpeningLesson {
     text: m.text,
     options: [
       for (final (i, o) in m.options.indexed)
-        LessonOption(uci: o.uci, san: o.san, label: _label(i, looked: o.loss != null, book: o.book)),
+        LessonOption(
+          uci: o.uci,
+          san: o.san,
+          label: _label(i, looked: o.loss != null, book: o.book),
+        ),
     ],
     reply: m.reply,
     game: id,
@@ -80,10 +89,8 @@ class OpeningLesson {
 
   static const _maxOptions = 4;
 
-  static String _label(int i, {required bool looked, required bool book}) => [
-    if (looked) i == 0 ? 'Best' : 'About as good',
-    if (book) looked ? 'book move' : 'Book move',
-  ].join('  ·  ');
+  static String _label(int i, {required bool looked, required bool book}) =>
+      [if (looked) i == 0 ? 'Best' : 'About as good', if (book) looked ? 'book move' : 'Book move'].join('  ·  ');
 
   final Side side;
 
@@ -130,14 +137,15 @@ Future<Drill?> lessonDrill(CoachService coach, OpeningLesson lesson) async {
 final openingLessonsProvider = FutureProvider.family<Map<RepertoireLeak, OpeningLesson>, Side>((ref, side) async {
   final books = ref.watch(bookRepositoryProvider);
   final leaks = (await ref.watch(repertoireProvider(side).future)).leaks;
-  return {
-    for (final l in leaks) l: OpeningLesson.leak(side, l, theory: await books.movesFrom(epdOf(l.position))),
-  };
+  return {for (final l in leaks) l: OpeningLesson.leak(side, l, theory: await books.movesFrom(epdOf(l.position)))};
 });
 
 /// How players of about the player's level do after each move of a position,
 /// by UCI. Empty when the book has no results.
-final optionResultsProvider = FutureProvider.autoDispose.family<Map<String, String>, OpeningLesson>((ref, lesson) async {
+final optionResultsProvider = FutureProvider.autoDispose.family<Map<String, String>, OpeningLesson>((
+  ref,
+  lesson,
+) async {
   final band = resultBand(await ref.watch(playerRatingProvider.future));
   final after = {
     for (final u in [lesson.playedUci, for (final o in lesson.options) o.uci])
@@ -146,6 +154,7 @@ final optionResultsProvider = FutureProvider.autoDispose.family<Map<String, Stri
   final results = await ref.watch(bookRepositoryProvider).resultsAt(after.values, band);
   return {
     for (final e in after.entries)
-      if (results[e.value] case final r? when r.games >= minResultGames) e.key: '${(r.score(lesson.side) * 100).round()}%',
+      if (results[e.value] case final r? when r.games >= minResultGames)
+        e.key: '${(r.score(lesson.side) * 100).round()}%',
   };
 });

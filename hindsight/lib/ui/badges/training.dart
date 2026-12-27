@@ -20,13 +20,16 @@ void showTab(BuildContext context, WidgetRef ref, int tab) {
   Navigator.of(context).popUntil((r) => r.isFirst);
 }
 
-void _say(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+void _say(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
 /// Today's session: the one under way, or a new one of the usual length.
 Future<void> _session(BuildContext context, WidgetRef ref) async {
   final today = await ref.read(todayProvider.future);
   final open = today.session;
-  final id = open != null && !open.done ? open.id : (await ref.read(coachProvider).startSession(budgetMin: today.budgetMin)).id;
+  final id = open != null && !open.done
+      ? open.id
+      : (await ref.read(coachProvider).startSession(budgetMin: today.budgetMin)).id;
   if (context.mounted) await openDrills(context, ref, SessionDrills(id.toInt(), 'Today'));
 }
 

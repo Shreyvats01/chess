@@ -150,8 +150,16 @@ ThemeData buildTheme() {
       selectionHandleColor: HColors.accent,
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? HColors.onPrimary : (HColors.isDark ? HColors.textSecondary : Colors.white)),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? HColors.accent : (HColors.isDark ? HColors.overlay : const Color(0xFFC3CEC8))),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? HColors.onPrimary
+            : (HColors.isDark ? HColors.textSecondary : Colors.white),
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? HColors.accent
+            : (HColors.isDark ? HColors.overlay : const Color(0xFFC3CEC8)),
+      ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     sliderTheme: SliderThemeData(
@@ -164,7 +172,9 @@ ThemeData buildTheme() {
       tickMarkShape: SliderTickMarkShape.noTickMark,
     ),
     radioTheme: RadioThemeData(
-      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? HColors.accent : HColors.textTertiary),
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? HColors.accent : HColors.textTertiary,
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: HColors.accent,
@@ -172,7 +182,10 @@ ThemeData buildTheme() {
       circularTrackColor: Colors.transparent,
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: HColors.isDark ? HColors.overlay : HColors.text, borderRadius: BorderRadius.circular(HRadius.chip)),
+      decoration: BoxDecoration(
+        color: HColors.isDark ? HColors.overlay : HColors.text,
+        borderRadius: BorderRadius.circular(HRadius.chip),
+      ),
       textStyle: HType.caption.copyWith(color: HColors.isDark ? HColors.text : HColors.bg),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -191,7 +204,11 @@ ThemeData buildTheme() {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       labelPadding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.chip)),
-      color: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? HColors.accent : (HColors.isDark ? HColors.raised : HColors.overlay.withValues(alpha: 0.6))),
+      color: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? HColors.accent
+            : (HColors.isDark ? HColors.raised : HColors.overlay.withValues(alpha: 0.6)),
+      ),
       labelStyle: HType.callout.copyWith(
         color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? HColors.onPrimary : HColors.text),
       ),

@@ -78,14 +78,30 @@ class _FakeCoach implements CoachService {
           steps: 2,
         );
 
-  SessionView get _view => SessionView(id: 7, budgetMin: 20, blocks: const [], done: left.isEmpty, xp: left.isEmpty ? 32 : 0, step: 0, steps: 2);
+  SessionView get _view => SessionView(
+    id: 7,
+    budgetMin: 20,
+    blocks: const [],
+    done: left.isEmpty,
+    xp: left.isEmpty ? 32 : 0,
+    step: 0,
+    steps: 2,
+  );
 
   @override
   Future<SessionView> session(int id) async => _view;
 
   @override
-  Future<Drill> playoutDrill(String id) async =>
-      Drill(id: '$id:1', kind: DrillKind.playout, accepted: const [], idea: '', why: '', rated: true, step: 0, steps: 0);
+  Future<Drill> playoutDrill(String id) async => Drill(
+    id: '$id:1',
+    kind: DrillKind.playout,
+    accepted: const [],
+    idea: '',
+    why: '',
+    rated: true,
+    step: 0,
+    steps: 0,
+  );
 
   @override
   Future<SessionView> putOff(int id) async {
@@ -228,7 +244,14 @@ void main() {
   });
 
   test('the last setup survives, and an old or broken one does not stop a game', () async {
-    const s = LastSetup(rating: 1700, side: SideChoice.black, control: TimeControl.untimed(), guidance: Guidance.hints, fade: false, opponent: Opponent.shadow);
+    const s = LastSetup(
+      rating: 1700,
+      side: SideChoice.black,
+      control: TimeControl.untimed(),
+      guidance: Guidance.hints,
+      fade: false,
+      opponent: Opponent.shadow,
+    );
     await s.save(prefs);
     final back = LastSetup.load(prefs);
     expect(
@@ -239,7 +262,10 @@ void main() {
     expect((LastSetup.load(prefs).rating, LastSetup.load(prefs).fade), (1450, true));
     await prefs.setString('play.setup', 'x|y');
     expect(LastSetup.load(prefs).rating, isNull);
-    expect((suggestedBotRating(null), suggestedBotRating(1337), suggestedBotRating(200)), (1200, 1350, PlaySetup.minRating));
+    expect(
+      (suggestedBotRating(null), suggestedBotRating(1337), suggestedBotRating(200)),
+      (1200, 1350, PlaySetup.minRating),
+    );
     expect(SideChoice.black.pick(), Side.black);
   });
 }

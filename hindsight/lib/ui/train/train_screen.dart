@@ -30,135 +30,164 @@ class TrainScreen extends ConsumerWidget {
     final checks = ref.watch(checkRecordProvider).value;
     final strategy = ref.watch(strategyDoneProvider).value?.length ?? 0;
     final leaks = ref.watch(openingLeakCountProvider).value;
-    final advice = [
-      for (final side in Side.values) ...?ref.watch(openingAdviceProvider(side)).value,
-    ]..sort((a, b) => (b.record.expected - b.record.points).compareTo(a.record.expected - a.record.points));
+    final advice = [for (final side in Side.values) ...?ref.watch(openingAdviceProvider(side)).value]
+      ..sort((a, b) => (b.record.expected - b.record.points).compareTo(a.record.expected - a.record.points));
     final margin = HSpace.margin(context);
     final t = today.value;
     final hasPuzzles = t?.hasPuzzles ?? true;
     return Scaffold(
-      appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Train', style: HType.title2)),
+      appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: margin,
+        title: Text('Train', style: HType.title2),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-            if (!hasPuzzles) ...[
-              const LibraryNeededCard(),
-              const SizedBox(height: HSpace.x6),
-            ],
-            HFelt(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Puzzles at your level', style: HType.title2.copyWith(color: HColors.onFelt)),
-                const SizedBox(height: 2),
-                Text(
-                  t == null ? 'Picked for you, one after another' : 'Puzzle rating ${t.rating.round()}',
-                  style: HType.body.copyWith(color: HColors.onFeltSoft),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+            children: [
+              if (!hasPuzzles) ...[const LibraryNeededCard(), const SizedBox(height: HSpace.x6)],
+              HFelt(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Puzzles at your level', style: HType.title2.copyWith(color: HColors.onFelt)),
+                    const SizedBox(height: 2),
+                    Text(
+                      t == null ? 'Picked for you, one after another' : 'Puzzle rating ${t.rating.round()}',
+                      style: HType.body.copyWith(color: HColors.onFeltSoft),
+                    ),
+                    const SizedBox(height: HSpace.x4),
+                    HButton(
+                      'Solve puzzles',
+                      icon: HIcons.puzzle,
+                      kind: HButtonKind.onFelt,
+                      expand: true,
+                      onPressed: hasPuzzles
+                          ? () => openDrills(context, ref, const TrainDrills(TrainKind.adaptive, 'Puzzles'))
+                          : null,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: HSpace.x4),
-                HButton(
-                  'Solve puzzles',
-                  icon: HIcons.puzzle,
-                  kind: HButtonKind.onFelt,
-                  expand: true,
-                  onPressed: hasPuzzles ? () => openDrills(context, ref, const TrainDrills(TrainKind.adaptive, 'Puzzles')) : null,
-                ),
-              ]),
-            ),
-            const SizedBox(height: HSpace.x8),
-            HGroup(label: 'Openings', children: [
-              HRow(
-                leading: const _ModeIcon(HIcons.book),
-                title: 'Your openings',
-                subtitle: leaks == null || leaks == 0
-                    ? 'Lines to learn, and your own games'
-                    : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
               ),
-              if (advice.isNotEmpty)
-                HRow(
-                  leading: const _ModeIcon(HIcons.trendDown),
-                  title: 'Try another opening',
-                  subtitle: 'As ${advice.first.side == Side.white ? 'White' : 'Black'}, you keep losing in the ${advice.first.record.name}',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => OpeningsScreen(side: advice.first.side)),
+              const SizedBox(height: HSpace.x8),
+              HGroup(
+                label: 'Openings',
+                children: [
+                  HRow(
+                    leading: const _ModeIcon(HIcons.book),
+                    title: 'Your openings',
+                    subtitle: leaks == null || leaks == 0
+                        ? 'Lines to learn, and your own games'
+                        : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
                   ),
-                ),
-            ]),
-            const SizedBox(height: HSpace.x8),
-            HGroup(label: 'Practice', children: [
-              HRow(
-                leading: const _ModeIcon(HIcons.retry),
-                title: 'Review',
-                subtitle: t == null
-                    ? 'Positions you missed, when they are due'
-                    : (t.dueCards == 0 ? 'Nothing due right now' : '${t.dueCards} due now'),
-                onTap: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
+                  if (advice.isNotEmpty)
+                    HRow(
+                      leading: const _ModeIcon(HIcons.trendDown),
+                      title: 'Try another opening',
+                      subtitle:
+                          'As ${advice.first.side == Side.white ? 'White' : 'Black'}, you keep losing in the ${advice.first.record.name}',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => OpeningsScreen(side: advice.first.side)),
+                      ),
+                    ),
+                ],
               ),
-              HRow(
-                leading: const _ModeIcon(HIcons.lightning),
-                title: 'Puzzle Rush',
-                subtitle: 'Three minutes, three mistakes  ·  Best $best',
-                onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
+              const SizedBox(height: HSpace.x8),
+              HGroup(
+                label: 'Practice',
+                children: [
+                  HRow(
+                    leading: const _ModeIcon(HIcons.retry),
+                    title: 'Review',
+                    subtitle: t == null
+                        ? 'Positions you missed, when they are due'
+                        : (t.dueCards == 0 ? 'Nothing due right now' : '${t.dueCards} due now'),
+                    onTap: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.lightning),
+                    title: 'Puzzle Rush',
+                    subtitle: 'Three minutes, three mistakes  ·  Best $best',
+                    onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.warning),
+                    title: 'Blunder check',
+                    subtitle: checks == null || checks.total == 0
+                        ? 'Is this move safe? Which of these two?'
+                        : '${checks.right} of ${checks.total} right so far',
+                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen())),
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.timer),
+                    title: 'Against the clock',
+                    subtitle:
+                        'Five decisions in 90 seconds${checks == null || checks.best == 0 ? '' : '  ·  Best ${checks.best}'}',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true)),
+                    ),
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.list),
+                    title: 'By theme',
+                    subtitle: 'Forks, pins, mates, endgames …',
+                    onTap: hasPuzzles
+                        ? () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(builder: (_) => const ThemePickerScreen()),
+                          )
+                        : null,
+                  ),
+                ],
               ),
-              HRow(
-                leading: const _ModeIcon(HIcons.warning),
-                title: 'Blunder check',
-                subtitle: checks == null || checks.total == 0
-                    ? 'Is this move safe? Which of these two?'
-                    : '${checks.right} of ${checks.total} right so far',
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen())),
+              const SizedBox(height: HSpace.x8),
+              HGroup(
+                label: 'Study',
+                children: [
+                  HRow(
+                    leading: const _ModeIcon(HIcons.compass),
+                    title: 'Strategy',
+                    subtitle: strategy == 0 ? 'Plans, weak squares, good trades' : '$strategy of 12 lessons done',
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StrategyScreen())),
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.crown),
+                    title: 'Endgames',
+                    subtitle: _endgameLine(endgames),
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen())),
+                  ),
+                  HRow(
+                    leading: const _ModeIcon(HIcons.play),
+                    title: 'Play it out',
+                    subtitle: _playoutLine(playouts),
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen())),
+                  ),
+                ],
               ),
-              HRow(
-                leading: const _ModeIcon(HIcons.timer),
-                title: 'Against the clock',
-                subtitle: 'Five decisions in 90 seconds${checks == null || checks.best == 0 ? '' : '  ·  Best ${checks.best}'}',
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true))),
+              const SizedBox(height: HSpace.x8),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Skill path')),
+              const SizedBox(height: HSpace.x1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text('Short lessons, ordered by what will help you most.', style: HType.caption),
               ),
-              HRow(
-                leading: const _ModeIcon(HIcons.list),
-                title: 'By theme',
-                subtitle: 'Forks, pins, mates, endgames …',
-                onTap: hasPuzzles
-                    ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ThemePickerScreen()))
-                    : null,
+              const SizedBox(height: HSpace.x3),
+              path.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Text(coachErrorText(e), style: HType.callout),
+                data: (units) => PathList(units: units, enabled: hasPuzzles),
               ),
-            ]),
-            const SizedBox(height: HSpace.x8),
-            HGroup(label: 'Study', children: [
-              HRow(
-                leading: const _ModeIcon(HIcons.compass),
-                title: 'Strategy',
-                subtitle: strategy == 0 ? 'Plans, weak squares, good trades' : '$strategy of 12 lessons done',
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StrategyScreen())),
-              ),
-              HRow(
-                leading: const _ModeIcon(HIcons.crown),
-                title: 'Endgames',
-                subtitle: _endgameLine(endgames),
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen())),
-              ),
-              HRow(
-                leading: const _ModeIcon(HIcons.play),
-                title: 'Play it out',
-                subtitle: _playoutLine(playouts),
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen())),
-              ),
-            ]),
-            const SizedBox(height: HSpace.x8),
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Skill path')),
-            const SizedBox(height: HSpace.x1),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text('Short lessons, ordered by what will help you most.', style: HType.caption),
-            ),
-            const SizedBox(height: HSpace.x3),
-            path.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Text(coachErrorText(e), style: HType.callout),
-              data: (units) => PathList(units: units, enabled: hasPuzzles),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -203,19 +232,21 @@ class PathList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shown = limit == null ? units : units.take(limit!).toList();
-    return HGroup(children: [
-      for (final u in shown)
-        HRow(
-          leading: _UnitBadge(unit: u),
-          title: u.unit.title,
-          subtitle: [
-            if (u.recommended) 'Recommended',
-            u.complete ? 'Done' : (u.step == 0 ? u.unit.summary : 'In progress'),
-          ].join('  ·  '),
-          trailing: Stars(u.stars),
-          onTap: enabled ? () => startLesson(context, ref, u) : null,
-        ),
-    ]);
+    return HGroup(
+      children: [
+        for (final u in shown)
+          HRow(
+            leading: _UnitBadge(unit: u),
+            title: u.unit.title,
+            subtitle: [
+              if (u.recommended) 'Recommended',
+              u.complete ? 'Done' : (u.step == 0 ? u.unit.summary : 'In progress'),
+            ].join('  ·  '),
+            trailing: Stars(u.stars),
+            onTap: enabled ? () => startLesson(context, ref, u) : null,
+          ),
+      ],
+    );
   }
 }
 
@@ -269,17 +300,22 @@ class ThemePickerScreen extends ConsumerWidget {
         data: (list) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-              HGroup(children: [
-                for (final t in list)
-                  HRow(
-                    title: t.name,
-                    subtitle: t.about,
-                    value: _count(t.puzzles),
-                    onTap: () => openDrills(context, ref, TrainDrills(TrainKind.theme, t.name, key: t.key)),
-                  ),
-              ]),
-            ]),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+              children: [
+                HGroup(
+                  children: [
+                    for (final t in list)
+                      HRow(
+                        title: t.name,
+                        subtitle: t.about,
+                        value: _count(t.puzzles),
+                        onTap: () => openDrills(context, ref, TrainDrills(TrainKind.theme, t.name, key: t.key)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -296,17 +332,25 @@ class LibraryNeededCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HSurface(
     onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
-    child: Row(children: [
-      Icon(HIcons.database, size: 24, color: HColors.text),
-      const SizedBox(width: HSpace.x3),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Get the puzzle library', style: HType.headline),
-          const SizedBox(height: 2),
-          Text('Millions of rated puzzles from Lichess, free. Downloaded once, then everything runs offline.', style: HType.caption),
-        ]),
-      ),
-      Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
-    ]),
+    child: Row(
+      children: [
+        Icon(HIcons.database, size: 24, color: HColors.text),
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Get the puzzle library', style: HType.headline),
+              const SizedBox(height: 2),
+              Text(
+                'Millions of rated puzzles from Lichess, free. Downloaded once, then everything runs offline.',
+                style: HType.caption,
+              ),
+            ],
+          ),
+        ),
+        Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+      ],
+    ),
   );
 }

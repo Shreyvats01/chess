@@ -1,4 +1,3 @@
-
 import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,8 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// "Linear" is flat with a heavier outline and engraved detail lines.
 const pieceSetNames = ['Facet', 'Linear'];
 
-Path _base() => Path()
-  ..addRRect(RRect.fromLTRBR(24, 76, 76, 88, const Radius.circular(4)));
+Path _base() => Path()..addRRect(RRect.fromLTRBR(24, 76, 76, 88, const Radius.circular(4)));
 
 Path _pawn() => Path()
   ..addOval(Rect.fromCircle(center: const Offset(50, 29), radius: 12))

@@ -37,13 +37,9 @@ Future<(PositionEval?, bool stopped)> analysePosition(
 }) async {
   final terminal = terminalEval(position);
   if (terminal != null) return (PositionEval(eval: terminal), false);
-  final search = engine.search(SearchRequest(
-    fen: startFen,
-    moves: moves,
-    depth: depth,
-    movetimeMs: movetimeMs,
-    multiPv: multiPv,
-  ));
+  final search = engine.search(
+    SearchRequest(fen: startFen, moves: moves, depth: depth, movetimeMs: movetimeMs, multiPv: multiPv),
+  );
   onStart?.call(search);
   final result = await search.result;
   if (result.lines.isEmpty) return (null, result.stopped);

@@ -44,13 +44,17 @@ class TodayScreen extends ConsumerWidget {
       appBar: AppBar(
         centerTitle: false,
         titleSpacing: margin,
-        title: Row(mainAxisSize: MainAxisSize.min, children: [
-          const HindsightMark(size: 28),
-          const SizedBox(width: 10),
-          Text('Today', style: HType.title2),
-        ]),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const HindsightMark(size: 28),
+            const SizedBox(width: 10),
+            Text('Today', style: HType.title2),
+          ],
+        ),
         actions: [
-          if (today.value case final t? when t.badgesShown && t.streak.current > 0) _StreakChip(streak: t.streak.current, met: t.goalMet),
+          if (today.value case final t? when t.badgesShown && t.streak.current > 0)
+            _StreakChip(streak: t.streak.current, met: t.goalMet),
           HIconButton(
             HIcons.settings,
             tooltip: 'Settings',
@@ -63,24 +67,27 @@ class TodayScreen extends ConsumerWidget {
         // Both at once, so that the page does not jump.
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(coachErrorText(e), style: HType.callout)),
-        data: (t) => plan.isLoading && !plan.hasValue && !plan.hasError ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
-          onRefresh: () async => refreshCoach(ref),
-          child: TodayView(
-            today: t,
-            onStart: (m) => _start(context, ref, m),
-            onContinue: (id) => openDrills(context, ref, SessionDrills(id, 'Today')),
-            onReview: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
-            onImport: (site) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
-            onPlay: () => showTab(context, ref, Tabs.play),
-            news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
-            quests: const QuestsCard(),
-            plan: switch (plan.value) {
-              final p? => PlanCard(plan: p),
-              null => null,
-            },
-            offer: plan.hasValue && plan.value == null && t.placementDone ? const PlanOffer() : null,
-          ),
-        ),
+        data: (t) => plan.isLoading && !plan.hasValue && !plan.hasError
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: () async => refreshCoach(ref),
+                child: TodayView(
+                  today: t,
+                  onStart: (m) => _start(context, ref, m),
+                  onContinue: (id) => openDrills(context, ref, SessionDrills(id, 'Today')),
+                  onReview: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
+                  onImport: (site) =>
+                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
+                  onPlay: () => showTab(context, ref, Tabs.play),
+                  news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
+                  quests: const QuestsCard(),
+                  plan: switch (plan.value) {
+                    final p? => PlanCard(plan: p),
+                    null => null,
+                  },
+                  offer: plan.hasValue && plan.value == null && t.placementDone ? const PlanOffer() : null,
+                ),
+              ),
       ),
     );
   }
@@ -122,47 +129,37 @@ class TodayView extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
-        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-          Text(t.coachLine, style: HType.title1),
-          const SizedBox(height: HSpace.x5),
-          _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
-          const SizedBox(height: HSpace.x4),
-          ?news,
-          const BatchCard(),
-          if (!t.hasPuzzles) ...[
-            const LibraryNeededCard(),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+          children: [
+            Text(t.coachLine, style: HType.title1),
+            const SizedBox(height: HSpace.x5),
+            _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
             const SizedBox(height: HSpace.x4),
-          ],
-          if (plan != null) ...[
-            plan!,
-            const SizedBox(height: HSpace.x4),
-          ],
-          if (t.dueCards > 0 && (t.session?.done ?? true)) ...[
-            HGroup(children: [
-              HRow(
-                leading: Icon(HIcons.retry, color: HColors.text),
-                title: '${t.dueCards} ${t.dueCards == 1 ? 'position is' : 'positions are'} due for review',
-                subtitle: 'Spaced repetition: each comes back just before you would forget it',
-                onTap: onReview,
+            ?news,
+            const BatchCard(),
+            if (!t.hasPuzzles) ...[const LibraryNeededCard(), const SizedBox(height: HSpace.x4)],
+            if (plan != null) ...[plan!, const SizedBox(height: HSpace.x4)],
+            if (t.dueCards > 0 && (t.session?.done ?? true)) ...[
+              HGroup(
+                children: [
+                  HRow(
+                    leading: Icon(HIcons.retry, color: HColors.text),
+                    title: '${t.dueCards} ${t.dueCards == 1 ? 'position is' : 'positions are'} due for review',
+                    subtitle: 'Spaced repetition: each comes back just before you would forget it',
+                    onTap: onReview,
+                  ),
+                ],
               ),
-            ]),
+              const SizedBox(height: HSpace.x4),
+            ],
+            if (offer != null) ...[offer!, const SizedBox(height: HSpace.x4)],
             const SizedBox(height: HSpace.x4),
+            if (quests != null && t.badgesShown) ...[quests!, const SizedBox(height: HSpace.x8)],
+            if (t.games == 0) ...[_GamesCard(onImport: onImport, onPlay: onPlay), const SizedBox(height: HSpace.x8)],
+            _WeeklyCard(weekly: t.weekly, games: t.games),
           ],
-          if (offer != null) ...[
-            offer!,
-            const SizedBox(height: HSpace.x4),
-          ],
-          const SizedBox(height: HSpace.x4),
-          if (quests != null && t.badgesShown) ...[
-            quests!,
-            const SizedBox(height: HSpace.x8),
-          ],
-          if (t.games == 0) ...[
-            _GamesCard(onImport: onImport, onPlay: onPlay),
-            const SizedBox(height: HSpace.x8),
-          ],
-          _WeeklyCard(weekly: t.weekly, games: t.games),
-        ]),
+        ),
       ),
     );
   }
@@ -179,11 +176,13 @@ class _StreakChip extends StatelessWidget {
     excludeSemantics: true,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: HSpace.x2),
-      child: Row(children: [
-        Icon(met ? HIcons.flameFill : HIcons.flame, size: 20, color: met ? HColors.brass : HColors.textSecondary),
-        const SizedBox(width: 4),
-        Text('$streak', style: HType.headline),
-      ]),
+      child: Row(
+        children: [
+          Icon(met ? HIcons.flameFill : HIcons.flame, size: 20, color: met ? HColors.brass : HColors.textSecondary),
+          const SizedBox(width: 4),
+          Text('$streak', style: HType.headline),
+        ],
+      ),
     ),
   );
 }
@@ -217,20 +216,25 @@ class _Goal extends StatelessWidget {
     final t = today;
     final goal = t.goalXp.toInt();
     final xp = t.xpToday.toInt();
-    return Row(children: [
-      GoalRing(xp: xp, goal: goal, size: 64, onFelt: true),
-      const SizedBox(width: HSpace.x4),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-            t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal',
-            style: HType.headline.copyWith(color: HColors.onFelt),
+    return Row(
+      children: [
+        GoalRing(xp: xp, goal: goal, size: 64, onFelt: true),
+        const SizedBox(width: HSpace.x4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal',
+                style: HType.headline.copyWith(color: HColors.onFelt),
+              ),
+              const SizedBox(height: 2),
+              Text(_streakLine(t), style: HType.caption.copyWith(color: HColors.onFeltSoft)),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(_streakLine(t), style: HType.caption.copyWith(color: HColors.onFeltSoft)),
-        ]),
-      ),
-    ]);
+        ),
+      ],
+    );
   }
 }
 
@@ -251,27 +255,36 @@ class GoalRing extends StatelessWidget {
       excludeSemantics: true,
       child: SizedBox.square(
         dimension: size,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox.square(
-            dimension: size,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: f),
-              duration: HMotion.of(context, HMotion.countUp),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => CircularProgressIndicator(
-                value: v,
-                strokeWidth: 6,
-                strokeCap: StrokeCap.round,
-                color: onFelt ? const Color(0xFFE9BE6B) : HColors.brass,
-                backgroundColor: onFelt ? HColors.onFeltFaint : HColors.overlay,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.square(
+              dimension: size,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: f),
+                duration: HMotion.of(context, HMotion.countUp),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: 6,
+                  strokeCap: StrokeCap.round,
+                  color: onFelt ? const Color(0xFFE9BE6B) : HColors.brass,
+                  backgroundColor: onFelt ? HColors.onFeltFaint : HColors.overlay,
+                ),
               ),
             ),
-          ),
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('$xp', style: HType.headline.copyWith(height: 1.1, color: onFelt ? HColors.onFelt : null)),
-            Text('/ $goal', style: HType.caption.copyWith(fontSize: 10, height: 1.2, color: onFelt ? HColors.onFeltSoft : null)),
-          ]),
-        ]),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$xp', style: HType.headline.copyWith(height: 1.1, color: onFelt ? HColors.onFelt : null)),
+                Text(
+                  '/ $goal',
+                  style: HType.caption.copyWith(fontSize: 10, height: 1.2, color: onFelt ? HColors.onFeltSoft : null),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -307,64 +320,87 @@ class _SessionCardState extends State<_SessionCard> {
     final soft = HType.body.copyWith(color: HColors.onFeltSoft);
     if (s != null && !s.done) {
       return HFelt(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _Goal(today: t),
-          const SizedBox(height: HSpace.x5),
-          Row(children: [
-            Expanded(child: Text('Today\'s session', style: HType.headline.copyWith(color: HColors.onFelt))),
-            Text('${s.step} of ${s.steps}', style: HType.caption.copyWith(color: HColors.onFeltSoft)),
-          ]),
-          const SizedBox(height: HSpace.x3),
-          LinearProgressIndicator(
-            value: s.steps == 0 ? 0 : s.step / s.steps,
-            minHeight: 4,
-            borderRadius: BorderRadius.circular(2),
-            color: HColors.onFelt,
-            backgroundColor: HColors.onFeltFaint,
-          ),
-          const SizedBox(height: HSpace.x3),
-          // One put off for today is gone from the list.
-          for (final b in s.blocks)
-            if (b.count > 0) BlockRow(block: b, onFelt: true),
-          const SizedBox(height: HSpace.x4),
-          HButton('Continue', icon: HIcons.play, kind: HButtonKind.onFelt, expand: true, onPressed: () => widget.onContinue(s.id.toInt())),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Goal(today: t),
+            const SizedBox(height: HSpace.x5),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Today\'s session', style: HType.headline.copyWith(color: HColors.onFelt)),
+                ),
+                Text('${s.step} of ${s.steps}', style: HType.caption.copyWith(color: HColors.onFeltSoft)),
+              ],
+            ),
+            const SizedBox(height: HSpace.x3),
+            LinearProgressIndicator(
+              value: s.steps == 0 ? 0 : s.step / s.steps,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(2),
+              color: HColors.onFelt,
+              backgroundColor: HColors.onFeltFaint,
+            ),
+            const SizedBox(height: HSpace.x3),
+            // One put off for today is gone from the list.
+            for (final b in s.blocks)
+              if (b.count > 0) BlockRow(block: b, onFelt: true),
+            const SizedBox(height: HSpace.x4),
+            HButton(
+              'Continue',
+              icon: HIcons.play,
+              kind: HButtonKind.onFelt,
+              expand: true,
+              onPressed: () => widget.onContinue(s.id.toInt()),
+            ),
+          ],
+        ),
       );
     }
     final done = s != null && s.done;
     return HFelt(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _Goal(today: t),
-        const SizedBox(height: HSpace.x5),
-        Text(done ? 'Session done  ·  +${s.xp} XP' : 'Today\'s session', style: HType.title2.copyWith(color: HColors.onFelt)),
-        const SizedBox(height: HSpace.x1),
-        Text(
-          done
-              ? 'Want more? Your coach can build another one.'
-              : switch (t.placementDone) {
-                  false => 'First, ten puzzles to find your level. Then your coach builds sessions for you.',
-                  // Long enough for a game (the planner's GAME_BUDGET).
-                  _ when _minutes >= 20 => 'Reviews, one skill, endgames and openings. Every other day, a game.',
-                  _ => 'Built for you: reviews, one skill to focus on, endgames and openings.',
-                },
-          style: soft,
-        ),
-        const SizedBox(height: HSpace.x4),
-        Row(children: [
-          for (final (i, m) in _lengths.indexed) ...[
-            if (i > 0) const SizedBox(width: HSpace.x2),
-            Expanded(child: _Length(minutes: m, selected: _minutes == m, onTap: () => setState(() => _minutes = m))),
-          ],
-        ]),
-        const SizedBox(height: HSpace.x3),
-        HButton(
-          done ? 'Another session' : 'Start',
-          icon: HIcons.play,
-          kind: HButtonKind.onFelt,
-          expand: true,
-          onPressed: t.hasPuzzles || t.dueCards > 0 ? () => widget.onStart(_minutes) : null,
-        ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Goal(today: t),
+          const SizedBox(height: HSpace.x5),
+          Text(
+            done ? 'Session done  ·  +${s.xp} XP' : 'Today\'s session',
+            style: HType.title2.copyWith(color: HColors.onFelt),
+          ),
+          const SizedBox(height: HSpace.x1),
+          Text(
+            done
+                ? 'Want more? Your coach can build another one.'
+                : switch (t.placementDone) {
+                    false => 'First, ten puzzles to find your level. Then your coach builds sessions for you.',
+                    // Long enough for a game (the planner's GAME_BUDGET).
+                    _ when _minutes >= 20 => 'Reviews, one skill, endgames and openings. Every other day, a game.',
+                    _ => 'Built for you: reviews, one skill to focus on, endgames and openings.',
+                  },
+            style: soft,
+          ),
+          const SizedBox(height: HSpace.x4),
+          Row(
+            children: [
+              for (final (i, m) in _lengths.indexed) ...[
+                if (i > 0) const SizedBox(width: HSpace.x2),
+                Expanded(
+                  child: _Length(minutes: m, selected: _minutes == m, onTap: () => setState(() => _minutes = m)),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: HSpace.x3),
+          HButton(
+            done ? 'Another session' : 'Start',
+            icon: HIcons.play,
+            kind: HButtonKind.onFelt,
+            expand: true,
+            onPressed: t.hasPuzzles || t.dueCards > 0 ? () => widget.onStart(_minutes) : null,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -393,7 +429,10 @@ class _Length extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Center(
-            child: Text('$minutes min', style: HType.callout.copyWith(color: selected ? HColors.onFelt : HColors.onFeltSoft)),
+            child: Text(
+              '$minutes min',
+              style: HType.callout.copyWith(color: selected ? HColors.onFelt : HColors.onFeltSoft),
+            ),
           ),
         ),
       ),
@@ -417,20 +456,35 @@ class BlockRow extends StatelessWidget {
     return InkWell(
       onTap: b.why.isEmpty
           ? null
-          : () => showHSheet<void>(context, title: b.title, builder: (_) => Text(b.why, style: HType.body)),
+          : () => showHSheet<void>(
+              context,
+              title: b.title,
+              builder: (_) => Text(b.why, style: HType.body),
+            ),
       borderRadius: BorderRadius.circular(HRadius.chip),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          Icon(finished ? HIcons.checkCircleFill : _icon(b.kind), size: 18, color: onFelt ? HColors.onFeltSoft : (finished ? HColors.win : HColors.textSecondary)),
-          const SizedBox(width: HSpace.x3),
-          Expanded(child: Text(b.title, style: HType.body.copyWith(color: finished ? soft : (onFelt ? HColors.onFelt : HColors.text)))),
-          Text('${b.done.clamp(0, b.count)}/${b.count}', style: HType.caption.copyWith(color: soft)),
-          if (b.why.isNotEmpty) ...[
-            const SizedBox(width: HSpace.x2),
-            Icon(HIcons.info, size: 14, color: onFelt ? HColors.onFeltSoft : HColors.textTertiary),
+        child: Row(
+          children: [
+            Icon(
+              finished ? HIcons.checkCircleFill : _icon(b.kind),
+              size: 18,
+              color: onFelt ? HColors.onFeltSoft : (finished ? HColors.win : HColors.textSecondary),
+            ),
+            const SizedBox(width: HSpace.x3),
+            Expanded(
+              child: Text(
+                b.title,
+                style: HType.body.copyWith(color: finished ? soft : (onFelt ? HColors.onFelt : HColors.text)),
+              ),
+            ),
+            Text('${b.done.clamp(0, b.count)}/${b.count}', style: HType.caption.copyWith(color: soft)),
+            if (b.why.isNotEmpty) ...[
+              const SizedBox(width: HSpace.x2),
+              Icon(HIcons.info, size: 14, color: onFelt ? HColors.onFeltSoft : HColors.textTertiary),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -460,13 +514,31 @@ class _GamesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HGroup(
     label: 'Learn from your games',
-    footer: 'Review a game you played and your coach turns your mistakes into training. '
+    footer:
+        'Review a game you played and your coach turns your mistakes into training. '
         'Games you fetch by username count as yours. Only Chess.com and Lichess need a connection.',
     children: [
-      if (onPlay != null) HRow(leading: Icon(HIcons.sword, color: HColors.text), title: 'Play a first game here', onTap: onPlay),
-      HRow(leading: Icon(HIcons.horse, color: HColors.text), title: 'Enter one on the board', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen()))),
-      HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => onImport(GameSite.chessCom)),
-      HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => onImport(GameSite.lichess)),
+      if (onPlay != null)
+        HRow(
+          leading: Icon(HIcons.sword, color: HColors.text),
+          title: 'Play a first game here',
+          onTap: onPlay,
+        ),
+      HRow(
+        leading: Icon(HIcons.horse, color: HColors.text),
+        title: 'Enter one on the board',
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen())),
+      ),
+      HRow(
+        leading: Icon(HIcons.globe, color: HColors.text),
+        title: 'From Chess.com',
+        onTap: () => onImport(GameSite.chessCom),
+      ),
+      HRow(
+        leading: Icon(HIcons.globe, color: HColors.text),
+        title: 'From Lichess',
+        onTap: () => onImport(GameSite.lichess),
+      ),
     ],
   );
 }
@@ -482,42 +554,57 @@ class _WeeklyCard extends StatelessWidget {
     final change = w.ratingChange.round();
     final improved = w.mostImproved;
     Widget stat(String value, String label) => Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: HType.title2),
-        Text(label, style: HType.caption),
-      ]),
-    );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('This week')),
-      const SizedBox(height: HSpace.x2),
-      HSurface(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            stat('${w.activeDays}/7', 'days trained'),
-            stat('${w.xp}', 'XP'),
-            stat('${w.solved}/${w.puzzles}', 'puzzles solved'),
-          ]),
-          const SizedBox(height: HSpace.x4),
-          Row(children: [
-            stat('${w.minutes.round()}', 'minutes'),
-            stat('${w.reviews}', 'reviews'),
-            stat('${change >= 0 ? '+' : ''}$change', 'puzzle rating'),
-          ]),
-          if (improved != null && improved.after > improved.before) ...[
-            const SizedBox(height: HSpace.x4),
-            Row(children: [
-              Icon(HIcons.trendUp, size: 18, color: HColors.win),
-              const SizedBox(width: HSpace.x2),
-              Expanded(
-                child: Text(
-                  'Most improved: ${improved.name} (+${(improved.after - improved.before).round()})',
-                  style: HType.callout,
-                ),
-              ),
-            ]),
-          ],
-        ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: HType.title2),
+          Text(label, style: HType.caption),
+        ],
       ),
-    ]);
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('This week')),
+        const SizedBox(height: HSpace.x2),
+        HSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  stat('${w.activeDays}/7', 'days trained'),
+                  stat('${w.xp}', 'XP'),
+                  stat('${w.solved}/${w.puzzles}', 'puzzles solved'),
+                ],
+              ),
+              const SizedBox(height: HSpace.x4),
+              Row(
+                children: [
+                  stat('${w.minutes.round()}', 'minutes'),
+                  stat('${w.reviews}', 'reviews'),
+                  stat('${change >= 0 ? '+' : ''}$change', 'puzzle rating'),
+                ],
+              ),
+              if (improved != null && improved.after > improved.before) ...[
+                const SizedBox(height: HSpace.x4),
+                Row(
+                  children: [
+                    Icon(HIcons.trendUp, size: 18, color: HColors.win),
+                    const SizedBox(width: HSpace.x2),
+                    Expanded(
+                      child: Text(
+                        'Most improved: ${improved.name} (+${(improved.after - improved.before).round()})',
+                        style: HType.callout,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

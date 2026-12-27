@@ -69,7 +69,15 @@ class BatchProgress {
 
   double get fraction => total == 0 ? 1 : (done + (positions == 0 ? 0 : position / positions)) / total;
 
-  BatchProgress copyWith({int? total, int? done, int? learned, int? position, int? positions, bool? running, String? error}) => BatchProgress(
+  BatchProgress copyWith({
+    int? total,
+    int? done,
+    int? learned,
+    int? position,
+    int? positions,
+    bool? running,
+    String? error,
+  }) => BatchProgress(
     total: total ?? this.total,
     done: done ?? this.done,
     learned: learned ?? this.learned,
@@ -84,11 +92,9 @@ class BatchProgress {
 final batchAnalyserProvider = Provider<PositionAnalyser>((ref) {
   return (game, index) async {
     final settings = ref.read(settingsProvider);
-    final engine = await ref.read(engineHostProvider).configured(
-      threads: settings.threads,
-      hashMb: settings.hashMb,
-      priority: MemoryPriority.background,
-    );
+    final engine = await ref
+        .read(engineHostProvider)
+        .configured(threads: settings.threads, hashMb: settings.hashMb, priority: MemoryPriority.background);
     final (eval, stopped) = await analysePosition(
       engine,
       game.positions[index],
@@ -185,7 +191,9 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     final store = ref.read(reviewStoreProvider);
     final cached = await store.load(id);
     var analysis = cached?.analysis;
-    if (analysis == null || analysis.length != game.plies.length + 1) analysis = GameAnalysis.empty(game.plies.length + 1);
+    if (analysis == null || analysis.length != game.plies.length + 1) {
+      analysis = GameAnalysis.empty(game.plies.length + 1);
+    }
     final analyse = ref.read(batchAnalyserProvider);
     final filled = await quickPass(
       game,
@@ -201,15 +209,26 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
       onPosition: (i, n) => state = state!.copyWith(position: i, positions: n),
     );
     if (filled == null) return false;
-    final book = await ref.read(bookRepositoryProvider).forGame(
-      game,
-      polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
-      minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
+    final book = await ref
+        .read(bookRepositoryProvider)
+        .forGame(
+          game,
+          polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
+          minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
+        );
+    final review = await reviewInBackground(
+      ReviewJob(ref.read(reviewConfigProvider), book, game, filled, settings.reviewSettings(g.side)),
     );
-    final review = await reviewInBackground(ReviewJob(ref.read(reviewConfigProvider), book, game, filled, settings.reviewSettings(g.side)));
     if (cancelled()) return false;
     if (cached == null || !cached.complete) {
-      await store.save(game: game, analysis: filled, review: review, engineKey: settings.engineKey, complete: false, reviewSide: g.side);
+      await store.save(
+        game: game,
+        analysis: filled,
+        review: review,
+        engineKey: settings.engineKey,
+        complete: false,
+        reviewSide: g.side,
+      );
     }
     await ref.read(gameLearnerProvider).learn(id: id, game: game, review: review, analysis: filled, side: g.side);
     return true;

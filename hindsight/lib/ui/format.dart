@@ -24,7 +24,9 @@ String numberedMove(MoveReview m) => m.side == Side.white ? '${m.moveNumber}.${m
 String formatClock(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
   final tenth = d.inHours == 0 && d.inMinutes == 0 && d.inSeconds < 20 ? '.${(d.inMilliseconds % 1000) ~/ 100}' : '';
-  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}' : '$m:${s.toString().padLeft(2, '0')}$tenth';
+  return h > 0
+      ? '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}'
+      : '$m:${s.toString().padLeft(2, '0')}$tenth';
 }
 
 /// A short phrase for a key move ("Hung the knight", "Missed a win").

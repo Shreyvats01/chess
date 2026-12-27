@@ -30,6 +30,7 @@ class AnalysisProgress {
     final current = index.clamp(1, moves < 1 ? 1 : moves);
     return full ? 'Refining move $current of $moves' : 'Analyzing move $current of $moves';
   }
+
   double get fraction => total == 0 ? 1 : (index + 1) / total;
 }
 
@@ -145,11 +146,13 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
       engineKey: settings.engineKey,
     );
     try {
-      final book = await ref.read(bookRepositoryProvider).forGame(
-        game,
-        polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
-        minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
-      );
+      final book = await ref
+          .read(bookRepositoryProvider)
+          .forGame(
+            game,
+            polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
+            minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
+          );
       if (generation != _generation) return;
       var analysis = cached?.analysis;
       if (analysis != null && analysis.length != game.plies.length + 1) analysis = null;
@@ -205,11 +208,13 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     final s = state;
     if (s == null) return;
     final settings = _settings;
-    final book = await ref.read(bookRepositoryProvider).forGame(
-      s.game,
-      polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
-      minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
-    );
+    final book = await ref
+        .read(bookRepositoryProvider)
+        .forGame(
+          s.game,
+          polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
+          minGames: ref.read(reviewConfigProvider).classification.bookMinGames,
+        );
     state = state?.copyWith(book: book, stale: state!.stale || settings.engineKey != state!.engineKey);
     await _recompute(_generation, save: false);
   }
@@ -262,7 +267,8 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
         if (existing != null) continue;
         state = state!.copyWith(
           stage: full ? SessionStage.fullPass : SessionStage.quickPass,
-          progress: () => AnalysisProgress(full: full, index: i, total: n + 1, depth: full ? settings.depth : quickDepth),
+          progress: () =>
+              AnalysisProgress(full: full, index: i, total: n + 1, depth: full ? settings.depth : quickDepth),
         );
         while (true) {
           await _waitWhilePaused();
@@ -291,7 +297,9 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
           final quick = [...a.quick];
           final fullList = [...a.full];
           (full ? fullList : quick)[i] = eval;
-          state = state!.copyWith(analysis: GameAnalysis(quick: quick, full: fullList));
+          state = state!.copyWith(
+            analysis: GameAnalysis(quick: quick, full: fullList),
+          );
           break;
         }
         if (full) _scheduleReview(generation);
@@ -302,7 +310,12 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     if (!await pass(full: false)) return;
     await _recompute(generation, save: true);
     if (!await pass(full: true)) return;
-    state = state!.copyWith(stage: SessionStage.done, progress: () => null, stale: false, engineKey: settings.engineKey);
+    state = state!.copyWith(
+      stage: SessionStage.done,
+      progress: () => null,
+      stale: false,
+      engineKey: settings.engineKey,
+    );
     await _recompute(generation, save: false);
     await _save(complete: true);
     ref.invalidate(recentReviewsProvider);
@@ -317,13 +330,9 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     if (s == null || review == null || !s.analysis.fullComplete) return;
     unawaited(() async {
       try {
-        await ref.read(gameLearnerProvider).learnIfOwn(
-          id: s.id,
-          game: s.game,
-          review: review,
-          analysis: s.analysis,
-          side: s.reviewSide,
-        );
+        await ref
+            .read(gameLearnerProvider)
+            .learnIfOwn(id: s.id, game: s.game, review: review, analysis: s.analysis, side: s.reviewSide);
       } catch (e) {
         debugPrint('Coach could not learn from ${s.id}: $e');
       }
@@ -350,13 +359,9 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     if (!s.analysis.quickComplete && !s.analysis.fullComplete) return;
     _reviewRunning = true;
     try {
-      final review = await reviewInBackground(ReviewJob(
-        ref.read(reviewConfigProvider),
-        s.book!,
-        s.game,
-        s.analysis,
-        _settings.reviewSettings(s.reviewSide),
-      ));
+      final review = await reviewInBackground(
+        ReviewJob(ref.read(reviewConfigProvider), s.book!, s.game, s.analysis, _settings.reviewSettings(s.reviewSide)),
+      );
       if (generation != _generation || state == null || state!.id != s.id) return;
       state = state!.copyWith(review: () => review);
       if (save) await _save(complete: false);
@@ -369,14 +374,16 @@ class ReviewSessionController extends Notifier<ReviewSession?> {
     final s = state;
     if (s == null) return;
     _lastSave = DateTime.now();
-    await ref.read(reviewStoreProvider).save(
-      game: s.game,
-      analysis: s.analysis,
-      review: s.review,
-      engineKey: s.engineKey,
-      complete: complete,
-      reviewSide: s.reviewSide,
-    );
+    await ref
+        .read(reviewStoreProvider)
+        .save(
+          game: s.game,
+          analysis: s.analysis,
+          review: s.review,
+          engineKey: s.engineKey,
+          complete: complete,
+          reviewSide: s.reviewSide,
+        );
     ref.invalidate(recentReviewsProvider);
   }
 }

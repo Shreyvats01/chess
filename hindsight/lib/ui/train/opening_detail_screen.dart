@@ -14,11 +14,8 @@ import 'opening_suggestion_screen.dart';
 import 'openings_screen.dart';
 
 /// "3 won, 1 drawn, 4 lost".
-String openingScore(OpeningRecord r) => [
-  '${r.wins} won',
-  if (r.draws > 0) '${r.draws} drawn',
-  '${r.losses} lost',
-].join(', ');
+String openingScore(OpeningRecord r) =>
+    ['${r.wins} won', if (r.draws > 0) '${r.draws} drawn', '${r.losses} lost'].join(', ');
 
 /// The share of the points made in all games of an opening.
 double openingPoints(OpeningRecord r) => (r.wins + r.draws / 2) / r.games;
@@ -45,7 +42,9 @@ class OpeningRecordRow extends StatelessWidget {
       semanticLabel: '${r.name}, ${r.verdict.losing ? 'you keep losing, ' : ''}${openingScore(r)}',
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute<void>(builder: (_) => OpeningDetailScreen(side: side, name: r.name)),
+        MaterialPageRoute<void>(
+          builder: (_) => OpeningDetailScreen(side: side, name: r.name),
+        ),
       ),
     );
   }
@@ -105,57 +104,70 @@ class OpeningDetailScreen extends ConsumerWidget {
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-                  _Figures(record: r),
-                  const SizedBox(height: HSpace.x4),
-                  if (advice != null)
-                    OpeningAdviceCard(advice: advice, showTitle: false)
-                  else
-                    Text(_verdict(r), style: HType.callout.copyWith(color: HColors.textSecondary)),
-                  const SizedBox(height: HSpace.x6),
-                  HGroup(
-                    label: 'Your mistakes in it',
-                    footer: leaks.isEmpty
-                        ? 'None that cost 5% of your expected score or more.'
-                        : 'Tap one to see why it costs you, and what to play instead.',
-                    children: [
-                      if (leaks.isEmpty) const HRow(title: 'No costly moves'),
-                      for (final l in leaks.take(12)) OpeningLessonRow(leak: l, lesson: lessons[l]),
-                    ],
-                  ),
-                  const SizedBox(height: HSpace.x4),
-                  HButton(
-                    'Practise this opening',
-                    icon: HIcons.play,
-                    kind: advice == null ? HButtonKind.primary : HButtonKind.ghost,
-                    expand: true,
-                    onPressed: () => _practise(context, ref),
-                  ),
-                  if (r.variations.length > 1) ...[
-                    const SizedBox(height: HSpace.x8),
-                    HGroup(label: 'Variations', children: [
-                      for (final v in r.variations.take(8))
-                        HRow(
-                          title: v.name == name ? 'Other lines' : _variation(v.name),
-                          subtitle: '${v.games} ${v.games == 1 ? 'game' : 'games'}',
-                          value: '${(v.points / v.games * 100).round()}%',
-                        ),
-                    ]),
-                  ],
-                  const SizedBox(height: HSpace.x8),
-                  HGroup(label: 'Latest games', children: [
-                    for (final g in r.latest)
-                      HRow(
-                        title: g.opponent == null ? 'A game' : 'Against ${g.opponent}',
-                        subtitle: [
-                          if (g.name != name) _variation(g.name),
-                          if (g.after != null) '${(g.after! * 100).round()}% after the opening',
-                        ].join('  ·  '),
-                        trailing: ResultMark(switch (g.result) { 1 => GameOutcome.win, 0 => GameOutcome.loss, _ => GameOutcome.draw }),
-                        onTap: () => openSavedReview(context, ref, g.id),
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+                  children: [
+                    _Figures(record: r),
+                    const SizedBox(height: HSpace.x4),
+                    if (advice != null)
+                      OpeningAdviceCard(advice: advice, showTitle: false)
+                    else
+                      Text(_verdict(r), style: HType.callout.copyWith(color: HColors.textSecondary)),
+                    const SizedBox(height: HSpace.x6),
+                    HGroup(
+                      label: 'Your mistakes in it',
+                      footer: leaks.isEmpty
+                          ? 'None that cost 5% of your expected score or more.'
+                          : 'Tap one to see why it costs you, and what to play instead.',
+                      children: [
+                        if (leaks.isEmpty) const HRow(title: 'No costly moves'),
+                        for (final l in leaks.take(12)) OpeningLessonRow(leak: l, lesson: lessons[l]),
+                      ],
+                    ),
+                    const SizedBox(height: HSpace.x4),
+                    HButton(
+                      'Practise this opening',
+                      icon: HIcons.play,
+                      kind: advice == null ? HButtonKind.primary : HButtonKind.ghost,
+                      expand: true,
+                      onPressed: () => _practise(context, ref),
+                    ),
+                    if (r.variations.length > 1) ...[
+                      const SizedBox(height: HSpace.x8),
+                      HGroup(
+                        label: 'Variations',
+                        children: [
+                          for (final v in r.variations.take(8))
+                            HRow(
+                              title: v.name == name ? 'Other lines' : _variation(v.name),
+                              subtitle: '${v.games} ${v.games == 1 ? 'game' : 'games'}',
+                              value: '${(v.points / v.games * 100).round()}%',
+                            ),
+                        ],
                       ),
-                  ]),
-                ]),
+                    ],
+                    const SizedBox(height: HSpace.x8),
+                    HGroup(
+                      label: 'Latest games',
+                      children: [
+                        for (final g in r.latest)
+                          HRow(
+                            title: g.opponent == null ? 'A game' : 'Against ${g.opponent}',
+                            subtitle: [
+                              if (g.name != name) _variation(g.name),
+                              if (g.after != null) '${(g.after! * 100).round()}% after the opening',
+                            ].join('  ·  '),
+                            trailing: ResultMark(switch (g.result) {
+                              1 => GameOutcome.win,
+                              0 => GameOutcome.loss,
+                              _ => GameOutcome.draw,
+                            }),
+                            onTap: () => openSavedReview(context, ref, g.id),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
     );
@@ -166,7 +178,9 @@ class OpeningDetailScreen extends ConsumerWidget {
     if (!context.mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => OpeningLineScreen(side: side, start: start ?? const [], title: name)),
+      MaterialPageRoute<void>(
+        builder: (_) => OpeningLineScreen(side: side, start: start ?? const [], title: name),
+      ),
     );
   }
 
@@ -191,23 +205,30 @@ class _Figures extends StatelessWidget {
       child: Semantics(
         label: '$label: $value',
         excludeSemantics: true,
-        child: Column(children: [
-          Text(value, style: HType.title2),
-          const SizedBox(height: 2),
-          Text(label, textAlign: TextAlign.center, style: HType.caption),
-        ]),
+        child: Column(
+          children: [
+            Text(value, style: HType.title2),
+            const SizedBox(height: 2),
+            Text(label, textAlign: TextAlign.center, style: HType.caption),
+          ],
+        ),
       ),
     );
     return HSurface(
-      child: Column(children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          figure('${(openingPoints(r) * 100).round()}%', 'of the points'),
-          figure('${r.games}', r.games == 1 ? 'game' : 'games'),
-          figure(r.after == null ? '—' : '${(r.after! * 100).round()}%', 'after the opening'),
-        ]),
-        const SizedBox(height: HSpace.x3),
-        Text(openingScore(r), style: HType.callout.copyWith(color: HColors.textSecondary)),
-      ]),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              figure('${(openingPoints(r) * 100).round()}%', 'of the points'),
+              figure('${r.games}', r.games == 1 ? 'game' : 'games'),
+              figure(r.after == null ? '—' : '${(r.after! * 100).round()}%', 'after the opening'),
+            ],
+          ),
+          const SizedBox(height: HSpace.x3),
+          Text(openingScore(r), style: HType.callout.copyWith(color: HColors.textSecondary)),
+        ],
+      ),
     );
   }
 }

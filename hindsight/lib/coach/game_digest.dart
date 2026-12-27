@@ -36,6 +36,7 @@ GameDigest digestGame({
     }
     return review.moves.isEmpty ? GamePhase.middlegame.name : review.moves.last.phase.name;
   }
+
   return GameDigest(
     id: id,
     site: game.ratingScale ?? 'pgn',
@@ -62,28 +63,28 @@ GameDigest digestGame({
     moments: [
       for (final m in moments)
         if (m.kind != MomentKind.found || (!helped.contains(m.ply) && !(m.extra && assistsUnknown)))
-        Moment(
-          ply: m.ply,
-          fen: m.fen,
-          prevFen: m.prevFen,
-          prevMove: m.prevMove,
-          played: m.played,
-          best: m.best,
-          bestLine: m.bestLine,
-          punishLine: m.punishLine,
-          accepted: m.accepted,
-          epBefore: m.epBefore,
-          epLoss: m.epLoss,
-          onlyMoveGap: m.onlyMoveGap,
-          class_: m.moveClass.name,
-          phase: m.phase.name,
-          motif: m.motif?.name,
-          clockMs: m.clockMs,
-          thinkMs: think[m.ply],
-          kind: m.kind.name,
-          note: m.note,
-          extra: m.extra,
-        ),
+          Moment(
+            ply: m.ply,
+            fen: m.fen,
+            prevFen: m.prevFen,
+            prevMove: m.prevMove,
+            played: m.played,
+            best: m.best,
+            bestLine: m.bestLine,
+            punishLine: m.punishLine,
+            accepted: m.accepted,
+            epBefore: m.epBefore,
+            epLoss: m.epLoss,
+            onlyMoveGap: m.onlyMoveGap,
+            class_: m.moveClass.name,
+            phase: m.phase.name,
+            motif: m.motif?.name,
+            clockMs: m.clockMs,
+            thinkMs: think[m.ply],
+            kind: m.kind.name,
+            note: m.note,
+            extra: m.extra,
+          ),
       for (final c in assists?.caught ?? const <CaughtBlunder>[])
         Moment(
           ply: c.ply,
@@ -128,32 +129,32 @@ List<OpeningPly> openingPliesOf({
   final wp = config.winProbability;
   double ep(EngineLine l) => l.eval.expectedPoints(side, k: wp.k, cpClamp: wp.cpClamp);
   final out = <OpeningPly>[];
-  final mistakes = {
-    for (final x in openingMistakes(game, review, analysis, side, winProbability: wp)) x.ply: x,
-  };
+  final mistakes = {for (final x in openingMistakes(game, review, analysis, side, winProbability: wp)) x.ply: x};
   for (final m in review.moves) {
     if (m.ply > openingPlyLimit || m.ply < 1 || m.ply > game.plies.length) continue;
     final mine = m.side == side;
     final before = mine && m.ply - 1 < analysis.length ? analysis.at(m.ply - 1) : null;
     final best = before?.best;
     final bestEp = best == null ? null : ep(best);
-    out.add(OpeningPly(
-      ply: m.ply,
-      fen: game.plies[m.ply - 1].before.fen,
-      uci: m.uci,
-      san: m.san,
-      mine: mine,
-      book: m.moveClass == MoveClass.book,
-      epLoss: mine ? m.epLoss : null,
-      best: mine ? (best?.uci ?? m.bestUci) : null,
-      accepted: [
-        if (before != null && bestEp != null)
-          for (final l in before.lines.skip(1))
-            if (ep(l) >= bestEp - acceptMargin) l.uci,
-      ],
-      kind: mistakes[m.ply]?.kind.name,
-      reply: mistakes[m.ply]?.reply.take(6).toList() ?? const [],
-    ));
+    out.add(
+      OpeningPly(
+        ply: m.ply,
+        fen: game.plies[m.ply - 1].before.fen,
+        uci: m.uci,
+        san: m.san,
+        mine: mine,
+        book: m.moveClass == MoveClass.book,
+        epLoss: mine ? m.epLoss : null,
+        best: mine ? (best?.uci ?? m.bestUci) : null,
+        accepted: [
+          if (before != null && bestEp != null)
+            for (final l in before.lines.skip(1))
+              if (ep(l) >= bestEp - acceptMargin) l.uci,
+        ],
+        kind: mistakes[m.ply]?.kind.name,
+        reply: mistakes[m.ply]?.reply.take(6).toList() ?? const [],
+      ),
+    );
   }
   return out;
 }

@@ -44,7 +44,11 @@ class DeviceReminders implements ReminderPhone {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_reminder'),
           // Asked for when the player wants reminders, not at the start.
-          iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
       ));
     } catch (_) {

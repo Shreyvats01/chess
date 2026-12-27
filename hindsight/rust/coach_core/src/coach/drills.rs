@@ -40,7 +40,13 @@ impl Coach {
 
     /// A puzzle near `rating` for `skill` (or any theme), widening the
     /// window until something is found.
-    pub(super) fn find_puzzle(&mut self, rating: f64, skill: Option<&SkillDef>, theme: Option<&str>, extra_exclude: &[String]) -> Result<Option<Puzzle>> {
+    pub(super) fn find_puzzle(
+        &mut self,
+        rating: f64,
+        skill: Option<&SkillDef>,
+        theme: Option<&str>,
+        extra_exclude: &[String],
+    ) -> Result<Option<Puzzle>> {
         let (any, all) = match (skill, theme) {
             (s, Some(t)) => (vec![t], s.map_or(&[][..], |s| s.drill_all)),
             (Some(s), None) => (s.drill_any.to_vec(), s.drill_all),
@@ -50,7 +56,13 @@ impl Coach {
     }
 
     /// The same, for puzzles with any of `any` and all of `all`.
-    pub(super) fn find_themed(&mut self, rating: f64, any: &[&str], all: &[&str], extra_exclude: &[String]) -> Result<Option<Puzzle>> {
+    pub(super) fn find_themed(
+        &mut self,
+        rating: f64,
+        any: &[&str],
+        all: &[&str],
+        extra_exclude: &[String],
+    ) -> Result<Option<Puzzle>> {
         let mut exclude = self.seen.clone();
         exclude.extend(extra_exclude.iter().cloned());
         let base = |lo: f64, hi: f64| {
@@ -111,7 +123,8 @@ impl Coach {
         let rows = self.store.skills()?;
         let updated = rows.get(skill.map_or(OVERALL, |s| s.id)).map(|r| r.updated_ms);
         let day_start = clock.local_day() * DAY_MS - i64::from(clock.utc_offset_min) * 60_000;
-        let today: Vec<AttemptRow> = self.store.attempts_since(day_start)?.into_iter().filter(|a| a.mode != "rush").collect();
+        let today: Vec<AttemptRow> =
+            self.store.attempts_since(day_start)?.into_iter().filter(|a| a.mode != "rush").collect();
         Ok(Context {
             base,
             idle_days: updated.map_or(0.0, |u| ((clock.now_ms - u).max(0) as f64) / DAY_MS as f64),
@@ -122,7 +135,14 @@ impl Coach {
 
     /// The puzzle rating to aim for, for expected score `target` against
     /// rating `g`: corrected by the knowledge memory when it is in use.
-    pub(super) fn pitch_for(&self, g: &Glicko, skill: Option<&SkillDef>, target: f64, offset: f64, clock: Clock) -> Result<f64> {
+    pub(super) fn pitch_for(
+        &self,
+        g: &Glicko,
+        skill: Option<&SkillDef>,
+        target: f64,
+        offset: f64,
+        clock: Clock,
+    ) -> Result<f64> {
         if !self.knowledge_off()? {
             let k = self.knowledge()?;
             if k.active()
@@ -178,7 +198,13 @@ impl Coach {
 
     /// The drill a due card asks for: its own position, or a new one for a
     /// habit. None when a habit has nothing to show.
-    pub(super) fn serve_card(&mut self, c: &CardRow, why: String, served: &[String], clock: Clock) -> Result<Option<Drill>> {
+    pub(super) fn serve_card(
+        &mut self,
+        c: &CardRow,
+        why: String,
+        served: &[String],
+        clock: Clock,
+    ) -> Result<Option<Drill>> {
         if c.kind != CardKind::Habit {
             return Ok(Some(self.card_drill(c, why)));
         }
@@ -270,7 +296,13 @@ impl Coach {
         }
     }
 
-    pub(super) fn record_inner(&mut self, drill: &Drill, result: DrillResult, mode: &str, clock: Clock) -> Result<Feedback> {
+    pub(super) fn record_inner(
+        &mut self,
+        drill: &Drill,
+        result: DrillResult,
+        mode: &str,
+        clock: Clock,
+    ) -> Result<Feedback> {
         let mut fb = self.apply_result(drill, result, mode, clock)?;
         if let Some(sid) = drill.session {
             self.advance_session(sid, drill, result, clock, &mut fb)?;
@@ -384,10 +416,8 @@ impl Coach {
                 if d.rated {
                     model::apply(&mut overall, f64::from(p.rating), f64::from(p.rd.max(45)), score, now);
                     self.store.save_skill(&overall, day)?;
-                    let mut ids: Vec<&str> = skills::skills_for_themes(p.themes.iter().map(String::as_str))
-                        .iter()
-                        .map(|s| s.id)
-                        .collect();
+                    let mut ids: Vec<&str> =
+                        skills::skills_for_themes(p.themes.iter().map(String::as_str)).iter().map(|s| s.id).collect();
                     if let Some(s) = d.skill.as_deref().and_then(skills::skill)
                         && !ids.contains(&s.id)
                         // Winning won games says more about this than puzzles.
@@ -443,7 +473,14 @@ impl Coach {
         Ok(fb)
     }
 
-    pub(super) fn update_skills(&mut self, ids: &[&str], rating: f64, rd: f64, score: f64, clock: Clock) -> Result<Vec<SkillChange>> {
+    pub(super) fn update_skills(
+        &mut self,
+        ids: &[&str],
+        rating: f64,
+        rd: f64,
+        score: f64,
+        clock: Clock,
+    ) -> Result<Vec<SkillChange>> {
         let rows = self.store.skills()?;
         let overall = rows.get(OVERALL).map(|r| r.glicko).unwrap_or_default();
         let mut out = Vec::new();
@@ -464,10 +501,15 @@ impl Coach {
 
     /// Keeps a failed puzzle for spaced review. Returns the days until it
     /// comes back, or None when it was already kept.
-    pub(super) fn add_failed_puzzle_card(&mut self, p: &Puzzle, skill: Option<&str>, clock: Clock) -> Result<Option<f32>> {
-        let skill = skill
-            .map(str::to_string)
-            .or_else(|| skills::skills_for_themes(p.themes.iter().map(String::as_str)).first().map(|s| s.id.to_string()));
+    pub(super) fn add_failed_puzzle_card(
+        &mut self,
+        p: &Puzzle,
+        skill: Option<&str>,
+        clock: Clock,
+    ) -> Result<Option<f32>> {
+        let skill = skill.map(str::to_string).or_else(|| {
+            skills::skills_for_themes(p.themes.iter().map(String::as_str)).first().map(|s| s.id.to_string())
+        });
         let first = self.memory.review(None, Grade::Again, clock.now_ms)?;
         let tomorrow = (clock.local_day() + 1) * DAY_MS - i64::from(clock.utc_offset_min) * 60_000 + 4 * 3_600_000;
         let card = CardRow {

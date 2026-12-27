@@ -69,20 +69,14 @@ class Eval {
   static Eval fromJson(Map<String, Object?> json) {
     if (json['mate'] != null) {
       final mated = json['mated'] as String?;
-      return Eval.mate(
-        json['mate']! as int,
-        matedSide: mated == null ? null : Side.values.byName(mated),
-      );
+      return Eval.mate(json['mate']! as int, matedSide: mated == null ? null : Side.values.byName(mated));
     }
     return Eval.cp(json['cp']! as int);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is Eval &&
-      other.cp == cp &&
-      other.mate == mate &&
-      other.matedSide == matedSide;
+      other is Eval && other.cp == cp && other.mate == mate && other.matedSide == matedSide;
 
   @override
   int get hashCode => Object.hash(cp, mate, matedSide);
@@ -92,8 +86,7 @@ class Eval {
 }
 
 /// Lichess's win-probability curve: 1/2 + 1/2 · (2 / (1 + e^(−k·cp)) − 1).
-double winProbability(double cp, double k) =>
-    0.5 + 0.5 * (2 / (1 + math.exp(-k * cp)) - 1);
+double winProbability(double cp, double k) => 0.5 + 0.5 * (2 / (1 + math.exp(-k * cp)) - 1);
 
 const String _minus = '−';
 

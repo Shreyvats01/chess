@@ -42,34 +42,56 @@ Repertoire _white() => Repertoire(Side.white, [
   move(['e4'], 'c5', mine: false, games: 6),
   move(['e4'], 'e5', mine: false, games: 3),
   move(['e4', 'c5'], 'Bc4', games: 6, loss: 0.10, best: 'g1f3', leak: true, kind: OpeningMistakeKind.development),
-  move(['e4', 'e5'], 'Qh5', games: 3, loss: 0.08, best: 'g1f3', accepted: ['b1c3'], leak: true, kind: OpeningMistakeKind.queen, reply: ['b8c6', 'f1c4', 'g7g6']),
+  move(
+    ['e4', 'e5'],
+    'Qh5',
+    games: 3,
+    loss: 0.08,
+    best: 'g1f3',
+    accepted: ['b1c3'],
+    leak: true,
+    kind: OpeningMistakeKind.queen,
+    reply: ['b8c6', 'f1c4', 'g7g6'],
+  ),
 ]);
 
-OpeningRecord _record(String name, OpeningVerdict verdict, {int games = 6, int wins = 1, double? after = 0.4, List<OpeningVariation> variations = const []}) =>
-    OpeningRecord(
-      side: 'white',
-      name: name,
-      games: games,
-      wins: wins,
-      draws: 0,
-      losses: games - wins,
-      judged: games,
-      points: wins.toDouble(),
-      expected: games / 2,
-      after: after,
-      verdict: verdict,
-      variations: variations,
-      latest: const [OpeningGame(id: 'g1', atMs: 0, name: 'Sicilian Defense: Bowdler Attack', opponent: 'Ada', result: 0, after: 0.35)],
-    );
+OpeningRecord _record(
+  String name,
+  OpeningVerdict verdict, {
+  int games = 6,
+  int wins = 1,
+  double? after = 0.4,
+  List<OpeningVariation> variations = const [],
+}) => OpeningRecord(
+  side: 'white',
+  name: name,
+  games: games,
+  wins: wins,
+  draws: 0,
+  losses: games - wins,
+  judged: games,
+  points: wins.toDouble(),
+  expected: games / 2,
+  after: after,
+  verdict: verdict,
+  variations: variations,
+  latest: const [
+    OpeningGame(id: 'g1', atMs: 0, name: 'Sicilian Defense: Bowdler Attack', opponent: 'Ada', result: 0, after: 0.35),
+  ],
+);
 
 class _Coach implements CoachService {
   final profiles = <String, String>{};
   final asked = <String>[];
   var white = [
-    _record('Sicilian Defense', OpeningVerdict.lostInOpening, variations: const [
-      OpeningVariation(name: 'Sicilian Defense: Bowdler Attack', games: 5, points: 1),
-      OpeningVariation(name: 'Sicilian Defense', games: 1, points: 0),
-    ]),
+    _record(
+      'Sicilian Defense',
+      OpeningVerdict.lostInOpening,
+      variations: const [
+        OpeningVariation(name: 'Sicilian Defense: Bowdler Attack', games: 5, points: 1),
+        OpeningVariation(name: 'Sicilian Defense', games: 1, points: 0),
+      ],
+    ),
     _record("King's Pawn Game", OpeningVerdict.new_, games: 3, wins: 2),
   ];
 
@@ -107,7 +129,9 @@ class _Books implements BookRepository {
     _ => null,
   };
   @override
-  Future<Map<String, PositionResults>> resultsAt(Iterable<String> epds, int band) async => {for (final e in epds) e: ?results[e]};
+  Future<Map<String, PositionResults>> resultsAt(Iterable<String> epds, int band) async => {
+    for (final e in epds) e: ?results[e],
+  };
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -133,21 +157,25 @@ void main() {
     tester.view.physicalSize = const Size(1260, 6600);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewConfigProvider.overrideWithValue(_config),
-        coachProvider.overrideWithValue(coach),
-        engineHostProvider.overrideWith((ref) => throw StateError('no engine here')),
-        bookRepositoryProvider.overrideWithValue(books ?? _Books()),
-        openingSystemsProvider.overrideWith((ref) => _systems),
-        playerRatingProvider.overrideWith((ref) async => 1300),
-        repertoireProvider.overrideWith((ref, side) async => side == Side.white ? _white() : Repertoire(side, const [])),
-        if (session != null) reviewSessionProvider.overrideWith(() => _Session(session)),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: home),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewConfigProvider.overrideWithValue(_config),
+          coachProvider.overrideWithValue(coach),
+          engineHostProvider.overrideWith((ref) => throw StateError('no engine here')),
+          bookRepositoryProvider.overrideWithValue(books ?? _Books()),
+          openingSystemsProvider.overrideWith((ref) => _systems),
+          playerRatingProvider.overrideWith((ref) async => 1300),
+          repertoireProvider.overrideWith(
+            (ref, side) async => side == Side.white ? _white() : Repertoire(side, const []),
+          ),
+          if (session != null) reviewSessionProvider.overrideWith(() => _Session(session)),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: home),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -165,7 +193,10 @@ void main() {
     await tester.tap(find.text('Stay with it, but play 2.c3'));
     await tester.pumpAndSettle();
     expect(at(tester), epdOf(after(['e4', 'c5', 'c3'])));
-    expect(find.textContaining('It is still the Sicilian Defense, but with 2.c3 in place of your Bc4.'), findsOneWidget);
+    expect(
+      find.textContaining('It is still the Sicilian Defense, but with 2.c3 in place of your Bc4.'),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Previous move'));
     await tester.pump();
     expect(at(tester), epdOf(after(['e4', 'c5'])));
@@ -185,7 +216,12 @@ void main() {
     expect(find.textContaining('53% at your level'), findsOneWidget);
     await tester.tap(find.text('Stay with it, but play 2.c3'));
     await tester.pumpAndSettle();
-    expect(find.text('White scores 53% after 2.c3 between players rated 1200 to 1600 on Lichess (2,000 games), and 48% after Bc4.'), findsOneWidget);
+    expect(
+      find.text(
+        'White scores 53% after 2.c3 between players rated 1200 to 1600 on Lichess (2,000 games), and 48% after Bc4.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a move that does worse at your level is not suggested', (tester) async {
@@ -210,12 +246,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OpeningMistakeScreen), findsOneWidget);
-    expect(find.text('You have played Qh5 here 3 times. It costs about 8% of your expected score each time.'), findsOneWidget);
+    expect(
+      find.text('You have played Qh5 here 3 times. It costs about 8% of your expected score each time.'),
+      findsOneWidget,
+    );
     expect(find.text('It runs into 2...Nc6 3.Bc4 g6'), findsOneWidget);
     expect(board(tester).arrows, hasLength(2));
     expect(find.text('Best  ·  book move'), findsOneWidget);
     expect(find.text('About as good  ·  book move'), findsOneWidget);
-    expect(find.text('Book move'), findsNWidgets(2), reason: 'the main moves of theory that the engine did not look at');
+    expect(
+      find.text('Book move'),
+      findsNWidgets(2),
+      reason: 'the main moves of theory that the engine did not look at',
+    );
 
     // Another answer on the board, then the played move and what follows.
     await tester.tap(find.text('Nc3'));
@@ -271,7 +314,14 @@ void main() {
     final side = Side.values.firstWhere(
       (s) => openingMistakes(game, review, analysis, s, winProbability: _config.winProbability, book: _book).isNotEmpty,
     );
-    final mistake = openingMistakes(game, review, analysis, side, winProbability: _config.winProbability, book: _book).first;
+    final mistake = openingMistakes(
+      game,
+      review,
+      analysis,
+      side,
+      winProbability: _config.winProbability,
+      book: _book,
+    ).first;
     expect(review.opening.opening!.name, startsWith("King's Pawn Game"));
     coach
       ..profiles['learned.g1'] = 'white'

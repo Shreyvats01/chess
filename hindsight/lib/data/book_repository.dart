@@ -85,9 +85,7 @@ class BookRepository {
         'SELECT epd, uci, san, games, lines FROM moves WHERE epd IN ($marks) ORDER BY games DESC, lines DESC',
         chunk,
       )) {
-        moves.putIfAbsent(row['epd']! as String, () => []).add(
-          _move(row),
-        );
+        moves.putIfAbsent(row['epd']! as String, () => []).add(_move(row));
       }
     }
     final builtIn = MemoryOpeningBook(games: games, namedLinePositions: named, openings: openings, moves: moves);
@@ -121,7 +119,11 @@ class BookRepository {
       final chunk = all.sublist(i, (i + 400).clamp(0, all.length));
       final marks = List.filled(chunk.length, '?').join(',');
       for (final r in await _db.rawQuery('SELECT epd, eco, name, pgn FROM openings WHERE epd IN ($marks)', chunk)) {
-        out[r['epd']! as String] = OpeningName(eco: r['eco']! as String, name: r['name']! as String, pgn: r['pgn']! as String);
+        out[r['epd']! as String] = OpeningName(
+          eco: r['eco']! as String,
+          name: r['name']! as String,
+          pgn: r['pgn']! as String,
+        );
       }
     }
     return out;
@@ -142,7 +144,8 @@ class BookRepository {
   /// How games went from these positions in a rating [band]. Empty when the
   /// book was built without results (tool/build_book.py --results).
   Future<Map<String, PositionResults>> resultsAt(Iterable<String> epds, int band) async {
-    _hasResults ??= (await _db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'results'")).isNotEmpty;
+    _hasResults ??= (await _db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'results'"))
+        .isNotEmpty;
     if (!_hasResults!) return const {};
     final all = epds.toSet().toList();
     final out = <String, PositionResults>{};
@@ -153,7 +156,11 @@ class BookRepository {
         'SELECT epd, games, white, draws FROM results WHERE band = ? AND epd IN ($marks)',
         [band, ...chunk],
       )) {
-        out[r['epd']! as String] = PositionResults(games: r['games']! as int, white: r['white']! as int, draws: r['draws']! as int);
+        out[r['epd']! as String] = PositionResults(
+          games: r['games']! as int,
+          white: r['white']! as int,
+          draws: r['draws']! as int,
+        );
       }
     }
     return out;

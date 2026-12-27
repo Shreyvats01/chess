@@ -58,24 +58,26 @@ void main() {
     session = _Session();
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewSessionProvider.overrideWith(() => session),
-        recentReviewsProvider.overrideWith((ref) async => const []),
-        coachProvider.overrideWith((ref) => throw StateError('no coach here')),
-        engineHostProvider.overrideWith((ref) => throw StateError('no engine here')),
-      ],
-      child: MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen)),
-            child: const Text('Open'),
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewSessionProvider.overrideWith(() => session),
+          recentReviewsProvider.overrideWith((ref) async => const []),
+          coachProvider.overrideWith((ref) => throw StateError('no coach here')),
+          engineHostProvider.overrideWith((ref) => throw StateError('no engine here')),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen)),
+              child: const Text('Open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }

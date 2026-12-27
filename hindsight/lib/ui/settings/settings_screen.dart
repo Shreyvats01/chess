@@ -18,12 +18,12 @@ import '../../reminders/reminders.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
-import '../plan/plan_screen.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
 import 'backup_screen.dart';
 import 'coach_brain_screen.dart';
 import 'memory_screen.dart';
+import 'notifications_screen.dart';
 import 'puzzle_library_screen.dart';
 
 /// Settings: grouped rows; each choice opens a sheet.
@@ -509,13 +509,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       if (ref.watch(reminderPhoneProvider).supported)
         HRow(
-          title: 'Reminders',
-          subtitle: 'On the training days of your plan',
-          value: switch (ref.watch(planProvider).value) {
-            final p? when p.status != PlanStatus.finished => reminderText(context, p),
-            _ => 'Off',
-          },
-          onTap: () => showReminders(context),
+          title: 'Notifications',
+          subtitle: 'Reminders, and work in the background',
+          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NotificationsScreen())),
         ),
       HSwitchRow(
         title: 'Train my habits',

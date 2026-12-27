@@ -31,7 +31,7 @@ class MomentReader {
   bool get running => _running;
 
   bool get _busy =>
-      _ref.read(memoryProvider).hidden ||
+      _ref.read(memoryProvider).resting ||
       (_ref.read(reviewSessionProvider)?.analysing ?? false) ||
       (_ref.read(batchAnalyzerProvider)?.running ?? false) ||
       _ref.read(engineLeasesProvider).isNotEmpty;

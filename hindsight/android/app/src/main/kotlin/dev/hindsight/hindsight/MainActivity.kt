@@ -4,8 +4,11 @@ import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.ApplicationExitInfo
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import com.dexterous.flutterlocalnotifications.ForegroundService
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -28,10 +31,14 @@ import kotlin.concurrent.thread
  *
  * - `memory`: whether this is a low-memory phone, and how the last run ended.
  * - `copyAsset`: copies an asset out of the APK, a piece at a time.
+ * - `metered`: whether the connection costs money, such as mobile data.
+ * - `stayAwake`: keeps the processor on while a notice says what the app is
+ *   doing out of sight. The screen may go off.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pendingPgn: String? = null
+    private var awake: PowerManager.WakeLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -54,8 +61,34 @@ class MainActivity : FlutterActivity() {
         when (call.method) {
             "memory" -> result.success(memory())
             "copyAsset" -> copyAsset(call.argument<String>("asset")!!, File(call.argument<String>("to")!!), result)
+            "metered" -> {
+                val network = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                result.success(network.activeNetwork != null && network.isActiveNetworkMetered)
+            }
+            "stayAwake" -> {
+                stayAwake(call.arguments as Boolean)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
+    }
+
+    private fun stayAwake(on: Boolean) {
+        awake?.let { if (it.isHeld) it.release() }
+        awake = null
+        if (!on) return
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hindsight:work").apply { acquire(AWAKE_MS) }
+    }
+
+    /** Back on the first screen leaves the app as Home does, so that its work goes on. */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
+    /** The app's work ends with the activity: its notice must not stay behind. */
+    override fun onDestroy() {
+        stayAwake(false)
+        stopService(Intent(this, ForegroundService::class.java))
+        super.onDestroy()
     }
 
     private fun memory(): Map<String, Any?> {
@@ -142,6 +175,7 @@ class MainActivity : FlutterActivity() {
         private const val DEVICE_CHANNEL = "dev.hindsight/device"
         private const val COPY_BYTES = 1024 * 1024
         private const val SIGKILL = 9
+        private const val AWAKE_MS = 6 * 60 * 60 * 1000L
         private const val MAX_BYTES = 8 * 1024 * 1024
     }
 }

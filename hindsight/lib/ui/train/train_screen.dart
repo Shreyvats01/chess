@@ -7,6 +7,8 @@ import '../../coach/coach_service.dart';
 import '../../coach/opening_advice.dart';
 import '../../coach/strategy.dart';
 import '../../design/design.dart';
+import '../../downloads/downloads.dart';
+import '../downloads/extra_status.dart';
 import '../settings/puzzle_library_screen.dart';
 import 'checks_screen.dart';
 import 'drill_screen.dart';
@@ -325,12 +327,18 @@ class ThemePickerScreen extends ConsumerWidget {
   static String _count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n';
 }
 
-/// Shown when the app has no puzzles yet.
-class LibraryNeededCard extends StatelessWidget {
+/// Shown when the app has no puzzles yet: where to get them, or how far
+/// they are.
+class LibraryNeededCard extends ConsumerWidget {
   const LibraryNeededCard({super.key});
 
   @override
-  Widget build(BuildContext context) => HSurface(
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(downloadsProvider.select((d) => d.containsKey(Extra.puzzles)))
+      ? const ExtraStatus(Extra.puzzles)
+      : _offer(context);
+
+  Widget _offer(BuildContext context) => HSurface(
     onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
     child: Row(
       children: [

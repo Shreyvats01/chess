@@ -62,11 +62,12 @@ const _notOurs = BackupException('This is not a Hindsight backup, or it is damag
 const _damaged = BackupException('This backup is damaged and cannot be restored.');
 
 /// Settings that belong to this phone and stay with it.
-bool _phoneOnly(String key) => key.startsWith('memory.') || key.startsWith('backup.');
+bool staysOnPhone(String key) =>
+    const ['memory.', 'backup.', 'download.', 'batch.', 'notices.asked'].any(key.startsWith);
 
 Map<String, Object?> _settings(SharedPreferences prefs) => {
   for (final key in prefs.getKeys())
-    if (!_phoneOnly(key)) key: prefs.get(key),
+    if (!staysOnPhone(key)) key: prefs.get(key),
 };
 
 /// Makes a backup file when the player asks for one, and puts one back. The
@@ -401,10 +402,10 @@ class PendingRestore {
 
   Future<void> _put(Map<String, Object?> settings) async {
     for (final key in _prefs.getKeys()) {
-      if (!_phoneOnly(key) && !settings.containsKey(key)) await _prefs.remove(key);
+      if (!staysOnPhone(key) && !settings.containsKey(key)) await _prefs.remove(key);
     }
     for (final MapEntry(:key, :value) in settings.entries) {
-      if (_phoneOnly(key)) continue;
+      if (staysOnPhone(key)) continue;
       await switch (value) {
         final bool v => _prefs.setBool(key, v),
         final int v => _prefs.setInt(key, v),

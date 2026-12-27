@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../design/design.dart';
-
-enum _Stage { idle, downloading, importing, done, failed }
+import '../../downloads/downloads.dart';
+import '../../notifications/background_work.dart';
+import '../downloads/extra_status.dart';
 
 /// Settings › Puzzle library: what is installed, and building the full
 /// Lichess library on this device.
@@ -20,86 +19,20 @@ class PuzzleLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
-  _Stage _stage = _Stage.idle;
   LibrarySize _size = LibrarySize.best;
-  double? _fraction;
-  String _detail = '';
-  String? _error;
-  StreamSubscription<Object?>? _sub;
 
   CoachService get _coach => ref.read(coachProvider);
 
-  @override
-  void dispose() {
-    _cancel();
-    super.dispose();
-  }
-
-  void _cancel() {
-    _sub?.cancel();
-    _sub = null;
-    if (_stage == _Stage.importing) _coach.cancelImport();
-  }
-
-  void _download() {
-    setState(() {
-      _stage = _Stage.downloading;
-      _fraction = null;
-      _detail = 'Connecting…';
-      _error = null;
-    });
-    _sub = _coach.download().listen(
-      (r) {
-        final (got, total) = r;
-        setState(() {
-          _fraction = total > 0 ? got / total : null;
-          _detail = total > 0 ? '${_mb(got)} of ${_mb(total)}' : _mb(got);
-        });
-      },
-      onError: (Object e) => _fail(e),
-      onDone: () {
-        if (_stage == _Stage.downloading) _import();
-      },
-    );
+  Future<void> _download() async {
+    await askForNotices(ref);
+    await ref.read(downloadsProvider.notifier).getPuzzles(_size);
   }
 
   Future<void> _pickFile() async {
     final file = await FilePicker.pickFile(type: FileType.any);
     final path = file?.path;
     if (path == null || !mounted) return;
-    _import(input: path);
-  }
-
-  void _import({String? input}) {
-    setState(() {
-      _stage = _Stage.importing;
-      _fraction = 0;
-      _detail = 'Checking every puzzle…';
-    });
-    _sub = _coach
-        .importLibrary(_size, input: input)
-        .listen(
-          (u) => setState(() {
-            _fraction = u.fraction;
-            _detail = '${_count(u.kept)} puzzles kept of ${_count(u.rows)}';
-          }),
-          onError: (Object e) => _fail(e),
-          onDone: () {
-            if (_stage != _Stage.importing) return;
-            setState(() => _stage = _Stage.done);
-            ref.invalidate(packsProvider);
-            ref.invalidate(themesProvider);
-            refreshCoach(ref);
-          },
-        );
-  }
-
-  void _fail(Object e) {
-    if (!mounted) return;
-    setState(() {
-      _stage = _Stage.failed;
-      _error = coachErrorText(e);
-    });
+    await ref.read(downloadsProvider.notifier).buildFrom(path, _size);
   }
 
   Future<void> _remove() async {
@@ -113,7 +46,8 @@ class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
   Widget build(BuildContext context) {
     final packs = ref.watch(packsProvider);
     final margin = HSpace.margin(context);
-    final busy = _stage == _Stage.downloading || _stage == _Stage.importing;
+    final state = ref.watch(downloadsProvider.select((d) => d[Extra.puzzles]));
+    final busy = state?.active ?? false;
     final installed = packs.value ?? const <PackInfo>[];
     final full = installed.where((p) => p.kind == 'full').firstOrNull;
     return Scaffold(
@@ -145,7 +79,7 @@ class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
                         if (p.builtAt.isNotEmpty) 'Built ${p.builtAt}',
                         p.source,
                       ].where((s) => s.isNotEmpty).join('  ·  '),
-                      value: '${_count(p.count)} puzzles',
+                      value: '${countText(p.count)} puzzles',
                     ),
                 ],
               ),
@@ -179,19 +113,12 @@ class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
                 ),
               ),
               const SizedBox(height: HSpace.x4),
-              if (busy || _stage == _Stage.done || _stage == _Stage.failed) ...[
-                _Status(stage: _stage, fraction: _fraction, detail: _detail, error: _error),
-                const SizedBox(height: HSpace.x4),
-              ],
+              if (state != null) ...[const ExtraStatus(Extra.puzzles), const SizedBox(height: HSpace.x4)],
               if (busy)
-                HButton(
-                  'Cancel',
-                  kind: HButtonKind.ghost,
-                  expand: true,
-                  onPressed: () => setState(() {
-                    _cancel();
-                    _stage = _Stage.idle;
-                  }),
+                Text(
+                  'You can leave this screen or the app. It goes on in the background.',
+                  style: HType.caption,
+                  textAlign: TextAlign.center,
                 )
               else ...[
                 HButton('Download and build', icon: HIcons.database, expand: true, onPressed: _download),
@@ -205,45 +132,6 @@ class _PuzzleLibraryScreenState extends ConsumerState<PuzzleLibraryScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  static String _mb(int bytes) => '${(bytes / 1e6).toStringAsFixed(bytes < 1e8 ? 1 : 0)} MB';
-  static String _count(int n) => n >= 1000000
-      ? '${(n / 1e6).toStringAsFixed(1)}M'
-      : (n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '$n');
-}
-
-class _Status extends StatelessWidget {
-  const _Status({required this.stage, required this.fraction, required this.detail, required this.error});
-  final _Stage stage;
-  final double? fraction;
-  final String detail;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    final (title, color) = switch (stage) {
-      _Stage.downloading => ('Downloading', HColors.text),
-      _Stage.importing => ('Building the library', HColors.text),
-      _Stage.done => ('Ready. Enjoy the puzzles.', HColors.win),
-      _Stage.failed => ('That did not work', HColors.danger),
-      _Stage.idle => ('', HColors.text),
-    };
-    return HSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: HType.headline.copyWith(color: color)),
-          if (stage == _Stage.downloading || stage == _Stage.importing) ...[
-            const SizedBox(height: HSpace.x3),
-            LinearProgressIndicator(value: fraction, minHeight: 4, color: HColors.win, backgroundColor: HColors.raised),
-            const SizedBox(height: HSpace.x2),
-            Text(detail, style: HType.caption),
-          ],
-          if (error != null) ...[const SizedBox(height: HSpace.x2), Text(error!, style: HType.callout)],
-        ],
       ),
     );
   }

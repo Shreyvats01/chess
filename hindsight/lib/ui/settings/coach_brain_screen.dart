@@ -1,16 +1,17 @@
-import 'dart:async';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_service.dart' show coachErrorText;
 import '../../design/design.dart';
+import '../../downloads/downloads.dart';
 import '../../memory/device_memory.dart';
 import '../../ml/mind_service.dart';
+import '../../notifications/background_work.dart';
+import '../downloads/extra_status.dart';
 import 'memory_screen.dart' show memoryStepNotice;
 
-enum _Stage { idle, checking, downloading, measuring, done, failed }
+enum _Stage { idle, checking, measuring, done, failed }
 
 /// Settings › Coach brain: the Maia-3 model the coach uses to measure the
 /// rating you play like and to play like a person.
@@ -28,15 +29,8 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
   String? _error;
   MindBench? _bench;
   String? _choice;
-  StreamSubscription<Object?>? _sub;
 
   MindService get _mind => ref.read(mindProvider);
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
 
   void _fail(Object e) {
     if (!mounted) return;
@@ -74,28 +68,10 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
     }
   }
 
-  void _download(MindTier tier) {
-    setState(() {
-      _stage = _Stage.downloading;
-      _fraction = null;
-      _detail = 'Connecting…';
-      _error = null;
-    });
-    _sub = _mind
-        .download(tier)
-        .listen(
-          (r) {
-            final (got, total) = r;
-            setState(() {
-              _fraction = total > 0 ? got / total : null;
-              _detail = total > 0 ? '${_mb(got)} of ${_mb(total)}' : _mb(got);
-            });
-          },
-          onError: _fail,
-          onDone: () {
-            if (_stage == _Stage.downloading) _installed('${tier.name} is ready.');
-          },
-        );
+  Future<void> _download(MindTier tier) async {
+    setState(() => _stage = _Stage.idle);
+    await askForNotices(ref);
+    await ref.read(downloadsProvider.notifier).getBrain(tier);
   }
 
   /// Back to the one that came with the app; without it, downloads it.
@@ -108,7 +84,7 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
     });
     final got = await _mind.unpack(tier);
     if (!mounted) return;
-    got == null ? _download(tier) : _installed('${tier.name} is ready.');
+    got == null ? await _download(tier) : _installed('${tier.name} is ready.');
   }
 
   Future<void> _measure() async {
@@ -140,12 +116,14 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
   Widget build(BuildContext context) {
     final margin = HSpace.margin(context);
     final installed = ref.watch(mindInstalledProvider).value;
-    final tiers = ref.watch(_tiersProvider).value ?? const <MindTier>[];
+    final tiers = ref.watch(mindTiersProvider).value ?? const <MindTier>[];
     final device = ref.watch(deviceMemoryProvider);
     final recommended = device.prefersLight ? 'maia3-5m' : 'maia3-23m';
     final slow = installed?.id == 'maia3-23m' && (_bench?.singleMs ?? 0) > MindService.slowFullMs;
     final choice = _choice ?? (slow ? 'maia3-5m' : recommended);
-    final busy = _stage == _Stage.checking || _stage == _Stage.downloading || _stage == _Stage.measuring;
+    final state = ref.watch(downloadsProvider.select((d) => d[Extra.brain]));
+    final downloading = state?.active ?? false;
+    final busy = _stage == _Stage.checking || downloading || _stage == _Stage.measuring;
     final chosen = tiers.where((t) => t.id == choice).firstOrNull;
     return Scaffold(
       appBar: AppBar(
@@ -227,20 +205,14 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
                 _Status(stage: _stage, fraction: _fraction, detail: _detail, error: _error),
                 const SizedBox(height: HSpace.x4),
               ],
-              if (busy)
-                HButton(
-                  'Cancel',
-                  kind: HButtonKind.ghost,
-                  expand: true,
-                  onPressed: _stage == _Stage.downloading
-                      ? () => setState(() {
-                          _sub?.cancel();
-                          _sub = null;
-                          _stage = _Stage.idle;
-                        })
-                      : null,
+              if (state != null) ...[const ExtraStatus(Extra.brain), const SizedBox(height: HSpace.x4)],
+              if (downloading)
+                Text(
+                  'You can leave this screen or the app. It goes on in the background.',
+                  style: HType.caption,
+                  textAlign: TextAlign.center,
                 )
-              else ...[
+              else if (!busy) ...[
                 if (chosen != null &&
                     chosen.id == 'maia3-5m' &&
                     chosen.id != installed?.id &&
@@ -294,14 +266,6 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
   static String _params(int n) => '${(n / 1e6).toStringAsFixed(1)}M';
 }
 
-final _tiersProvider = FutureProvider<List<MindTier>>((ref) async {
-  try {
-    return await ref.watch(mindProvider).tiers();
-  } catch (_) {
-    return const [];
-  }
-});
-
 class _Status extends StatelessWidget {
   const _Status({required this.stage, required this.fraction, required this.detail, required this.error});
   final _Stage stage;
@@ -313,13 +277,12 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     final (title, color) = switch (stage) {
       _Stage.checking => ('Checking the file', HColors.text),
-      _Stage.downloading => ('Downloading', HColors.text),
       _Stage.measuring => ('Measuring', HColors.text),
       _Stage.done => (detail, HColors.win),
       _Stage.failed => ('That did not work', HColors.danger),
       _Stage.idle => ('', HColors.text),
     };
-    final working = stage == _Stage.checking || stage == _Stage.downloading || stage == _Stage.measuring;
+    final working = stage == _Stage.checking || stage == _Stage.measuring;
     return HSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/online_games.dart';
 import '../../session/batch_analyzer.dart';
 import '../../design/design.dart';
+import '../../notifications/background_work.dart';
+import '../../notifications/notices.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
 import 'import_flow.dart';
@@ -72,10 +74,18 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    final games = _games;
+    if (games == null || games.isEmpty || !mounted || (_prefs.getBool(_firstKey) ?? false)) return;
+    await _prefs.setBool(_firstKey, true);
+    await _learnAll(games);
   }
 
+  /// Whether games were ever fetched here. The first ones are analysed
+  /// without being asked: they are what the coach begins with.
+  static const _firstKey = 'fetch.first';
+
   /// Analyses every listed game in the background and feeds the coach.
-  void _learnAll(List<OnlineGame> games) {
+  Future<void> _learnAll(List<OnlineGame> games) async {
     final batch = <BatchGame>[];
     for (final g in games) {
       try {
@@ -86,9 +96,17 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
       }
     }
     if (batch.isEmpty) return;
-    unawaited(ref.read(batchAnalyzerProvider.notifier).run(batch));
+    final analyzer = ref.read(batchAnalyzerProvider.notifier);
+    await askForNotices(ref);
+    unawaited(analyzer.run(batch));
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Analysing ${batch.length} games in the background. Progress shows on Today.')),
+      SnackBar(
+        content: Text(
+          'Analysing ${batch.length == 1 ? 'your game' : 'your ${batch.length} games'} in the background. '
+          '${ref.read(noticePanelProvider).canWork ? 'Today and your notifications show how far it is.' : 'Today shows how far it is.'}',
+        ),
+      ),
     );
   }
 
@@ -182,10 +200,12 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
                         'Recent games · $_fetchedFor',
                         trailing: Consumer(
                           builder: (context, ref, _) {
-                            final busy = ref.watch(batchAnalyzerProvider.select((b) => b?.running ?? false));
+                            final (busy, done, total) = ref.watch(
+                              batchAnalyzerProvider.select((b) => (b?.running ?? false, b?.done, b?.total)),
+                            );
                             return TextButton(
                               onPressed: busy ? null : () => _learnAll(games),
-                              child: Text(busy ? 'Analysing…' : 'Learn from all'),
+                              child: Text(busy ? '$done of $total analysed' : 'Learn from all'),
                             );
                           },
                         ),

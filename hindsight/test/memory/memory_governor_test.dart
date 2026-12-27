@@ -243,6 +243,24 @@ void main() {
       memory.show();
       expect(await engine.want(200, least: 160), 200);
     });
+
+    testWidgets('work with a notice keeps what it uses, and only that', (tester) async {
+      setUpWith();
+      await engine.want(200, least: 160);
+      await brain.want(120, priority: MemoryPriority.task);
+      await memory.begin(engine);
+      memory.working = true;
+      memory.hide();
+      expect((memory.hidden, memory.resting), (true, false));
+      await tester.pump(const Duration(seconds: 4));
+      expect(engine.freed, 0);
+      memory.end(engine);
+      await tester.pump(const Duration(seconds: 10));
+      expect(engine.freed, 0, reason: 'the next position needs it');
+      memory.working = false;
+      await tester.pump(const Duration(milliseconds: 10));
+      expect((memory.resting, engine.freed, brain.freed), (true, 1, 1));
+    });
   });
 
   test('the engine gives up hash before threads', () {

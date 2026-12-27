@@ -44,7 +44,9 @@ The newest release is always at the same address, for a website or a message:
 
     https://github.com/Shreyvats01/chess/releases/latest/download/hindsight.apk
 
-The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. `tool/smoke_test.sh` is the test on the emulator; it also works with a phone on USB.
+The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. `tool/smoke_test.sh` and `tool/background_test.sh` are the tests on the emulator; they also work with a phone on USB. The second goes through the setup, so it needs a fresh install, and it fetches games from Lichess.
+
+**Google Play** asks what a foreground service is for (App content › Foreground service permissions). The type is *data sync*: downloads the player starts, and local processing of the games they fetched.
 
 ## Signing key (once, before the first public release)
 

@@ -23,7 +23,7 @@ areas_of() {
     # Outside the app, documents, and what no check looks at.
     *.md | [!h]* | hindsight/docs/*) areas= ;;
     hindsight/ios/* | hindsight/linux/* | hindsight/packages/*/ios/* | hindsight/packages/*/linux/*) areas= ;;
-    hindsight/ml/* | hindsight/tool/*.py | hindsight/tool/*.txt | hindsight/tool/setup.sh | hindsight/tool/check.sh | hindsight/tool/smoke_test.sh) areas= ;;
+    hindsight/ml/* | hindsight/tool/*.py | hindsight/tool/*.txt | hindsight/tool/setup.sh | hindsight/tool/check.sh | hindsight/tool/smoke_test.sh | hindsight/tool/background_test.sh) areas= ;;
     */.gitignore | hindsight/.metadata | */LICENSE) areas= ;;
 
     # The app. The engine checks the lessons and openings it teaches, and

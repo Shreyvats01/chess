@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../coach/coach_service.dart' show deviceClock;
+import '../downloads/fetch_file.dart';
 import '../memory/memory_governor.dart';
 
 export 'package:coach_bridge/coach_bridge.dart'
@@ -126,42 +127,25 @@ class MindService implements HeavyPart {
     return tier;
   }
 
-  /// Downloads [tier] from [downloadBase], reporting (received, total) bytes.
-  Stream<(int, int)> download(cb.MindTier tier, {http.Client? client}) {
-    final controller = StreamController<(int, int)>();
-    () async {
-      final c = client ?? http.Client();
-      final part = File('${_fileOf(tier).path}.part');
-      try {
-        if (downloadBase.isEmpty) throw StateError('This build has no download address for the coach brain');
-        await dir.create(recursive: true);
-        final url = Uri.parse(downloadBase.endsWith('/') ? downloadBase : '$downloadBase/').resolve(tier.file);
-        final response = await c.send(http.Request('GET', url));
-        if (response.statusCode != 200) throw HttpException('Download failed (HTTP ${response.statusCode})', uri: url);
-        final total = response.contentLength ?? tier.bytes.toInt();
-        final sink = part.openWrite();
-        var received = 0;
-        try {
-          await for (final chunk in response.stream) {
-            sink.add(chunk);
-            received += chunk.length;
-            controller.add((received, total));
-          }
-        } finally {
-          await sink.close();
-        }
-        final got = await cb.mindIdentify(path: part.path);
-        if (got.id != tier.id) throw StateError('The download was ${got.name}, not ${tier.name}');
-        await _keep(part, tier);
-      } catch (e, s) {
-        if (part.existsSync()) await part.delete();
-        controller.addError(e, s);
-      } finally {
-        if (client == null) c.close();
-        await controller.close();
-      }
-    }();
-    return controller.stream;
+  /// Where a download of [tier] is kept until it is checked.
+  File downloadOf(cb.MindTier tier) => File('${_fileOf(tier).path}.download');
+
+  /// Downloads [tier] from [downloadBase], reporting (received, total)
+  /// bytes. Goes on where an earlier one stopped.
+  Stream<(int, int)> download(cb.MindTier tier, {http.Client? client}) async* {
+    if (downloadBase.isEmpty) throw StateError('This build has no download address for the coach brain');
+    final url = Uri.parse(downloadBase.endsWith('/') ? downloadBase : '$downloadBase/').resolve(tier.file);
+    final file = downloadOf(tier);
+    yield* fetchFile(url, file, client: client).map((r) => (r.$1, r.$2 > 0 ? r.$2 : tier.bytes.toInt()));
+    if (!file.existsSync()) return; // Cancelled.
+    try {
+      final got = await cb.mindIdentify(path: file.path);
+      if (got.id != tier.id) throw StateError('The download was ${got.name}, not ${tier.name}');
+      await _keep(file, tier);
+    } catch (_) {
+      if (file.existsSync()) await file.delete();
+      rethrow;
+    }
   }
 
   /// Moves a checked file into place and removes the other tiers' files.
@@ -342,6 +326,16 @@ class MindService implements HeavyPart {
 }
 
 final mindProvider = Provider<MindService>((ref) => throw UnimplementedError('overridden in main'));
+
+/// The models there are, the smallest first; empty when the coach cannot run
+/// here.
+final mindTiersProvider = FutureProvider<List<cb.MindTier>>((ref) async {
+  try {
+    return await ref.watch(mindProvider).tiers();
+  } catch (_) {
+    return const [];
+  }
+});
 
 /// The installed model; null when none is, or when the coach cannot run here.
 final mindInstalledProvider = FutureProvider<cb.MindTier?>((ref) async {

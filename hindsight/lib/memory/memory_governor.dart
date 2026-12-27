@@ -55,7 +55,8 @@ class _Held {
 /// Decides which heavy parts are in memory. Each asks here before it loads
 /// or grows; when they do not all fit, the ones nobody uses go first, then
 /// the ones in use give some back. With the app out of sight everything
-/// goes, because a small app in the background is the last to be ended.
+/// goes, because a small app in the background is the last to be ended;
+/// unless it is [working] there behind a notice, which keeps what it uses.
 class MemoryGovernor extends ChangeNotifier {
   MemoryGovernor({
     this.budgetMb = 600,
@@ -92,9 +93,23 @@ class MemoryGovernor extends ChangeNotifier {
   Completer<void> _change = Completer<void>();
   Timer? _hiding;
   bool _hidden = false;
+  bool _working = false;
 
   /// Whether the app is out of sight.
   bool get hidden => _hidden;
+
+  /// Whether work has to wait until the app is in sight again.
+  bool get resting => _hidden && !_working;
+
+  /// Whether the system lets the app go on out of sight, because a notice
+  /// says what it does.
+  bool get working => _working;
+  set working(bool on) {
+    if (_working == on) return;
+    _working = on;
+    if (!on && _hidden && !(_hiding?.isActive ?? false)) unawaited(freeAll());
+    notifyListeners();
+  }
 
   /// What each part holds now, in MB.
   Map<String, int> get held => {
@@ -215,7 +230,7 @@ class MemoryGovernor extends ChangeNotifier {
     _changed();
   }
 
-  bool get _outOfSight => _hidden && !(_hiding?.isActive ?? false);
+  bool get _outOfSight => resting && !(_hiding?.isActive ?? false);
 
   void _freeAfter(HeavyPart part, _Held h, Duration wait) {
     h.idle?.cancel();
@@ -269,11 +284,18 @@ class MemoryGovernor extends ChangeNotifier {
     }
   }
 
+  /// Frees what the work out of sight has not used for a moment.
+  Future<void> _freeUnused() async {
+    for (final e in _parts.entries.toList()) {
+      if (e.value.uses == 0 && _now().difference(e.value.lastUsed ?? DateTime(0)) >= grace) await _freeIfIdle(e.key);
+    }
+  }
+
   /// The app went out of sight.
   void hide() {
     if (_hidden) return;
     _hidden = true;
-    _hiding = Timer(grace, () => unawaited(freeAll()));
+    _hiding = Timer(grace, () => unawaited(_working ? _freeUnused() : freeAll()));
     notifyListeners();
   }
 

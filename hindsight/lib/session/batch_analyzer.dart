@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
@@ -92,9 +94,12 @@ class BatchProgress {
 final batchAnalyserProvider = Provider<PositionAnalyser>((ref) {
   return (game, index) async {
     final settings = ref.read(settingsProvider);
+    // Out of sight it takes half the processor: the phone is used for
+    // something else, or lies in a pocket.
+    final threads = ref.read(memoryProvider).hidden ? math.max(1, settings.threads ~/ 2) : settings.threads;
     final engine = await ref
         .read(engineHostProvider)
-        .configured(threads: settings.threads, hashMb: settings.hashMb, priority: MemoryPriority.background);
+        .configured(threads: threads, hashMb: settings.hashMb, priority: MemoryPriority.background);
     final (eval, stopped) = await analysePosition(
       engine,
       game.positions[index],
@@ -114,10 +119,12 @@ final batchAnalyzerProvider = NotifierProvider<BatchAnalyzer, BatchProgress?>(Ba
 
 /// Analyses a list of the player's games in the background (quick pass
 /// only), saves each review and hands it to the coach. It steps aside
-/// while a game is being reviewed on screen: the engine is shared.
+/// while a game is being reviewed on screen: the engine is shared. What is
+/// left is remembered, for when the app is closed before the end.
 class BatchAnalyzer extends Notifier<BatchProgress?> {
   static const depth = 12;
   static const multiPv = 3;
+  static const _leftKey = 'batch.left';
 
   int _generation = 0;
   EngineSearch? _current;
@@ -133,6 +140,7 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
   void cancel() {
     _generation++;
     _queued.clear();
+    unawaited(_remember(const []));
     _current?.stop();
     _current = null;
     final s = state;
@@ -147,8 +155,45 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     if (!running) state = null;
   }
 
-  /// Analyses [games]. While a batch is running they join its queue.
-  Future<void> run(List<BatchGame> games) async {
+  Future<void> _remember(List<BatchGame> left) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (left.isEmpty) {
+      await prefs.remove(_leftKey);
+      return;
+    }
+    final s = state!;
+    await prefs.setString(
+      _leftKey,
+      jsonEncode({
+        'done': s.done,
+        'learned': s.learned,
+        'games': [
+          for (final g in left) {'pgn': g.game.pgn, 'side': g.side.name},
+        ],
+      }),
+    );
+  }
+
+  /// Goes on with the games that were left when the app was closed.
+  Future<void> resume() async {
+    final text = ref.read(sharedPreferencesProvider).getString(_leftKey);
+    if (text == null || running) return;
+    try {
+      final saved = jsonDecode(text) as Map<String, Object?>;
+      final games = <BatchGame>[
+        for (final g in (saved['games']! as List<Object?>).cast<Map<String, Object?>>())
+          (game: importPgn(g['pgn']! as String), side: Side.values.byName(g['side']! as String)),
+      ];
+      await run(games, done: saved['done']! as int, learned: saved['learned']! as int);
+    } catch (e) {
+      debugPrint('The games left to analyse could not be read: $e');
+      await _remember(const []);
+    }
+  }
+
+  /// Analyses [games]. While a batch is running they join its queue. [done]
+  /// and [learned] count games of the same batch from before.
+  Future<void> run(List<BatchGame> games, {int done = 0, int learned = 0}) async {
     if (games.isEmpty) return;
     if (running) {
       _queued.addAll(games);
@@ -157,8 +202,9 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
     }
     final generation = ++_generation;
     bool cancelled() => generation != _generation;
-    state = BatchProgress(total: games.length);
+    state = BatchProgress(total: done + games.length, done: done, learned: learned);
     final queue = [...games];
+    await _remember(queue);
     while (queue.isNotEmpty || _queued.isNotEmpty) {
       if (queue.isEmpty) {
         queue.addAll(_queued);
@@ -175,6 +221,8 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
       }
       if (cancelled()) return;
       state = state!.copyWith(done: state!.done + 1, position: 0, positions: 0);
+      await _remember([...queue, ..._queued]);
+      if (cancelled()) return;
       ref.invalidate(recentReviewsProvider);
     }
     state = state!.copyWith(running: false);
@@ -235,10 +283,10 @@ class BatchAnalyzer extends Notifier<BatchProgress?> {
   }
 
   /// Waits while a review on screen, or a game, is using the engine, and
-  /// while the app is out of sight.
+  /// while the app is out of sight without leave to work there.
   Future<void> _waitForEngine(bool Function() cancelled) async {
     while (!cancelled() &&
-        (ref.read(memoryProvider).hidden ||
+        (ref.read(memoryProvider).resting ||
             (ref.read(reviewSessionProvider)?.analysing ?? false) ||
             ref.read(engineLeasesProvider).isNotEmpty)) {
       await Future<void>.delayed(const Duration(milliseconds: 500));

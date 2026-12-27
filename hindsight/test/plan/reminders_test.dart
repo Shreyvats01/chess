@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/coach_service.dart';
+import 'package:hindsight/reminders/daily.dart';
 import 'package:hindsight/reminders/reminders.dart';
 import 'package:hindsight/ui/plan/plan_text.dart';
 
@@ -98,4 +99,83 @@ void main() {
     expect(coach.asked, 0);
     expect(phone.held, isEmpty);
   });
+
+  group('outside a plan', () {
+    final evening = DateTime(2026, 5, 4, 18), day = dayOf(evening);
+    Today today({int streak = 0, bool met = false, int due = 4}) => _Today(streak, met, due);
+    List<(int, int)> when({
+      Today? t,
+      DateTime? now,
+      List<Reminder> plan = const [],
+      bool planRuns = false,
+      int? minute = 19 * 60,
+      bool streak = false,
+    }) => [
+      for (final r in dailyReminders(
+        now: now ?? evening,
+        today: t ?? today(),
+        plan: plan,
+        planRuns: planRuns,
+        minute: minute,
+        streak: streak,
+      ))
+        (r.day.toInt() - day, r.minute),
+    ];
+
+    test('one a day, for some days, then silence', () {
+      expect(when(), [for (var i = 0; i < 5; i++) (i, 1140)]);
+      final said = dailyReminders(
+        now: evening,
+        today: today(),
+        plan: const [],
+        planRuns: false,
+        minute: 1140,
+        streak: false,
+      );
+      expect(said.first.text, contains('4 positions are due'));
+      expect(said.last.text, contains('last reminder'));
+    });
+
+    test('none today once trained, or when the time is past', () {
+      expect(when(t: today(met: true)).first.$1, 1);
+      expect(when(now: DateTime(2026, 5, 4, 20)).first.$1, 1);
+    });
+
+    test('a plan has its own', () {
+      expect(
+        when(
+          planRuns: true,
+          plan: [Reminder(day: day, minute: 480, title: '', text: '')],
+        ),
+        [(0, 480)],
+      );
+    });
+
+    test('a streak is spoken of on a day without another reminder', () {
+      expect(when(t: today(streak: 6), minute: null, streak: true), [(0, streakMinute)]);
+      expect(when(t: today(streak: 6), streak: true), isNot(contains((0, streakMinute))));
+      expect(when(t: today(streak: 6, met: true), minute: null, streak: true), [(1, streakMinute)]);
+      expect(when(t: today(streak: 2), minute: null, streak: true), isEmpty);
+    });
+  });
+}
+
+class _Today implements Today {
+  _Today(int days, this.goalMet, this.dueCards) : streak = Streak(current: days, best: days, todayMet: goalMet);
+  @override
+  final Streak streak;
+  @override
+  final bool goalMet;
+  @override
+  final int dueCards;
+  @override
+  int get budgetMin => 10;
+  @override
+  int get newMistakes => 0;
+  @override
+  int get freezes => 0;
+  @override
+  Null get session => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

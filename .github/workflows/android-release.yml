@@ -1,8 +1,8 @@
 # Publishes the app for everyone: Actions > Release > Run workflow, or a
 # pushed version tag (git tag v1.2.0 && git push origin v1.2.0).
 #
-# It runs all the checks, builds and signs the APKs, opens the app on an
-# Android emulator, and only then publishes. The newest version is always at
+# It runs all the checks, builds and signs the APKs, tries the app and its
+# work in the background on an Android emulator, and only then publishes. The newest version is always at
 #   https://github.com/<owner>/<repo>/releases/latest/download/hindsight.apk
 #
 # Run from another branch, or with "publish" off, it does everything but
@@ -226,7 +226,9 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           disable-animations: true
-          script: hindsight/tool/smoke_test.sh dist/hindsight-x86_64.apk smoke
+          script: |
+            hindsight/tool/smoke_test.sh dist/hindsight-x86_64.apk smoke
+            hindsight/tool/background_test.sh smoke
 
       - name: Keep the screenshot and the log
         if: always()

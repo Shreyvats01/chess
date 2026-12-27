@@ -10,7 +10,7 @@ puzzles=false
 case "${1:-}" in
   '') ;;
   --puzzles) puzzles=true ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,6s/^# \{0,1\}//p' "tool/$(basename "$0")"; exit 2 ;;
 esac
 
 # need NAME COMMAND LEAST HOW: is the tool there, and new enough?

@@ -11,7 +11,7 @@ quick=false
 case "${1:-}" in
   '') ;;
   --quick) quick=true ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "tool/$(basename "$0")"; exit 2 ;;
 esac
 
 results=()

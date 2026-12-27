@@ -24,7 +24,9 @@ final _games = {for (final e in _pgns.entries) e.key: importPgn(e.value)};
 final _ids = {for (final e in _games.entries) e.key: ReviewStore.gameId(e.value)};
 
 GameAnalysis _level(ImportedGame g) {
-  final evals = [for (final _ in [...g.plies, null]) const PositionEval(eval: Eval.cp(20), depth: 12)];
+  final evals = [
+    for (final _ in [...g.plies, null]) const PositionEval(eval: Eval.cp(20), depth: 12),
+  ];
   return GameAnalysis(quick: evals, full: evals);
 }
 
@@ -112,20 +114,25 @@ void main() {
     SharedPreferences.setMockInitialValues({'settings.sound': false});
     final prefs = await SharedPreferences.getInstance();
     final session = _Session();
-    final container = ProviderContainer(retry: (_, _) => null, overrides: [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      reviewConfigProvider.overrideWithValue(_config),
-      reviewStoreProvider.overrideWithValue(_Store()),
-      coachProvider.overrideWithValue(_Coach()),
-      reviewSessionProvider.overrideWith(() => session),
-    ]);
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewConfigProvider.overrideWithValue(_config),
+        reviewStoreProvider.overrideWithValue(_Store()),
+        coachProvider.overrideWithValue(_Coach()),
+        reviewSessionProvider.overrideWith(() => session),
+      ],
+    );
     addTearDown(container.dispose);
     container.listen(reviewSessionProvider, (_, _) {});
     await session.open(_games['now']!);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(theme: buildTheme(), home: const ReviewScreen(initialPly: 3)),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: buildTheme(), home: const ReviewScreen(initialPly: 3)),
+      ),
+    );
     await tester.pumpAndSettle();
     Future<void> openSheet() async {
       await tester.tap(find.byWidgetPredicate((w) => '${w.runtimeType}' == '_CoachStrip'));

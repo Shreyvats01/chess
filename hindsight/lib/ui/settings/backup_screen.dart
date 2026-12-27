@@ -18,7 +18,10 @@ enum _Busy { saving, checking, restoring }
 Future<bool> _saveWithPicker(File file) async {
   final name = p.basename(file.path);
   final saved = FilePicker.supportsSaveFileFromStream
-      ? await FilePicker.saveFileFromStream(fileName: name, data: file.openRead().map((c) => c is Uint8List ? c : Uint8List.fromList(c)))
+      ? await FilePicker.saveFileFromStream(
+          fileName: name,
+          data: file.openRead().map((c) => c is Uint8List ? c : Uint8List.fromList(c)),
+        )
       : await FilePicker.saveFile(fileName: name, bytes: await file.readAsBytes());
   return saved != null;
 }
@@ -140,32 +143,38 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-              Text(
-                'Your training, habits, saved reviews and settings, in one file. Keep it somewhere safe: '
-                'Hindsight has no account, and makes no copy on its own.',
-                style: HType.body.copyWith(color: HColors.textSecondary),
-              ),
-              const SizedBox(height: HSpace.x6),
-              HButton('Save a backup', loading: _busy == _Busy.saving, onPressed: _busy == null ? _save : null),
-              const SizedBox(height: HSpace.x3),
-              HButton(
-                'Restore from a file',
-                kind: HButtonKind.ghost,
-                loading: _busy == _Busy.checking || _busy == _Busy.restoring,
-                onPressed: _busy == null ? _restore : null,
-              ),
-              if (_error case final error?) ...[
-                const SizedBox(height: HSpace.x4),
-                Semantics(liveRegion: true, child: Text(error, style: HType.body.copyWith(color: HColors.danger))),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+              children: [
+                Text(
+                  'Your training, habits, saved reviews and settings, in one file. Keep it somewhere safe: '
+                  'Hindsight has no account, and makes no copy on its own.',
+                  style: HType.body.copyWith(color: HColors.textSecondary),
+                ),
+                const SizedBox(height: HSpace.x6),
+                HButton('Save a backup', loading: _busy == _Busy.saving, onPressed: _busy == null ? _save : null),
+                const SizedBox(height: HSpace.x3),
+                HButton(
+                  'Restore from a file',
+                  kind: HButtonKind.ghost,
+                  loading: _busy == _Busy.checking || _busy == _Busy.restoring,
+                  onPressed: _busy == null ? _restore : null,
+                ),
+                if (_error case final error?) ...[
+                  const SizedBox(height: HSpace.x4),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(error, style: HType.body.copyWith(color: HColors.danger)),
+                  ),
+                ],
+                const SizedBox(height: HSpace.x6),
+                Text(
+                  '${last == null ? 'No backup saved from this phone yet.' : 'Last saved ${_date(last)}.'} '
+                  'The engine, puzzles and coach brain are not in the file: the app has them, or can get them again.',
+                  style: HType.caption.copyWith(color: HColors.textTertiary),
+                ),
               ],
-              const SizedBox(height: HSpace.x6),
-              Text(
-                '${last == null ? 'No backup saved from this phone yet.' : 'Last saved ${_date(last)}.'} '
-                'The engine, puzzles and coach brain are not in the file: the app has them, or can get them again.',
-                style: HType.caption.copyWith(color: HColors.textTertiary),
-              ),
-            ]),
+            ),
           ),
         ),
       ),

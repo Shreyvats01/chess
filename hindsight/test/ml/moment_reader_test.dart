@@ -50,12 +50,15 @@ void main() {
   ProviderContainer container(_FakeMind mind) {
     memory = MemoryGovernor();
     coach = _FakeCoach();
-    final c = ProviderContainer(retry: (_, _) => null, overrides: [
-      mindProvider.overrideWithValue(mind),
-      memoryProvider.overrideWithValue(memory),
-      coachProvider.overrideWithValue(coach),
-      momentReaderProvider.overrideWith((ref) => MomentReader(ref, poll: const Duration(milliseconds: 5))),
-    ]);
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        mindProvider.overrideWithValue(mind),
+        memoryProvider.overrideWithValue(memory),
+        coachProvider.overrideWithValue(coach),
+        momentReaderProvider.overrideWith((ref) => MomentReader(ref, poll: const Duration(milliseconds: 5))),
+      ],
+    );
     addTearDown(c.dispose);
     addTearDown(memory.dispose);
     return c;

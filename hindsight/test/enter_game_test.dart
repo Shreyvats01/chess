@@ -27,10 +27,15 @@ void main() {
     final session = _Session();
     await tester.binding.setSurfaceSize(const Size(420, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs), reviewSessionProvider.overrideWith(() => session)],
-      child: MaterialApp(theme: buildTheme(), home: const EnterGameScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewSessionProvider.overrideWith(() => session),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const EnterGameScreen()),
+      ),
+    );
     Future<void> play(String uci) async {
       tester.widget<ChessBoard>(find.byType(ChessBoard)).onMove!(Move.parse(uci)! as NormalMove);
       await tester.pump();
@@ -53,6 +58,9 @@ void main() {
     await tester.tap(find.text('Review this game'));
     await tester.pump();
     final g = session.opened!;
-    expect((g.result, g.white.name, g.black.name, g.plies.length, session.side), ('0-1', 'Anna "the rook"', 'You', 4, Side.black));
+    expect(
+      (g.result, g.white.name, g.black.name, g.plies.length, session.side),
+      ('0-1', 'Anna "the rook"', 'You', 4, Side.black),
+    );
   });
 }

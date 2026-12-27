@@ -45,7 +45,10 @@ void main() {
       final p = punish(
         before: before,
         played: parseUciMove(before, line.uci)!,
-        after: PositionEval(eval: line.eval, lines: [EngineLine(uci: line.pv[1], eval: line.eval, pv: line.pv.sublist(1))]),
+        after: PositionEval(
+          eval: line.eval,
+          lines: [EngineLine(uci: line.pv[1], eval: line.eval, pv: line.pv.sublist(1))],
+        ),
         solutions: [parseUciMove(before, best)!],
       );
       if (p?.reply != null) found = (m.ply, line);
@@ -59,24 +62,33 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({'settings.sound': false});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewConfigProvider.overrideWithValue(_config),
-        engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
-        reviewSessionProvider.overrideWith(() => _Session(ReviewSession(
-          id: 'x',
-          game: game,
-          reviewSide: Side.white,
-          analysis: analysis,
-          stage: SessionStage.done,
-          engineKey: '',
-          review: review,
-        ))),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: ReviewScreen(initialPly: ply)),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewConfigProvider.overrideWithValue(_config),
+          engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
+          reviewSessionProvider.overrideWith(
+            () => _Session(
+              ReviewSession(
+                id: 'x',
+                game: game,
+                reviewSide: Side.white,
+                analysis: analysis,
+                stage: SessionStage.done,
+                engineKey: '',
+                review: review,
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: ReviewScreen(initialPly: ply),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     ChessBoard board() => tester.widget(find.byType(ChessBoard));
     await tester.tap(find.text('Retry'));
@@ -85,7 +97,10 @@ void main() {
     board().onMove!(move);
     await tester.pump();
     await tester.pump();
-    expect(board().lastMove, isA<NormalMove>().having((m) => standardUci(before.play(move), m), 'the reply', line.pv[1]));
+    expect(
+      board().lastMove,
+      isA<NormalMove>().having((m) => standardUci(before.play(move), m), 'the reply', line.pv[1]),
+    );
     expect(find.textContaining('Try again.'), findsOneWidget);
     expect(find.textContaining(before.makeSan(move).$2), findsWidgets);
     await tester.pump(const Duration(milliseconds: 1700));
@@ -109,24 +124,33 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({'settings.sound': false});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(ProviderScope(
-      retry: (_, _) => null,
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewConfigProvider.overrideWithValue(_config),
-        engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
-        reviewSessionProvider.overrideWith(() => _Session(ReviewSession(
-          id: 'follow',
-          game: game,
-          reviewSide: Side.white,
-          analysis: analysis,
-          stage: SessionStage.done,
-          engineKey: '',
-          review: review,
-        ))),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: ReviewScreen(initialPly: ply)),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewConfigProvider.overrideWithValue(_config),
+          engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
+          reviewSessionProvider.overrideWith(
+            () => _Session(
+              ReviewSession(
+                id: 'follow',
+                game: game,
+                reviewSide: Side.white,
+                analysis: analysis,
+                stage: SessionStage.done,
+                engineKey: '',
+                review: review,
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: ReviewScreen(initialPly: ply),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     ChessBoard board() => tester.widget(find.byType(ChessBoard));
     var p = game.positions[ply];
@@ -154,7 +178,9 @@ void main() {
     );
     final review = ReviewJob(_config, MemoryOpeningBook(), game, analysis, const ReviewSettings()).run();
     final keys = review.keyMoments.where((k) => k >= 1).toList();
-    final own = keys.where((k) => review.moves[k - 1].side == Side.white && review.moves[k - 1].moveClass.canRetry).toList();
+    final own = keys
+        .where((k) => review.moves[k - 1].side == Side.white && review.moves[k - 1].moveClass.canRetry)
+        .toList();
     expect(own, isNotEmpty);
 
     tester.view.physicalSize = const Size(1080, 2400);
@@ -165,25 +191,31 @@ void main() {
     final coach = _Coach();
     Future<void> open(ReviewScreen screen) async {
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          reviewConfigProvider.overrideWithValue(_config),
-          engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
-          coachProvider.overrideWithValue(coach),
-          reviewSessionProvider.overrideWith(() => _Session(ReviewSession(
-            id: 'to-the-end',
-            game: game,
-            reviewSide: Side.white,
-            analysis: analysis,
-            stage: SessionStage.done,
-            engineKey: '',
-            review: review,
-          ))),
-        ],
-        child: MaterialApp(theme: buildTheme(), home: screen),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            reviewConfigProvider.overrideWithValue(_config),
+            engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
+            coachProvider.overrideWithValue(coach),
+            reviewSessionProvider.overrideWith(
+              () => _Session(
+                ReviewSession(
+                  id: 'to-the-end',
+                  game: game,
+                  reviewSide: Side.white,
+                  analysis: analysis,
+                  stage: SessionStage.done,
+                  engineKey: '',
+                  review: review,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(theme: buildTheme(), home: screen),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 

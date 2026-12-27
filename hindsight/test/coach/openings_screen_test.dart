@@ -28,8 +28,8 @@ class _FakeCoach implements CoachService {
   final recorded = <(String fen, bool success)>[];
 
   @override
-  Future<Drill?> openingDrill(Side side, String fen, {bool line = false}) async => epdOf(Chess.fromSetup(Setup.parseFen(fen))) ==
-          epdOf(after(['e4', 'c5']))
+  Future<Drill?> openingDrill(Side side, String fen, {bool line = false}) async =>
+      epdOf(Chess.fromSetup(Setup.parseFen(fen))) == epdOf(after(['e4', 'c5']))
       ? Drill(
           id: 'card:1:$fen',
           kind: DrillKind.card,
@@ -88,10 +88,9 @@ void main() {
   );
 
   testWidgets('the overview lists the costly moves with the line to them', (tester) async {
-    await tester.pumpWidget(app(
-      const OpeningsScreen(),
-      repertoire: (side) => side == Side.white ? _white() : Repertoire(side, const []),
-    ));
+    await tester.pumpWidget(
+      app(const OpeningsScreen(), repertoire: (side) => side == Side.white ? _white() : Repertoire(side, const [])),
+    );
     await tester.pump();
     expect(find.text('2 games  ·  3 positions  ·  1 leak'), findsOneWidget);
     expect(find.text('Practise your lines'), findsOneWidget);
@@ -111,7 +110,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(420, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final coach = _FakeCoach();
-    await tester.pumpWidget(app(const OpeningLineScreen(side: Side.white), repertoire: (_) => _white(), coach: coach));
+    await tester.pumpWidget(
+      app(
+        const OpeningLineScreen(side: Side.white),
+        repertoire: (_) => _white(),
+        coach: coach,
+      ),
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
     expect(find.text('Play your usual first move.'), findsOneWidget);
@@ -137,7 +142,10 @@ void main() {
     expect(find.text('Good: your best move here.'), findsOneWidget);
 
     await play('f1', 'c4');
-    expect(find.textContaining('This is the move that has cost you here, about 12% a game. Play Nf3 instead.'), findsOneWidget);
+    expect(
+      find.textContaining('This is the move that has cost you here, about 12% a game. Play Nf3 instead.'),
+      findsOneWidget,
+    );
     expect(find.text('1 of 2 right first time'), findsOneWidget);
     expect(coach.recorded.map((r) => r.$2), [false], reason: 'only the position with a card is recorded');
     expect(epdOf(Chess.fromSetup(Setup.parseFen(coach.recorded.single.$1))), epdOf(after(['e4', 'c5'])));
@@ -154,17 +162,27 @@ void main() {
     final coach = _LineCoach();
     await tester.binding.setSurfaceSize(const Size(420, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    const caro = OpeningSystem(id: 'caro', slot: LineSlot.e4, name: 'The Caro-Kann', idea: 'Solid.', lines: [['e4', 'c6', 'd4', 'd5']]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        coachProvider.overrideWithValue(coach),
-        bookRepositoryProvider.overrideWithValue(_FakeBooks()),
-        openingSystemsProvider.overrideWith((ref) => const [caro]),
-        repertoireProvider.overrideWith((ref, side) => Repertoire(side, const [])),
+    const caro = OpeningSystem(
+      id: 'caro',
+      slot: LineSlot.e4,
+      name: 'The Caro-Kann',
+      idea: 'Solid.',
+      lines: [
+        ['e4', 'c6', 'd4', 'd5'],
       ],
-      child: MaterialApp(theme: buildTheme(), home: const OpeningsScreen()),
-    ));
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          coachProvider.overrideWithValue(coach),
+          bookRepositoryProvider.overrideWithValue(_FakeBooks()),
+          openingSystemsProvider.overrideWith((ref) => const [caro]),
+          repertoireProvider.overrideWith((ref, side) => Repertoire(side, const [])),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const OpeningsScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('As Black'));
     await tester.pumpAndSettle();
@@ -202,8 +220,12 @@ class _LineCoach implements CoachService {
   @override
   Future<Drill?> openingDrill(Side side, String fen, {bool line = false}) async => null;
   @override
-  Future<void> lineMissed(Side side, {required String fen, required String previous, required List<String> moves}) async =>
-      missed.add((previous, moves.first));
+  Future<void> lineMissed(
+    Side side, {
+    required String fen,
+    required String previous,
+    required List<String> moves,
+  }) async => missed.add((previous, moves.first));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

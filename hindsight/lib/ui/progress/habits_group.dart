@@ -29,7 +29,8 @@ extension HabitStatusText on Habit {
     if (settled || n == null || n > 10) return summary;
     final more = switch (kind) {
       HabitKind.missed => n == 1 ? 'Take the next one and it is fixed.' : 'Take the next $n and it is fixed.',
-      HabitKind.allowed => n == 1 ? 'One more game without it and it is fixed.' : '$n more games without it and it is fixed.',
+      HabitKind.allowed =>
+        n == 1 ? 'One more game without it and it is fixed.' : '$n more games without it and it is fixed.',
     };
     return '$summary $more';
   }
@@ -80,16 +81,15 @@ class _HabitsGroupState extends State<HabitsGroup> {
     final rows = _all ? list : list.take(HabitsGroup.shown);
     return HGroup(
       label: 'Your habits',
-      footer: list.isEmpty
-          ? null
-          : 'Mistakes you have repeated, the most costly first. Only your games decide when one is fixed, not your puzzles.',
+      footer: list.isEmpty ? null : 'Mistakes you have repeated, the most costly first. Only your games decide when one is fixed, not your puzzles.',
       children: [
         if (h.lostNow case final now?)
           if (h.lostBefore case final before?) _Headline(now: now, before: before, window: h.window),
         if (list.isEmpty)
           HRow(
             title: 'No repeated mistakes yet',
-            subtitle: 'One shows here once it has happened 3 times, in more than one game. '
+            subtitle:
+                'One shows here once it has happened 3 times, in more than one game. '
                 '${h.games} ${h.games == 1 ? 'game' : 'games'} looked at so far.',
           ),
         for (final x in rows)
@@ -119,20 +119,28 @@ class _Headline extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(HSpace.x4),
       child: MergeSemantics(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Text(now.toStringAsFixed(2), style: HType.title1),
-            const SizedBox(width: HSpace.x3),
-            if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 4)],
-            Expanded(child: Text(word, style: HType.callout.copyWith(color: color))),
-          ]),
-          const SizedBox(height: 2),
-          Text(
-            'Points a game lost to mistakes, over your last $window games. '
-            'It was ${before.toStringAsFixed(2)} over the $window before.',
-            style: HType.caption,
-          ),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(now.toStringAsFixed(2), style: HType.title1),
+                const SizedBox(width: HSpace.x3),
+                if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 4)],
+                Expanded(
+                  child: Text(word, style: HType.callout.copyWith(color: color)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Points a game lost to mistakes, over your last $window games. '
+              'It was ${before.toStringAsFixed(2)} over the $window before.',
+              style: HType.caption,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -153,13 +161,16 @@ class HabitChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(HRadius.chip),
         border: Border.all(color: HColors.hairline),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (!habit.dormant && habit.status == HabitStatus.fixed) ...[
-          Icon(HIcons.checkCircleFill, size: 12, color: color),
-          const SizedBox(width: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!habit.dormant && habit.status == HabitStatus.fixed) ...[
+            Icon(HIcons.checkCircleFill, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(text, style: HType.caption.copyWith(color: color)),
         ],
-        Text(text, style: HType.caption.copyWith(color: color)),
-      ]),
+      ),
     );
   }
 }

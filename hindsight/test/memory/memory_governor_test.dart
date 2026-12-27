@@ -306,14 +306,19 @@ void main() {
     SharedPreferences.setMockInitialValues({'memory.steps': 1});
     final prefs = await SharedPreferences.getInstance();
     await engine.want(230, least: 160);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        memoryProvider.overrideWithValue(memory),
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(const DeviceMemory(totalMb: 7600, steps: 1))),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: MemoryScreen(usage: () => (now: 412, peak: 530))),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          memoryProvider.overrideWithValue(memory),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          deviceMemoryProvider.overrideWith(() => DeviceMemoryNotifier(const DeviceMemory(totalMb: 7600, steps: 1))),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: MemoryScreen(usage: () => (now: 412, peak: 530)),
+        ),
+      ),
+    );
     expect(find.text('412 MB'), findsOneWidget);
     expect(find.text('530 MB'), findsOneWidget);
     expect(find.text('About 230 MB'), findsOneWidget);

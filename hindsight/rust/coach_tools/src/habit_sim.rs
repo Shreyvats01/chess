@@ -136,7 +136,12 @@ fn player(seed: u64, games: i64) -> (Vec<MomentGameRow>, Vec<MomentRow>) {
         .collect();
     let mut rows = Vec::new();
     let list: Vec<MomentGameRow> = (0..games)
-        .map(|n| MomentGameRow { game: format!("g{n:04}"), at_ms: n * DAY_MS, moves: [8, 20, 8], ..MomentGameRow::default() })
+        .map(|n| MomentGameRow {
+            game: format!("g{n:04}"),
+            at_ms: n * DAY_MS,
+            moves: [8, 20, 8],
+            ..MomentGameRow::default()
+        })
         .collect();
     for (n, g) in list.iter().enumerate() {
         let late = usize::from(n as i64 >= games / 2);
@@ -397,8 +402,19 @@ pub fn idea_of(fen: &str, moves: &[String]) -> Option<&'static coach_core::mista
 
 /// Lichess tags about a puzzle's length, phase or source, not its idea.
 const SAYS_NOTHING: &[&str] = &[
-    "short", "long", "veryLong", "oneMove", "crushing", "advantage", "equality", "opening", "middlegame", "endgame",
-    "master", "masterVsMaster", "superGM",
+    "short",
+    "long",
+    "veryLong",
+    "oneMove",
+    "crushing",
+    "advantage",
+    "equality",
+    "opening",
+    "middlegame",
+    "endgame",
+    "master",
+    "masterVsMaster",
+    "superGM",
 ];
 
 /// How often the one idea a puzzle is read as is also among Lichess's own
@@ -413,7 +429,9 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
     let puzzles = pack
         .sample(&PuzzleFilter::rating(400, 3000), n, &std::collections::HashSet::new(), &mut rng)
         .map_err(|e| e.to_string())?;
-    let shows = |p: &coach_core::pack::Puzzle, m: &coach_core::mistakes::Motif| m.themes.iter().any(|t| p.themes.iter().any(|x| x == t));
+    let shows = |p: &coach_core::pack::Puzzle, m: &coach_core::mistakes::Motif| {
+        m.themes.iter().any(|t| p.themes.iter().any(|x| x == t))
+    };
     // By idea: how often it was read, how often Lichess agrees, and how many
     // puzzles Lichess gives it.
     let mut rows: Vec<(&str, u32, u32, u32)> = MOTIFS.iter().map(|m| (m.id, 0, 0, 0)).collect();
@@ -445,14 +463,23 @@ pub fn eval_motifs(args: &Args) -> Result<(), String> {
     let total = puzzles.len().max(1) as f64;
     let read: u32 = rows.iter().map(|r| r.1).sum();
     let agreed: u32 = rows.iter().map(|r| r.2).sum();
-    println!("{} puzzles; {:.0}% are read as an idea, and Lichess's tags agree with {:.0}% of those.", puzzles.len(), 100.0 * f64::from(read) / total, 100.0 * f64::from(agreed) / f64::from(read.max(1)));
+    println!(
+        "{} puzzles; {:.0}% are read as an idea, and Lichess's tags agree with {:.0}% of those.",
+        puzzles.len(),
+        100.0 * f64::from(read) / total,
+        100.0 * f64::from(agreed) / f64::from(read.max(1))
+    );
     println!("{:<16} {:>6} {:>7} {:>15}  where it differs, Lichess has", "idea", "read", "agrees", "tagged at all");
     rows.sort_by_key(|r| std::cmp::Reverse(r.1));
     for (id, k, ok, tagged) in rows {
         let agrees = if k == 0 { "-".into() } else { format!("{:.0}%", 100.0 * f64::from(ok) / f64::from(k)) };
         let mut tags: Vec<_> = instead.remove(id).unwrap_or_default().into_iter().collect();
         tags.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-        let tags: Vec<String> = tags.iter().take(4).map(|(t, n)| format!("{t} {:.0}%", 100.0 * f64::from(*n) / f64::from((k - ok).max(1)))).collect();
+        let tags: Vec<String> = tags
+            .iter()
+            .take(4)
+            .map(|(t, n)| format!("{t} {:.0}%", 100.0 * f64::from(*n) / f64::from((k - ok).max(1))))
+            .collect();
         println!("{id:<16} {k:>6} {agrees:>7} {:>14.1}%  {}", 100.0 * f64::from(tagged) / total, tags.join(", "));
     }
     for (id, list) in examples {
@@ -469,7 +496,13 @@ fn template_library() -> Library {
     for (fen, moves) in TEMPLATES {
         for (files, colours) in [(false, false), (true, false), (false, true), (true, true)] {
             let (fen, moves) = mirrored(fen, moves, files, colours);
-            let z = coach_core::pack::Puzzle { id: format!("t{}{}", out.len(), moves.join("")), fen, moves, rating: 1500, ..Default::default() };
+            let z = coach_core::pack::Puzzle {
+                id: format!("t{}{}", out.len(), moves.join("")),
+                fen,
+                moves,
+                rating: 1500,
+                ..Default::default()
+            };
             let Some(m) = idea_of(&z.fen, &z.moves) else { continue };
             match out.iter_mut().find(|(id, _)| *id == m.id) {
                 Some((_, list)) => list.push(z),
@@ -498,7 +531,13 @@ pub fn library(pack: &std::path::Path, rng: &mut Rng) -> Result<Library, String>
 
 /// A moment of a game made from the position `z`: missed (with some other
 /// move) or found. None when there is no other move.
-pub fn moment(z: &coach_core::pack::Puzzle, missed: bool, ply: u32, class: &str, loss: f64) -> Result<Option<coach_core::coach::Moment>, String> {
+pub fn moment(
+    z: &coach_core::pack::Puzzle,
+    missed: bool,
+    ply: u32,
+    class: &str,
+    loss: f64,
+) -> Result<Option<coach_core::coach::Moment>, String> {
     use coach_core::chess;
     let err = |e: coach_core::Error| e.to_string();
     let start = chess::parse_fen(&z.fen).map_err(err)?;
@@ -557,7 +596,15 @@ pub fn many(lib: &Library, n: usize, rng: &mut Rng) -> Library {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u32, how: Learning, on: bool) -> Result<Month, String> {
+fn month(
+    pack: &std::path::Path,
+    lib: &Library,
+    seed: u64,
+    days: i64,
+    minutes: u32,
+    how: Learning,
+    on: bool,
+) -> Result<Month, String> {
     use coach_core::{
         coach::{Coach, DrillKind, DrillResult, GameDigest, Level, MoveFact},
         mistakes,
@@ -594,7 +641,11 @@ fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u
         let mut moments = Vec::new();
         for i in 0..CHANCES {
             // Three chances a game; the planted ideas come up a little more.
-            let m = if play.f64() < 0.3 { planted[(play.next_u64() % 2) as usize] } else { play.range_i64(0, n as i64 - 1) as usize };
+            let m = if play.f64() < 0.3 {
+                planted[(play.next_u64() % 2) as usize]
+            } else {
+                play.range_i64(0, n as i64 - 1) as usize
+            };
             let z = &lib[m].1[play.range_i64(0, lib[m].1.len() as i64 - 1) as usize];
             let missed = play.f64() < l.p_miss(m);
             moments.extend(moment(z, missed, (20 + 2 * i) as u32, if missed { "mistake" } else { "best" }, LOSS)?);
@@ -605,7 +656,9 @@ fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u
             played_ms: Some(clock.now_ms),
             plies: 60,
             moments,
-            moves: (0..25).map(|i| MoveFact { ply: 2 * i + 1, phase: "middlegame".into(), ..MoveFact::default() }).collect(),
+            moves: (0..25)
+                .map(|i| MoveFact { ply: 2 * i + 1, phase: "middlegame".into(), ..MoveFact::default() })
+                .collect(),
             ..GameDigest::default()
         };
         coach.ingest_game(&digest, clock).map_err(err)?;
@@ -626,7 +679,9 @@ fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u
             match (d.kind, idea) {
                 // Naming what gave a position away helps, a little.
                 (DrillKind::Question, Some(m)) => l.practise(m, 0.5),
-                (DrillKind::Puzzle | DrillKind::Card | DrillKind::Example | DrillKind::Moment, Some(m)) => l.practise(m, 1.0),
+                (DrillKind::Puzzle | DrillKind::Card | DrillKind::Example | DrillKind::Moment, Some(m)) => {
+                    l.practise(m, 1.0)
+                }
                 _ => {}
             }
             coach.record(&d.id, DrillResult { success, ms: 25_000, hints: 0 }, clock).map_err(err)?;
@@ -649,9 +704,11 @@ pub fn pack_or_synthetic(args: &Args, seed: u64) -> Result<(std::path::PathBuf, 
     let dir = std::env::temp_dir().join(format!("coach-train-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let csv = dir.join("synth.csv");
-    std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 })).map_err(|e| e.to_string())?;
+    std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 }))
+        .map_err(|e| e.to_string())?;
     let pack = dir.join("core.sqlite");
-    let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
+    let opts =
+        CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
     builder::build_core(&csv, &pack, &opts, &SourceInfo::default()).map_err(|e| e.to_string())?;
     Ok((pack, Some(dir)))
 }
@@ -663,10 +720,18 @@ pub fn simulate_training(args: &Args) -> Result<(), String> {
     let days: i64 = args.num("days", 60)?;
     let minutes: u32 = args.num("minutes", 15)?;
     let seed: u64 = args.num("seed", 5)?;
-    let how = Learning { gain: args.num("gain", 0.12)?, half_life: args.num("half-life", 30.0)?, spill: args.num("spill", 0.05)? };
+    let how = Learning {
+        gain: args.num("gain", 0.12)?,
+        half_life: args.num("half-life", 30.0)?,
+        spill: args.num("spill", 0.05)?,
+    };
     let (pack, dir) = pack_or_synthetic(args, seed)?;
     let lib = library(&pack, &mut Rng::new(seed))?;
-    println!("{} ideas with positions: {}", lib.len(), lib.iter().map(|(id, z)| format!("{id} {}", z.len())).collect::<Vec<_>>().join(", "));
+    println!(
+        "{} ideas with positions: {}",
+        lib.len(),
+        lib.iter().map(|(id, z)| format!("{id} {}", z.len())).collect::<Vec<_>>().join(", ")
+    );
     if lib.len() < 3 {
         return Err("too few ideas in this puzzle pack to plant habits".into());
     }
@@ -679,7 +744,10 @@ pub fn simulate_training(args: &Args) -> Result<(), String> {
                     (0..learners)
                         .filter(|l| l % threads == t)
                         .map(|l| {
-                            Ok((month(pack, lib, seed * 1000 + l, days, minutes, how, true)?, month(pack, lib, seed * 1000 + l, days, minutes, how, false)?))
+                            Ok((
+                                month(pack, lib, seed * 1000 + l, days, minutes, how, true)?,
+                                month(pack, lib, seed * 1000 + l, days, minutes, how, false)?,
+                            ))
                         })
                         .collect::<Vec<_>>()
                 })
@@ -698,9 +766,20 @@ pub fn simulate_training(args: &Args) -> Result<(), String> {
     let d = diffs.iter().sum::<f64>() / k;
     let se = (diffs.iter().map(|x| (x - d).powi(2)).sum::<f64>() / (k - 1.0) / k).sqrt();
     let rate = |m: &Month| m.planted.iter().sum::<f64>() / m.planted.len() as f64;
-    println!("{learners} learners, {days} days of one game and {minutes} minutes, two habits each (missed 77% of the time at first).");
-    println!("points lost per game, last 20 days: {with:.3} with habits, {without:.3} without: {:.1}% less (z = {:.1})", 100.0 * (1.0 - with / without), d / se);
-    println!("planted habits missed at the end: {:.0}% with, {:.0}% without; fixed {:.1} habits a learner", 100.0 * mean(&|r| rate(&r.0)), 100.0 * mean(&|r| rate(&r.1)), mean(&|r| f64::from(r.0.fixed)));
+    println!(
+        "{learners} learners, {days} days of one game and {minutes} minutes, two habits each (missed 77% of the time at first)."
+    );
+    println!(
+        "points lost per game, last 20 days: {with:.3} with habits, {without:.3} without: {:.1}% less (z = {:.1})",
+        100.0 * (1.0 - with / without),
+        d / se
+    );
+    println!(
+        "planted habits missed at the end: {:.0}% with, {:.0}% without; fixed {:.1} habits a learner",
+        100.0 * mean(&|r| rate(&r.0)),
+        100.0 * mean(&|r| rate(&r.1)),
+        mean(&|r| f64::from(r.0.fixed))
+    );
     println!("learners better off with habits: {} of {learners}", diffs.iter().filter(|d| **d > 0.0).count());
     let less = 1.0 - with / without;
     if less >= 0.10 && d / se >= 2.0 {

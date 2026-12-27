@@ -101,9 +101,11 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     super.initState();
     if (!_rush) _refuter = ref.listenManual(refuterProvider, (_, _) {});
     if (_rush) {
-      _clock = RushClock(onExpired: () {
-        if (mounted && !_finished) _finishRun();
-      })..start();
+      _clock = RushClock(
+        onExpired: () {
+          if (mounted && !_finished) _finishRun();
+        },
+      )..start();
       _lifecycle = AppLifecycleListener(onHide: () => _clock?.pause(), onShow: () => _clock?.start());
     }
     unawaited(_next());
@@ -236,7 +238,12 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     _recording = true;
     _watch.stop();
     try {
-      final fb = await _coach.record(d, success: success, ms: _watch.elapsedMilliseconds, hints: hints ?? _puzzle?.hints ?? 0);
+      final fb = await _coach.record(
+        d,
+        success: success,
+        ms: _watch.elapsedMilliseconds,
+        hints: hints ?? _puzzle?.hints ?? 0,
+      );
       if (!mounted) return;
       setState(() {
         _feedback = fb;
@@ -374,14 +381,21 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
           if (!_rush && _xp > 0)
             Padding(
               padding: const EdgeInsets.only(right: HSpace.x4),
-              child: Center(child: Text('+$_xp XP', style: HType.callout.copyWith(color: HColors.win))),
+              child: Center(
+                child: Text('+$_xp XP', style: HType.callout.copyWith(color: HColors.win)),
+              ),
             ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(3),
           child: progress == null || _finished
               ? const SizedBox(height: 3)
-              : LinearProgressIndicator(value: progress, minHeight: 3, color: HColors.win, backgroundColor: HColors.raised),
+              : LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 3,
+                  color: HColors.win,
+                  backgroundColor: HColors.raised,
+                ),
         ),
       ),
       body: SafeArea(child: _body()),
@@ -412,7 +426,9 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
       ),
       DrillKind.question when d.question != null => _questionView(d, d.question!),
-      DrillKind.endgame || DrillKind.playout || DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
+      DrillKind.endgame ||
+      DrillKind.playout ||
+      DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
       _ => _puzzleView(d),
     };
   }
@@ -473,7 +489,8 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       themes: done && d.puzzle != null ? _coach.themeTexts(d.puzzle!.themes) : const [],
       // Naming the skill before the solve gives the answer away, unless
       // the player chose it or the block is about it.
-      showSkill: done ||
+      showSkill:
+          done ||
           example ||
           d.block == BlockKind.focus ||
           d.block == BlockKind.lesson ||
@@ -513,40 +530,59 @@ class _BoardLayout extends StatelessWidget {
   final Widget info, actions;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-    final wide = c.maxWidth > c.maxHeight * 1.1 && c.maxWidth >= 720;
-    final margin = HSpace.margin(context);
-    final board = this.board;
-    if (wide) {
-      return Padding(
-        padding: EdgeInsets.all(margin),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (board != null) ...[
-            ConstrainedBox(constraints: BoxConstraints(maxWidth: c.maxHeight - 2 * margin), child: board),
-            const SizedBox(width: HSpace.x6),
-          ],
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: SingleChildScrollView(child: info)),
-              actions,
-            ]),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final wide = c.maxWidth > c.maxHeight * 1.1 && c.maxWidth >= 720;
+      final margin = HSpace.margin(context);
+      final board = this.board;
+      if (wide) {
+        return Padding(
+          padding: EdgeInsets.all(margin),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (board != null) ...[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxHeight - 2 * margin),
+                  child: board,
+                ),
+                const SizedBox(width: HSpace.x6),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: SingleChildScrollView(child: info)),
+                    actions,
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+              children: [
+                if (board != null) ...[
+                  Center(
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: board),
+                  ),
+                  const SizedBox(height: HSpace.x4),
+                ],
+                info,
+              ],
+            ),
+          ),
+          Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
+        ],
       );
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-          if (board != null) ...[
-            Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: board)),
-            const SizedBox(height: HSpace.x4),
-          ],
-          info,
-        ]),
-      ),
-      Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
-    ]);
-  });
+    },
+  );
 }
 
 /// Opens a run of drills, then refreshes what the coach shows.

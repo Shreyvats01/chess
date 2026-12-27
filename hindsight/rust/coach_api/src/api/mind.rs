@@ -7,32 +7,35 @@
 use std::{
     path::Path,
     sync::{
-        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU32, Ordering},
+        Arc, Mutex, MutexGuard,
     },
     time::Instant,
 };
 
-use anyhow::{Result, anyhow, bail};
-use flutter_rust_bridge::frb;
-use mind::{
-    HumanModel, Maia, Query,
-    fingerprint::{self, ANCHORS, Fingerprint, Group, Phase, Scored, Scores},
-    maia::{CODE_NODE, MAX_BATCH},
-    personal::{self, Recent, SlipReport, StyleReport},
-    tiers::{self, Tier},
-};
-use serde::{Deserialize, Serialize};
+use anyhow::{anyhow, bail, Result};
 use coach_core::{
     coach::Lookalike,
     recall::Code,
     store::{MindReading, MindSample},
 };
-use shakmaty::{CastlingMode, Chess, Move, Position, fen::Fen, uci::UciMove};
+use flutter_rust_bridge::frb;
+use mind::{
+    fingerprint::{self, Fingerprint, Group, Phase, Scored, Scores, ANCHORS},
+    maia::{CODE_NODE, MAX_BATCH},
+    personal::{self, Recent, SlipReport, StyleReport},
+    tiers::{self, Tier},
+    HumanModel, Maia, Query,
+};
+use serde::{Deserialize, Serialize};
+use shakmaty::{fen::Fen, uci::UciMove, CastlingMode, Chess, Move, Position};
 
-use super::coach::{Clock, GENERATION, with};
+use super::coach::{with, Clock, GENERATION};
+use crate::personal::{
+    learn_personal, parse_sample, recorded, saved_personal, Personal, Recorded, PERSONAL_KEY, RIVAL_KEY,
+    RIVAL_STYLE_KEY,
+};
 use crate::release;
-use crate::personal::{PERSONAL_KEY, Personal, RIVAL_KEY, RIVAL_STYLE_KEY, Recorded, learn_personal, parse_sample, recorded, saved_personal};
 
 static MIND: Mutex<Option<Arc<Maia>>> = Mutex::new(None);
 /// One long job (a fingerprint) at a time.
@@ -308,7 +311,6 @@ impl From<&SlipReport> for MindSlips {
     }
 }
 
-
 fn group_name(g: Group) -> &'static str {
     match g {
         Group::All => "all",
@@ -411,10 +413,8 @@ pub fn mind_fingerprint(limit: u32, now_ms: i64) -> Result<MindFingerprint> {
     }
     let result = with(|c| {
         c.add_mind_scores(model, &keep)?;
-        let mut history: Vec<MindPoint> = c
-            .profile(HISTORY_KEY)?
-            .and_then(|j| serde_json::from_str(&j).ok())
-            .unwrap_or_default();
+        let mut history: Vec<MindPoint> =
+            c.profile(HISTORY_KEY)?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
         if let Some(rating) = overall {
             // Several fits in one day count once: the latest.
             if history.last().is_some_and(|p| now_ms - p.at_ms < 86_400_000 && p.model == model) {
@@ -582,7 +582,12 @@ pub fn mind_rival(
     let recorded: Vec<Recorded> = recorded(&samples);
     let samples: Vec<fingerprint::Sample> = recorded
         .iter()
-        .map(|r| fingerprint::Sample { position: r.position.clone(), played: r.played, phase: r.phase, low_clock: false })
+        .map(|r| fingerprint::Sample {
+            position: r.position.clone(),
+            played: r.played,
+            phase: r.phase,
+            low_clock: false,
+        })
         .collect();
     let learn = if recorded.len() >= personal::MIN_MOVES { recorded.len() } else { 0 };
     let first = (recorded.len() * ANCHORS.len()) as f32 / (recorded.len() * ANCHORS.len() + learn).max(1) as f32;
@@ -652,7 +657,8 @@ pub fn mind_predict_as_rival(
 /// The rating to read the player's moments at: their fingerprint's, or
 /// until there is one, the coach's own estimate.
 fn reading_elo() -> Result<u32> {
-    let measured = mind_saved_fingerprint()?.and_then(|f| f.groups.iter().find(|g| g.group == "all").and_then(|g| g.rating));
+    let measured =
+        mind_saved_fingerprint()?.and_then(|f| f.groups.iter().find(|g| g.group == "all").and_then(|g| g.rating));
     let elo = match measured {
         Some(r) => r,
         None => with(|c| c.rating())?.round() as u32,
@@ -725,7 +731,8 @@ pub fn mind_rank_practice(session: i64, clock: Clock) -> Result<u32> {
     let mut codes = Vec::with_capacity(fens.len());
     for chunk in fens.chunks(MAX_BATCH) {
         let positions = chunk.iter().map(|f| position(f)).collect::<Result<Vec<_>>>()?;
-        let qs: Vec<Query<'_>> = positions.iter().map(|p| Query { position: p, elo_self: elo, elo_oppo: elo }).collect();
+        let qs: Vec<Query<'_>> =
+            positions.iter().map(|p| Query { position: p, elo_self: elo, elo_oppo: elo }).collect();
         codes.extend(maia.predict_with_code(&qs)?.iter().map(|p| Code::fold(&p.code)));
     }
     if GENERATION.load(Ordering::SeqCst) != generation {

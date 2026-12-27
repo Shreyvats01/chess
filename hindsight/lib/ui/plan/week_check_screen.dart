@@ -49,7 +49,9 @@ class _WeekCheckScreenState extends ConsumerState<WeekCheckScreen> {
     final plan = ref.watch(planProvider).value;
     _plan ??= plan?.id.toInt();
     return Scaffold(
-      appBar: AppBar(leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context))),
+      appBar: AppBar(
+        leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -69,69 +71,93 @@ class _WeekCheckScreenState extends ConsumerState<WeekCheckScreen> {
     );
   }
 
-  Widget _title(String text, String about) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Semantics(header: true, child: Text(text, style: HType.title1)),
-    const SizedBox(height: HSpace.x2),
-    Text(about, style: HType.body.copyWith(color: HColors.textSecondary)),
-    const SizedBox(height: HSpace.x6),
-  ]);
+  Widget _title(String text, String about) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(header: true, child: Text(text, style: HType.title1)),
+      const SizedBox(height: HSpace.x2),
+      Text(about, style: HType.body.copyWith(color: HColors.textSecondary)),
+      const SizedBox(height: HSpace.x6),
+    ],
+  );
 
-  Widget _ask(WeekView w) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Expanded(
-      child: ListView(children: [
-        _title('Week ${w.week}', 'You trained on ${w.trained} of the ${w.planned} ${w.planned == 1 ? 'day' : 'days'} you chose.'),
-        HGroup(label: 'What you did', children: [for (final t in w.tasks) TaskRow(t)]),
-        const SizedBox(height: HSpace.x4),
-      ]),
-    ),
-    Text('How was it?', style: HType.headline, textAlign: TextAlign.center),
-    const SizedBox(height: HSpace.x3),
-    for (final (feel, label) in const [(Feel.tooEasy, 'Too easy'), (Feel.right, 'About right'), (Feel.tooHard, 'Too hard')])
-      Padding(
-        padding: const EdgeInsets.only(top: HSpace.x2),
-        child: HButton(
-          label,
-          kind: HButtonKind.ghost,
-          expand: true,
-          loading: _saying == feel,
-          onPressed: _saying == null ? () => _say(feel) : null,
+  Widget _ask(WeekView w) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        child: ListView(
+          children: [
+            _title(
+              'Week ${w.week}',
+              'You trained on ${w.trained} of the ${w.planned} ${w.planned == 1 ? 'day' : 'days'} you chose.',
+            ),
+            HGroup(label: 'What you did', children: [for (final t in w.tasks) TaskRow(t)]),
+            const SizedBox(height: HSpace.x4),
+          ],
         ),
       ),
-  ]);
+      Text('How was it?', style: HType.headline, textAlign: TextAlign.center),
+      const SizedBox(height: HSpace.x3),
+      for (final (feel, label) in const [
+        (Feel.tooEasy, 'Too easy'),
+        (Feel.right, 'About right'),
+        (Feel.tooHard, 'Too hard'),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(top: HSpace.x2),
+          child: HButton(
+            label,
+            kind: HButtonKind.ghost,
+            expand: true,
+            loading: _saying == feel,
+            onPressed: _saying == null ? () => _say(feel) : null,
+          ),
+        ),
+    ],
+  );
 
   Widget _after(WeekCheck c) {
     final next = c.next;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(children: [
-          _title(next == null ? 'That was the last week' : 'Week ${c.week.week} is done', c.moved),
-          if (next == null)
-            HGroup(label: 'What you did', children: [for (final t in c.week.tasks) TaskRow(t)])
-          else ...[
-            HGroup(label: 'What changes', children: [
-              if (c.changes.isEmpty)
-                const HRow(title: 'Nothing. The plan goes on as it was.', chevron: false)
-              else
-                for (final x in c.changes) HRow(title: x, chevron: false),
-            ]),
-            const SizedBox(height: HSpace.x6),
-            HGroup(
-              label: 'Week ${next.week}: ${next.title}',
-              footer: '${next.about}. From ${weekdayOf(next.firstDay.toInt())}.',
-              children: [for (final t in next.tasks) TaskRow(t, begun: false)],
-            ),
-          ],
-        ]),
-      ),
-      const SizedBox(height: HSpace.x3),
-      if (next == null && _plan != null)
-        HButton(
-          'See the report',
-          expand: true,
-          onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => ReportScreen(id: _plan!))),
-        )
-      else
-        HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            children: [
+              _title(next == null ? 'That was the last week' : 'Week ${c.week.week} is done', c.moved),
+              if (next == null)
+                HGroup(label: 'What you did', children: [for (final t in c.week.tasks) TaskRow(t)])
+              else ...[
+                HGroup(
+                  label: 'What changes',
+                  children: [
+                    if (c.changes.isEmpty)
+                      const HRow(title: 'Nothing. The plan goes on as it was.', chevron: false)
+                    else
+                      for (final x in c.changes) HRow(title: x, chevron: false),
+                  ],
+                ),
+                const SizedBox(height: HSpace.x6),
+                HGroup(
+                  label: 'Week ${next.week}: ${next.title}',
+                  footer: '${next.about}. From ${weekdayOf(next.firstDay.toInt())}.',
+                  children: [for (final t in next.tasks) TaskRow(t, begun: false)],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: HSpace.x3),
+        if (next == null && _plan != null)
+          HButton(
+            'See the report',
+            expand: true,
+            onPressed: () =>
+                Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => ReportScreen(id: _plan!))),
+          )
+        else
+          HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
+      ],
+    );
   }
 }

@@ -135,7 +135,9 @@ mod tests {
             played_ms: Some(42),
             usual_think_ms: Some(5_000),
             moments: vec![fork(21, "mistake", false), fork(31, "found", false), fork(41, "found", true)],
-            moves: (0..5).map(|i| MoveFact { ply: 2 * i + 1, phase: "endgame".into(), ..MoveFact::default() }).collect(),
+            moves: (0..5)
+                .map(|i| MoveFact { ply: 2 * i + 1, phase: "endgame".into(), ..MoveFact::default() })
+                .collect(),
             ..GameDigest::default()
         }
     }

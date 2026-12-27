@@ -21,23 +21,34 @@ void main() {
         inFlight--;
         final path = request.url.path;
         if (path.endsWith('/games/archives')) {
-          return http.Response(jsonEncode({
-            'archives': [
-              'https://api.chess.com/pub/player/alice/games/2026/11',
-              'https://api.chess.com/pub/player/alice/games/2026/12',
-            ],
-          }), 200);
+          return http.Response(
+            jsonEncode({
+              'archives': [
+                'https://api.chess.com/pub/player/alice/games/2026/11',
+                'https://api.chess.com/pub/player/alice/games/2026/12',
+              ],
+            }),
+            200,
+          );
         }
         if (path.endsWith('/2026/12')) {
-          return http.Response(jsonEncode({
-            'games': [
-              _chessComGame(endTime: 1765000000, timeClass: 'blitz'),
-              {..._chessComGame(endTime: 1765000100, timeClass: 'blitz'), 'rules': 'chess960'},
-              _chessComGame(endTime: 1765000200, timeClass: 'rapid'),
-            ],
-          }), 200);
+          return http.Response(
+            jsonEncode({
+              'games': [
+                _chessComGame(endTime: 1765000000, timeClass: 'blitz'),
+                {..._chessComGame(endTime: 1765000100, timeClass: 'blitz'), 'rules': 'chess960'},
+                _chessComGame(endTime: 1765000200, timeClass: 'rapid'),
+              ],
+            }),
+            200,
+          );
         }
-        return http.Response(jsonEncode({'games': [_chessComGame(endTime: 1762000000, timeClass: 'daily')]}), 200);
+        return http.Response(
+          jsonEncode({
+            'games': [_chessComGame(endTime: 1762000000, timeClass: 'daily')],
+          }),
+          200,
+        );
       });
 
       final games = await OnlineGamesClient(client: client).recentGames(GameSite.chessCom, ' Alice ', count: 3);
@@ -57,9 +68,17 @@ void main() {
       final client = MockClient((request) async {
         requested.add(request.url.path);
         if (request.url.path.endsWith('/archives')) {
-          return http.Response(jsonEncode({'archives': ['https://x/2026/10', 'https://x/2026/11', 'https://x/2026/12']}), 200);
+          return http.Response(
+            jsonEncode({
+              'archives': ['https://x/2026/10', 'https://x/2026/11', 'https://x/2026/12'],
+            }),
+            200,
+          );
         }
-        return http.Response(jsonEncode({'games': List.generate(25, (i) => _chessComGame(endTime: i, timeClass: 'bullet'))}), 200);
+        return http.Response(
+          jsonEncode({'games': List.generate(25, (i) => _chessComGame(endTime: i, timeClass: 'bullet'))}),
+          200,
+        );
       });
       final games = await OnlineGamesClient(client: client).recentGames(GameSite.chessCom, 'alice');
       expect(games, hasLength(20));
@@ -75,8 +94,10 @@ void main() {
         if (request.url.path.endsWith('/archives')) return http.Response(jsonEncode({'archives': <String>[]}), 200);
         return http.Response('{}', 200);
       });
-      final games = await OnlineGamesClient(client: client, sleep: (d) async => sleeps.add(d))
-          .recentGames(GameSite.chessCom, 'alice');
+      final games = await OnlineGamesClient(
+        client: client,
+        sleep: (d) async => sleeps.add(d),
+      ).recentGames(GameSite.chessCom, 'alice');
       expect(games, isEmpty);
       expect(calls, 2);
       expect(sleeps, hasLength(1));
@@ -128,8 +149,10 @@ void main() {
         if (calls == 1) return http.StreamedResponse(Stream.value(utf8.encode('busy')), 429);
         return http.StreamedResponse(Stream.value(utf8.encode(_lichessGame(winner: 'white', speed: 'blitz'))), 200);
       });
-      final games = await OnlineGamesClient(client: client, sleep: (d) async => sleeps.add(d))
-          .recentGames(GameSite.lichess, 'alice');
+      final games = await OnlineGamesClient(
+        client: client,
+        sleep: (d) async => sleeps.add(d),
+      ).recentGames(GameSite.lichess, 'alice');
       expect(games, hasLength(1));
       expect(sleeps, [const Duration(minutes: 1)]);
     });
@@ -137,7 +160,10 @@ void main() {
 
   test('an empty username is rejected before any request', () {
     final client = MockClient((_) async => fail('no request expected'));
-    expect(() => OnlineGamesClient(client: client).recentGames(GameSite.lichess, '  '), throwsA(isA<OnlineGamesException>()));
+    expect(
+      () => OnlineGamesClient(client: client).recentGames(GameSite.lichess, '  '),
+      throwsA(isA<OnlineGamesException>()),
+    );
   });
 
   test('the User-Agent names the app and no personal address unless one is configured', () {
@@ -171,8 +197,16 @@ String _lichessGame({
   'winner': ?winner,
   'lastMoveAt': lastMoveAt,
   'players': {
-    'white': {'user': {'name': 'alice'}, 'rating': 1500},
-    'black': blackAi != null ? {'aiLevel': blackAi} : {'user': {'name': 'bob'}, 'rating': 1510},
+    'white': {
+      'user': {'name': 'alice'},
+      'rating': 1500,
+    },
+    'black': blackAi != null
+        ? {'aiLevel': blackAi}
+        : {
+            'user': {'name': 'bob'},
+            'rating': 1510,
+          },
   },
   'pgn': _pgn,
 });

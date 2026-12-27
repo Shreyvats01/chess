@@ -49,7 +49,11 @@ class RecordedTables {
   static TbProbe _parse(String line) {
     final parts = line.split(' ');
     (TbOutcome, int?) v(String s) => (
-      switch (s[0]) { 'W' => TbOutcome.win, 'D' => TbOutcome.draw, _ => TbOutcome.loss },
+      switch (s[0]) {
+        'W' => TbOutcome.win,
+        'D' => TbOutcome.draw,
+        _ => TbOutcome.loss,
+      },
       s.length > 1 ? int.parse(s.substring(1)) : null,
     );
     final (outcome, plies) = v(parts[1]);

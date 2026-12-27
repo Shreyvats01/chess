@@ -10,7 +10,12 @@ import 'package:hindsight/ui/today/today_screen.dart';
 import 'package:hindsight/ui/train/train_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _app(Widget child) => ProviderScope(child: MaterialApp(theme: buildTheme(), home: Scaffold(body: child)));
+Widget _app(Widget child) => ProviderScope(
+  child: MaterialApp(
+    theme: buildTheme(),
+    home: Scaffold(body: child),
+  ),
+);
 
 const _weekly = Weekly(xp: 120, activeDays: 4, puzzles: 30, solved: 22, reviews: 9, minutes: 41, ratingChange: 35);
 
@@ -24,42 +29,42 @@ Today _today({
   int daysMet = 40,
   bool badgesShown = true,
 }) => Today(
-      coachLine: 'Forks cost you most this week. Let\'s fix that.',
-      streak: streak,
-      repair: repair,
-      daysMet: daysMet,
-      badgesShown: badgesShown,
-      freezes: 1,
-      xpToday: 15,
-      goalXp: 50,
-      goalMet: false,
-      dueCards: dueCards,
-      newMistakes: 2,
-      budgetMin: 10,
-      session: session,
-      hasPuzzles: hasPuzzles,
-      placementDone: true,
-      games: games,
-      rating: 1480,
-      ratingRd: 90,
-      weekly: _weekly,
-    );
+  coachLine: 'Forks cost you most this week. Let\'s fix that.',
+  streak: streak,
+  repair: repair,
+  daysMet: daysMet,
+  badgesShown: badgesShown,
+  freezes: 1,
+  xpToday: 15,
+  goalXp: 50,
+  goalMet: false,
+  dueCards: dueCards,
+  newMistakes: 2,
+  budgetMin: 10,
+  session: session,
+  hasPuzzles: hasPuzzles,
+  placementDone: true,
+  games: games,
+  rating: 1480,
+  ratingRd: 90,
+  weekly: _weekly,
+);
 
 SkillView _skill(String id, String name, String group, double rating) => SkillView(
-      id: id,
-      name: name,
-      blurb: '',
-      group: group,
-      rating: rating,
-      rd: 80,
-      provisional: false,
-      evidence: 30,
-      pointsPerGame: 0.2,
-      games: 5,
-      priority: 1,
-      change30D: 12,
-      lessonStep: 0,
-    );
+  id: id,
+  name: name,
+  blurb: '',
+  group: group,
+  rating: rating,
+  rd: 80,
+  provisional: false,
+  evidence: 30,
+  pointsPerGame: 0.2,
+  games: 5,
+  priority: 1,
+  change30D: 12,
+  lessonStep: 0,
+);
 
 void main() {
   setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
@@ -69,13 +74,17 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     int? started;
-    await tester.pumpWidget(_app(TodayView(
-      today: _today(dueCards: 4),
-      onStart: (m) => started = m,
-      onContinue: (_) {},
-      onReview: () {},
-      onImport: (_) {},
-    )));
+    await tester.pumpWidget(
+      _app(
+        TodayView(
+          today: _today(dueCards: 4),
+          onStart: (m) => started = m,
+          onContinue: (_) {},
+          onReview: () {},
+          onImport: (_) {},
+        ),
+      ),
+    );
     expect(find.text('Forks cost you most this week. Let\'s fix that.'), findsOneWidget);
     expect(find.text('4 positions are due for review'), findsOneWidget);
     await tester.tap(find.text('20 min'));
@@ -97,20 +106,32 @@ void main() {
       budgetMin: 10,
       blocks: [
         BlockView(kind: BlockKind.warmup, title: 'Warm-up', why: '', count: 2, done: 2, solved: 2),
-        BlockView(kind: BlockKind.focus, title: 'Focus: forks', why: 'Forks cost you 0.3 points a game.', skillName: 'Forks', count: 5, done: 1, solved: 1),
+        BlockView(
+          kind: BlockKind.focus,
+          title: 'Focus: forks',
+          why: 'Forks cost you 0.3 points a game.',
+          skillName: 'Forks',
+          count: 5,
+          done: 1,
+          solved: 1,
+        ),
       ],
       done: false,
       xp: 10,
       step: 3,
       steps: 7,
     );
-    await tester.pumpWidget(_app(TodayView(
-      today: _today(session: session),
-      onStart: (_) {},
-      onContinue: (id) => continued = id,
-      onReview: () {},
-      onImport: (_) {},
-    )));
+    await tester.pumpWidget(
+      _app(
+        TodayView(
+          today: _today(session: session),
+          onStart: (_) {},
+          onContinue: (id) => continued = id,
+          onReview: () {},
+          onImport: (_) {},
+        ),
+      ),
+    );
     expect(find.text('3 of 7'), findsOneWidget);
     expect(find.text('Focus: forks'), findsOneWidget);
     expect(find.text('1/5'), findsOneWidget);
@@ -124,14 +145,18 @@ void main() {
   });
 
   testWidgets('a streak that ended shows what stays, never a zero', (tester) async {
-    Future<void> show(Today t) => tester.pumpWidget(_app(TodayView(
-      today: t,
-      onStart: (_) {},
-      onContinue: (_) {},
-      onReview: () {},
-      onImport: (_) {},
-      quests: const Text('the quests'),
-    )));
+    Future<void> show(Today t) => tester.pumpWidget(
+      _app(
+        TodayView(
+          today: t,
+          onStart: (_) {},
+          onContinue: (_) {},
+          onReview: () {},
+          onImport: (_) {},
+          quests: const Text('the quests'),
+        ),
+      ),
+    );
     const over = Streak(current: 0, best: 12, todayMet: false);
     await show(_today(streak: over, repair: const Repair(days: 12, xpLeft: 85)));
     expect(find.text('Your 12-day streak ended. 85 XP today brings it back.'), findsOneWidget);
@@ -151,13 +176,17 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     GameSite? site;
-    await tester.pumpWidget(_app(TodayView(
-      today: _today(hasPuzzles: false, games: 0),
-      onStart: (_) {},
-      onContinue: (_) {},
-      onReview: () {},
-      onImport: (s) => site = s,
-    )));
+    await tester.pumpWidget(
+      _app(
+        TodayView(
+          today: _today(hasPuzzles: false, games: 0),
+          onStart: (_) {},
+          onContinue: (_) {},
+          onReview: () {},
+          onImport: (s) => site = s,
+        ),
+      ),
+    );
     expect(find.byType(LibraryNeededCard), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Learn from your games'), 300);
     await tester.scrollUntilVisible(find.text('From Lichess'), 200);
@@ -176,10 +205,7 @@ void main() {
       rating: 1512,
       ratingRd: 60,
       ratingHistory: const [(1, 1450), (2, 1490), (3, 1512)],
-      skills: [
-        _skill('forks', 'Forks', 'tactics', 1400),
-        _skill('rook_endgames', 'Rook endgames', 'endgames', 1550),
-      ],
+      skills: [_skill('forks', 'Forks', 'tactics', 1400), _skill('rook_endgames', 'Rook endgames', 'endgames', 1550)],
       costs: const [
         Cost(skill: 'forks', name: 'Forks', points: 0.31),
         Cost(skill: 'hanging', name: 'Hanging pieces', points: 0.12),
@@ -213,7 +239,16 @@ void main() {
       knowledgeOff: false,
       suggestedBot: 1210,
       strength: const [
-        Strength(id: 'bots', name: 'Against the app\'s bots', rating: 1212, rd: 81, games: 14, needs: 0, change: 40, line: [(0, 1172), (86400000, 1212)]),
+        Strength(
+          id: 'bots',
+          name: 'Against the app\'s bots',
+          rating: 1212,
+          rd: 81,
+          games: 14,
+          needs: 0,
+          change: 40,
+          line: [(0, 1172), (86400000, 1212)],
+        ),
         Strength(id: 'lichess:blitz', name: 'Lichess blitz', rating: 1433, games: 1, needs: 0, line: [(0, 1433)]),
       ],
       slips: const SlipReport(
@@ -234,11 +269,9 @@ void main() {
       ),
     );
     bool? knowledge;
-    await tester.pumpWidget(_app(ProgressView(
-      progress: progress,
-      onSkill: (id, _) => picked = id,
-      onKnowledge: (on) => knowledge = on,
-    )));
+    await tester.pumpWidget(
+      _app(ProgressView(progress: progress, onSkill: (id, _) => picked = id, onKnowledge: (on) => knowledge = on)),
+    );
     expect(find.text('1512'), findsOneWidget);
     expect(find.text('1130 to 1290  ·  14 games without help'), findsOneWidget);
     expect(find.text('1 game'), findsOneWidget);
@@ -254,8 +287,10 @@ void main() {
     expect(picked, 'forks');
     await tester.scrollUntilVisible(find.text('How your form changes'), 300);
     expect(
-      find.text('On a puzzle you solve 75% of the time when fresh: after a week away from a skill, 63%; '
-          'by your 20th puzzle of a day, 55%.'),
+      find.text(
+        'On a puzzle you solve 75% of the time when fresh: after a week away from a skill, 63%; '
+        'by your 20th puzzle of a day, 55%.',
+      ),
       findsOneWidget,
     );
     await tester.ensureVisible(find.text('Pick puzzles with it'));
@@ -274,12 +309,20 @@ void main() {
 
   test('your form says nothing until the knowledge memory has earned it', () {
     KnowledgeReport report({int n = 320, bool active = false, double week = 0, double day = 0}) => KnowledgeReport(
-      predictions: n, needed: 200, baseLoss: 0.5, loss: 0.5, active: active, weekAway: week, twentiethToday: day,
+      predictions: n,
+      needed: 200,
+      baseLoss: 0.5,
+      loss: 0.5,
+      active: active,
+      weekAway: week,
+      twentiethToday: day,
     );
     expect(formText(report(n: 57)), ('Still learning your form', '57 of 200 rated puzzles'));
     expect(formText(report()).$1, 'Your results follow your ratings');
     expect(formText(report(active: true, week: -0.01, day: 0.02)).$2, startsWith('Your results differ'));
-    expect(formText(report(active: true, day: -0.1)).$2,
-        'On a puzzle you solve 75% of the time when fresh: by your 20th puzzle of a day, 65%.');
+    expect(
+      formText(report(active: true, day: -0.1)).$2,
+      'On a puzzle you solve 75% of the time when fresh: by your 20th puzzle of a day, 65%.',
+    );
   });
 }

@@ -29,7 +29,8 @@
 use serde::{Deserialize, Serialize};
 
 pub const FEATURES: usize = 5;
-pub const FEATURE_NAMES: [&str; FEATURES] = ["bias", "skill rating", "days since practised", "puzzles today", "last result"];
+pub const FEATURE_NAMES: [&str; FEATURES] =
+    ["bias", "skill rating", "days since practised", "puzzles today", "last result"];
 /// Predictions judged before the correction may be used.
 pub const MIN_PREDICTIONS: u32 = 200;
 /// Mean log-loss (nats) by which it must beat the skill ratings.
@@ -166,7 +167,8 @@ impl Knowledge {
         let p = sigmoid(m);
         let r = (p * (1.0 - p)).max(1e-6);
         // Σx and xᵀΣx.
-        let sx: Vec<f64> = (0..FEATURES).map(|a| (0..FEATURES).map(|b| self.cov[a * FEATURES + b] * x[b]).sum()).collect();
+        let sx: Vec<f64> =
+            (0..FEATURES).map(|a| (0..FEATURES).map(|b| self.cov[a * FEATURES + b] * x[b]).sum()).collect();
         let xsx: f64 = x.iter().zip(&sx).map(|(a, b)| a * b).sum();
         let denom = 1.0 + r * xsx;
         for a in 0..FEATURES {

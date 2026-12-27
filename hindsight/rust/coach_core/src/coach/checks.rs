@@ -71,9 +71,20 @@ impl Coach {
                 let start = crate::chess::parse_fen(&p.fen)?;
                 let (positions, _) = crate::chess::play_line(&start, std::slice::from_ref(blunder))?;
                 let Some(after) = positions.last() else { continue };
-                out.push(CheckView { fen: crate::chess::fen_of(after), first: answer.clone(), safe: true, best: Some(answer.clone()), ..CheckView::default() });
+                out.push(CheckView {
+                    fen: crate::chess::fen_of(after),
+                    first: answer.clone(),
+                    safe: true,
+                    best: Some(answer.clone()),
+                    ..CheckView::default()
+                });
             } else {
-                out.push(CheckView { fen: p.fen.clone(), first: blunder.clone(), loss: MARGIN, ..CheckView::default() });
+                out.push(CheckView {
+                    fen: p.fen.clone(),
+                    first: blunder.clone(),
+                    loss: MARGIN,
+                    ..CheckView::default()
+                });
             }
         }
         self.rng.shuffle(&mut out);
@@ -161,7 +172,17 @@ mod tests {
     const FEN: &str = "rn1q1k1r/1pp1bpp1/5n2/p3pb1p/P2PP3/1PN5/2P1N1PP/R1BQKB1R b KQ - 0 11";
 
     fn fact(ply: u32, played: &str, ep_loss: f64) -> MoveFact {
-        MoveFact { ply, fen: FEN.into(), played: played.into(), best: Some("f6e4".into()), ep_before: 0.6, ep_loss, class: "good".into(), phase: "opening".into(), clock_ms: None }
+        MoveFact {
+            ply,
+            fen: FEN.into(),
+            played: played.into(),
+            best: Some("f6e4".into()),
+            ep_before: 0.6,
+            ep_loss,
+            class: "good".into(),
+            phase: "opening".into(),
+            clock_ms: None,
+        }
     }
 
     #[test]
@@ -170,7 +191,18 @@ mod tests {
         let now = Clock::new(1_765_000_000_000, 0);
         assert!(c.checks(8, now).unwrap().is_empty());
         let moves = vec![fact(1, "g7g6", 0.5), fact(3, "f5g6", 0.3), fact(5, "f6e4", 0.0), fact(7, "e5d4", 0.08)];
-        c.ingest_game(&GameDigest { id: "g".into(), side: "black".into(), result: Some(0.0), plies: 40, moves, ..GameDigest::default() }, now).unwrap();
+        c.ingest_game(
+            &GameDigest {
+                id: "g".into(),
+                side: "black".into(),
+                result: Some(0.0),
+                plies: 40,
+                moves,
+                ..GameDigest::default()
+            },
+            now,
+        )
+        .unwrap();
         let all = c.checks(8, now).unwrap();
         // The move that cost a little is neither right nor wrong.
         assert_eq!((all.len(), all.iter().filter(|q| q.second.is_some()).count()), (3, 1));

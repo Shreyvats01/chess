@@ -17,11 +17,9 @@ class ReviewConfig {
       phaseGrades = PhaseGradeConfig._(_map(json, 'phaseGrades')),
       keyMoments = KeyMomentConfig._(_map(json, 'keyMoments'));
 
-  factory ReviewConfig.fromJson(Map<String, Object?> json) =>
-      ReviewConfig._(json);
+  factory ReviewConfig.fromJson(Map<String, Object?> json) => ReviewConfig._(json);
 
-  factory ReviewConfig.parse(String source) =>
-      ReviewConfig._((jsonDecode(source) as Map).cast<String, Object?>());
+  factory ReviewConfig.parse(String source) => ReviewConfig._((jsonDecode(source) as Map).cast<String, Object?>());
 
   final Map<String, Object?> json;
 
@@ -87,14 +85,10 @@ class ClassificationConfig {
       good = _d(_map(j, 'thresholds'), 'good'),
       inaccuracy = _d(_map(j, 'thresholds'), 'inaccuracy'),
       mistake = _d(_map(j, 'thresholds'), 'mistake'),
-      strictness = _map(
-        j,
-        'strictness',
-      ).map((k, v) => MapEntry(k, (v! as num).toDouble())),
+      strictness = _map(j, 'strictness').map((k, v) => MapEntry(k, (v! as num).toDouble())),
       bookMinGames = _i(_map(j, 'book'), 'minGames'),
       bookMaxLoss = _d(_map(j, 'book'), 'maxLoss'),
-      thematicLines = (_map(j, 'book')['thematicLines']! as List)
-          .cast<String>(),
+      thematicLines = (_map(j, 'book')['thematicLines']! as List).cast<String>(),
       brilliant = BrilliantConfig._(_map(j, 'brilliant')),
       great = GreatConfig._(_map(j, 'great')),
       miss = MissConfig._(_map(j, 'miss'));
@@ -225,12 +219,10 @@ class GameRatingConfig {
   final double interval;
 
   /// Sensitivity s(R).
-  double sensitivity(double rating) =>
-      (sIntercept + sSlope * rating).clamp(sMin, sMax);
+  double sensitivity(double rating) => (sIntercept + sSlope * rating).clamp(sMin, sMax);
 
   /// Consistency c(R).
-  double consistencyAt(double rating) =>
-      math.max(0.05, consistency + consistencySlope * rating);
+  double consistencyAt(double rating) => math.max(0.05, consistency + consistencySlope * rating);
 
   /// Parameters for a game on rating [scale] ("chesscom", "lichess") and
   /// time control [category]. A scale listed under `ratingScales` replaces
@@ -239,7 +231,9 @@ class GameRatingConfig {
   GameRatingConfig forGame({String? scale, String? category}) {
     final scales = _json['ratingScales'];
     final o = scale == null || scales is! Map ? null : scales[scale];
-    final base = o is Map ? _merged({...o.cast<String, Object?>(), 'byTimeControl': o['byTimeControl'] ?? const {}}) : this;
+    final base = o is Map
+        ? _merged({...o.cast<String, Object?>(), 'byTimeControl': o['byTimeControl'] ?? const {}})
+        : this;
     return base.forTimeControl(category);
   }
 
@@ -259,10 +253,7 @@ class GameRatingConfig {
     final merged = <String, Object?>{..._json}..remove('ratingScales');
     overrides.forEach((key, value) {
       if (value is Map && merged[key] is Map && key != 'byTimeControl') {
-        merged[key] = {
-          ...(merged[key]! as Map).cast<String, Object?>(),
-          ...value.cast<String, Object?>(),
-        };
+        merged[key] = {...(merged[key]! as Map).cast<String, Object?>(), ...value.cast<String, Object?>()};
       } else {
         merged[key] = value;
       }
@@ -316,9 +307,7 @@ class PhaseGradeConfig {
 }
 
 class KeyMomentConfig {
-  KeyMomentConfig._(Map<String, Object?> j)
-    : count = _i(j, 'count'),
-      minSwing = _d(j, 'minSwing');
+  KeyMomentConfig._(Map<String, Object?> j) : count = _i(j, 'count'), minSwing = _d(j, 'minSwing');
 
   final int count;
   final double minSwing;

@@ -51,10 +51,7 @@ enum MoveClass {
   };
 
   bool get isError =>
-      this == MoveClass.inaccuracy ||
-      this == MoveClass.mistake ||
-      this == MoveClass.miss ||
-      this == MoveClass.blunder;
+      this == MoveClass.inaccuracy || this == MoveClass.mistake || this == MoveClass.miss || this == MoveClass.blunder;
 
   /// Whether Retry is offered for this class.
   bool get canRetry => isError;
@@ -152,21 +149,14 @@ class ClassificationResult {
 
 /// Options from Advanced Settings that change classification.
 class ClassificationOptions {
-  const ClassificationOptions({
-    this.strictness = 'standard',
-    this.showBrilliantAndGreat = true,
-  });
+  const ClassificationOptions({this.strictness = 'standard', this.showBrilliantAndGreat = true});
 
   final String strictness;
   final bool showBrilliantAndGreat;
 }
 
 /// Classifies one move: Book → Forced → Brilliant → Great → Miss → table.
-ClassificationResult classifyMove(
-  MoveFacts f,
-  ClassificationConfig c,
-  ClassificationOptions options,
-) {
+ClassificationResult classifyMove(MoveFacts f, ClassificationConfig c, ClassificationOptions options) {
   final loss = f.epLoss;
 
   // Book.
@@ -181,7 +171,9 @@ ClassificationResult classifyMove(
   if (options.showBrilliantAndGreat) {
     // Brilliant: a sound piece sacrifice.
     final b = c.brilliant;
-    if (loss <= b.maxLoss && !f.isRecapture && f.epAfter >= b.minEpAfter &&
+    if (loss <= b.maxLoss &&
+        !f.isRecapture &&
+        f.epAfter >= b.minEpAfter &&
         (f.epAlternative == null || f.epAlternative! < b.maxSecondBestEp)) {
       final minLoss = f.rating < b.lowRatingBelow ? b.lowRatingMinSacrifice : b.minSacrifice;
       final sac = findSacrifice(f.before, f.move, f.after, minLoss: minLoss);
@@ -193,7 +185,8 @@ ClassificationResult classifyMove(
     // Great: an only move or a turning point.
     final g = c.great;
     final checkEscape = f.before.isCheck && legalCount <= g.checkEscapeMaxLegal;
-    final winningCapture = g.winningCaptureMinGain > 0 &&
+    final winningCapture =
+        g.winningCaptureMinGain > 0 &&
         f.before.board.sideAt(f.move.to) == f.before.turn.opposite &&
         seeCapture(f.before.board, f.move.from, f.move.to) >= g.winningCaptureMinGain;
     if (loss <= g.maxLoss && !f.isRecapture && !checkEscape && !winningCapture) {

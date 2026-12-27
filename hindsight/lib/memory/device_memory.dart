@@ -73,7 +73,12 @@ class DeviceMemory {
   /// Counts the last run's end once. Being ended while in the background is
   /// ordinary, and nothing is held there anyway.
   @visibleForTesting
-  static Future<DeviceMemory> learn(SharedPreferences prefs, {int? totalMb, bool lowRam = false, LastExit? exit}) async {
+  static Future<DeviceMemory> learn(
+    SharedPreferences prefs, {
+    int? totalMb,
+    bool lowRam = false,
+    LastExit? exit,
+  }) async {
     var steps = prefs.getInt(_steps) ?? 0;
     if (exit != null && exit.atMs > (prefs.getInt(_seen) ?? 0)) {
       await prefs.setInt(_seen, exit.atMs);
@@ -102,9 +107,11 @@ class DeviceMemory {
     final libc = DynamicLibrary.process();
     final malloc = libc.lookupFunction<Pointer<Uint8> Function(Size), Pointer<Uint8> Function(int)>('malloc');
     final free = libc.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free');
-    final sysctl = libc.lookupFunction<
-        Int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, Pointer<Void>, Size),
-        int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, Pointer<Void>, int)>('sysctlbyname');
+    final sysctl = libc
+        .lookupFunction<
+          Int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, Pointer<Void>, Size),
+          int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, Pointer<Void>, int)
+        >('sysctlbyname');
     final memory = malloc(16 + name.length + 1);
     if (memory == nullptr) return null;
     try {

@@ -4,6 +4,7 @@
 //! `packages/coach_bridge`); don't edit them by hand.
 
 pub mod api;
+#[rustfmt::skip]
 mod frb_generated;
 mod personal;
 mod release;

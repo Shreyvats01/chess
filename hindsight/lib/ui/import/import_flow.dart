@@ -40,9 +40,8 @@ Future<void> openPgnText(BuildContext context, WidgetRef ref, String text, {Stri
     return;
   }
   if (games.length > 1) {
-    final picked = await Navigator.of(context).push<PgnGameSummary>(
-      MaterialPageRoute(builder: (_) => GamePickerScreen(games: games)),
-    );
+    final picked = await Navigator.of(context)
+        .push<PgnGameSummary>(MaterialPageRoute(builder: (_) => GamePickerScreen(games: games)));
     if (picked == null || !context.mounted) return;
     games = [picked];
   }
@@ -51,7 +50,12 @@ Future<void> openPgnText(BuildContext context, WidgetRef ref, String text, {Stri
     if (!context.mounted) return;
     await startReview(context, ref, game, username: username);
   } on PgnImportException catch (e) {
-    if (context.mounted) _error(context, e.moveText == null ? e.message : '${e.message}\n${e.moveText}${e.line == null ? '' : ' (line ${e.line})'}');
+    if (context.mounted) {
+      _error(
+        context,
+        e.moveText == null ? e.message : '${e.message}\n${e.moveText}${e.line == null ? '' : ' (line ${e.line})'}',
+      );
+    }
   }
 }
 

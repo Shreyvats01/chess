@@ -20,7 +20,9 @@ NormalMove _m(String uci) => Move.parse(uci)! as NormalMove;
 /// A verdict from the side to move's point of view: [lines] as (uci, cp).
 PositionEval _eval(Position p, List<(String, int)> lines, {int? mate}) {
   Eval e(int cp) => Eval.fromUci(cp: cp, mate: mate, sideToMove: p.turn);
-  final out = [for (final (uci, cp) in lines) EngineLine(uci: uci, eval: e(cp), pv: [uci])];
+  final out = [
+    for (final (uci, cp) in lines) EngineLine(uci: uci, eval: e(cp), pv: [uci]),
+  ];
   return PositionEval(eval: out.isEmpty ? e(0) : out.first.eval, lines: out, depth: 12);
 }
 
@@ -30,7 +32,10 @@ void main() {
   group('training wheels', () {
     test('strictest without fading or before the coach knows the skill', () {
       expect(const TrainingWheels().threshold(fade: true), TrainingWheels.strictest);
-      expect(const TrainingWheels(skill: 2000, overall: 1500, provisional: false).threshold(fade: false), TrainingWheels.strictest);
+      expect(
+        const TrainingWheels(skill: 2000, overall: 1500, provisional: false).threshold(fade: false),
+        TrainingWheels.strictest,
+      );
       expect(const TrainingWheels(skill: 2000, overall: 1500).threshold(fade: true), TrainingWheels.strictest);
     });
 

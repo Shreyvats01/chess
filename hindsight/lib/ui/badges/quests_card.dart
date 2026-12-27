@@ -38,10 +38,18 @@ class QuestsView extends StatelessWidget {
   final void Function(Quest) onStart, onSwap;
 
   @override
-  Widget build(BuildContext context) => HGroup(label: 'Quests', children: [
-    for (final q in quests.quests) _QuestRow(q, onTap: q.done ? null : () => onStart(q), onSwap: quests.canSwap && q.slot > 0 && !q.done ? () => onSwap(q) : null),
-    _MonthRow(quests.month),
-  ]);
+  Widget build(BuildContext context) => HGroup(
+    label: 'Quests',
+    children: [
+      for (final q in quests.quests)
+        _QuestRow(
+          q,
+          onTap: q.done ? null : () => onStart(q),
+          onSwap: quests.canSwap && q.slot > 0 && !q.done ? () => onSwap(q) : null,
+        ),
+      _MonthRow(quests.month),
+    ],
+  );
 }
 
 class _QuestRow extends StatelessWidget {
@@ -53,25 +61,42 @@ class _QuestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = quest;
     final counted = q.target > 1 && !q.done;
-    return Row(children: [
-      Expanded(
-        child: Semantics(
-          button: onTap != null,
-          label: [q.title, if (q.detail.isNotEmpty) q.detail, if (q.done) 'done' else if (counted) '${q.progress} of ${q.target}'].join(', '),
-          excludeSemantics: true,
-          onTap: onTap,
-          child: HRow(
-            leading: Icon(q.done ? HIcons.checkCircleFill : _icon(q.kind), size: 22, color: q.done ? HColors.win : HColors.textSecondary),
-            title: q.title,
-            subtitle: q.detail.isEmpty ? null : q.detail,
-            trailing: counted ? Text('${q.progress}/${q.target}', style: HType.caption) : null,
-            chevron: false,
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: onTap != null,
+            label: [
+              q.title,
+              if (q.detail.isNotEmpty) q.detail,
+              if (q.done) 'done' else if (counted) '${q.progress} of ${q.target}',
+            ].join(', '),
+            excludeSemantics: true,
             onTap: onTap,
+            child: HRow(
+              leading: Icon(
+                q.done ? HIcons.checkCircleFill : _icon(q.kind),
+                size: 22,
+                color: q.done ? HColors.win : HColors.textSecondary,
+              ),
+              title: q.title,
+              subtitle: q.detail.isEmpty ? null : q.detail,
+              trailing: counted ? Text('${q.progress}/${q.target}', style: HType.caption) : null,
+              chevron: false,
+              onTap: onTap,
+            ),
           ),
         ),
-      ),
-      if (onSwap case final swap?) HIconButton(HIcons.rerun, tooltip: 'Swap for another', size: 18, color: HColors.textTertiary, onPressed: swap),
-    ]);
+        if (onSwap case final swap?)
+          HIconButton(
+            HIcons.rerun,
+            tooltip: 'Swap for another',
+            size: 18,
+            color: HColors.textTertiary,
+            onPressed: swap,
+          ),
+      ],
+    );
   }
 
   static IconData _icon(QuestKind k) => switch (k) {
@@ -105,31 +130,36 @@ class _MonthRow extends StatelessWidget {
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.all(HSpace.x4),
-        child: Row(children: [
-          ExcludeSemantics(child: MonthEmblem(m, size: 44)),
-          const SizedBox(width: HSpace.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: HType.body),
-              const SizedBox(height: 2),
-              Text(line, style: HType.caption),
-              if (!m.earned && m.open) ...[
-                const SizedBox(height: HSpace.x2),
-                ExcludeSemantics(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: m.target == 0 ? 0 : (m.points / m.target).clamp(0.0, 1.0),
-                      minHeight: 4,
-                      color: HColors.brass,
-                      backgroundColor: HColors.overlay,
+        child: Row(
+          children: [
+            ExcludeSemantics(child: MonthEmblem(m, size: 44)),
+            const SizedBox(width: HSpace.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: HType.body),
+                  const SizedBox(height: 2),
+                  Text(line, style: HType.caption),
+                  if (!m.earned && m.open) ...[
+                    const SizedBox(height: HSpace.x2),
+                    ExcludeSemantics(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: m.target == 0 ? 0 : (m.points / m.target).clamp(0.0, 1.0),
+                          minHeight: 4,
+                          color: HColors.brass,
+                          backgroundColor: HColors.overlay,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
-            ]),
-          ),
-        ]),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

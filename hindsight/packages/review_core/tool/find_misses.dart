@@ -67,9 +67,11 @@ Future<void> main(List<String> args) async {
             final epA = ep(e2.eval, mover);
             final loss2 = ep(e1.eval, mover) - epA;
             if (epA < 0.70 && epA >= 0.45 && loss2 >= 0.10) {
-              stdout.writeln('${line.split('\t')[1]} | ${sans.join(' ')} | ${p.makeSan(m1).$2} | ${p1.makeSan(m2).$2} | '
-                  'opp ${ep(base.eval, side).toStringAsFixed(2)}->${ep(e1.eval, side).toStringAsFixed(2)} '
-                  'mover ${ep(e1.eval, mover).toStringAsFixed(2)}->${epA.toStringAsFixed(2)} hang ${roleName(hang.first.role)}');
+              stdout.writeln(
+                '${line.split('\t')[1]} | ${sans.join(' ')} | ${p.makeSan(m1).$2} | ${p1.makeSan(m2).$2} | '
+                'opp ${ep(base.eval, side).toStringAsFixed(2)}->${ep(e1.eval, side).toStringAsFixed(2)} '
+                'mover ${ep(e1.eval, mover).toStringAsFixed(2)}->${epA.toStringAsFixed(2)} hang ${roleName(hang.first.role)}',
+              );
               found++;
               done = true;
               break;

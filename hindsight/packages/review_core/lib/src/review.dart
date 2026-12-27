@@ -226,9 +226,7 @@ class GameReviewer {
     final split = PhaseSplit.extend(division, firstNonBookPly: firstNonBook);
 
     // Accuracy.
-    final neutralWin = [
-      for (final e in evals) 100 * e.expectedPoints(Side.white, k: wp.k, cpClamp: wp.cpClamp),
-    ];
+    final neutralWin = [for (final e in evals) 100 * e.expectedPoints(Side.white, k: wp.k, cpClamp: wp.cpClamp)];
     final accMoves = <AccuracyMove>[];
     for (var k = 1; k <= n; k++) {
       final side = game.plies[k - 1].side;
@@ -271,8 +269,7 @@ class GameReviewer {
     RatingEstimate? rate(Side side, {bool Function(int ply)? where, RatingPrior? prior, int? minMoves}) {
       final moves = [
         for (var k = 1; k <= n; k++)
-          if (game.plies[k - 1].side == side && scoring[k] != null && (where == null || where(k)))
-            scoring[k]!,
+          if (game.plies[k - 1].side == side && scoring[k] != null && (where == null || where(k))) scoring[k]!,
       ];
       return estimator.estimate(
         moves,
@@ -405,9 +402,7 @@ class GameReviewer {
       phaseSummaries: phaseSummaries,
       keyMoments: keyMoments,
       overview: overview,
-      ratingsUsed: {
-        for (final s in Side.values) s: ratings[s],
-      },
+      ratingsUsed: {for (final s in Side.values) s: ratings[s]},
       ratingMoves: {
         for (var k = 1; k <= n; k++)
           if (scoring[k] != null) k: scoring[k]!,
@@ -427,7 +422,10 @@ class GameReviewer {
     required RatingEstimate? Function(bool Function(int ply) where, RatingPrior prior) rate,
     required int scoringCount,
   }) {
-    final own = [for (final m in moves) if (m.side == side && m.phase == phase) m];
+    final own = [
+      for (final m in moves)
+        if (m.side == side && m.phase == phase) m,
+    ];
     if (!split.has(phase) || own.isEmpty) return const PhaseGrade.none();
     final accuracy = weightedAccuracy(
       accMoves,
@@ -443,9 +441,7 @@ class GameReviewer {
     if (scoringCount < g.minScoringMoves) {
       return PhaseGrade(accuracy: accuracy, scoringMoves: scoringCount);
     }
-    final reference = gameRating?.mean ??
-        listedRating?.toDouble() ??
-        config.gameRating.noRatingMean;
+    final reference = gameRating?.mean ?? listedRating?.toDouble() ?? config.gameRating.noRatingMean;
     final perf = rate((k) => moves[k - 1].phase == phase, RatingPrior(reference, g.performancePriorSigma));
     if (perf == null) return PhaseGrade(accuracy: accuracy, scoringMoves: scoringCount);
     final base = listedRating?.toDouble() ?? gameRating?.mean ?? reference;
@@ -464,26 +460,14 @@ class GameReviewer {
     if (blunders.any((m) => m.epBefore >= g.collapseFrom && m.epAfter < g.collapseFrom)) {
       icon = MoveClass.blunder;
     }
-    return PhaseGrade(
-      icon: icon,
-      accuracy: accuracy,
-      performance: perf.mean,
-      delta: delta,
-      scoringMoves: scoringCount,
-    );
+    return PhaseGrade(icon: icon, accuracy: accuracy, performance: perf.mean, delta: delta, scoringMoves: scoringCount);
   }
 
   List<int> _keyMoments(List<MoveReview> moves, int? lastBook) {
     final c = config.keyMoments;
-    final candidates = moves
-        .where((m) => m.moveClass != MoveClass.book && m.epLoss >= c.minSwing)
-        .toList()
+    final candidates = moves.where((m) => m.moveClass != MoveClass.book && m.epLoss >= c.minSwing).toList()
       ..sort((a, b) => b.epLoss.compareTo(a.epLoss));
-    final plies = {
-      ?lastBook,
-      for (final m in candidates.take(c.count)) m.ply,
-    }.toList()
-      ..sort();
+    final plies = {?lastBook, for (final m in candidates.take(c.count)) m.ply}.toList()..sort();
     return plies;
   }
 
@@ -516,9 +500,8 @@ class GameReviewer {
         nameAt = i;
       }
     }
-    final transposition = name != null &&
-        nameAt > 0 &&
-        !followsLineOrder([for (final p in game.plies.take(nameAt)) p.san], name);
+    final transposition =
+        name != null && nameAt > 0 && !followsLineOrder([for (final p in game.plies.take(nameAt)) p.san], name);
     MoveReview? first;
     BookMove? mostPlayed;
     if (firstNonBook != null) {

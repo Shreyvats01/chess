@@ -172,9 +172,6 @@ List<TrainingMoment> trainingMoments(
     (isMistake ? mistakes : found).add(moment);
   }
   found.sort((a, b) => b.onlyMoveGap.compareTo(a.onlyMoveGap));
-  return [
-    ...mistakes,
-    ...found.take(options.maxFound),
-    for (final m in found.skip(options.maxFound)) m._asExtra(),
-  ]..sort((a, b) => a.ply.compareTo(b.ply));
+  return [...mistakes, ...found.take(options.maxFound), for (final m in found.skip(options.maxFound)) m._asExtra()]
+    ..sort((a, b) => a.ply.compareTo(b.ply));
 }

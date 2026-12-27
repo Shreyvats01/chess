@@ -57,7 +57,9 @@ pub fn check_snapshot(path: &Path) -> Result<SnapshotInfo> {
             return Err(not_ours());
         }
         if schema > Store::VERSION {
-            return Err(Error::Other("This backup was made by a newer version of Hindsight. Update the app, then restore it.".into()));
+            return Err(Error::Other(
+                "This backup was made by a newer version of Hindsight. Update the app, then restore it.".into(),
+            ));
         }
         let state: String = conn.query_row("PRAGMA integrity_check(1)", [], |r| r.get(0))?;
         if state != "ok" {
@@ -131,7 +133,10 @@ mod tests {
         let d = dir("old");
         for from in 1..=Store::VERSION {
             let path = d.join(format!("v{from}.sqlite"));
-            Store::create_at_version(&path, from).unwrap().execute("INSERT INTO profile VALUES('goal', '30')", []).unwrap();
+            Store::create_at_version(&path, from)
+                .unwrap()
+                .execute("INSERT INTO profile VALUES('goal', '30')", [])
+                .unwrap();
             assert_eq!(check_snapshot(&path).unwrap().schema, Store::VERSION, "from {from}");
             assert_eq!(Store::open(&path).unwrap().get("goal").unwrap().as_deref(), Some("30"), "from {from}");
         }
@@ -148,11 +153,15 @@ mod tests {
             assert_eq!(std::fs::read(&path).unwrap(), before, "{name} was changed");
         };
 
-        std::fs::write(d.join("text"), b"1. e4 e5 2. Nf3 Nc6, and more text than a database header has room for").unwrap();
+        std::fs::write(d.join("text"), b"1. e4 e5 2. Nf3 Nc6, and more text than a database header has room for")
+            .unwrap();
         refused("text", "not a Hindsight backup");
         std::fs::write(d.join("empty"), b"").unwrap();
         refused("empty", "not a Hindsight backup");
-        Connection::open(d.join("other")).unwrap().execute_batch("CREATE TABLE reviews(id TEXT); PRAGMA user_version = 1;").unwrap();
+        Connection::open(d.join("other"))
+            .unwrap()
+            .execute_batch("CREATE TABLE reviews(id TEXT); PRAGMA user_version = 1;")
+            .unwrap();
         refused("other", "not a Hindsight backup");
 
         let good = |name: &str| {
@@ -164,7 +173,10 @@ mod tests {
             s.snapshot(&path).unwrap();
             path
         };
-        Connection::open(good("newer")).unwrap().execute_batch(&format!("PRAGMA user_version = {}", Store::VERSION + 1)).unwrap();
+        Connection::open(good("newer"))
+            .unwrap()
+            .execute_batch(&format!("PRAGMA user_version = {}", Store::VERSION + 1))
+            .unwrap();
         refused("newer", "newer version");
         Connection::open(good("trigger"))
             .unwrap()

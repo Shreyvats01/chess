@@ -63,6 +63,7 @@ class AppSettings {
   final bool customUseTime;
   final int customDepth;
   final double customSeconds;
+
   /// Threads chosen by the user; null uses the default.
   final int? threadsOverride;
   final int hashMb;
@@ -115,7 +116,8 @@ class AppSettings {
       '${bookSource.name}${bookSource == BookSource.polyglot ? ':$polyglotPath' : ''}';
 
   String get strengthLabel => switch (strength) {
-    EngineStrength.custom => customUseTime ? 'Custom (${customSeconds.toStringAsFixed(1)} s/move)' : 'Custom (depth $customDepth)',
+    EngineStrength.custom =>
+      customUseTime ? 'Custom (${customSeconds.toStringAsFixed(1)} s/move)' : 'Custom (depth $customDepth)',
     _ => '${strength.label} (depth ${strength.depth})',
   };
 

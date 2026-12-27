@@ -239,9 +239,15 @@ void main() {
     test('a winning move gets the engine reply; a drawing one slips', () async {
       final judge = _ScriptedJudge((position, ucis) {
         if (ucis.last == 'h1h5') {
-          return const PositionEval(eval: Eval.mate(4), lines: [EngineLine(uci: 'd5c6', eval: Eval.mate(4))]);
+          return const PositionEval(
+            eval: Eval.mate(4),
+            lines: [EngineLine(uci: 'd5c6', eval: Eval.mate(4))],
+          );
         }
-        return const PositionEval(eval: Eval.cp(0), lines: [EngineLine(uci: 'c6b7', eval: Eval.cp(0))]);
+        return const PositionEval(
+          eval: Eval.cp(0),
+          lines: [EngineLine(uci: 'c6b7', eval: Eval.cp(0))],
+        );
       });
       final c = make(_def(rooks, judge: EndgameJudge.engine, par: 6, limit: 15), judge: judge);
       await c.begin();
@@ -264,12 +270,23 @@ void main() {
       const philidor = '4k3/8/r7/4PK2/8/8/8/7R b - - 0 1';
       var lose = false;
       final judge = _ScriptedJudge((position, ucis) {
-        if (lose) return const PositionEval(eval: Eval.cp(600), lines: [EngineLine(uci: 'h1h8', eval: Eval.cp(600))]);
+        if (lose) {
+          return const PositionEval(
+            eval: Eval.cp(600),
+            lines: [EngineLine(uci: 'h1h8', eval: Eval.cp(600))],
+          );
+        }
         final reply = position.legalMoves.entries.first;
         final uci = NormalMove(from: reply.key, to: reply.value.squares.first).uci;
-        return PositionEval(eval: const Eval.cp(10), lines: [EngineLine(uci: uci, eval: const Eval.cp(10))]);
+        return PositionEval(
+          eval: const Eval.cp(10),
+          lines: [EngineLine(uci: uci, eval: const Eval.cp(10))],
+        );
       });
-      final c = make(_def(philidor, goal: EndgameGoal.draw, judge: EndgameJudge.engine, hold: 2), judge: judge);
+      final c = make(
+        _def(philidor, goal: EndgameGoal.draw, judge: EndgameJudge.engine, hold: 2),
+        judge: judge,
+      );
       await c.begin();
       lose = true;
       await c.play(_m('a6a1'));
@@ -279,10 +296,14 @@ void main() {
       lose = false;
       await c.play(_m('a6b6'));
       expect(c.message, 'Still holding. 1 to go.');
-      await c.play(_m(c.position.legalMoves.entries
-          .where((e) => c.position.board.roleAt(e.key) == Role.king)
-          .map((e) => NormalMove(from: e.key, to: e.value.squares.first).uci)
-          .first));
+      await c.play(
+        _m(
+          c.position.legalMoves.entries
+              .where((e) => c.position.board.roleAt(e.key) == Role.king)
+              .map((e) => NormalMove(from: e.key, to: e.value.squares.first).uci)
+              .first,
+        ),
+      );
       expect(c.status, BoardDrillStatus.done);
       // The slip still counts: held after a takeback, the attempt is a miss.
       expect((c.success, c.stars, c.recordHints), (false, 0, 1));

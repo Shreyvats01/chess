@@ -33,11 +33,15 @@ fn the_right_positions_come_out_of_real_games() {
                 ..GameDigest::default()
             };
             c.ingest_game(&digest, now).unwrap();
-            found.extend(c.playouts(now).unwrap().into_iter().map(|p| (p.id, g.side.clone(), result, p.goal, p.played)));
+            found
+                .extend(c.playouts(now).unwrap().into_iter().map(|p| (p.id, g.side.clone(), result, p.goal, p.played)));
         }
     }
     // Black was better, and 11...g6 dropped the pinned knight's pawn and
     // with it the game. The other mistakes left the game open, and the two
     // strong games were not decided by one move.
-    assert_eq!(found, [("playout:beginner_500:22".to_string(), "black".to_string(), 0.0, PlayoutGoal::Hold, "g7g6".to_string())]);
+    assert_eq!(
+        found,
+        [("playout:beginner_500:22".to_string(), "black".to_string(), 0.0, PlayoutGoal::Hold, "g7g6".to_string())]
+    );
 }

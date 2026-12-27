@@ -187,9 +187,7 @@ void main() {
     });
 
     test('accepted moves and your sound moves count as right', () async {
-      final r = Repertoire(Side.white, [
-        move([], 'd4', games: 2, best: 'e2e4', loss: 0.01),
-      ]);
+      final r = Repertoire(Side.white, [move([], 'd4', games: 2, best: 'e2e4', loss: 0.01)]);
       final t = OpeningLineTrainer(repertoire: r, book: book, maxMoves: 1, random: math.Random(1));
       await t.begin();
       await t.play(uci('d2d4'));

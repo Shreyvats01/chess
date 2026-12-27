@@ -22,7 +22,12 @@ Future<T?> showHSheet<T>(
       reverseDuration: HMotion.of(context, const Duration(milliseconds: 200)),
       curve: HMotion.emphasized,
     ),
-    builder: (context) => HSheetBody(title: title, subtitle: subtitle, scrollable: scrollable, child: Builder(builder: builder)),
+    builder: (context) => HSheetBody(
+      title: title,
+      subtitle: subtitle,
+      scrollable: scrollable,
+      child: Builder(builder: builder),
+    ),
   );
 }
 
@@ -55,21 +60,32 @@ class HSheetBody extends StatelessWidget {
           if (title != null)
             Padding(
               padding: EdgeInsets.fromLTRB(margin, HSpace.x2, 8, HSpace.x3),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Semantics(header: true, child: Text(title!, style: HType.title2)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(header: true, child: Text(title!, style: HType.title2)),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(subtitle!, style: HType.callout.copyWith(color: HColors.textSecondary)),
+                        ],
+                      ],
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!, style: HType.callout.copyWith(color: HColors.textSecondary)),
-                    ],
-                  ]),
-                ),
-                HIconButton(HIcons.close, tooltip: 'Close', color: HColors.textSecondary, onPressed: () => Navigator.pop(context)),
-              ]),
+                  ),
+                  HIconButton(
+                    HIcons.close,
+                    tooltip: 'Close',
+                    color: HColors.textSecondary,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
             )
           else
             const SizedBox(height: HSpace.x3),

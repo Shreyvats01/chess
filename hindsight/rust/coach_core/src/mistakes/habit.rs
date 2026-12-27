@@ -271,7 +271,10 @@ impl Tracker {
                 self.early.retain(|(t, _)| at_ms - t <= FORM_DAYS * DAY_MS);
                 let games = self.early.iter().map(|(_, g)| g).collect::<HashSet<_>>().len();
                 let rate = self.rate();
-                if self.early.len() >= self.rules.form_misses && games >= self.rules.form_games && rate >= self.rules.form_rate {
+                if self.early.len() >= self.rules.form_misses
+                    && games >= self.rules.form_games
+                    && rate >= self.rules.form_rate
+                {
                     self.formed = Some((at_ms, rate));
                     self.prior = rate;
                     (self.missed, self.held) = (0.0, 0.0);
@@ -300,12 +303,15 @@ impl Tracker {
             }
             return;
         }
-        if self.chances >= self.rules.fixed_chances && self.games >= self.rules.fixed_games && p_fixed >= self.rules.fixed_p {
+        if self.chances >= self.rules.fixed_chances
+            && self.games >= self.rules.fixed_games
+            && p_fixed >= self.rules.fixed_p
+        {
             (self.misses_since_fixed, self.fixed_for) = (0, 0);
             self.set(at_ms, HabitStatus::Fixed);
         } else if self.chances >= self.rules.improving_chances
             && self.p_below(formed_rate * IMPROVING_SHARE) >= self.rules.improving_p
-         {
+        {
             self.set(at_ms, HabitStatus::Improving);
         } else if self.chances >= SETTLE && self.status != HabitStatus::Returned {
             self.set(at_ms, HabitStatus::Active);
@@ -586,7 +592,9 @@ fn detail(kind: HabitKind, m: &Motif, c: &Course) -> String {
             _ => format!("with a {piece}"),
         });
     }
-    if !is_endgame(m) && let Some(phase) = mostly(c.phases.iter(), 0.7) {
+    if !is_endgame(m)
+        && let Some(phase) = mostly(c.phases.iter(), 0.7)
+    {
         parts.push(format!("in the {phase}"));
     }
     match mostly(c.moments.iter().map(|m| &m.cause), 0.6) {
@@ -634,14 +642,23 @@ pub fn derive(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<St
 
 /// Every chance there was, by the habit's key, whether it is a habit or
 /// not: when, and whether it went wrong.
-pub fn chances(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<String, i64>) -> HashMap<String, Vec<(i64, bool)>> {
+pub fn chances(
+    games: &[MomentGameRow],
+    moments: &[MomentRow],
+    since: &HashMap<String, i64>,
+) -> HashMap<String, Vec<(i64, bool)>> {
     let (courses, _, _) = replay(games, moments, since, None);
     courses.into_iter().map(|((kind, id), c)| (key(kind, id), c.chances)).collect()
 }
 
 /// What the game `id` did to the player's habits: those that had a chance
 /// to happen in it, the ones it made or changed first.
-pub fn derive_game(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<String, i64>, id: &str) -> Vec<GameHabit> {
+pub fn derive_game(
+    games: &[MomentGameRow],
+    moments: &[MomentRow],
+    since: &HashMap<String, i64>,
+    id: &str,
+) -> Vec<GameHabit> {
     let (_, _, mut watched) = replay(games, moments, since, Some(id));
     watched.sort_by_key(|w| (w.became.is_none(), w.misses == 0));
     watched
@@ -675,78 +692,79 @@ fn replay(
         let rows = by_game.get(g.game.as_str()).map(Vec::as_slice).unwrap_or_default();
         let forgotten = |kind, id| since.get(&key(kind, id)).is_some_and(|&t| g.at_ms <= t);
         // `at` is the ply of a chance to take.
-        let mut chance = |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow], peers: Option<f64>, at: Option<u32>| {
-            let c = courses.entry((kind, m.id)).or_insert_with(|| Course {
-                tracker: Tracker::new(Rules::of(kind)),
-                chances: Vec::new(),
-                peers: Vec::new(),
-                moments: Vec::new(),
-                taken: Vec::new(),
-                streak: 0,
-                cost: 0.0,
-                pieces: Vec::new(),
-                phases: Vec::new(),
-            });
-            let k = kind as usize;
-            let missed = !bad.is_empty();
-            let base = average[k].rate();
-            c.tracker.expect(base);
-            let loss = |p: f64| if missed { -p.ln() } else { -(1.0 - p).ln() };
-            checks[k].chances += 1;
-            checks[k].loss += loss(c.tracker.rate().clamp(0.005, 0.995));
-            checks[k].base_loss += loss(base);
-            average[k].add(missed);
-            let before = c.tracker.changes.len();
-            c.tracker.step(g.at_ms, n, missed);
-            if watch == Some(g.game.as_str()) && c.tracker.formed().is_some() {
-                let became = (c.tracker.changes.len() > before).then_some(c.tracker.status);
-                let id = key(kind, m.id);
-                if let Some(w) = watched.iter_mut().find(|w| w.key == id) {
-                    w.chances += 1;
-                    w.misses += u32::from(missed);
-                    w.became = became.or(w.became);
-                } else {
-                    watched.push(GameHabit {
-                        key: id,
-                        kind,
-                        label: m.label(kind).to_string(),
-                        noun: m.noun.to_string(),
-                        chances: 1,
-                        misses: u32::from(missed),
-                        became,
+        let mut chance =
+            |kind: HabitKind, m: &'static Motif, bad: &[&MomentRow], peers: Option<f64>, at: Option<u32>| {
+                let c = courses.entry((kind, m.id)).or_insert_with(|| Course {
+                    tracker: Tracker::new(Rules::of(kind)),
+                    chances: Vec::new(),
+                    peers: Vec::new(),
+                    moments: Vec::new(),
+                    taken: Vec::new(),
+                    streak: 0,
+                    cost: 0.0,
+                    pieces: Vec::new(),
+                    phases: Vec::new(),
+                });
+                let k = kind as usize;
+                let missed = !bad.is_empty();
+                let base = average[k].rate();
+                c.tracker.expect(base);
+                let loss = |p: f64| if missed { -p.ln() } else { -(1.0 - p).ln() };
+                checks[k].chances += 1;
+                checks[k].loss += loss(c.tracker.rate().clamp(0.005, 0.995));
+                checks[k].base_loss += loss(base);
+                average[k].add(missed);
+                let before = c.tracker.changes.len();
+                c.tracker.step(g.at_ms, n, missed);
+                if watch == Some(g.game.as_str()) && c.tracker.formed().is_some() {
+                    let became = (c.tracker.changes.len() > before).then_some(c.tracker.status);
+                    let id = key(kind, m.id);
+                    if let Some(w) = watched.iter_mut().find(|w| w.key == id) {
+                        w.chances += 1;
+                        w.misses += u32::from(missed);
+                        w.became = became.or(w.became);
+                    } else {
+                        watched.push(GameHabit {
+                            key: id,
+                            kind,
+                            label: m.label(kind).to_string(),
+                            noun: m.noun.to_string(),
+                            chances: 1,
+                            misses: u32::from(missed),
+                            became,
+                        });
+                    }
+                }
+                c.chances.push((g.at_ms, missed));
+                c.streak = if missed { 0 } else { c.streak + 1 };
+                if let Some(ply) = at.filter(|_| !missed && c.tracker.formed().is_some()) {
+                    c.taken.push(HabitTaken { game: g.game.clone(), ply, streak: c.streak });
+                }
+                c.peers.extend(peers);
+                for b in bad {
+                    let caught = b.kind == "caught";
+                    let (chance_loss, allowed_loss) = split_loss(b.ep_loss, b.gap);
+                    let (loss, piece) = match kind {
+                        HabitKind::Missed => (chance_loss, &b.reading.chance_piece),
+                        HabitKind::Allowed => (allowed_loss, &b.reading.allowed_piece),
+                    };
+                    if !caught {
+                        c.cost += w * loss;
+                    }
+                    c.pieces.push(piece.clone());
+                    c.phases.push(b.phase.clone());
+                    c.moments.push(HabitMoment {
+                        game: b.game.clone(),
+                        ply: b.ply,
+                        at_ms: g.at_ms,
+                        fen: b.fen.clone(),
+                        played: b.played.clone(),
+                        best: b.best.clone(),
+                        caught,
+                        cause: cause(b, g, kind),
                     });
                 }
-            }
-            c.chances.push((g.at_ms, missed));
-            c.streak = if missed { 0 } else { c.streak + 1 };
-            if let Some(ply) = at.filter(|_| !missed && c.tracker.formed().is_some()) {
-                c.taken.push(HabitTaken { game: g.game.clone(), ply, streak: c.streak });
-            }
-            c.peers.extend(peers);
-            for b in bad {
-                let caught = b.kind == "caught";
-                let (chance_loss, allowed_loss) = split_loss(b.ep_loss, b.gap);
-                let (loss, piece) = match kind {
-                    HabitKind::Missed => (chance_loss, &b.reading.chance_piece),
-                    HabitKind::Allowed => (allowed_loss, &b.reading.allowed_piece),
-                };
-                if !caught {
-                    c.cost += w * loss;
-                }
-                c.pieces.push(piece.clone());
-                c.phases.push(b.phase.clone());
-                c.moments.push(HabitMoment {
-                    game: b.game.clone(),
-                    ply: b.ply,
-                    at_ms: g.at_ms,
-                    fen: b.fen.clone(),
-                    played: b.played.clone(),
-                    best: b.best.clone(),
-                    caught,
-                    cause: cause(b, g, kind),
-                });
-            }
-        };
+            };
 
         // Chances to take: one per position. A move taken back leaves two
         // rows there; any that went wrong counts.
@@ -759,14 +777,21 @@ fn replay(
             if forgotten(HabitKind::Missed, m.id) || here.iter().any(|m| beyond_level(m)) {
                 continue;
             }
-            let bad: Vec<&MomentRow> =
-                here.iter().filter(|m| m.kind != "found").max_by_key(|m| m.kind == "mistake").copied().into_iter().collect();
+            let bad: Vec<&MomentRow> = here
+                .iter()
+                .filter(|m| m.kind != "found")
+                .max_by_key(|m| m.kind == "mistake")
+                .copied()
+                .into_iter()
+                .collect();
             chance(HabitKind::Missed, m, &bad, here[0].p_best, Some(ply));
         }
         // Games in which something could be allowed.
         for m in MOTIFS.iter().filter(|m| !m.allowed.is_empty()) {
-            let enough = if is_endgame(m) { g.moves[2] >= ENDGAME_MOVES } else { g.moves.iter().sum::<u32>() >= GAME_MOVES };
-            let bad: Vec<&MomentRow> = rows.iter().filter(|r| r.reading.allowed.as_deref() == Some(m.id)).copied().collect();
+            let enough =
+                if is_endgame(m) { g.moves[2] >= ENDGAME_MOVES } else { g.moves.iter().sum::<u32>() >= GAME_MOVES };
+            let bad: Vec<&MomentRow> =
+                rows.iter().filter(|r| r.reading.allowed.as_deref() == Some(m.id)).copied().collect();
             if (enough || !bad.is_empty()) && !forgotten(HabitKind::Allowed, m.id) {
                 chance(HabitKind::Allowed, m, &bad, None, None);
             }
@@ -800,7 +825,9 @@ fn conclude(courses: Courses, games: &[MomentGameRow], out: &mut Habits) {
         let recent = window(c.chances.len());
         // Its first chances since it formed: at least the one that made it.
         let formed_at = c.chances.len() - c.tracker.since as usize;
-        let curve = (formed_at.max((c.chances.len() + 1).saturating_sub(CURVE))..=c.chances.len()).map(|n| share(window(n))).collect();
+        let curve = (formed_at.max((c.chances.len() + 1).saturating_sub(CURVE))..=c.chances.len())
+            .map(|n| share(window(n)))
+            .collect();
         let peers = &c.peers[c.peers.len().saturating_sub(PEERS)..];
         let recent_misses = recent.iter().filter(|(_, bad)| *bad).count() as u32;
         let last_ms = c.chances.last().map_or(formed_ms, |(t, _)| *t);
@@ -981,7 +1008,11 @@ mod tests {
     #[test]
     fn allowing_something_counts_by_game() {
         let hang = |n: i64, ply| MomentRow {
-            reading: Reading { allowed: Some("loose".into()), allowed_piece: Some("bishop".into()), ..Reading::default() },
+            reading: Reading {
+                allowed: Some("loose".into()),
+                allowed_piece: Some("bishop".into()),
+                ..Reading::default()
+            },
             gap: 0.0,
             think_ms: Some(1_000),
             ..fork(n, ply, "mistake")
@@ -1017,7 +1048,8 @@ mod tests {
         let mut rows = vec![fork(0, 11, "found")];
         rows.extend((1..5).map(|n| fork(n, 11, "mistake")));
         rows.extend([fork(5, 11, "found"), fork(5, 21, "found"), fork(6, 11, "mistake"), fork(7, 11, "found")]);
-        let taken: Vec<_> = of(8, &rows).habits.remove(0).taken.into_iter().map(|t| (t.game, t.ply, t.streak)).collect();
+        let taken: Vec<_> =
+            of(8, &rows).habits.remove(0).taken.into_iter().map(|t| (t.game, t.ply, t.streak)).collect();
         // The latest first; the one from before it was a habit is not listed.
         assert_eq!(taken, [("g7".to_string(), 11, 1), ("g5".to_string(), 21, 2), ("g5".to_string(), 11, 1)]);
     }
@@ -1033,7 +1065,10 @@ mod tests {
         assert!(of("g1").is_empty());
         assert_eq!(of("g2")[0].became, Some(HabitStatus::New));
         let g = &of("g3")[0];
-        assert_eq!((g.key.as_str(), g.noun.as_str(), g.chances, g.misses, g.became), ("missed:fork", "forks", 2, 1, None));
+        assert_eq!(
+            (g.key.as_str(), g.noun.as_str(), g.chances, g.misses, g.became),
+            ("missed:fork", "forks", 2, 1, None)
+        );
         assert!(of("g4").is_empty(), "no chance in it");
         assert!(of("nothing").is_empty());
     }
@@ -1055,17 +1090,26 @@ mod tests {
         let g = game(0);
         let m = fork(0, 11, "mistake");
         assert_eq!(cause(&m, &g, HabitKind::Missed), Cause::BlindSpot);
-        assert_eq!(cause(&MomentRow { clock_ms: Some(20_000), ..m.clone() }, &g, HabitKind::Missed), Cause::TimeTrouble);
+        assert_eq!(
+            cause(&MomentRow { clock_ms: Some(20_000), ..m.clone() }, &g, HabitKind::Missed),
+            Cause::TimeTrouble
+        );
         assert_eq!(cause(&MomentRow { think_ms: Some(1_000), ..m.clone() }, &g, HabitKind::Missed), Cause::Rushed);
         // Fast because the clock is running down is not rushing.
-        assert_eq!(cause(&MomentRow { think_ms: Some(1_000), clock_ms: Some(100_000), ..m.clone() }, &g, HabitKind::Missed), Cause::BlindSpot);
+        assert_eq!(
+            cause(&MomentRow { think_ms: Some(1_000), clock_ms: Some(100_000), ..m.clone() }, &g, HabitKind::Missed),
+            Cause::BlindSpot
+        );
         // Most at this level find it. That says nothing of what a move allows.
         let known = MomentRow { p_best: Some(0.7), ..m.clone() };
         assert_eq!(cause(&known, &g, HabitKind::Missed), Cause::Overlooked);
         assert_eq!(cause(&known, &g, HabitKind::Allowed), Cause::BlindSpot);
         assert_eq!(cause(&MomentRow { think_ms: Some(1_000), ..known }, &g, HabitKind::Missed), Cause::Rushed);
         let no_clock = MomentGameRow { base_ms: None, think_ms: None, ..g };
-        assert_eq!(cause(&MomentRow { clock_ms: None, think_ms: None, ..m }, &no_clock, HabitKind::Missed), Cause::BlindSpot);
+        assert_eq!(
+            cause(&MomentRow { clock_ms: None, think_ms: None, ..m }, &no_clock, HabitKind::Missed),
+            Cause::BlindSpot
+        );
     }
 
     #[test]

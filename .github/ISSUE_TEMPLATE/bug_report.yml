@@ -1,0 +1,51 @@
+name: Something is broken
+description: The app crashes, stops, looks wrong or does something else than it says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting. If the coach graded or explained a move wrongly, use the other form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Screenshots help. Leave out names and games you don't want to be public.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Open Play, choose Black, no clock
+        2. Turn on focus mode
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often does it happen?
+      options: [Every time, Sometimes, Once]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Hindsight
+      description: The release you installed, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and system
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Log or PGN
+      description: The output of `flutter run` or `adb logcat`, or the game it happened in.
+      render: text

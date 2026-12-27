@@ -128,7 +128,11 @@ mod tests {
 
     #[test]
     fn parses_a_lichess_row() {
-        assert!(parse_line("PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags").unwrap().is_none());
+        assert!(
+            parse_line("PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags")
+                .unwrap()
+                .is_none()
+        );
         let p = parse_line(ROW).unwrap().unwrap();
         assert_eq!(p.id, "00sHx");
         assert_eq!(p.moves.len(), 4);

@@ -97,7 +97,8 @@ impl Coach {
     pub fn lookalikes(&self, game: &str, ply: u32) -> Result<Vec<Lookalike>> {
         let Some((model, code)) = self.store.moment_code(None, game, ply)? else { return Ok(Vec::new()) };
         let rows = self.store.moments(Some(game))?;
-        let Some(m) = rows.iter().filter(|m| m.ply == ply && m.kind != "found").max_by_key(|m| m.kind == "mistake") else {
+        let Some(m) = rows.iter().filter(|m| m.ply == ply && m.kind != "found").max_by_key(|m| m.kind == "mistake")
+        else {
             return Ok(Vec::new());
         };
         let mut out = Vec::new();
@@ -129,7 +130,18 @@ impl Coach {
         if !self.habits_enabled()? {
             return Ok(None);
         }
-        let facts = Facts { fen, prev, played: best, best, best_line, punish_line: &[], ep_before, ep_loss: 0.0, gap, found: true };
+        let facts = Facts {
+            fen,
+            prev,
+            played: best,
+            best,
+            best_line,
+            punish_line: &[],
+            ep_before,
+            ep_loss: 0.0,
+            gap,
+            found: true,
+        };
         let Some(idea) = mistakes::read(&facts)?.chance else { return Ok(None) };
         let key = habit::key(HabitKind::Missed, &idea);
         let fixed = self.habits()?.habits.iter().any(|h| h.key == key && h.status == HabitStatus::Fixed);
@@ -141,9 +153,11 @@ impl Coach {
     pub fn near_task(&mut self, session: i64, clock: Clock) -> Result<Option<NearTask>> {
         self.refresh_seen(clock)?;
         let (plan, done) = self.load_plan(session)?;
-        let block = plan.blocks.iter().filter(|_| !done).find(|b| {
-            b.habit.is_some() && b.steps.iter().skip(b.done as usize).any(|s| *s == HabitStep::Near)
-        });
+        let block = plan
+            .blocks
+            .iter()
+            .filter(|_| !done)
+            .find(|b| b.habit.is_some() && b.steps.iter().skip(b.done as usize).any(|s| *s == HabitStep::Near));
         let Some((block, key)) = block.and_then(|b| Some((b, b.habit.clone()?))) else { return Ok(None) };
         if self.near.as_ref().is_some_and(|n| n.session == session && n.key == key) {
             return Ok(None);
@@ -183,7 +197,11 @@ impl Coach {
             .map(|((id, _), code)| (own.iter().map(|o| o.similarity(code)).fold(f32::MIN, f32::max), id))
             .collect();
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-        self.near = Some(Near { session: task.session, key: task.key, puzzles: ranked.into_iter().map(|(_, id)| id).collect() });
+        self.near = Some(Near {
+            session: task.session,
+            key: task.key,
+            puzzles: ranked.into_iter().map(|(_, id)| id).collect(),
+        });
     }
 
     /// The closest of the compared puzzles not yet used, if they were
@@ -197,7 +215,8 @@ impl Coach {
         clock: Clock,
     ) -> Result<Option<Drill>> {
         let Some(near) = self.near.as_ref().filter(|n| n.key == key) else { return Ok(None) };
-        let left: Vec<String> = near.puzzles.iter().filter(|id| !served.contains(id) && !self.seen.contains(*id)).cloned().collect();
+        let left: Vec<String> =
+            near.puzzles.iter().filter(|id| !served.contains(id) && !self.seen.contains(*id)).cloned().collect();
         let def = skills::skill(motif.skill);
         let rating = self.pitch_for(&self.skill_rating(def, clock)?, def, target, offset, clock)?;
         for id in left {
@@ -225,8 +244,13 @@ fn after(fen: &str, uci: &str) -> Option<String> {
 }
 
 fn closest(key: &str, past: Vec<CodedMistake>, code: &Code) -> Option<Lookalike> {
-    let (m, similarity) =
-        past.into_iter().map(|m| { let s = m.code.similarity(code); (m, s) }).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (m, similarity) = past
+        .into_iter()
+        .map(|m| {
+            let s = m.code.similarity(code);
+            (m, s)
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))?;
     Some(Lookalike {
         key: key.to_string(),
         game: m.game,
@@ -300,9 +324,17 @@ mod tests {
     fn a_mistake_is_linked_to_the_earlier_one_most_like_it() {
         let mut c = coach(4);
         assert!(c.lookalikes("g3", 21).unwrap().is_empty(), "not read yet");
-        read_all(&mut c, 0.4, |g| match g { "g0" => 1.0, "g1" => 0.1, "g2" => 0.9, _ => 0.0 });
+        read_all(&mut c, 0.4, |g| match g {
+            "g0" => 1.0,
+            "g1" => 0.1,
+            "g2" => 0.9,
+            _ => 0.0,
+        });
         let l = c.lookalikes("g3", 21).unwrap();
-        assert_eq!(l.iter().map(|l| (l.key.as_str(), l.game.as_str(), l.ply)).collect::<Vec<_>>(), [("missed:fork", "g1", 21)]);
+        assert_eq!(
+            l.iter().map(|l| (l.key.as_str(), l.game.as_str(), l.ply)).collect::<Vec<_>>(),
+            [("missed:fork", "g1", 21)]
+        );
         assert_eq!((l[0].opponent.as_deref(), l[0].best.as_str()), (Some("Opponent 1"), "d5c7"));
         assert!(c.lookalikes("g0", 21).unwrap().is_empty(), "nothing came before the first");
         assert_eq!(c.lookalikes("g2", 21).unwrap()[0].game, "g0", "later ones do not count");
@@ -317,7 +349,11 @@ mod tests {
         read_all(&mut c, 0.4, |_| 0.0);
         assert_eq!(known(&mut c, 0.4).as_deref(), Some("missed:fork"));
         assert_eq!(known(&mut c, 0.05), None, "other moves do as well");
-        assert_eq!(c.known_chance("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", None, &["e2e4".into()], 0.9, 0.4).unwrap(), None, "another idea");
+        assert_eq!(
+            c.known_chance("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", None, &["e2e4".into()], 0.9, 0.4).unwrap(),
+            None,
+            "another idea"
+        );
         assert!(c.deja_vu("missed:fork", "maia3-5m", &code(0.0)).unwrap().is_some_and(|l| l.similarity > 0.99));
         let far = Code::fold(&(0..4096).map(|i| ((i * 91) % 17) as f32).collect::<Vec<_>>());
         assert_eq!(c.deja_vu("missed:fork", "maia3-5m", &far).unwrap(), None);

@@ -9,10 +9,7 @@ import 'package:review_core/review_core.dart';
 
 class UciProcess {
   UciProcess._(this._process) {
-    _process.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .listen(_lines.add);
+    _process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(_lines.add);
   }
 
   final Process _process;
@@ -32,15 +29,11 @@ class UciProcess {
 
   void _send(String s) => _process.stdin.writeln(s);
 
-  Future<String> _until(bool Function(String) test) =>
-      _lines.stream.firstWhere(test);
+  Future<String> _until(bool Function(String) test) => _lines.stream.firstWhere(test);
 
   /// Analyses [fen] (+ [moves]) and returns a [PositionEval] (White's view).
   Future<PositionEval> analyse(String fen, {List<String> moves = const [], int depth = 18, int multiPv = 2}) async {
-    final pos = moves.fold<Position>(
-      Chess.fromSetup(Setup.parseFen(fen)),
-      (p, u) => p.play(parseUciMove(p, u)!),
-    );
+    final pos = moves.fold<Position>(Chess.fromSetup(Setup.parseFen(fen)), (p, u) => p.play(parseUciMove(p, u)!));
     if (pos.isCheckmate) return PositionEval(eval: Eval.checkmated(pos.turn));
     if (pos.isStalemate || pos.isInsufficientMaterial) return const PositionEval(eval: Eval.draw);
     _send('setoption name MultiPV value $multiPv');

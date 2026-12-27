@@ -38,7 +38,8 @@ export 'package:coach_bridge/coach_bridge.dart'
 /// against the two published files' size and SHA-256 before it is kept, and
 /// again each time it is loaded.
 class MindService implements HeavyPart {
-  MindService(this.dir, {this.bundled, MemoryGovernor? memory, this.keep = const Duration(minutes: 3)}) : _memory = memory ?? MemoryGovernor();
+  MindService(this.dir, {this.bundled, MemoryGovernor? memory, this.keep = const Duration(minutes: 3)})
+    : _memory = memory ?? MemoryGovernor();
 
   /// Where the model file lives (`<app support>/mind`).
   final Directory dir;
@@ -257,11 +258,14 @@ class MindService implements HeavyPart {
   }) {
     final last = lastMoves.length > 2 ? lastMoves.sublist(lastMoves.length - 2) : lastMoves;
     final n = top == 0 ? 512 : top;
-    return use(() => asYou
-        ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, lastMoves: last, top: n)
-        : asRival
-        ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, lastMoves: last, top: n)
-        : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n), priority: priority);
+    return use(
+      () => asYou
+          ? cb.mindPredictAsYou(fen: fen, eloSelf: self, eloOppo: opponent, lowClock: lowClock, lastMoves: last, top: n)
+          : asRival
+          ? cb.mindPredictAsRival(fen: fen, eloSelf: self, eloOppo: opponent, lastMoves: last, top: n)
+          : cb.mindPredict(fen: fen, eloSelf: self, eloOppo: opponent, top: n),
+      priority: priority,
+    );
   }
 
   /// Studies a rival from their moves and openings (replacing any earlier
@@ -271,13 +275,16 @@ class MindService implements HeavyPart {
     required String site,
     required List<cb.MindGameMove> moves,
     required List<cb.MindHabit> openings,
-  }) => use(() => cb.mindRival(
-    name: name,
-    site: site,
-    moves: moves,
-    openings: openings,
-    nowMs: DateTime.now().millisecondsSinceEpoch,
-  ), priority: MemoryPriority.task);
+  }) => use(
+    () => cb.mindRival(
+      name: name,
+      site: site,
+      moves: moves,
+      openings: openings,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    ),
+    priority: MemoryPriority.task,
+  );
 
   Future<cb.MindRival?> savedRival() => cb.mindSavedRival();
 
@@ -288,7 +295,10 @@ class MindService implements HeavyPart {
     required List<String> phases,
     required int elo,
     bool lowClock = false,
-  }) => use(() => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock), priority: MemoryPriority.game);
+  }) => use(
+    () => cb.mindTraps(fens: fens, phases: phases, elo: elo, lowClock: lowClock),
+    priority: MemoryPriority.game,
+  );
 
   /// Reads up to [limit] of the player's recorded moments that this model
   /// has not read. Returns how many it read: 0 when nothing is left.
@@ -318,8 +328,10 @@ class MindService implements HeavyPart {
 
   /// Measures the rating the player's recent moves fit best. Minutes for a
   /// first fit on a slow phone; later fits only score new games.
-  Future<cb.MindFingerprint> fingerprint({int limit = 600}) =>
-      use(() => cb.mindFingerprint(limit: limit, nowMs: DateTime.now().millisecondsSinceEpoch), priority: MemoryPriority.task);
+  Future<cb.MindFingerprint> fingerprint({int limit = 600}) => use(
+    () => cb.mindFingerprint(limit: limit, nowMs: DateTime.now().millisecondsSinceEpoch),
+    priority: MemoryPriority.task,
+  );
 
   Future<cb.MindFingerprint?> savedFingerprint() => cb.mindSavedFingerprint();
   Future<double> progress() => cb.mindProgress();

@@ -64,7 +64,11 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e is OnlineGamesException ? e.message : 'Could not load games. Check your connection and try again.');
+      setState(
+        () => _error = e is OnlineGamesException
+            ? e.message
+            : 'Could not load games. Check your connection and try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -83,9 +87,9 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
     }
     if (batch.isEmpty) return;
     unawaited(ref.read(batchAnalyzerProvider.notifier).run(batch));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Analysing ${batch.length} games in the background. Progress shows on Today.'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Analysing ${batch.length} games in the background. Progress shows on Today.')),
+    );
   }
 
   Future<void> _open(OnlineGame g) async {
@@ -111,79 +115,95 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: CustomScrollView(slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
-                sliver: SliverList.list(children: [
-                  Row(children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _username,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        autofocus: _username.text.isEmpty,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _fetch(),
-                        style: HType.body,
-                        decoration: InputDecoration(
-                          hintText: 'Username',
-                          prefixIcon: Icon(HIcons.user, size: 20, color: HColors.textTertiary),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+                  sliver: SliverList.list(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _username,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              autofocus: _username.text.isEmpty,
+                              textInputAction: TextInputAction.search,
+                              onSubmitted: (_) => _fetch(),
+                              style: HType.body,
+                              decoration: InputDecoration(
+                                hintText: 'Username',
+                                prefixIcon: Icon(HIcons.user, size: 20, color: HColors.textTertiary),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: HSpace.x2),
+                          HButton('Find', loading: _loading, onPressed: _username.text.trim().isEmpty ? null : _fetch),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (_loading) SliverList.builder(itemCount: 6, itemBuilder: (_, _) => const _SkeletonRow()),
+                if (_error != null)
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: margin),
+                    sliver: SliverToBoxAdapter(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(HIcons.warning, size: 18, color: HColors.danger),
+                            const SizedBox(width: HSpace.x2),
+                            Expanded(child: Text(_error!, style: HType.callout)),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: HSpace.x2),
-                    HButton('Find', loading: _loading, onPressed: _username.text.trim().isEmpty ? null : _fetch),
-                  ]),
-                ]),
-              ),
-              if (_loading) SliverList.builder(itemCount: 6, itemBuilder: (_, _) => const _SkeletonRow()),
-              if (_error != null)
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: margin),
-                  sliver: SliverToBoxAdapter(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Icon(HIcons.warning, size: 18, color: HColors.danger),
-                        const SizedBox(width: HSpace.x2),
-                        Expanded(child: Text(_error!, style: HType.callout)),
-                      ]),
+                  ),
+                if (games != null && games.isEmpty)
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: margin, vertical: HSpace.x8),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        'No standard games found for $_fetchedFor.',
+                        textAlign: TextAlign.center,
+                        style: HType.body.copyWith(color: HColors.textSecondary),
+                      ),
                     ),
                   ),
-                ),
-              if (games != null && games.isEmpty)
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: margin, vertical: HSpace.x8),
-                  sliver: SliverToBoxAdapter(
-                    child: Text('No standard games found for $_fetchedFor.', textAlign: TextAlign.center, style: HType.body.copyWith(color: HColors.textSecondary)),
-                  ),
-                ),
-              if (games != null && games.isNotEmpty) ...[
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(margin + 4, HSpace.x2, margin, HSpace.x2),
-                  sliver: SliverToBoxAdapter(
-                    child: HOverline(
-                      'Recent games · $_fetchedFor',
-                      trailing: Consumer(builder: (context, ref, _) {
-                        final busy = ref.watch(batchAnalyzerProvider.select((b) => b?.running ?? false));
-                        return TextButton(
-                          onPressed: busy ? null : () => _learnAll(games),
-                          child: Text(busy ? 'Analysing…' : 'Learn from all'),
-                        );
-                      }),
+                if (games != null && games.isNotEmpty) ...[
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(margin + 4, HSpace.x2, margin, HSpace.x2),
+                    sliver: SliverToBoxAdapter(
+                      child: HOverline(
+                        'Recent games · $_fetchedFor',
+                        trailing: Consumer(
+                          builder: (context, ref, _) {
+                            final busy = ref.watch(batchAnalyzerProvider.select((b) => b?.running ?? false));
+                            return TextButton(
+                              onPressed: busy ? null : () => _learnAll(games),
+                              child: Text(busy ? 'Analysing…' : 'Learn from all'),
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: margin - HSpace.x2),
-                  sliver: SliverList.builder(
-                    itemCount: games.length,
-                    itemBuilder: (context, i) => _GameRow(game: games[i], username: _fetchedFor, onTap: () => _open(games[i])),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: margin - HSpace.x2),
+                    sliver: SliverList.builder(
+                      itemCount: games.length,
+                      itemBuilder: (context, i) =>
+                          _GameRow(game: games[i], username: _fetchedFor, onTap: () => _open(games[i])),
+                    ),
                   ),
-                ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: HSpace.x8)),
               ],
-              const SliverToBoxAdapter(child: SizedBox(height: HSpace.x8)),
-            ]),
+            ),
           ),
         ),
       ),
@@ -212,7 +232,8 @@ class _GameRow extends StatelessWidget {
     final date = game.endedAt == null ? null : relativeDate(game.endedAt!.toLocal());
     return Semantics(
       button: true,
-      label: '${outcome.label} as ${me == Side.white ? 'White' : 'Black'} against $them'
+      label:
+          '${outcome.label} as ${me == Side.white ? 'White' : 'Black'} against $them'
           '${theirRating == null ? '' : ', rated $theirRating'}. ${game.timeControl}${date == null ? '' : ', $date'}.',
       excludeSemantics: true,
       child: InkWell(
@@ -220,39 +241,59 @@ class _GameRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: HSpace.x2, vertical: HSpace.x3),
-          child: Row(children: [
-            Container(width: 3, height: 36, decoration: BoxDecoration(color: outcome.color, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(width: HSpace.x3),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: 'vs $them', style: HType.body.copyWith(fontWeight: FontWeight.w500)),
-                    if (theirRating != null) TextSpan(text: '  $theirRating', style: HType.caption.copyWith(color: HColors.textTertiary)),
-                  ]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Row(children: [
-                  Icon(icon, size: 14, color: HColors.textTertiary),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      [game.timeControl, outcome.label, ?date].where((x) => x.isNotEmpty).join('  ·  '),
+          child: Row(
+            children: [
+              Container(
+                width: 3,
+                height: 36,
+                decoration: BoxDecoration(color: outcome.color, borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(width: HSpace.x3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'vs $them',
+                            style: HType.body.copyWith(fontWeight: FontWeight.w500),
+                          ),
+                          if (theirRating != null)
+                            TextSpan(
+                              text: '  $theirRating',
+                              style: HType.caption.copyWith(color: HColors.textTertiary),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: HType.caption,
                     ),
-                  ),
-                ]),
-              ]),
-            ),
-            const SizedBox(width: HSpace.x3),
-            SideSwatch(me),
-            const SizedBox(width: HSpace.x2),
-            Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
-          ]),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(icon, size: 14, color: HColors.textTertiary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            [game.timeControl, outcome.label, ?date].where((x) => x.isNotEmpty).join('  ·  '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HType.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: HSpace.x3),
+              SideSwatch(me),
+              const SizedBox(width: HSpace.x2),
+              Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+            ],
+          ),
         ),
       ),
     );
@@ -271,11 +312,16 @@ class _SkeletonRow extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context), vertical: HSpace.x3),
-      child: Row(children: [
-        bar(3, 36),
-        const SizedBox(width: HSpace.x3),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [bar(140, 14), const SizedBox(height: 8), bar(90, 10)]),
-      ]),
+      child: Row(
+        children: [
+          bar(3, 36),
+          const SizedBox(width: HSpace.x3),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [bar(140, 14), const SizedBox(height: 8), bar(90, 10)],
+          ),
+        ],
+      ),
     );
   }
 }

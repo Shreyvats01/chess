@@ -76,7 +76,11 @@ class PuzzleController {
 
   /// The moves that would be right now.
   List<NormalMove> get solutions => [
-    if (awaitingPlayer) ...[?expected, if (index == 1) for (final m in accepted) ?parseUciMove(position, m)],
+    if (awaitingPlayer) ...[
+      ?expected,
+      if (index == 1)
+        for (final m in accepted) ?parseUciMove(position, m),
+    ],
   ];
 
   /// The player's move the solution expects now.

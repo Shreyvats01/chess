@@ -39,11 +39,7 @@ Future<void> main(List<String> args) async {
     final ImportedGame game;
     try {
       game = importPgn(j['pgn']! as String);
-      review = reviewer.review(
-        game,
-        GameAnalysis.fromJson((j['analysis']! as Map).cast()),
-        const ReviewSettings(),
-      );
+      review = reviewer.review(game, GameAnalysis.fromJson((j['analysis']! as Map).cast()), const ReviewSettings());
     } catch (e) {
       skipped++;
       stderr.writeln('skipping ${j['id']}: $e');
@@ -55,44 +51,49 @@ Future<void> main(List<String> args) async {
     };
     for (final side in Side.values) {
       final summary = review.side(side);
-      final own = [for (final m in review.moves) if (m.side == side) m];
-      stdout.writeln(jsonEncode({
-        ...extra,
-        'side': side.name,
-        'rating': game.player(side).rating,
-        'opponentRating': game.player(side.opposite).rating,
-        'scale': game.ratingScale,
-        'timeControl': game.timeControlCategory,
-        'decisions': [
-          for (final e in review.ratingMoves.entries)
-            if (game.plies[e.key - 1].side == side)
-              {
-                'ply': e.key,
-                'deltas': e.value.deltas,
-                'played': e.value.played,
-                'phase': review.moves[e.key - 1].phase.name,
+      final own = [
+        for (final m in review.moves)
+          if (m.side == side) m,
+      ];
+      stdout.writeln(
+        jsonEncode({
+          ...extra,
+          'side': side.name,
+          'rating': game.player(side).rating,
+          'opponentRating': game.player(side.opposite).rating,
+          'scale': game.ratingScale,
+          'timeControl': game.timeControlCategory,
+          'decisions': [
+            for (final e in review.ratingMoves.entries)
+              if (game.plies[e.key - 1].side == side)
+                {
+                  'ply': e.key,
+                  'deltas': e.value.deltas,
+                  'played': e.value.played,
+                  'phase': review.moves[e.key - 1].phase.name,
+                },
+          ],
+          'phases': {
+            for (final phase in GamePhase.values)
+              phase.name: {
+                'present': review.split.has(phase),
+                'allBook': summary.phases[phase]?.allBook ?? false,
+                'blunder': own.any((m) => m.phase == phase && m.moveClass == MoveClass.blunder),
+                'collapse': own.any(
+                  (m) =>
+                      m.phase == phase &&
+                      m.moveClass == MoveClass.blunder &&
+                      m.epBefore >= config.phaseGrades.collapseFrom &&
+                      m.epAfter < config.phaseGrades.collapseFrom,
+                ),
+                'brilliant': own.any((m) => m.phase == phase && m.moveClass == MoveClass.brilliant),
+                'icon': summary.phases[phase]?.icon?.name,
+                'delta': summary.phases[phase]?.delta,
               },
-        ],
-        'phases': {
-          for (final phase in GamePhase.values)
-            phase.name: {
-              'present': review.split.has(phase),
-              'allBook': summary.phases[phase]?.allBook ?? false,
-              'blunder': own.any((m) => m.phase == phase && m.moveClass == MoveClass.blunder),
-              'collapse': own.any(
-                (m) =>
-                    m.phase == phase &&
-                    m.moveClass == MoveClass.blunder &&
-                    m.epBefore >= config.phaseGrades.collapseFrom &&
-                    m.epAfter < config.phaseGrades.collapseFrom,
-              ),
-              'brilliant': own.any((m) => m.phase == phase && m.moveClass == MoveClass.brilliant),
-              'icon': summary.phases[phase]?.icon?.name,
-              'delta': summary.phases[phase]?.delta,
-            },
-        },
-        'gameRating': summary.gameRating?.mean,
-      }));
+          },
+          'gameRating': summary.gameRating?.mean,
+        }),
+      );
     }
     ok++;
   }

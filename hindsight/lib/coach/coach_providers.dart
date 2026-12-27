@@ -33,13 +33,17 @@ final openingLeakCountProvider = FutureProvider<int>((ref) async {
 });
 
 /// Drills made from one game's mistakes (by review id).
-final gameDrillsProvider = FutureProvider.family<List<Drill>, String>((ref, id) => ref.watch(coachProvider).gameDrills(id));
+final gameDrillsProvider = FutureProvider.family<List<Drill>, String>(
+  (ref, id) => ref.watch(coachProvider).gameDrills(id),
+);
 
 /// The player's repeated mistakes.
 final habitsProvider = FutureProvider<Habits>((ref) => ref.watch(coachProvider).habits());
 
 /// What one learned game did to them (by review id).
-final gameHabitsProvider = FutureProvider.family<List<GameHabit>, String>((ref, id) => ref.watch(coachProvider).gameHabits(id));
+final gameHabitsProvider = FutureProvider.family<List<GameHabit>, String>(
+  (ref, id) => ref.watch(coachProvider).gameHabits(id),
+);
 
 /// The player's earlier mistakes that look most like one in a learned game.
 final lookalikesProvider = FutureProvider.family<List<Lookalike>, ({String game, int ply})>(
@@ -67,7 +71,9 @@ final badgesProvider = FutureProvider<List<BadgeView>>((ref) => ref.watch(coachP
 final momentsProvider = FutureProvider<Moments>((ref) => ref.watch(coachProvider).moments());
 
 /// Everything else on the badges screen: months, records and finds.
-final trophiesProvider = FutureProvider<({List<MonthView> months, List<Record> records, List<Find> finds})>((ref) async {
+final trophiesProvider = FutureProvider<({List<MonthView> months, List<Record> records, List<Find> finds})>((
+  ref,
+) async {
   final coach = ref.watch(coachProvider);
   return (months: await coach.earnedMonths(), records: await coach.records(), finds: await coach.finds());
 });

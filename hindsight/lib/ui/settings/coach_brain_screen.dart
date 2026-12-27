@@ -81,19 +81,21 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
       _detail = 'Connecting…';
       _error = null;
     });
-    _sub = _mind.download(tier).listen(
-      (r) {
-        final (got, total) = r;
-        setState(() {
-          _fraction = total > 0 ? got / total : null;
-          _detail = total > 0 ? '${_mb(got)} of ${_mb(total)}' : _mb(got);
-        });
-      },
-      onError: _fail,
-      onDone: () {
-        if (_stage == _Stage.downloading) _installed('${tier.name} is ready.');
-      },
-    );
+    _sub = _mind
+        .download(tier)
+        .listen(
+          (r) {
+            final (got, total) = r;
+            setState(() {
+              _fraction = total > 0 ? got / total : null;
+              _detail = total > 0 ? '${_mb(got)} of ${_mb(total)}' : _mb(got);
+            });
+          },
+          onError: _fail,
+          onDone: () {
+            if (_stage == _Stage.downloading) _installed('${tier.name} is ready.');
+          },
+        );
   }
 
   /// Back to the one that came with the app; without it, downloads it.
@@ -153,117 +155,136 @@ class _CoachBrainScreenState extends ConsumerState<CoachBrainScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-            Text(
-              'The coach brain is Maia-3, a network trained on millions of human games to predict the move '
-              'a player of any rating makes. With it the coach measures the rating you play like in each '
-              'phase of the game. It runs on this phone, and what it learns about you stays here.',
-              style: HType.body.copyWith(color: HColors.textSecondary),
-            ),
-            const SizedBox(height: HSpace.x6),
-            HGroup(label: 'On this phone', children: [
-              if (installed == null)
-                const HRow(title: 'No coach brain yet', subtitle: 'Add one below', chevron: false)
-              else
-                HRow(
-                  title: '${installed.name} model',
-                  subtitle: '${_params(installed.params)} parameters · ${_mb(installed.bytes.toInt())} · checked',
-                  value: _bench == null ? '' : '${_bench!.singleMs.round()} ms a move',
-                  chevron: false,
-                ),
-            ]),
-            if (_bench != null) ...[
-              const SizedBox(height: HSpace.x2),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+            children: [
               Text(
-                slow
-                    ? 'This phone takes ${_bench!.singleMs.round()} ms a move with the Full model. The Light one will feel quicker.'
-                    : 'One move in ${_bench!.singleMs.round()} ms; ${_bench!.batchMs.round()} ms a move when measuring your games.',
-                style: HType.callout,
+                'The coach brain is Maia-3, a network trained on millions of human games to predict the move '
+                'a player of any rating makes. With it the coach measures the rating you play like in each '
+                'phase of the game. It runs on this phone, and what it learns about you stays here.',
+                style: HType.body.copyWith(color: HColors.textSecondary),
               ),
-            ],
-            const SizedBox(height: HSpace.x8),
-            RadioGroup<String>(
-              groupValue: choice,
-              onChanged: (v) {
-                if (!busy && v != null) setState(() => _choice = v);
-              },
-              child: HGroup(
-                label: installed == null ? 'Which one' : 'Switch model',
-                footer: device.steps > 0
-                    ? '$memoryStepNotice Light is recommended.'
-                    : device.totalMb == null
-                    ? null
-                    : 'This phone has ${(device.totalMb! / 1024).toStringAsFixed(1)} GB of memory: '
-                        '${recommended == 'maia3-23m' ? 'Full' : 'Light'} is recommended.',
+              const SizedBox(height: HSpace.x6),
+              HGroup(
+                label: 'On this phone',
                 children: [
-                  for (final t in tiers)
-                    // Transparent Material: the group's surface is the tile's background.
-                    Material(
-                      type: MaterialType.transparency,
-                      child: RadioListTile<String>(
-                        value: t.id,
-                        enabled: !busy,
-                        title: Text(t.id == recommended ? '${t.name} · recommended' : t.name, style: HType.body),
-                        subtitle: Text(
-                          t.id == 'maia3-23m'
-                              ? 'Most like people. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB of memory while in use.'
-                              : 'For phones under 4 GB of memory, or slow ones. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB in use.',
-                          style: HType.caption,
-                        ),
-                      ),
+                  if (installed == null)
+                    const HRow(title: 'No coach brain yet', subtitle: 'Add one below', chevron: false)
+                  else
+                    HRow(
+                      title: '${installed.name} model',
+                      subtitle: '${_params(installed.params)} parameters · ${_mb(installed.bytes.toInt())} · checked',
+                      value: _bench == null ? '' : '${_bench!.singleMs.round()} ms a move',
+                      chevron: false,
                     ),
                 ],
               ),
-            ),
-            const SizedBox(height: HSpace.x4),
-            if (_stage != _Stage.idle) ...[
-              _Status(stage: _stage, fraction: _fraction, detail: _detail, error: _error),
-              const SizedBox(height: HSpace.x4),
-            ],
-            if (busy)
-              HButton('Cancel', kind: HButtonKind.ghost, expand: true, onPressed: _stage == _Stage.downloading
-                  ? () => setState(() {
-                        _sub?.cancel();
-                        _sub = null;
-                        _stage = _Stage.idle;
-                      })
-                  : null)
-            else ...[
-              if (chosen != null && chosen.id == 'maia3-5m' && chosen.id != installed?.id && _mind.bundled != null) ...[
-                HButton('Use ${chosen.name}', expand: true, onPressed: () => _unpack(chosen)),
+              if (_bench != null) ...[
                 const SizedBox(height: HSpace.x2),
-              ] else if (MindService.downloadBase.isNotEmpty && chosen != null && chosen.id != installed?.id) ...[
-                HButton('Download ${chosen.name}', icon: HIcons.database, expand: true, onPressed: () => _download(chosen)),
-                const SizedBox(height: HSpace.x1),
                 Text(
-                  '${_mb(chosen.bytes.toInt())} from ${MindService.downloadHost}, checked against the published file.',
-                  style: HType.caption.copyWith(color: HColors.textSecondary),
-                  textAlign: TextAlign.center,
+                  slow
+                      ? 'This phone takes ${_bench!.singleMs.round()} ms a move with the Full model. The Light one will feel quicker.'
+                      : 'One move in ${_bench!.singleMs.round()} ms; ${_bench!.batchMs.round()} ms a move when measuring your games.',
+                  style: HType.callout,
                 ),
-                const SizedBox(height: HSpace.x2),
               ],
-              HButton(
-                'Use a model file I have',
-                kind: MindService.downloadBase.isEmpty ? HButtonKind.primary : HButtonKind.text,
-                expand: true,
-                onPressed: _pickFile,
+              const SizedBox(height: HSpace.x8),
+              RadioGroup<String>(
+                groupValue: choice,
+                onChanged: (v) {
+                  if (!busy && v != null) setState(() => _choice = v);
+                },
+                child: HGroup(
+                  label: installed == null ? 'Which one' : 'Switch model',
+                  footer: device.steps > 0
+                      ? '$memoryStepNotice Light is recommended.'
+                      : device.totalMb == null
+                      ? null
+                      : 'This phone has ${(device.totalMb! / 1024).toStringAsFixed(1)} GB of memory: '
+                            '${recommended == 'maia3-23m' ? 'Full' : 'Light'} is recommended.',
+                  children: [
+                    for (final t in tiers)
+                      // Transparent Material: the group's surface is the tile's background.
+                      Material(
+                        type: MaterialType.transparency,
+                        child: RadioListTile<String>(
+                          value: t.id,
+                          enabled: !busy,
+                          title: Text(t.id == recommended ? '${t.name} · recommended' : t.name, style: HType.body),
+                          subtitle: Text(
+                            t.id == 'maia3-23m'
+                                ? 'Most like people. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB of memory while in use.'
+                                : 'For phones under 4 GB of memory, or slow ones. ${_mb(t.bytes.toInt())}; about ${MindService.cost(t.id).loaded} MB in use.',
+                            style: HType.caption,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              if (installed != null) ...[
-                const SizedBox(height: HSpace.x2),
-                HButton('Measure its speed', kind: HButtonKind.text, expand: true, onPressed: _measure),
-                const SizedBox(height: HSpace.x2),
-                HButton('Remove the coach brain', kind: HButtonKind.text, expand: true, onPressed: _remove),
+              const SizedBox(height: HSpace.x4),
+              if (_stage != _Stage.idle) ...[
+                _Status(stage: _stage, fraction: _fraction, detail: _detail, error: _error),
+                const SizedBox(height: HSpace.x4),
               ],
+              if (busy)
+                HButton(
+                  'Cancel',
+                  kind: HButtonKind.ghost,
+                  expand: true,
+                  onPressed: _stage == _Stage.downloading
+                      ? () => setState(() {
+                          _sub?.cancel();
+                          _sub = null;
+                          _stage = _Stage.idle;
+                        })
+                      : null,
+                )
+              else ...[
+                if (chosen != null &&
+                    chosen.id == 'maia3-5m' &&
+                    chosen.id != installed?.id &&
+                    _mind.bundled != null) ...[
+                  HButton('Use ${chosen.name}', expand: true, onPressed: () => _unpack(chosen)),
+                  const SizedBox(height: HSpace.x2),
+                ] else if (MindService.downloadBase.isNotEmpty && chosen != null && chosen.id != installed?.id) ...[
+                  HButton(
+                    'Download ${chosen.name}',
+                    icon: HIcons.database,
+                    expand: true,
+                    onPressed: () => _download(chosen),
+                  ),
+                  const SizedBox(height: HSpace.x1),
+                  Text(
+                    '${_mb(chosen.bytes.toInt())} from ${MindService.downloadHost}, checked against the published file.',
+                    style: HType.caption.copyWith(color: HColors.textSecondary),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: HSpace.x2),
+                ],
+                HButton(
+                  'Use a model file I have',
+                  kind: MindService.downloadBase.isEmpty ? HButtonKind.primary : HButtonKind.text,
+                  expand: true,
+                  onPressed: _pickFile,
+                ),
+                if (installed != null) ...[
+                  const SizedBox(height: HSpace.x2),
+                  HButton('Measure its speed', kind: HButtonKind.text, expand: true, onPressed: _measure),
+                  const SizedBox(height: HSpace.x2),
+                  HButton('Remove the coach brain', kind: HButtonKind.text, expand: true, onPressed: _remove),
+                ],
+              ],
+              const SizedBox(height: HSpace.x8),
+              Text(
+                'Maia-3 comes from the Computational Social Science Lab at the University of Toronto '
+                '(Monroe et al., 2026). The Light model comes with the app and is used with permission. The Full '
+                'one you download, or add as a file yourself (maia3-23m.fp16.onnx). Hindsight checks that it is '
+                'exactly the published file before using it.',
+                style: HType.caption.copyWith(color: HColors.textSecondary),
+              ),
             ],
-            const SizedBox(height: HSpace.x8),
-            Text(
-              'Maia-3 comes from the Computational Social Science Lab at the University of Toronto '
-              '(Monroe et al., 2026). The Light model comes with the app and is used with permission. The Full '
-              'one you download, or add as a file yourself (maia3-23m.fp16.onnx). Hindsight checks that it is '
-              'exactly the published file before using it.',
-              style: HType.caption.copyWith(color: HColors.textSecondary),
-            ),
-          ]),
+          ),
         ),
       ),
     );
@@ -300,19 +321,19 @@ class _Status extends StatelessWidget {
     };
     final working = stage == _Stage.checking || stage == _Stage.downloading || stage == _Stage.measuring;
     return HSurface(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: HType.headline.copyWith(color: color)),
-        if (working) ...[
-          const SizedBox(height: HSpace.x3),
-          LinearProgressIndicator(value: fraction, minHeight: 4, color: HColors.win, backgroundColor: HColors.raised),
-          const SizedBox(height: HSpace.x2),
-          Text(detail, style: HType.caption),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: HType.headline.copyWith(color: color)),
+          if (working) ...[
+            const SizedBox(height: HSpace.x3),
+            LinearProgressIndicator(value: fraction, minHeight: 4, color: HColors.win, backgroundColor: HColors.raised),
+            const SizedBox(height: HSpace.x2),
+            Text(detail, style: HType.caption),
+          ],
+          if (error != null) ...[const SizedBox(height: HSpace.x2), Text(error!, style: HType.callout)],
         ],
-        if (error != null) ...[
-          const SizedBox(height: HSpace.x2),
-          Text(error!, style: HType.callout),
-        ],
-      ]),
+      ),
     );
   }
 }

@@ -7,7 +7,12 @@ import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/reminders/reminders.dart';
 import 'package:hindsight/ui/plan/plan_text.dart';
 
-const _one = Reminder(day: 20800, minute: 1170, title: 'After dinner: 10 minutes of chess', text: 'Four positions are due.');
+const _one = Reminder(
+  day: 20800,
+  minute: 1170,
+  title: 'After dinner: 10 minutes of chess',
+  text: 'Four positions are due.',
+);
 
 class _Coach implements CoachService {
   int asked = 0;
@@ -53,7 +58,9 @@ void main() {
     final coach = _Coach(), phone = _Phone();
     final keeper = ReminderKeeper(phone, coach);
     await keeper.sync();
-    expect(phone.held, [const [_one]]);
+    expect(phone.held, [
+      const [_one],
+    ]);
     coach.says = const [];
     await keeper.sync();
     expect(phone.held.last, isEmpty, reason: 'trained, paused or ended: none is left');

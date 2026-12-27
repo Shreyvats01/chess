@@ -2,8 +2,7 @@
 //! packs, SAN lines, material and static exchange evaluation.
 
 use shakmaty::{
-    Bitboard, Board, CastlingMode, Chess, Color, EnPassantMode, FromSetup, Move, Position, Role,
-    Square,
+    Bitboard, Board, CastlingMode, Chess, Color, EnPassantMode, FromSetup, Move, Position, Role, Square,
     fen::Fen,
     packed::{PackedSetup, PackedUciMove},
     san::SanPlus,
@@ -14,9 +13,7 @@ use crate::{Error, Result};
 
 pub fn parse_fen(fen: &str) -> Result<Chess> {
     let parsed: Fen = fen.trim().parse().map_err(|e| Error::Position(format!("{fen}: {e}")))?;
-    parsed
-        .into_position(CastlingMode::Standard)
-        .map_err(|e| Error::Position(format!("{fen}: {e}")))
+    parsed.into_position(CastlingMode::Standard).map_err(|e| Error::Position(format!("{fen}: {e}")))
 }
 
 pub fn fen_of(pos: &Chess) -> String {
@@ -95,10 +92,7 @@ pub fn pack_moves(ucis: &[UciMove]) -> Vec<u8> {
 
 pub fn unpack_moves(bytes: &[u8]) -> Vec<String> {
     let (chunks, _) = bytes.as_chunks::<{ PackedUciMove::BYTES }>();
-    chunks
-        .iter()
-        .map(|&arr| PackedUciMove::from_bytes(arr).unpack().to_string())
-        .collect()
+    chunks.iter().map(|&arr| PackedUciMove::from_bytes(arr).unpack().to_string()).collect()
 }
 
 /// Material value in pawns; the king is large so exchanges never trade it.
@@ -239,10 +233,8 @@ mod tests {
     #[test]
     fn plays_lines_and_writes_san() {
         let start = Chess::default();
-        let line: Vec<String> = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let line: Vec<String> =
+            ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"].iter().map(|s| s.to_string()).collect();
         let (positions, _) = play_line(&start, &line).unwrap();
         assert!(positions.last().unwrap().is_checkmate());
         let san = san_line(&start, &line).unwrap();

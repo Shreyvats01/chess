@@ -55,7 +55,15 @@ class _Coach implements CoachService {
 
 const _ladder = [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70];
 
-BadgeView _badge(String id, String name, {int value = 0, int step = 0, Rank? rank, List<int> ladder = _ladder, String toNext = '1 more to the next step.'}) => BadgeView(
+BadgeView _badge(
+  String id,
+  String name, {
+  int value = 0,
+  int step = 0,
+  Rank? rank,
+  List<int> ladder = _ladder,
+  String toNext = '1 more to the next step.',
+}) => BadgeView(
   id: id,
   name: name,
   what: 'What $name is about',
@@ -67,11 +75,17 @@ BadgeView _badge(String id, String name, {int value = 0, int step = 0, Rank? ran
   left: 1,
   said: step == 0 ? '' : 'You did it $value times.',
   toNext: toNext,
-  earned: [for (var s = 1; s <= step; s++) BadgeStep(step: s, atMs: 1765000000000 + s * 86400000, value: ladder[s - 1])],
+  earned: [
+    for (var s = 1; s <= step; s++) BadgeStep(step: s, atMs: 1765000000000 + s * 86400000, value: ladder[s - 1]),
+  ],
   ladder: Uint32List.fromList(ladder),
 );
 
-BadgeNews _step(String name, {bool newPiece = false, Rank rank = const Rank(piece: BadgePiece.knight, thirds: 2, crowns: 0)}) => BadgeNews(
+BadgeNews _step(
+  String name, {
+  bool newPiece = false,
+  Rank rank = const Rank(piece: BadgePiece.knight, thirds: 2, crowns: 0),
+}) => BadgeNews(
   id: name.toLowerCase(),
   name: name,
   step: 5,
@@ -84,11 +98,41 @@ BadgeNews _step(String name, {bool newPiece = false, Rank rank = const Rank(piec
 
 const _month = MonthView(year: 2026, month: 3, points: 25, target: 23, earned: true, open: true);
 
-Quests _quests({bool canSwap = true, MonthView month = const MonthView(year: 2026, month: 12, points: 14, target: 23, earned: false, open: true)}) => Quests(
+Quests _quests({
+  bool canSwap = true,
+  MonthView month = const MonthView(year: 2026, month: 12, points: 14, target: 23, earned: false, open: true),
+}) => Quests(
   quests: const [
-    Quest(slot: 0, kind: QuestKind.session, key: '', title: 'Finish today\'s session', detail: '', target: 1, progress: 1, done: true),
-    Quest(slot: 1, kind: QuestKind.skill, key: 'forks', title: 'Forks: 3 at the first try', detail: 'In the session, or from Train', target: 3, progress: 1, done: false),
-    Quest(slot: 2, kind: QuestKind.review, key: 'g1', title: 'Review your last game to the end', detail: 'Against Anna', target: 1, progress: 0, done: false),
+    Quest(
+      slot: 0,
+      kind: QuestKind.session,
+      key: '',
+      title: 'Finish today\'s session',
+      detail: '',
+      target: 1,
+      progress: 1,
+      done: true,
+    ),
+    Quest(
+      slot: 1,
+      kind: QuestKind.skill,
+      key: 'forks',
+      title: 'Forks: 3 at the first try',
+      detail: 'In the session, or from Train',
+      target: 3,
+      progress: 1,
+      done: false,
+    ),
+    Quest(
+      slot: 2,
+      kind: QuestKind.review,
+      key: 'g1',
+      title: 'Review your last game to the end',
+      detail: 'Against Anna',
+      target: 1,
+      progress: 0,
+      done: false,
+    ),
   ],
   canSwap: canSwap,
   month: month,
@@ -105,20 +149,22 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        coachProvider.overrideWithValue(coach ?? _Coach()),
-      ],
-      child: MaterialApp(
-        theme: buildTheme(),
-        builder: (context, c) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: still),
-          child: c!,
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          coachProvider.overrideWithValue(coach ?? _Coach()),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          builder: (context, c) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: still),
+            child: c!,
+          ),
+          home: Scaffold(body: child),
         ),
-        home: Scaffold(body: child),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -133,12 +179,24 @@ void main() {
     });
 
     test('the nearest first, and those in the same place as they were', () {
-      final b = [_badge('none', 'None'), _badge('far', 'Far', value: 2, step: 2), _badge('near', 'Near', value: 3, step: 3), _badge('none2', 'None')];
+      final b = [
+        _badge('none', 'None'),
+        _badge('far', 'Far', value: 2, step: 2),
+        _badge('near', 'Near', value: 3, step: 3),
+        _badge('none2', 'None'),
+      ];
       expect(nearestFirst(b).map((b) => b.id), ['near', 'far', 'none', 'none2']);
     });
 
     test('a screen reader hears where a badge is', () {
-      final b = _badge('closer', 'Closer', value: 20, step: 8, rank: const Rank(piece: BadgePiece.knight, thirds: 2, crowns: 0), toNext: '5 more to the next step.');
+      final b = _badge(
+        'closer',
+        'Closer',
+        value: 20,
+        step: 8,
+        rank: const Rank(piece: BadgePiece.knight, thirds: 2, crowns: 0),
+        toNext: '5 more to the next step.',
+      );
       expect(b.spoken, 'Closer, Knight, step two of three, 20 of 25. 5 more to the next step.');
       expect(_badge('closer', 'Closer').spoken, 'Closer, not started, 0 of 1. 1 more to the next step.');
     });
@@ -159,7 +217,15 @@ void main() {
 
   testWidgets('a full badge has its crowns, and each piece its proof', (tester) async {
     const crowned = Rank(piece: BadgePiece.king, thirds: 3, crowns: 2);
-    final b = _badge('closer', 'Closer', value: 91, step: 20, rank: crowned, ladder: [..._ladder, 80, 90, 100], toNext: '9 more to the next crown.');
+    final b = _badge(
+      'closer',
+      'Closer',
+      value: 91,
+      step: 20,
+      rank: crowned,
+      ladder: [..._ladder, 80, 90, 100],
+      toNext: '9 more to the next crown.',
+    );
     await show(tester, BadgePage(badge: b, onTrain: () {}));
     expect(find.text('King with 2 crowns'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Crowns'), 300);
@@ -175,15 +241,40 @@ void main() {
     Widget view(List<BadgeView> badges, {bool full = false}) => BadgesView(
       badges: badges,
       months: full ? const [_month] : const [],
-      records: full ? const [Record(id: 'accuracy', title: 'Best game', value: '97.1%', detail: 'Against Anna', game: 'g1')] : const [],
-      finds: full ? const [Find(id: 'smothered_mate', title: 'A smothered mate', text: 'Your knight gave mate.', atMs: 0, game: 'g1', ply: 61)] : const [],
+      records: full
+          ? const [Record(id: 'accuracy', title: 'Best game', value: '97.1%', detail: 'Against Anna', game: 'g1')]
+          : const [],
+      finds: full
+          ? const [
+              Find(
+                id: 'smothered_mate',
+                title: 'A smothered mate',
+                text: 'Your knight gave mate.',
+                atMs: 0,
+                game: 'g1',
+                ply: 61,
+              ),
+            ]
+          : const [],
       onOpen: (_) {},
     );
     await show(tester, view(none));
     expect(find.text('Closest to a new piece'), findsOneWidget);
     expect(find.text('Months'), findsNothing);
 
-    await show(tester, view([for (var i = 0; i < 12; i++) _badge('b$i', 'Badge $i', value: 70, step: 18, rank: const Rank(piece: BadgePiece.king, thirds: 3, crowns: 0))], full: true));
+    await show(
+      tester,
+      view([
+        for (var i = 0; i < 12; i++)
+          _badge(
+            'b$i',
+            'Badge $i',
+            value: 70,
+            step: 18,
+            rank: const Rank(piece: BadgePiece.king, thirds: 3, crowns: 0),
+          ),
+      ], full: true),
+    );
     expect(find.text('Closest to a new piece'), findsNothing);
     await tester.scrollUntilVisible(find.text('A smothered mate'), 400);
     expect(find.text('97.1%'), findsOneWidget);
@@ -193,7 +284,15 @@ void main() {
     await show(tester, const MomentsCard());
     expect(find.textContaining('New'), findsNothing);
 
-    final coach = _Coach(news: Moments(first: false, news: [_step('Closer'), _step('Ladder')], months: const [], finds: const [], records: const []));
+    final coach = _Coach(
+      news: Moments(
+        first: false,
+        news: [_step('Closer'), _step('Ladder')],
+        months: const [],
+        finds: const [],
+        records: const [],
+      ),
+    );
     await show(tester, const MomentsCard(), coach: coach);
     expect(find.text('Closer: 12. 10 more to Bishop.'), findsOneWidget);
     expect(find.text('New, and 1 more'), findsOneWidget);
@@ -205,7 +304,15 @@ void main() {
   });
 
   testWidgets('one new piece has the screen to itself, once', (tester) async {
-    final coach = _Coach(news: Moments(first: false, news: [_step('Closer', newPiece: true, rank: const Rank(piece: BadgePiece.bishop, thirds: 1, crowns: 0))], months: const [], finds: const [], records: const []));
+    final coach = _Coach(
+      news: Moments(
+        first: false,
+        news: [_step('Closer', newPiece: true, rank: const Rank(piece: BadgePiece.bishop, thirds: 1, crowns: 0))],
+        months: const [],
+        finds: const [],
+        records: const [],
+      ),
+    );
     await show(tester, const MomentsCard(), coach: coach);
     await tester.tap(find.text('Closer: Bishop'));
     await tester.pumpAndSettle();
@@ -227,11 +334,27 @@ void main() {
       first: false,
       news: [_step('Closer', newPiece: true), _step('Ladder', newPiece: true)],
       months: const [_month],
-      finds: const [Find(id: 'underpromotion', title: 'An underpromotion', text: 'Nothing else was as good.', atMs: 0, game: 'g1', ply: 61)],
+      finds: const [
+        Find(
+          id: 'underpromotion',
+          title: 'An underpromotion',
+          text: 'Nothing else was as good.',
+          atMs: 0,
+          game: 'g1',
+          ply: 61,
+        ),
+      ],
       records: const [Record(id: 'accuracy', title: 'Best game', value: '97.1%', detail: 'Against Anna', game: 'g1')],
     );
     await show(tester, MomentsScreen(m), still: true);
-    for (final text in ['New for you', 'Closer: Knight', 'Ladder: Knight', 'March 2026', 'An underpromotion', 'Best game']) {
+    for (final text in [
+      'New for you',
+      'Closer: Knight',
+      'Ladder: Knight',
+      'March 2026',
+      'An underpromotion',
+      'Best game',
+    ]) {
       await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(text), findsOneWidget, reason: text);
     }
@@ -239,7 +362,15 @@ void main() {
   });
 
   testWidgets('the first time tells what was there before, and can hide it all', (tester) async {
-    final coach = _Coach(news: Moments(first: true, news: [_step('Closer', newPiece: true)], months: const [], finds: const [], records: const []));
+    final coach = _Coach(
+      news: Moments(
+        first: true,
+        news: [_step('Closer', newPiece: true)],
+        months: const [],
+        finds: const [],
+        records: const [],
+      ),
+    );
     await show(tester, const MomentsCard(), coach: coach);
     await tester.tap(find.text('What you had already earned'));
     await tester.pumpAndSettle();
@@ -251,11 +382,23 @@ void main() {
   });
 
   testWidgets('the end of a session tells its steps, and opens a screen only for more', (tester) async {
-    Widget end() => Consumer(builder: (context, ref, _) => Column(children: [
-      const MomentsLines(),
-      TextButton(onPressed: () => finishMoments(context, ref), child: const Text('Leave')),
-    ]));
-    final coach = _Coach(news: Moments(first: false, news: [for (var i = 0; i < 5; i++) _step('Badge $i')], months: const [], finds: const [], records: const []));
+    Widget end() => Consumer(
+      builder: (context, ref, _) => Column(
+        children: [
+          const MomentsLines(),
+          TextButton(onPressed: () => finishMoments(context, ref), child: const Text('Leave')),
+        ],
+      ),
+    );
+    final coach = _Coach(
+      news: Moments(
+        first: false,
+        news: [for (var i = 0; i < 5; i++) _step('Badge $i')],
+        months: const [],
+        finds: const [],
+        records: const [],
+      ),
+    );
     await show(tester, end(), coach: coach);
     expect(find.textContaining('10 more to Bishop'), findsNWidgets(3));
     expect(find.text('and 2 more'), findsOneWidget);
@@ -267,7 +410,12 @@ void main() {
   testWidgets('quests show how far they are, start, and swap', (tester) async {
     Quest? started;
     Quest? swapped;
-    await show(tester, SingleChildScrollView(child: QuestsView(quests: _quests(), onStart: (q) => started = q, onSwap: (q) => swapped = q)));
+    await show(
+      tester,
+      SingleChildScrollView(
+        child: QuestsView(quests: _quests(), onStart: (q) => started = q, onSwap: (q) => swapped = q),
+      ),
+    );
     expect(find.text('1/3'), findsOneWidget);
     expect(find.text('14 of 23 quests to its badge'), findsOneWidget);
     await tester.tap(find.text('Forks: 3 at the first try'));
@@ -278,11 +426,24 @@ void main() {
     expect(find.byTooltip('Swap for another'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Swap for another').last);
     expect(swapped?.slot, 2);
-    expect(tester.getSemantics(find.bySemanticsLabel('Forks: 3 at the first try, In the session, or from Train, 1 of 3')).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Forks: 3 at the first try, In the session, or from Train, 1 of 3'))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap),
+      isTrue,
+    );
   });
 
   testWidgets('a month that is earned, and one out of reach', (tester) async {
-    Future<void> month(MonthView m) => show(tester, QuestsView(quests: _quests(month: m), onStart: (_) {}, onSwap: (_) {}));
+    Future<void> month(MonthView m) => show(
+      tester,
+      QuestsView(
+        quests: _quests(month: m),
+        onStart: (_) {},
+        onSwap: (_) {},
+      ),
+    );
     await month(const MonthView(year: 2026, month: 12, points: 23, target: 23, earned: true, open: true));
     expect(find.text('The badge is yours'), findsOneWidget);
     await month(const MonthView(year: 2026, month: 12, points: 2, target: 23, earned: false, open: false));
@@ -290,11 +451,40 @@ void main() {
   });
 
   testWidgets('large text fits', (tester) async {
-    await show(tester, SingleChildScrollView(child: QuestsView(quests: _quests(), onStart: (_) {}, onSwap: (_) {})), text: 2);
+    await show(
+      tester,
+      SingleChildScrollView(
+        child: QuestsView(quests: _quests(), onStart: (_) {}, onSwap: (_) {}),
+      ),
+      text: 2,
+    );
     expect(tester.takeException(), isNull);
-    await show(tester, BadgesView(badges: [for (var i = 0; i < 12; i++) _badge('b$i', 'Endgame Technique')], months: const [_month], records: const [], finds: const [], onOpen: (_) {}), text: 2);
+    await show(
+      tester,
+      BadgesView(
+        badges: [for (var i = 0; i < 12; i++) _badge('b$i', 'Endgame Technique')],
+        months: const [_month],
+        records: const [],
+        finds: const [],
+        onOpen: (_) {},
+      ),
+      text: 2,
+    );
     expect(tester.takeException(), isNull);
-    await show(tester, MomentsScreen(Moments(first: false, news: [_step('Endgame Technique', newPiece: true)], months: const [], finds: const [], records: const [])), text: 2, still: true);
+    await show(
+      tester,
+      MomentsScreen(
+        Moments(
+          first: false,
+          news: [_step('Endgame Technique', newPiece: true)],
+          months: const [],
+          finds: const [],
+          records: const [],
+        ),
+      ),
+      text: 2,
+      still: true,
+    );
     expect(tester.takeException(), isNull);
   });
 }

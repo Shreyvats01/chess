@@ -66,30 +66,45 @@ class RushStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: HSpace.x4),
-      child: Row(children: [
-        for (var i = 0; i < rushLives; i++)
-          Icon(i < lives ? HIcons.checkCircleFill : HIcons.close, size: 16, color: i < lives ? HColors.win : HColors.danger),
-        const SizedBox(width: HSpace.x3),
-        Text('$score', style: HType.headline),
-        const SizedBox(width: HSpace.x3),
-        ValueListenableBuilder<Duration>(
-          valueListenable: left,
-          builder: (context, left, _) {
-            final s = left.inSeconds.clamp(0, 9999);
-            return Text(
-              '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
-              style: HType.callout.copyWith(color: s <= 10 ? HColors.danger : HColors.textSecondary),
-              semanticsLabel: '$s seconds left',
-            );
-          },
-        ),
-      ]),
+      child: Row(
+        children: [
+          for (var i = 0; i < rushLives; i++)
+            Icon(
+              i < lives ? HIcons.checkCircleFill : HIcons.close,
+              size: 16,
+              color: i < lives ? HColors.win : HColors.danger,
+            ),
+          const SizedBox(width: HSpace.x3),
+          Text('$score', style: HType.headline),
+          const SizedBox(width: HSpace.x3),
+          ValueListenableBuilder<Duration>(
+            valueListenable: left,
+            builder: (context, left, _) {
+              final s = left.inSeconds.clamp(0, 9999);
+              return Text(
+                '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
+                style: HType.callout.copyWith(color: s <= 10 ? HColors.danger : HColors.textSecondary),
+                semanticsLabel: '$s seconds left',
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
 class RunSummary extends StatelessWidget {
-  const RunSummary({super.key, required this.rush, required this.solved, required this.done, required this.xp, required this.best, required this.onDone, this.news});
+  const RunSummary({
+    super.key,
+    required this.rush,
+    required this.solved,
+    required this.done,
+    required this.xp,
+    required this.best,
+    required this.onDone,
+    this.news,
+  });
   final bool rush;
   final int solved, done, xp;
   final int? best;
@@ -119,17 +134,31 @@ class RunSummary extends StatelessWidget {
           };
     return Padding(
       padding: EdgeInsets.all(margin),
-      child: Column(children: [
-        const Spacer(),
-        Icon(rush ? HIcons.trophy : HIcons.checkCircle, size: 56, color: done == 0 && xp == 0 ? HColors.textTertiary : HColors.win),
-        const SizedBox(height: HSpace.x4),
-        Text(title, style: HType.title1, textAlign: TextAlign.center),
-        const SizedBox(height: HSpace.x2),
-        Text(subtitle, style: HType.body.copyWith(color: HColors.textSecondary), textAlign: TextAlign.center),
-        if (news case final news?) Padding(padding: const EdgeInsets.only(top: HSpace.x4), child: news),
-        const Spacer(),
-        HButton('Done', expand: true, onPressed: onDone),
-      ]),
+      child: Column(
+        children: [
+          const Spacer(),
+          Icon(
+            rush ? HIcons.trophy : HIcons.checkCircle,
+            size: 56,
+            color: done == 0 && xp == 0 ? HColors.textTertiary : HColors.win,
+          ),
+          const SizedBox(height: HSpace.x4),
+          Text(title, style: HType.title1, textAlign: TextAlign.center),
+          const SizedBox(height: HSpace.x2),
+          Text(
+            subtitle,
+            style: HType.body.copyWith(color: HColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+          if (news case final news?)
+            Padding(
+              padding: const EdgeInsets.only(top: HSpace.x4),
+              child: news,
+            ),
+          const Spacer(),
+          HButton('Done', expand: true, onPressed: onDone),
+        ],
+      ),
     );
   }
 }

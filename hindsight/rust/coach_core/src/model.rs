@@ -107,7 +107,12 @@ pub fn sample_priority(s: &SkillRow, overall: &Glicko, rng: &mut Rng) -> f64 {
 }
 
 /// A skill row, starting from the overall rating when the skill is new.
-pub fn skill_or_new(rows: &std::collections::HashMap<String, SkillRow>, id: &str, overall: &Glicko, now_ms: i64) -> SkillRow {
+pub fn skill_or_new(
+    rows: &std::collections::HashMap<String, SkillRow>,
+    id: &str,
+    overall: &Glicko,
+    now_ms: i64,
+) -> SkillRow {
     rows.get(id).cloned().unwrap_or_else(|| {
         let start = Glicko { rating: overall.rating, rd: (overall.rd + 100.0).min(350.0), ..Glicko::default() };
         SkillRow::new(id, start, now_ms)
@@ -115,7 +120,11 @@ pub fn skill_or_new(rows: &std::collections::HashMap<String, SkillRow>, id: &str
 }
 
 /// Skills ranked by mean priority (highest first), drillable ones only.
-pub fn ranked<'a>(rows: &std::collections::HashMap<String, SkillRow>, overall: &Glicko, now_ms: i64) -> Vec<(&'a SkillDef, SkillRow, f64)>
+pub fn ranked<'a>(
+    rows: &std::collections::HashMap<String, SkillRow>,
+    overall: &Glicko,
+    now_ms: i64,
+) -> Vec<(&'a SkillDef, SkillRow, f64)>
 where
     'static: 'a,
 {
@@ -187,7 +196,10 @@ mod tests {
         assert_eq!(r[0].0.id, "forks");
         let mut rng = Rng::new(3);
         let wins = (0..200)
-            .filter(|_| sample_priority(&rows["forks"], &overall, &mut rng) > sample_priority(&rows["mates"], &overall, &mut rng))
+            .filter(|_| {
+                sample_priority(&rows["forks"], &overall, &mut rng)
+                    > sample_priority(&rows["mates"], &overall, &mut rng)
+            })
             .count();
         assert!(wins > 170, "{wins}");
     }

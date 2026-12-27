@@ -47,13 +47,9 @@ class ExploreEngine {
       final settings = _ref.read(settingsProvider);
       final engine = await _ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
       if (token != _token) return;
-      final search = engine.search(SearchRequest(
-        fen: startFen,
-        moves: moves,
-        infinite: true,
-        multiPv: settings.exploreLines,
-        streamUpdates: true,
-      ));
+      final search = engine.search(
+        SearchRequest(fen: startFen, moves: moves, infinite: true, multiPv: settings.exploreLines, streamUpdates: true),
+      );
       _search = search;
       _sub = search.updates.listen((lines) {
         if (token != _token || lines.isEmpty) return;
@@ -66,14 +62,26 @@ class ExploreEngine {
   }
 
   /// One fixed-depth evaluation (used by Retry).
-  Future<PositionEval?> evaluate(Position position, {required String startFen, required List<String> moves, int depth = 14}) async {
+  Future<PositionEval?> evaluate(
+    Position position, {
+    required String startFen,
+    required List<String> moves,
+    int depth = 14,
+  }) async {
     ++_token;
     _stopSearch();
     _pauseSession();
     final settings = _ref.read(settingsProvider);
     final engine = await _ref.read(engineHostProvider).configured(threads: settings.threads, hashMb: settings.hashMb);
-    final (eval, _) = await analysePosition(engine, position, startFen: startFen, moves: moves, depth: depth, multiPv: 1,
-        onStart: (s) => _search = s);
+    final (eval, _) = await analysePosition(
+      engine,
+      position,
+      startFen: startFen,
+      moves: moves,
+      depth: depth,
+      multiPv: 1,
+      onStart: (s) => _search = s,
+    );
     _search = null;
     return eval;
   }

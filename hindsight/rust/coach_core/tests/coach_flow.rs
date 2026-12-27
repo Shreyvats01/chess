@@ -140,7 +140,9 @@ fn the_coaching_loop() {
     assert!(fb.next_review_days.unwrap() > 1.0, "{:?} {card:?}", fb.next_review_days);
 
     // Other modes.
-    for mode in [TrainMode::Adaptive, TrainMode::Skill("forks".into()), TrainMode::Theme("pin".into()), TrainMode::Rush(3)] {
+    for mode in
+        [TrainMode::Adaptive, TrainMode::Skill("forks".into()), TrainMode::Theme("pin".into()), TrainMode::Rush(3)]
+    {
         let d = coach.next(&mode, later).unwrap().unwrap_or_else(|| panic!("{mode:?}"));
         let before = coach.today(later).unwrap().rating;
         let fb = coach.record(&d.id, DrillResult { success: true, ms: 9_000, hints: 1 }, later).unwrap();
@@ -287,7 +289,9 @@ fn a_habit_is_practised_on_the_closest_puzzles_first() {
     assert!((5..=24).contains(&task.puzzles.len()), "{}", task.puzzles.len());
 
     // Looking less and less like the player's: the last, the one before…
-    let look = |x: f32| Code::fold(&(0..4096).map(|i| ((i * 37) % 11) as f32 + x * ((i * 53) % 13) as f32).collect::<Vec<_>>());
+    let look = |x: f32| {
+        Code::fold(&(0..4096).map(|i| ((i * 37) % 11) as f32 + x * ((i * 53) % 13) as f32).collect::<Vec<_>>())
+    };
     let n = task.puzzles.len();
     let want: Vec<String> = task.puzzles.iter().rev().map(|p| p.0.clone()).collect();
     let codes: Vec<Code> = (0..n).map(|i| look((n - 1 - i) as f32 * 0.1)).collect();

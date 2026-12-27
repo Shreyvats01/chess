@@ -48,8 +48,8 @@ RivalStudy studyRival(List<OnlineGame> games, String name, PhaseConfig phases) {
       final phase = d.end != null && k >= d.end!
           ? GamePhase.endgame
           : d.middle != null && k >= d.middle!
-              ? GamePhase.middlegame
-              : GamePhase.opening;
+          ? GamePhase.middlegame
+          : GamePhase.opening;
       moves.add(MindGameMove(game: 'g$i', fen: p.before.fen, played: p.uci, phase: phase.name));
       if (k < rivalOpeningPlies) {
         final epd = epdOf(p.before);
@@ -60,21 +60,25 @@ RivalStudy studyRival(List<OnlineGame> games, String name, PhaseConfig phases) {
       }
     }
   }
-  return RivalStudy(
-    moves,
-    [
-      for (final e in counts.entries)
-        for (final m in e.value.entries) MindHabit(epd: e.key, uci: m.key, games: m.value),
-    ],
-    played,
-  );
+  return RivalStudy(moves, [
+    for (final e in counts.entries)
+      for (final m in e.value.entries) MindHabit(epd: e.key, uci: m.key, games: m.value),
+  ], played);
 }
 
 /// The coach brain playing like the rival: each phase at the rating they
 /// play it at, with their style model when it passed its test on their
 /// newest games, and their own opening moves blended in.
-HumanBot rivalBot({required MindService mind, required MindRival rival, required PhaseConfig phases, int? opponentRating}) {
-  final ratings = {for (final g in rival.groups) if (g.rating != null) g.group: g.rating!};
+HumanBot rivalBot({
+  required MindService mind,
+  required MindRival rival,
+  required PhaseConfig phases,
+  int? opponentRating,
+}) {
+  final ratings = {
+    for (final g in rival.groups)
+      if (g.rating != null) g.group: g.rating!,
+  };
   final overall = ratings['all'] ?? 1500;
   final habits = <String, Map<String, int>>{};
   for (final h in rival.openings) {

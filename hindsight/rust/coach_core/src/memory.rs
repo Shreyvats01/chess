@@ -8,7 +8,9 @@
 //! FSRS-6 (the version Anki ships): its defaults give sensible intervals
 //! for cards seen again after long gaps, which is the common case here.
 
-use fsrs::{ComputeParametersInput, ComputeParametersVersion, FSRS, FSRS6_DEFAULT_PARAMETERS, FSRSItem, FSRSReview, MemoryState};
+use fsrs::{
+    ComputeParametersInput, ComputeParametersVersion, FSRS, FSRS6_DEFAULT_PARAMETERS, FSRSItem, FSRSReview, MemoryState,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result, util::DAY_MS};
@@ -97,12 +99,8 @@ fn fsrs_err(e: fsrs::FSRSError) -> Error {
 impl Memory {
     /// A scheduler with `params` (empty for the FSRS-6 defaults).
     pub fn new(params: &[f32], retention: f32) -> Result<Self> {
-        let fsrs = if params.is_empty() {
-            FSRS::new(&FSRS6_DEFAULT_PARAMETERS)
-        } else {
-            FSRS::new(params)
-        }
-        .map_err(fsrs_err)?;
+        let fsrs = if params.is_empty() { FSRS::new(&FSRS6_DEFAULT_PARAMETERS) } else { FSRS::new(params) }
+            .map_err(fsrs_err)?;
         Ok(Self { fsrs, retention: retention.clamp(0.7, 0.97), personal: !params.is_empty() })
     }
 
@@ -117,10 +115,7 @@ impl Memory {
             Some((m, last_ms)) => (Some(m.into()), ((now_ms - last_ms).max(0) as f32) / DAY_MS as f32),
             None => (None, 0.0),
         };
-        let next = self
-            .fsrs
-            .next_states_with_elapsed_days(memory, self.retention, elapsed)
-            .map_err(fsrs_err)?;
+        let next = self.fsrs.next_states_with_elapsed_days(memory, self.retention, elapsed).map_err(fsrs_err)?;
         let item = match grade {
             Grade::Again => next.again,
             Grade::Hard => next.hard,

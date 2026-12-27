@@ -45,11 +45,22 @@ fn err(e: coach_core::Error) -> String {
 
 /// A game with three chances, some careless moves besides, and an advantage
 /// or trouble now and then.
-fn game(id: String, day: i64, l: &Learner, lib: &Library, planted: &[usize; 2], rng: &mut Rng) -> Result<GameDigest, String> {
+fn game(
+    id: String,
+    day: i64,
+    l: &Learner,
+    lib: &Library,
+    planted: &[usize; 2],
+    rng: &mut Rng,
+) -> Result<GameDigest, String> {
     let mut moments = Vec::new();
     for i in 0..CHANCES {
         // The planted ideas come up a little more.
-        let m = if rng.f64() < 0.3 { planted[(rng.next_u64() % 2) as usize] } else { rng.range_i64(0, lib.len() as i64 - 1) as usize };
+        let m = if rng.f64() < 0.3 {
+            planted[(rng.next_u64() % 2) as usize]
+        } else {
+            rng.range_i64(0, lib.len() as i64 - 1) as usize
+        };
         let z = &lib[m].1[rng.range_i64(0, lib[m].1.len() as i64 - 1) as usize];
         let missed = rng.f64() < l.p_miss(m);
         moments.extend(moment(z, missed, 20 + 2 * i, if missed { "mistake" } else { "best" }, LOSS)?);
@@ -60,7 +71,14 @@ fn game(id: String, day: i64, l: &Learner, lib: &Library, planted: &[usize; 2], 
             let list = &lib[rng.range_i64(0, lib.len() as i64 - 1) as usize].1;
             let z = &list[rng.range_i64(0, list.len() as i64 - 1) as usize];
             if let Some(mut m) = moment(z, true, 40 + 2 * i, "mistake", 0.1 + 0.2 * rng.f64())? {
-                m.phase = if endgame { "endgame" } else if rng.f64() < 0.3 { "opening" } else { "middlegame" }.into();
+                m.phase = if endgame {
+                    "endgame"
+                } else if rng.f64() < 0.3 {
+                    "opening"
+                } else {
+                    "middlegame"
+                }
+                .into();
                 m.clock_ms = Some(if rng.f64() < 0.3 { 12_000 } else { 200_000 });
                 moments.push(m);
             }
@@ -68,9 +86,27 @@ fn game(id: String, day: i64, l: &Learner, lib: &Library, planted: &[usize; 2], 
     }
     let (won, lost) = (rng.f64() < 0.5, rng.f64() < 0.5);
     let result = match (won, lost) {
-        (true, false) => if rng.f64() < 0.7 { 1.0 } else { 0.0 },
-        (false, true) => if rng.f64() < 0.12 { 0.5 } else { 0.0 },
-        (true, true) => if rng.f64() < 0.5 { 1.0 } else { 0.0 },
+        (true, false) => {
+            if rng.f64() < 0.7 {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        (false, true) => {
+            if rng.f64() < 0.12 {
+                0.5
+            } else {
+                0.0
+            }
+        }
+        (true, true) => {
+            if rng.f64() < 0.5 {
+                1.0
+            } else {
+                0.0
+            }
+        }
         (false, false) => 0.5,
     };
     Ok(GameDigest {
@@ -85,7 +121,13 @@ fn game(id: String, day: i64, l: &Learner, lib: &Library, planted: &[usize; 2], 
             .map(|i| MoveFact {
                 ply: 21 + 2 * i,
                 fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into(),
-                ep_before: if won && i == 10 { 0.9 } else if lost && i == 15 { 0.1 } else { 0.5 },
+                ep_before: if won && i == 10 {
+                    0.9
+                } else if lost && i == 15 {
+                    0.1
+                } else {
+                    0.5
+                },
                 ep_loss: if won && i == 10 && result < 1.0 { 0.4 } else { 0.0 },
                 phase: if endgame && i > 14 { "endgame" } else { "middlegame" }.into(),
                 ..MoveFact::default()
@@ -148,7 +190,15 @@ fn takes(tasks: &[TaskView], minutes: u32) -> f64 {
 
 /// What the plan says of its goals.
 fn verdicts(v: &PlanView) -> Vec<(String, Verdict)> {
-    v.goals.iter().map(|g| (g.id.split(':').take(if g.id.starts_with("habit") { 2 } else { 1 }).collect::<Vec<_>>().join(":"), g.verdict)).collect()
+    v.goals
+        .iter()
+        .map(|g| {
+            (
+                g.id.split(':').take(if g.id.starts_with("habit") { 2 } else { 1 }).collect::<Vec<_>>().join(":"),
+                g.verdict,
+            )
+        })
+        .collect()
 }
 
 /// The idea a goal is about, if it is one the learner can train.
@@ -173,7 +223,8 @@ fn go(s: &Setup<'_>, about: &[usize]) -> Result<(Run, Vec<usize>), String> {
     for m in planted {
         l.base[m] = 1.2;
     }
-    let index = |themes: &[String]| mistakes::motif_of(themes).and_then(|m| s.lib.iter().position(|(id, _)| *id == m.id));
+    let index =
+        |themes: &[String]| mistakes::motif_of(themes).and_then(|m| s.lib.iter().position(|(id, _)| *id == m.id));
     let mut coach = Coach::in_memory(s.seed).map_err(err)?;
     coach.set_packs(Some(s.pack), None).map_err(err)?;
     coach.set_level(Level::Casual, at(0)).map_err(err)?;
@@ -249,7 +300,8 @@ fn go(s: &Setup<'_>, about: &[usize]) -> Result<(Run, Vec<usize>), String> {
             }
             if s.show {
                 let v = coach.session(session.id).map_err(err)?;
-                let blocks: Vec<String> = v.blocks.iter().map(|b| format!("{} {}/{}", b.title, b.done, b.count)).collect();
+                let blocks: Vec<String> =
+                    v.blocks.iter().map(|b| format!("{} {}/{}", b.title, b.done, b.count)).collect();
                 println!("    day {:>2}: {:>4.1} min: {}", day - START, time - before, blocks.join(", "));
             }
         }
@@ -309,15 +361,38 @@ fn mean(v: impl Iterator<Item = f64>) -> f64 {
 pub fn simulate_program(args: &Args) -> Result<(), String> {
     let learners: u64 = args.num("learners", 24)?;
     let seed: u64 = args.num("seed", 5)?;
-    let how = Learning { gain: args.num("gain", 0.04)?, half_life: args.num("half-life", 30.0)?, spill: args.num("spill", 0.05)? };
+    let how = Learning {
+        gain: args.num("gain", 0.04)?,
+        half_life: args.num("half-life", 30.0)?,
+        spill: args.num("spill", 0.05)?,
+    };
     let (pack, dir) = pack_or_synthetic(args, seed)?;
     let mut rng = Rng::new(seed);
     let lib = many(&library(&pack, &mut rng)?, 400, &mut rng);
     let (pack, lib) = (pack.as_path(), &lib);
     let mut failed = Vec::new();
-    let base = Setup { pack, lib, seed: 0, weeks: 4, minutes: 15, how, want: Want::Tactics, games: 1.0, misses: 0.0, after: 0, plan: true, show: false };
+    let base = Setup {
+        pack,
+        lib,
+        seed: 0,
+        weeks: 4,
+        minutes: 15,
+        how,
+        want: Want::Tactics,
+        games: 1.0,
+        misses: 0.0,
+        after: 0,
+        plan: true,
+        show: false,
+    };
     if args.flags.contains_key("show") {
-        let s = Setup { seed: args.num("show", 1)?, weeks: args.num("weeks", 4)?, minutes: args.num("minutes", 15)?, show: true, ..base };
+        let s = Setup {
+            seed: args.num("show", 1)?,
+            weeks: args.num("weeks", 4)?,
+            minutes: args.num("minutes", 15)?,
+            show: true,
+            ..base
+        };
         let main = go(&s, &[])?.1;
         go(&Setup { plan: false, ..s }, &main)?;
         return Ok(());
@@ -327,7 +402,10 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
     let only: u32 = args.num("only", 0)?;
     let part = |ce: u32| only == 0 || only == ce;
     println!("CE3: the same learners with a plan and without, {learners} of each kind, at the end of the plan");
-    println!("{:<26} {:>30} {:>14} {:>8} {:>15} {:>14}", "", "points lost", "to the goal", "", "goal's share", "minutes used");
+    println!(
+        "{:<26} {:>30} {:>14} {:>8} {:>15} {:>14}",
+        "", "points lost", "to the goal", "", "goal's share", "minutes used"
+    );
     for (weeks, minutes) in [(4, 10), (4, 15), (4, 30), (8, 15)].into_iter().filter(|_| part(3)) {
         let jobs: Vec<Job<'_, (Run, Run)>> = (0..learners)
             .map(|i| -> Job<'_, (Run, Run)> {
@@ -346,7 +424,9 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
         let less = 1.0 - own / other;
         let diffs: Vec<f64> = runs.iter().map(|r| r.0.lost - r.1.lost).collect();
         let d = mean(diffs.iter().copied());
-        let error = (diffs.iter().map(|x| (x - d).powi(2)).sum::<f64>() / (diffs.len() as f64 - 1.0) / diffs.len() as f64).sqrt();
+        let error =
+            (diffs.iter().map(|x| (x - d).powi(2)).sum::<f64>() / (diffs.len() as f64 - 1.0) / diffs.len() as f64)
+                .sqrt();
         println!(
             "{:<26} {with:>6.3} / {without:.3} ({:+.1}% ± {:.1}) {own:>7.3} / {other:.3} {:>7} {:>6.0}% / {:.0}% {:>7.0}% / {:.0}%",
             format!("{weeks} weeks of 5 × {minutes} min"),
@@ -360,10 +440,16 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
         );
         // Small enough, or too small to tell from luck.
         if d > (0.01 * without).max(2.0 * error) {
-            failed.push(format!("{weeks} weeks of {minutes} minutes: {:.1}% more points lost with a plan", 100.0 * (with / without - 1.0)));
+            failed.push(format!(
+                "{weeks} weeks of {minutes} minutes: {:.1}% more points lost with a plan",
+                100.0 * (with / without - 1.0)
+            ));
         }
         if less < 0.10 {
-            failed.push(format!("{weeks} weeks of {minutes} minutes: only {:.1}% fewer points lost to the goal", 100.0 * less));
+            failed.push(format!(
+                "{weeks} weeks of {minutes} minutes: only {:.1}% fewer points lost to the goal",
+                100.0 * less
+            ));
         }
         let mut kinds: Vec<(TaskKind, u32, u32)> = Vec::new();
         for (k, done) in runs.iter().flat_map(|r| &r.0.tasks) {
@@ -372,7 +458,8 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
                 None => kinds.push((*k, u32::from(*done), 1)),
             }
         }
-        let list: Vec<String> = kinds.iter().map(|(k, d, n)| format!("{k:?} {:.0}%", 100.0 * f64::from(*d) / f64::from(*n))).collect();
+        let list: Vec<String> =
+            kinds.iter().map(|(k, d, n)| format!("{k:?} {:.0}%", 100.0 * f64::from(*d) / f64::from(*n))).collect();
         println!("  tasks done by whoever trains every day: {}", list.join(", "));
         for (k, d, n) in kinds {
             if f64::from(d) < 0.85 * f64::from(n) {
@@ -385,7 +472,9 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
     let mut whole = 0.0;
     for misses in [0.0, 0.2, 0.4, 0.6].into_iter().filter(|_| part(4)) {
         let jobs: Vec<Job<'_, Run>> = (0..learners)
-            .map(|i| -> Job<'_, Run> { Box::new(move || Ok(go(&Setup { seed: seed * 2000 + i, minutes: 20, misses, ..base }, &[])?.0)) })
+            .map(|i| -> Job<'_, Run> {
+                Box::new(move || Ok(go(&Setup { seed: seed * 2000 + i, minutes: 20, misses, ..base }, &[])?.0))
+            })
             .collect();
         let runs = parallel(jobs)?;
         let load = runs.iter().map(|r| r.load).fold(0.0, f64::max);
@@ -398,12 +487,21 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
             100.0 * mean(runs.iter().map(|r| r.trained))
         );
         if load > 1.1 {
-            failed.push(format!("a week asked for {:.0}% of the time chosen, with {:.0}% of the days missed", 100.0 * load, 100.0 * misses));
+            failed.push(format!(
+                "a week asked for {:.0}% of the time chosen, with {:.0}% of the days missed",
+                100.0 * load,
+                100.0 * misses
+            ));
         }
         if misses == 0.0 {
             whole = share;
         } else if share < 0.8 * whole {
-            failed.push(format!("the goal's share fell from {:.0}% to {:.0}% with {:.0}% of the days missed", 100.0 * whole, 100.0 * share, 100.0 * misses));
+            failed.push(format!(
+                "the goal's share fell from {:.0}% to {:.0}% with {:.0}% of the days missed",
+                100.0 * whole,
+                100.0 * share,
+                100.0 * misses
+            ));
         }
     }
 
@@ -445,7 +543,10 @@ pub fn simulate_program(args: &Args) -> Result<(), String> {
             let k = kinds.entry(kind).or_default();
             *k = (k.0 + u32::from(*v == Verdict::Clear), k.1 + 1);
         }
-        println!("      clear of each kind: {}", kinds.iter().map(|(k, (c, n))| format!("{k} {c}/{n}")).collect::<Vec<_>>().join(", "));
+        println!(
+            "      clear of each kind: {}",
+            kinds.iter().map(|(k, (c, n))| format!("{k} {c}/{n}")).collect::<Vec<_>>().join(", ")
+        );
         // One in ten, and no more over that than luck explains (one in twenty).
         let n = all.len().max(1) as f64;
         if how.gain == 0.0 && share(Verdict::Clear) > 0.10 + 1.645 * (0.10 * 0.90 / n).sqrt() {

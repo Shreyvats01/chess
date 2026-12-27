@@ -11,6 +11,8 @@
 #   PUZZLE_CSV=path tool/fetch_puzzles.sh build from a file you already have
 #   FORCE=1 tool/fetch_puzzles.sh         rebuild even if the pack exists
 set -euo pipefail
+# Older versions of macOS only have shasum.
+command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/assets/puzzles/core.sqlite"
 URL="https://database.lichess.org/lichess_db_puzzle.csv.zst"

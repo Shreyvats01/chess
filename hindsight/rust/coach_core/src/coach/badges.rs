@@ -97,14 +97,19 @@ fn to_next(def: &BadgeDef, step: u32, value: u32) -> String {
         Some(r) if badges::new_piece(step + 1) => r.piece.name().to_string(),
         _ => "the next step".to_string(),
     };
-    if def.id == "ladder" { format!("Beat {need} for {goal}.") } else { format!("{} more to {goal}.", need.saturating_sub(value).max(1)) }
+    if def.id == "ladder" {
+        format!("Beat {need} for {goal}.")
+    } else {
+        format!("{} more to {goal}.", need.saturating_sub(value).max(1))
+    }
 }
 
 impl Coach {
     /// Adds what the player has earned since the last time, from their
     /// whole history.
     fn award(&mut self) -> Result<Vec<(String, i64)>> {
-        let kept: Vec<(String, i64)> = self.habits()?.habits.iter().filter_map(|h| Some((h.key.clone(), h.kept_ms?))).collect();
+        let kept: Vec<(String, i64)> =
+            self.habits()?.habits.iter().filter_map(|h| Some((h.key.clone(), h.kept_ms?))).collect();
         self.store.tx(|s| badges::award(s, &kept))?;
         Ok(kept)
     }
@@ -242,7 +247,10 @@ impl Coach {
             // What is no longer there is left out.
             let found = match def.proof {
                 Proof::Game => self.store.game(item)?.map(|g| {
-                    let rating = g.opponent_rating.map(|r| r.to_string()).filter(|r| !g.opponent.as_ref().is_some_and(|o| o.ends_with(r)));
+                    let rating = g
+                        .opponent_rating
+                        .map(|r| r.to_string())
+                        .filter(|r| !g.opponent.as_ref().is_some_and(|o| o.ends_with(r)));
                     let name = [g.opponent.clone(), rating].into_iter().flatten().collect::<Vec<_>>().join(" ");
                     ProofItem {
                         title: if name.is_empty() { "A game".into() } else { name },
@@ -260,7 +268,11 @@ impl Coach {
                 }),
                 Proof::Puzzle => match self.store.first_attempt(item)? {
                     Some(a) => Some(ProofItem {
-                        title: a.themes.iter().find_map(|t| themes::text(t)).map_or_else(|| "A puzzle".into(), |t| t.name.to_string()),
+                        title: a
+                            .themes
+                            .iter()
+                            .find_map(|t| themes::text(t))
+                            .map_or_else(|| "A puzzle".into(), |t| t.name.to_string()),
                         detail: format!("Rated {}", a.rating),
                         at_ms: Some(a.at_ms),
                         fen: self.puzzle_by_id(item)?.map(|p| p.fen),
@@ -285,14 +297,19 @@ impl Coach {
                     }),
                     None => None,
                 },
-                Proof::Habit => mistakes::habit::parse_key(item).map(|(kind, m)| ProofItem { title: m.label(kind).to_string(), ..blank }),
+                Proof::Habit => mistakes::habit::parse_key(item)
+                    .map(|(kind, m)| ProofItem { title: m.label(kind).to_string(), ..blank }),
                 Proof::Endgame => crate::endgames::get(item).map(|e| ProofItem {
                     title: e.title.clone(),
                     fen: Some(e.fen.clone()),
                     ..blank
                 }),
                 Proof::Lesson => lessons::unit(item).map(|u| ProofItem { title: u.title.clone(), ..blank }),
-                Proof::Day => item.parse::<i64>().ok().map(|d| ProofItem { title: "Goal met".into(), at_ms: Some(badges::noon(d)), ..blank }),
+                Proof::Day => item.parse::<i64>().ok().map(|d| ProofItem {
+                    title: "Goal met".into(),
+                    at_ms: Some(badges::noon(d)),
+                    ..blank
+                }),
                 Proof::Week => self.week_proof(item, blank)?,
             };
             out.extend(found);
@@ -302,7 +319,9 @@ impl Coach {
 
     /// "Week 3: Apply", with the days it took.
     fn week_proof(&self, item: &str, blank: ProofItem) -> Result<Option<ProofItem>> {
-        let Some((program, week)) = item.split_once(':').and_then(|(p, w)| Some((p.parse().ok()?, w.parse::<u32>().ok()?))) else {
+        let Some((program, week)) =
+            item.split_once(':').and_then(|(p, w)| Some((p.parse().ok()?, w.parse::<u32>().ok()?)))
+        else {
             return Ok(None);
         };
         Ok(self.store.program_weeks(program)?.into_iter().find(|w| w.week == week).map(|w| ProofItem {
@@ -324,8 +343,15 @@ impl Coach {
         let own_moves = (g.plies + u32::from(g.side == "white")) / 2;
         let bot = g.mode.as_deref() == Some("bot");
         let fair = !bot || {
-            let strength = self.strengths(clock)?.into_iter().find(|s| s.rd.is_some() && s.needs == 0).map(|s| s.rating);
-            badges::fair_bot(g.bot_strength.or(g.opponent_rating), g.unaided, strength, self.store.best_bot_beaten()?, puzzles)
+            let strength =
+                self.strengths(clock)?.into_iter().find(|s| s.rd.is_some() && s.needs == 0).map(|s| s.rating);
+            badges::fair_bot(
+                g.bot_strength.or(g.opponent_rating),
+                g.unaided,
+                strength,
+                self.store.best_bot_beaten()?,
+                puzzles,
+            )
         };
         let ep = g.moves.iter().map(|m| m.ep_before);
         Ok(GameExtra {
@@ -388,7 +414,11 @@ mod tests {
             opponent: Some("Anna".into()),
             opponent_rating: Some(1450),
             plies: 60,
-            moves: eps.iter().enumerate().map(|(i, e)| MoveFact { ply: 21 + 2 * i as u32, ep_before: *e, ..MoveFact::default() }).collect(),
+            moves: eps
+                .iter()
+                .enumerate()
+                .map(|(i, e)| MoveFact { ply: 21 + 2 * i as u32, ep_before: *e, ..MoveFact::default() })
+                .collect(),
             ..GameDigest::default()
         }
     }
@@ -415,11 +445,17 @@ mod tests {
         assert_eq!((clean.value, clean.step), (2, 2));
         assert_eq!(clean.earned.iter().map(|s| s.at_ms).collect::<Vec<_>>(), [at(0).now_ms, at(1).now_ms]);
         let proof = c.badge_proof("clean_game", 2).unwrap();
-        assert_eq!((proof.len(), proof[0].title.as_str(), proof[0].detail.as_str(), proof[0].game.as_deref()), (1, "Anna 1450", "Drawn", Some("b")));
+        assert_eq!(
+            (proof.len(), proof[0].title.as_str(), proof[0].detail.as_str(), proof[0].game.as_deref()),
+            (1, "Anna 1450", "Drawn", Some("b"))
+        );
 
         let m = c.moments(at(2)).unwrap();
         assert!(!m.first && m.news.iter().all(|n| n.new_piece && n.rank.piece == badges::Piece::Pawn), "{m:?}");
-        assert_eq!(m.news.iter().map(|n| (n.id.as_str(), n.step)).collect::<Vec<_>>(), [("clean_game", 2), ("closer", 1), ("escape_artist", 1)]);
+        assert_eq!(
+            m.news.iter().map(|n| (n.id.as_str(), n.step)).collect::<Vec<_>>(),
+            [("clean_game", 2), ("closer", 1), ("escape_artist", 1)]
+        );
         assert_eq!(c.moments(at(2)).unwrap(), m, "until they have seen it");
         c.see_moments(at(2)).unwrap();
         assert_eq!(c.moments(at(3)).unwrap(), Moments::default());

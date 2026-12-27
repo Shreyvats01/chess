@@ -1,39 +1,18 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# review_core
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+What a reviewed game says: grades for the moves, accuracy, phases, the opening, and the explanations. Pure Dart, no Flutter and no engine: it gets the engine's lines and returns the review. Used by Hindsight; not published.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/tools/pub/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+| File in `lib/src` | What it does |
+| --- | --- |
+| `classification.dart` | Best to Blunder, and Book, Forced, Brilliant, Great, Miss |
+| `accuracy.dart`, `game_rating.dart` | Accuracy, and the rating a game was played like |
+| `divider.dart`, `openings.dart`, `polyglot.dart` | Opening, middlegame and endgame; the opening's name; book moves |
+| `explain.dart`, `reasons.dart`, `punish.dart`, `summary.dart` | The sentences: what a move did, why another was better, what happens next |
+| `tactics.dart`, `training.dart` | The motifs on the board, and which moments become exercises |
+| `config.dart` | Reads `assets/config/review_config.json`, which holds every threshold |
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
+```sh
+dart test
 ```
 
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+How the pieces work together, and how to tune them: [How a game is reviewed](../../docs/review.md).

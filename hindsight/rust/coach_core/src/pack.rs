@@ -193,12 +193,19 @@ impl PackWriter {
     pub fn add(&mut self, row: &PackRow) -> Result<()> {
         let (lo, hi) = row.themes.split();
         self.conn
-            .prepare_cached(
-                "INSERT INTO stage.rows VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            )?
+            .prepare_cached("INSERT INTO stage.rows VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?
             .execute(params![
-                row.pid, row.pos, row.moves, row.rating, row.rd, row.popularity, row.plays, lo, hi,
-                row.opening, row.shuffle
+                row.pid,
+                row.pos,
+                row.moves,
+                row.rating,
+                row.rd,
+                row.popularity,
+                row.plays,
+                lo,
+                hi,
+                row.opening,
+                row.shuffle
             ])?;
         for b in row.themes.bits() {
             *self.theme_counts.entry(b).or_default() += 1;
@@ -270,10 +277,8 @@ pub struct Pack {
 
 impl Pack {
     pub fn open(path: &Path) -> Result<Self> {
-        let conn = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
+        let conn =
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
         // No mmap: measured with `coach-tools bench-pack` on a 357k-puzzle
         // pack, it saves about a millisecond a query but adds over 20 MB of
         // resident memory, and the app's memory budget matters more.
@@ -395,7 +400,13 @@ impl Pack {
 
     /// Up to `n` puzzles matching `filter` from a random point in its rating
     /// window, skipping ids in `exclude`.
-    pub fn sample(&self, filter: &PuzzleFilter, n: usize, exclude: &HashSet<String>, rng: &mut Rng) -> Result<Vec<Puzzle>> {
+    pub fn sample(
+        &self,
+        filter: &PuzzleFilter,
+        n: usize,
+        exclude: &HashSet<String>,
+        rng: &mut Rng,
+    ) -> Result<Vec<Puzzle>> {
         let (Some(any), Some(all), Some((lo, hi))) = (
             if filter.any.is_empty() { Some(ThemeSet::EMPTY) } else { self.any_mask(&filter.any) },
             self.mask(&filter.all),

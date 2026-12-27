@@ -19,8 +19,7 @@ class EngineExitedException implements Exception {
 class UciChannel {
   UciChannel(this._bindings);
 
-  factory UciChannel.open([String? libraryPath]) =>
-      UciChannel(StockfishBindings.open(libraryPath));
+  factory UciChannel.open([String? libraryPath]) => UciChannel(StockfishBindings.open(libraryPath));
 
   final StockfishBindings _bindings;
   static const int _capacity = 1 << 16;
@@ -47,10 +46,7 @@ class UciChannel {
     if (n == -1) return null;
     if (n == -2) throw const EngineExitedException();
     final length = n < _capacity ? n : _capacity - 1;
-    return utf8.decode(
-      _buffer.cast<Uint8>().asTypedList(length),
-      allowMalformed: true,
-    );
+    return utf8.decode(_buffer.cast<Uint8>().asTypedList(length), allowMalformed: true);
   }
 
   void dispose() => malloc.free(_buffer);

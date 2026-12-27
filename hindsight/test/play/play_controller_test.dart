@@ -43,7 +43,10 @@ class _ScriptBot extends Bot {
     final i = turns++;
     if (i < script.length) return BotMove(script[i], scoreCp: drawScore);
     final legal = turn.position.legalMoves.entries.firstWhere((e) => e.value.isNotEmpty);
-    return BotMove(NormalMove(from: legal.key, to: legal.value.squares.first).uci, scoreCp: drawScore);
+    return BotMove(
+      NormalMove(from: legal.key, to: legal.value.squares.first).uci,
+      scoreCp: drawScore,
+    );
   }
 
   @override
@@ -78,7 +81,11 @@ class _FakeJudge implements PositionJudge {
     }
     final evals = [
       for (final (uci, cp) in out)
-        EngineLine(uci: uci, eval: Eval.fromUci(cp: cp, sideToMove: position.turn), pv: [uci]),
+        EngineLine(
+          uci: uci,
+          eval: Eval.fromUci(cp: cp, sideToMove: position.turn),
+          pv: [uci],
+        ),
     ];
     return PositionEval(eval: evals.first.eval, lines: evals, depth: depth);
   }
@@ -125,15 +132,17 @@ void main() {
   final config = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync());
 
   ProviderContainer container(Bot bot, {PositionJudge? judge, Recall? recall}) {
-    final c = ProviderContainer(overrides: [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      reviewStoreProvider.overrideWithValue(store),
-      reviewConfigProvider.overrideWithValue(config),
-      botFactoryProvider.overrideWithValue((_) => bot),
-      positionJudgeProvider.overrideWithValue(() => judge ?? _FakeJudge()),
-      recallProvider.overrideWithValue(recall ?? (_, _, _) async => null),
-      trainingWheelsProvider.overrideWith((ref) async => const TrainingWheels()),
-    ]);
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewStoreProvider.overrideWithValue(store),
+        reviewConfigProvider.overrideWithValue(config),
+        botFactoryProvider.overrideWithValue((_) => bot),
+        positionJudgeProvider.overrideWithValue(() => judge ?? _FakeJudge()),
+        recallProvider.overrideWithValue(recall ?? (_, _, _) async => null),
+        trainingWheelsProvider.overrideWith((ref) async => const TrainingWheels()),
+      ],
+    );
     addTearDown(c.dispose);
     return c;
   }
@@ -227,9 +236,9 @@ void main() {
 
   test('a game in progress is saved and resumes', () async {
     final c = container(_ScriptBot(['e7e5', 'b8c6']));
-    await c.read(playControllerProvider.notifier).start(
-      untimed.copyWith(control: const TimeControl(Duration(minutes: 3), Duration(seconds: 2))),
-    );
+    await c
+        .read(playControllerProvider.notifier)
+        .start(untimed.copyWith(control: const TimeControl(Duration(minutes: 3), Duration(seconds: 2))));
     await c.read(playControllerProvider.notifier).move(_m('e2e4'));
     await c.read(playControllerProvider.notifier).move(_m('g1f3'));
     final saved = c.read(savedGameProvider)!;
@@ -242,7 +251,10 @@ void main() {
     var s = c2.read(playControllerProvider)!;
     expect(s.moves.length, 4);
     expect(s.yourTurn, isTrue);
-    expect(s.clock!.remaining(Side.black), saved.clocks[3] == 0 ? Duration.zero : Duration(milliseconds: saved.clocks[3]));
+    expect(
+      s.clock!.remaining(Side.black),
+      saved.clocks[3] == 0 ? Duration.zero : Duration(milliseconds: saved.clocks[3]),
+    );
     await play.move(_m('f1c4'));
     s = c2.read(playControllerProvider)!;
     expect(s.moves.last.uci, 'f8c5');
@@ -263,10 +275,20 @@ void main() {
   });
 
   test('draw offers: declined, then accepted when the bot is worse', () async {
-    final bot = _ScriptBot(
-      ['e7e6', 'd7d6', 'g7g6', 'b7b6', 'a7a6', 'h7h6', 'c7c6', 'f7f6', 'e6e5', 'd6d5', 'a6a5', 'h6h5'],
-      drawScore: 50,
-    );
+    final bot = _ScriptBot([
+      'e7e6',
+      'd7d6',
+      'g7g6',
+      'b7b6',
+      'a7a6',
+      'h7h6',
+      'c7c6',
+      'f7f6',
+      'e6e5',
+      'd6d5',
+      'a6a5',
+      'h6h5',
+    ], drawScore: 50);
     final c = container(bot);
     final play = c.read(playControllerProvider.notifier);
     await play.start(untimed);
@@ -380,16 +402,18 @@ void main() {
     });
 
     test('the check eases off as blunder checking improves', () async {
-      final c = ProviderContainer(overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewStoreProvider.overrideWithValue(store),
-        reviewConfigProvider.overrideWithValue(config),
-        botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
-        positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
-        trainingWheelsProvider.overrideWith(
-          (ref) async => const TrainingWheels(skill: 1900, overall: 1500, provisional: false),
-        ),
-      ]);
+      final c = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewStoreProvider.overrideWithValue(store),
+          reviewConfigProvider.overrideWithValue(config),
+          botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
+          positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
+          trainingWheelsProvider.overrideWith(
+            (ref) async => const TrainingWheels(skill: 1900, overall: 1500, provisional: false),
+          ),
+        ],
+      );
       addTearDown(c.dispose);
       final play = c.read(playControllerProvider.notifier);
       await play.start(untimed);
@@ -400,21 +424,23 @@ void main() {
     });
 
     test('the check stays strict on a habit, and names it', () async {
-      final c = ProviderContainer(overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        reviewStoreProvider.overrideWithValue(store),
-        reviewConfigProvider.overrideWithValue(config),
-        botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
-        positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
-        trainingWheelsProvider.overrideWith(
-          (ref) async => const TrainingWheels(
-            skill: 1900,
-            overall: 1500,
-            provisional: false,
-            habits: {Motif.hanging: 'You leave pieces hanging'},
+      final c = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          reviewStoreProvider.overrideWithValue(store),
+          reviewConfigProvider.overrideWithValue(config),
+          botFactoryProvider.overrideWithValue((_) => _ScriptBot(['e7e5', 'b7a6'])),
+          positionJudgeProvider.overrideWithValue(() => _FakeJudge(_hangingBishop)),
+          trainingWheelsProvider.overrideWith(
+            (ref) async => const TrainingWheels(
+              skill: 1900,
+              overall: 1500,
+              provisional: false,
+              habits: {Motif.hanging: 'You leave pieces hanging'},
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
       addTearDown(c.dispose);
       final play = c.read(playControllerProvider.notifier);
       await play.start(untimed);
@@ -491,10 +517,14 @@ void main() {
 
       test('one is shown until your move, and that move is not credited', () async {
         final seen = <(String?, String?)>[];
-        final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(_hangingBishop), recall: (position, previous, eval) async {
-          seen.add((previous?.uci, eval.best?.uci));
-          return position.fullmoves == 2 ? past : null;
-        });
+        final c = container(
+          _ScriptBot(['e7e5', 'b8c6']),
+          judge: _FakeJudge(_hangingBishop),
+          recall: (position, previous, eval) async {
+            seen.add((previous?.uci, eval.best?.uci));
+            return position.fullmoves == 2 ? past : null;
+          },
+        );
         final play = c.read(playControllerProvider.notifier);
         await play.start(untimed.copyWith(guidance: Guidance.hints));
         await play.move(_m('e2e4'));
@@ -530,7 +560,11 @@ void main() {
 
       test('one that comes after you moved is dropped', () async {
         final late = Completer<Lookalike?>();
-        final c = container(_ScriptBot(['e7e5', 'b8c6']), judge: _FakeJudge(), recall: (p, _, _) async => p.fullmoves == 1 ? late.future : null);
+        final c = container(
+          _ScriptBot(['e7e5', 'b8c6']),
+          judge: _FakeJudge(),
+          recall: (p, _, _) async => p.fullmoves == 1 ? late.future : null,
+        );
         final play = c.read(playControllerProvider.notifier);
         await play.start(untimed.copyWith(guidance: Guidance.hints));
         await play.move(_m('e2e4'));

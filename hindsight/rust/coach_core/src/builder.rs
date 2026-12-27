@@ -182,7 +182,8 @@ impl Read for ZstdFrames {
                     }
                     self.frames += 1;
                     let frame = &dec.decoder;
-                    if let (Some(stored), Some(decoded)) = (frame.get_checksum_from_data(), frame.get_calculated_checksum())
+                    if let (Some(stored), Some(decoded)) =
+                        (frame.get_checksum_from_data(), frame.get_calculated_checksum())
                         && stored != decoded
                     {
                         return Err(Error::new(
@@ -199,13 +200,17 @@ impl Read for ZstdFrames {
                         source.read_exact(&mut len)?;
                         let len = u64::from(u32::from_le_bytes(len));
                         if std::io::copy(&mut (&mut source).take(len), &mut std::io::sink())? < len {
-                            return Err(Error::new(ErrorKind::UnexpectedEof, "zstd: the file ends inside a skippable frame"));
+                            return Err(Error::new(
+                                ErrorKind::UnexpectedEof,
+                                "zstd: the file ends inside a skippable frame",
+                            ));
                         }
                         self.state = Frames::Between(source);
                         continue;
                     }
                     source.unread(magic);
-                    let dec = StreamingDecoder::new(source).map_err(|e| Error::new(ErrorKind::InvalidData, format!("zstd: {e}")))?;
+                    let dec = StreamingDecoder::new(source)
+                        .map_err(|e| Error::new(ErrorKind::InvalidData, format!("zstd: {e}")))?;
                     self.state = Frames::In(Box::new(dec));
                 }
             }
@@ -256,7 +261,10 @@ fn check_input(input: &Path, report: &BuildReport) -> Result<()> {
 
 /// Reads the next line into `buf`: `None` at the end, `Some(None)` for a
 /// line that is not UTF-8 (one bad row must not stop a build).
-pub fn next_line<'a, R: BufRead + ?Sized>(lines: &mut R, buf: &'a mut Vec<u8>) -> std::io::Result<Option<Option<&'a str>>> {
+pub fn next_line<'a, R: BufRead + ?Sized>(
+    lines: &mut R,
+    buf: &'a mut Vec<u8>,
+) -> std::io::Result<Option<Option<&'a str>>> {
     buf.clear();
     if lines.read_until(b'\n', buf)? == 0 {
         return Ok(None);
@@ -565,7 +573,8 @@ mod tests {
             let (a, b) = csv.split_at(csv.len() / 2);
             let cut = a.rfind('\n').unwrap() + 1;
             let (a, b) = (&csv[..cut], format!("{}{}", &a[cut..], b));
-            let mut bytes = ruzstd::encoding::compress_to_vec(a.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
+            let mut bytes =
+                ruzstd::encoding::compress_to_vec(a.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
             bytes.extend(ruzstd::encoding::compress_to_vec(b.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest));
             std::fs::write(&p, bytes).unwrap();
             p
@@ -603,7 +612,11 @@ mod tests {
         let at = csv.match_indices('\n').nth(100).unwrap().0 + 3;
         bytes[at] = 0xFF;
         let input = d.join("bad.csv.zst");
-        std::fs::write(&input, ruzstd::encoding::compress_to_vec(&bytes[..], ruzstd::encoding::CompressionLevel::Fastest)).unwrap();
+        std::fs::write(
+            &input,
+            ruzstd::encoding::compress_to_vec(&bytes[..], ruzstd::encoding::CompressionLevel::Fastest),
+        )
+        .unwrap();
         let opts = FullOptions { quality: Quality::COMPLETE, max_count: None };
         let r = import_full(&input, &d.join("full.sqlite"), &opts, &source(), &mut |_| true).unwrap();
         assert_eq!((r.not_utf8, r.rows), (1, 299));
@@ -629,7 +642,9 @@ mod tests {
         let d = dir("skippable");
         let csv = synth::rows(&SynthOptions { rows: 200, seed: 4, invalid_share: 0.0 });
         let (a, b) = csv.split_at(csv.rfind('\n').unwrap() / 2);
-        let frame = |text: &str| ruzstd::encoding::compress_to_vec(text.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest);
+        let frame = |text: &str| {
+            ruzstd::encoding::compress_to_vec(text.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest)
+        };
         let skip = |magic: u8, data: &[u8]| {
             let mut f = vec![magic, 0x2A, 0x4D, 0x18];
             f.extend((data.len() as u32).to_le_bytes());
@@ -658,7 +673,8 @@ mod tests {
     fn a_file_that_is_not_a_puzzle_csv_is_an_error() {
         let d = dir("notcsv");
         let p = d.join("random.bin");
-        std::fs::write(&p, (0..200_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect::<Vec<_>>()).unwrap();
+        std::fs::write(&p, (0..200_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect::<Vec<_>>())
+            .unwrap();
         let out = d.join("full.sqlite");
         let opts = FullOptions { quality: Quality::COMPLETE, max_count: None };
         let err = import_full(&p, &out, &opts, &source(), &mut |_| true).unwrap_err();
@@ -741,11 +757,13 @@ mod tests {
         assert!(per.values().all(|&n| n <= opts.per_theme_band + opts.per_band));
 
         // Rating windows, theme filters, exclusions.
-        let fork = pack.sample(&PuzzleFilter::rating(1200, 1800).with_any(&["fork"]), 50, &HashSet::new(), &mut rng).unwrap();
+        let fork =
+            pack.sample(&PuzzleFilter::rating(1200, 1800).with_any(&["fork"]), 50, &HashSet::new(), &mut rng).unwrap();
         assert!(!fork.is_empty());
         assert!(fork.iter().all(|p| (1200..=1800).contains(&p.rating) && p.themes.iter().any(|t| t == "fork")));
         let excluded: HashSet<String> = fork.iter().map(|p| p.id.clone()).collect();
-        let again = pack.sample(&PuzzleFilter::rating(1200, 1800).with_any(&["fork"]), 50, &excluded, &mut rng).unwrap();
+        let again =
+            pack.sample(&PuzzleFilter::rating(1200, 1800).with_any(&["fork"]), 50, &excluded, &mut rng).unwrap();
         assert!(again.iter().all(|p| !excluded.contains(&p.id)));
         let both = pack
             .sample(&PuzzleFilter::rating(0, 4000).with_all(&["fork", "middlegame"]), 50, &HashSet::new(), &mut rng)
@@ -753,8 +771,17 @@ mod tests {
         assert!(both.iter().all(|p| p.themes.contains(&"fork".into()) && p.themes.contains(&"middlegame".into())));
         let mut no_mid = PuzzleFilter::rating(0, 4000);
         no_mid.none = vec!["middlegame".into()];
-        assert!(pack.sample(&no_mid, 50, &HashSet::new(), &mut rng).unwrap().iter().all(|p| !p.themes.contains(&"middlegame".into())));
-        assert!(pack.sample(&PuzzleFilter::rating(0, 4000).with_all(&["noSuchTheme"]), 5, &HashSet::new(), &mut rng).unwrap().is_empty());
+        assert!(
+            pack.sample(&no_mid, 50, &HashSet::new(), &mut rng)
+                .unwrap()
+                .iter()
+                .all(|p| !p.themes.contains(&"middlegame".into()))
+        );
+        assert!(
+            pack.sample(&PuzzleFilter::rating(0, 4000).with_all(&["noSuchTheme"]), 5, &HashSet::new(), &mut rng)
+                .unwrap()
+                .is_empty()
+        );
         assert!(pack.sample(&PuzzleFilter::rating(5000, 6000), 5, &HashSet::new(), &mut rng).unwrap().is_empty());
 
         // Examples: most popular first, deterministic.
@@ -793,7 +820,8 @@ mod tests {
         assert!(!d.join("cancelled.sqlite.part").exists());
 
         let capped = d.join("capped.sqlite");
-        let r = import_full(&input, &capped, &FullOptions { max_count: Some(500), ..opts }, &source(), &mut |_| true).unwrap();
+        let r = import_full(&input, &capped, &FullOptions { max_count: Some(500), ..opts }, &source(), &mut |_| true)
+            .unwrap();
         assert_eq!(r.written, 500);
         assert_eq!(Pack::open(&capped).unwrap().count(), 500);
     }

@@ -23,7 +23,15 @@ class _Coach implements CoachService {
   @override
   Future<DrillFeedback> checksDone(int right, int total, int ms, {required bool timed}) async {
     done.add((right, total, timed));
-    return DrillFeedback(xp: 3 * right, skills: const [], retired: false, goalMetNow: false, streak: const Streak(current: 1, best: 1, todayMet: true), sessionDone: false, sessionXp: 0);
+    return DrillFeedback(
+      xp: 3 * right,
+      skills: const [],
+      retired: false,
+      goalMetNow: false,
+      streak: const Streak(current: 1, best: 1, todayMet: true),
+      sessionDone: false,
+      sessionXp: 0,
+    );
   }
 
   @override
@@ -35,7 +43,10 @@ class _Refuter implements Refuter {
   Future<void> warm() async {}
   @override
   Future<Punishment?> answer(Position before, NormalMove move, {required List<NormalMove> solutions}) async =>
-      const Punishment(text: 'g6 loses the bishop to exf5.', reply: NormalMove(from: Square.e4, to: Square.f5));
+      const Punishment(
+        text: 'g6 loses the bishop to exf5.',
+        reply: NormalMove(from: Square.e4, to: Square.f5),
+      );
   @override
   void dispose() {}
 }
@@ -47,14 +58,19 @@ void main() {
     final coach = _Coach();
     await tester.binding.setSurfaceSize(const Size(420, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        coachProvider.overrideWithValue(coach),
-        refuterProvider.overrideWithValue(_Refuter()),
-      ],
-      child: MaterialApp(theme: buildTheme(), home: ChecksScreen(timed: timed)),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          coachProvider.overrideWithValue(coach),
+          refuterProvider.overrideWithValue(_Refuter()),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: ChecksScreen(timed: timed),
+        ),
+      ),
+    );
     await tester.pump();
     return coach;
   }

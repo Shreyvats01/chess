@@ -42,7 +42,9 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text;
     if (text == null || text.trim().isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The clipboard has no text.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The clipboard has no text.')));
+      }
       return;
     }
     _controller.text = text;
@@ -108,10 +110,15 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
         title: const Text('Paste PGN'),
         actions: [
           if (!empty)
-            HButton('Clear', kind: HButtonKind.text, compact: true, onPressed: () {
-              _controller.clear();
-              _validate();
-            }),
+            HButton(
+              'Clear',
+              kind: HButtonKind.text,
+              compact: true,
+              onPressed: () {
+                _controller.clear();
+                _validate();
+              },
+            ),
           SizedBox(width: margin - 12),
         ],
       ),
@@ -119,68 +126,89 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
         top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x3),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: Stack(children: [
-                Positioned.fill(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focus,
-                    expands: true,
-                    maxLines: null,
-                    textAlignVertical: TextAlignVertical.top,
-                    keyboardType: TextInputType.multiline,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    style: HType.monoBody.copyWith(fontSize: 13.5),
-                    onChanged: _onChanged,
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.all(HSpace.x4)),
-                  ),
-                ),
-                if (empty)
-                  Positioned.fill(
-                    child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        HButton('Paste from clipboard', icon: HIcons.paste, kind: HButtonKind.ghost, onPressed: _paste),
-                        const SizedBox(height: HSpace.x3),
-                        GestureDetector(
-                          onTap: () => _focus.requestFocus(),
-                          child: Text('or tap to type', style: HType.caption.copyWith(color: HColors.textTertiary)),
-                        ),
-                      ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focus,
+                        expands: true,
+                        maxLines: null,
+                        textAlignVertical: TextAlignVertical.top,
+                        keyboardType: TextInputType.multiline,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: HType.monoBody.copyWith(fontSize: 13.5),
+                        onChanged: _onChanged,
+                        decoration: const InputDecoration(contentPadding: EdgeInsets.all(HSpace.x4)),
+                      ),
                     ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: HSpace.x3),
-            AnimatedSize(
-              duration: HMotion.of(context, const Duration(milliseconds: 160)),
-              alignment: Alignment.topCenter,
-              child: _error != null
-                  ? Semantics(liveRegion: true, child: _ErrorText(error: _error!, source: _controller.text))
-                  : game != null
-                  ? Semantics(
-                      liveRegion: true,
-                      child: Row(children: [
-                        Icon(HIcons.check, size: 18, color: HColors.win),
-                        const SizedBox(width: HSpace.x2),
-                        Expanded(
-                          child: Text(
-                            _gameCount > 1
-                                ? '$_gameCount games found. You\'ll pick one next.'
-                                : '${game.white.name} vs ${game.black.name} · ${(game.plies.length + 1) ~/ 2} moves',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: HType.callout.copyWith(color: HColors.textSecondary),
+                    if (empty)
+                      Positioned.fill(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              HButton(
+                                'Paste from clipboard',
+                                icon: HIcons.paste,
+                                kind: HButtonKind.ghost,
+                                onPressed: _paste,
+                              ),
+                              const SizedBox(height: HSpace.x3),
+                              GestureDetector(
+                                onTap: () => _focus.requestFocus(),
+                                child: Text(
+                                  'or tap to type',
+                                  style: HType.caption.copyWith(color: HColors.textTertiary),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ]),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
-            const SizedBox(height: HSpace.x3),
-            HButton('Review game', expand: true, onPressed: game == null ? null : _review),
-          ]),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: HSpace.x3),
+              AnimatedSize(
+                duration: HMotion.of(context, const Duration(milliseconds: 160)),
+                alignment: Alignment.topCenter,
+                child: _error != null
+                    ? Semantics(
+                        liveRegion: true,
+                        child: _ErrorText(error: _error!, source: _controller.text),
+                      )
+                    : game != null
+                    ? Semantics(
+                        liveRegion: true,
+                        child: Row(
+                          children: [
+                            Icon(HIcons.check, size: 18, color: HColors.win),
+                            const SizedBox(width: HSpace.x2),
+                            Expanded(
+                              child: Text(
+                                _gameCount > 1
+                                    ? '$_gameCount games found. You\'ll pick one next.'
+                                    : '${game.white.name} vs ${game.black.name} · ${(game.plies.length + 1) ~/ 2} moves',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: HType.callout.copyWith(color: HColors.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+              const SizedBox(height: HSpace.x3),
+              HButton('Review game', expand: true, onPressed: game == null ? null : _review),
+            ],
+          ),
         ),
       ),
     );
@@ -200,20 +228,34 @@ class _ErrorText extends StatelessWidget {
     final line = error.line;
     final lines = source.split('\n');
     final text = line != null && line >= 1 && line <= lines.length ? lines[line - 1].trim() : null;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: EdgeInsets.only(top: 1), child: Icon(HIcons.warning, size: 18, color: HColors.danger)),
-      const SizedBox(width: HSpace.x2),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(error.message, style: HType.callout),
-          if (line != null) ...[
-            const SizedBox(height: 2),
-            Text('Line $line', style: HType.caption),
-            if (text != null && text.isNotEmpty)
-              Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: HType.monoBody.copyWith(fontSize: 12.5, color: HColors.textSecondary)),
-          ],
-        ]),
-      ),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: Icon(HIcons.warning, size: 18, color: HColors.danger),
+        ),
+        const SizedBox(width: HSpace.x2),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(error.message, style: HType.callout),
+              if (line != null) ...[
+                const SizedBox(height: 2),
+                Text('Line $line', style: HType.caption),
+                if (text != null && text.isNotEmpty)
+                  Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: HType.monoBody.copyWith(fontSize: 12.5, color: HColors.textSecondary),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

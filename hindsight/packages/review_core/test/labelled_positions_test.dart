@@ -66,8 +66,11 @@ void main() {
 
       if (c['label'] == 'miss') {
         previousClass = classify(n - 1, null).moveClass;
-        expect(previousClass, anyOf(MoveClass.mistake, MoveClass.blunder),
-            reason: 'the opponent\'s previous move must be a mistake or blunder');
+        expect(
+          previousClass,
+          anyOf(MoveClass.mistake, MoveClass.blunder),
+          reason: 'the opponent\'s previous move must be a mistake or blunder',
+        );
       }
       final result = classify(n, previousClass);
       expect(result.moveClass.name, c['label']);

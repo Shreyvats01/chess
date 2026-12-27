@@ -110,9 +110,21 @@ impl Coach {
         // like any other: days may be swapped.
         let asks = !self.store.daily(today)?.rest || self.store.session_for_day(today)?.is_some();
         if asks && self.store.quests(today)?.is_empty() {
-            for (slot, pick) in [(0, Some((QuestKind::Session, String::new(), 1))), (1, self.skill_quest(&[], clock)?), (2, self.stretch_quest(&[], clock)?)] {
+            for (slot, pick) in [
+                (0, Some((QuestKind::Session, String::new(), 1))),
+                (1, self.skill_quest(&[], clock)?),
+                (2, self.stretch_quest(&[], clock)?),
+            ] {
                 if let Some((kind, key, target)) = pick {
-                    self.store.save_quest(&QuestRow { day: today, slot, kind: tag(kind), key, target, progress: 0, done_ms: None })?;
+                    self.store.save_quest(&QuestRow {
+                        day: today,
+                        slot,
+                        kind: tag(kind),
+                        key,
+                        target,
+                        progress: 0,
+                        done_ms: None,
+                    })?;
                 }
             }
         }
@@ -152,7 +164,12 @@ impl Coach {
     /// is not done.
     pub(super) fn quest_focus(&self, clock: Clock) -> Result<Option<String>> {
         let skill = tag(QuestKind::Skill);
-        Ok(self.store.quests(clock.local_day())?.into_iter().find(|q| q.kind == skill && q.done_ms.is_none()).map(|q| q.key))
+        Ok(self
+            .store
+            .quests(clock.local_day())?
+            .into_iter()
+            .find(|q| q.kind == skill && q.done_ms.is_none())
+            .map(|q| q.key))
     }
 
     /// The skill of the plan's goal, of the habit in training, or the one
@@ -208,7 +225,9 @@ impl Coach {
         let today = clock.local_day();
         let (wants, lesson) = self.week_wants(clock)?;
         let mut open: Vec<(QuestKind, String, u32)> = Vec::new();
-        if let Some(g) = self.store.unreviewed_game(clock.now_ms - REVIEW_WITHIN_DAYS * DAY_MS, crate::badges::GAME_MOVES)? {
+        if let Some(g) =
+            self.store.unreviewed_game(clock.now_ms - REVIEW_WITHIN_DAYS * DAY_MS, crate::badges::GAME_MOVES)?
+        {
             open.push((QuestKind::Review, g, 1));
         }
         let mistakes = self.store.waiting(CardKind::Mistake, clock.now_ms)?.due;
@@ -223,8 +242,10 @@ impl Coach {
                 open.push((QuestKind::Playout, String::new(), 1));
             }
             let lessons = self.store.lessons()?;
-            let mut units: Vec<_> =
-                lessons::units().iter().filter(|u| !lessons.get(&u.skill).is_some_and(|l| lessons::is_complete(l.step))).collect();
+            let mut units: Vec<_> = lessons::units()
+                .iter()
+                .filter(|u| !lessons.get(&u.skill).is_some_and(|l| lessons::is_complete(l.step)))
+                .collect();
             units.sort_by_key(|u| u.tier);
             if self.has_puzzles()
                 && let Some(skill) = lesson.or_else(|| units.first().map(|u| u.skill.clone()))
@@ -276,7 +297,9 @@ impl Coach {
                 QuestKind::Review => u32::from(self.store.reviewed_ms(&q.key)?.is_some()),
                 QuestKind::Lesson => {
                     let l = self.store.lessons()?;
-                    u32::from(l.get(&q.key).is_some_and(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)))
+                    u32::from(
+                        l.get(&q.key).is_some_and(|l| lessons::is_complete(l.step) && span.contains(&l.updated_ms)),
+                    )
                 }
                 QuestKind::Game => u32::from(self.store.game_extras()?.iter().any(|g| {
                     span.contains(&g.at_ms) && g.unaided == Some(true) && g.own_moves >= crate::badges::GAME_MOVES
@@ -300,10 +323,15 @@ impl Coach {
                 let name = skills::skill(&q.key).map_or("Puzzles", |s| s.name);
                 (format!("{name}: {} at the first try", q.target), "In the session, or from Train".into())
             }
-            QuestKind::Mistakes => (format!("Solve {} of your own mistakes", q.target), "Positions from your games that are due".into()),
-            QuestKind::Opening => (format!("Go over {} of your opening moves", q.target), "The ones that are due".into()),
+            QuestKind::Mistakes => {
+                (format!("Solve {} of your own mistakes", q.target), "Positions from your games that are due".into())
+            }
+            QuestKind::Opening => {
+                (format!("Go over {} of your opening moves", q.target), "The ones that are due".into())
+            }
             QuestKind::Review => {
-                let against = self.store.game(&q.key)?.and_then(|g| g.opponent).map_or(String::new(), |o| format!("Against {o}"));
+                let against =
+                    self.store.game(&q.key)?.and_then(|g| g.opponent).map_or(String::new(), |o| format!("Against {o}"));
                 ("Review your last game to the end".into(), against)
             }
             QuestKind::Endgame => match endgames::get(&q.key) {
@@ -368,7 +396,12 @@ impl Coach {
                 let new = self.store.month_badges()?.is_empty();
                 let left = if new { last - today + 1 } else { last - first + 1 };
                 let target = month_target(self.days_a_week(today)?, left, last - first + 1);
-                let row = crate::store::MonthRow { month: key, target, points: self.store.quests_done(first, last)?, earned_ms: None };
+                let row = crate::store::MonthRow {
+                    month: key,
+                    target,
+                    points: self.store.quests_done(first, last)?,
+                    earned_ms: None,
+                };
                 self.store.save_month_badge(&row)?;
                 row
             }
@@ -418,14 +451,25 @@ fn kind_of(s: &str) -> Option<QuestKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{coach::sessions::tests::{at, coach}, util::day_of};
+    use crate::{
+        coach::sessions::tests::{at, coach},
+        util::day_of,
+    };
 
     fn on(y: i32, m: u32, d: u32) -> Clock {
         Clock::new(day_of(y, m, d) * DAY_MS + 43_200_000, 0)
     }
 
     fn game(id: &str, c: Clock) -> GameDigest {
-        GameDigest { id: id.into(), side: "white".into(), result: Some(0.0), opponent: Some("Anna".into()), plies: 60, played_ms: Some(c.now_ms), ..GameDigest::default() }
+        GameDigest {
+            id: id.into(),
+            side: "white".into(),
+            result: Some(0.0),
+            opponent: Some("Anna".into()),
+            plies: 60,
+            played_ms: Some(c.now_ms),
+            ..GameDigest::default()
+        }
     }
 
     fn quest(q: &Quests, slot: u32) -> &Quest {
@@ -446,7 +490,10 @@ mod tests {
         let now = at(0);
         c.ingest_game(&game("lost", now), now).unwrap();
         let q = c.quests(now).unwrap();
-        assert_eq!(q.quests.iter().map(|q| q.kind).collect::<Vec<_>>(), [QuestKind::Session, QuestKind::Skill, QuestKind::Review]);
+        assert_eq!(
+            q.quests.iter().map(|q| q.kind).collect::<Vec<_>>(),
+            [QuestKind::Session, QuestKind::Skill, QuestKind::Review]
+        );
         assert!(q.can_swap && q.quests.iter().all(|q| !q.done && q.progress == 0));
         assert_eq!(quest(&q, 2).detail, "Against Anna");
         assert_eq!(c.quests(now).unwrap(), q, "they stay for the day");

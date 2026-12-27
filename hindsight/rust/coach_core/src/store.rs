@@ -922,9 +922,8 @@ impl Store {
     // -------------------------------------------------------- skills ---
 
     pub fn skills(&self) -> Result<HashMap<String, SkillRow>> {
-        let mut s = self.conn.prepare_cached(
-            "SELECT id, rating, rd, vol, n, impact, impact_games, updated_ms FROM skill",
-        )?;
+        let mut s =
+            self.conn.prepare_cached("SELECT id, rating, rd, vol, n, impact, impact_games, updated_ms FROM skill")?;
         let rows = s.query_map([], |r| {
             Ok(SkillRow {
                 id: r.get(0)?,
@@ -1032,7 +1031,8 @@ impl Store {
 
     /// The first attempt at a puzzle.
     pub fn first_attempt(&self, pid: &str) -> Result<Option<AttemptRow>> {
-        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE pid = ?1 ORDER BY at_ms, id LIMIT 1")?;
+        let mut s =
+            self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE pid = ?1 ORDER BY at_ms, id LIMIT 1")?;
         Ok(s.query_row([pid], attempt_from_row).optional()?)
     }
 
@@ -1048,7 +1048,14 @@ impl Store {
             "SELECT pid, at_ms, success AND hints = 0, rating, COALESCE(level, before), mode FROM puzzle_attempt ORDER BY at_ms, id",
         )?;
         let rows = s.query_map([], |r| {
-            Ok(AttemptMark { pid: r.get(0)?, at_ms: r.get(1)?, solved: r.get(2)?, rating: r.get(3)?, level: r.get(4)?, mode: r.get(5)? })
+            Ok(AttemptMark {
+                pid: r.get(0)?,
+                at_ms: r.get(1)?,
+                solved: r.get(2)?,
+                rating: r.get(3)?,
+                level: r.get(4)?,
+                mode: r.get(5)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -1103,9 +1110,9 @@ impl Store {
 
     /// Games, most recent first (by when they were played, else added).
     pub fn games(&self, limit: usize) -> Result<Vec<GameRow>> {
-        let mut s = self
-            .conn
-            .prepare_cached(&format!("SELECT {GAME_COLUMNS} FROM game ORDER BY COALESCE(played_ms, added_ms) DESC LIMIT ?1"))?;
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT {GAME_COLUMNS} FROM game ORDER BY COALESCE(played_ms, added_ms) DESC LIMIT ?1"
+        ))?;
         let rows = s.query_map([limit as i64], game_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -1188,19 +1195,28 @@ impl Store {
 
     /// Fills in the player's rating of a game learned before it was kept.
     pub fn set_own_rating(&self, game: &str, rating: i32) -> Result<()> {
-        self.conn.execute("UPDATE game_extra SET own_rating = ?2 WHERE game = ?1 AND own_rating IS NULL", params![game, rating])?;
+        self.conn.execute(
+            "UPDATE game_extra SET own_rating = ?2 WHERE game = ?1 AND own_rating IS NULL",
+            params![game, rating],
+        )?;
         Ok(())
     }
 
     /// Marks a game as reviewed to the end. False when it already was, or
     /// the coach does not know it.
     pub fn mark_reviewed(&self, game: &str, at_ms: i64) -> Result<bool> {
-        let n = self.conn.execute("UPDATE game_extra SET reviewed_ms = ?2 WHERE game = ?1 AND reviewed_ms IS NULL", params![game, at_ms])?;
+        let n = self.conn.execute(
+            "UPDATE game_extra SET reviewed_ms = ?2 WHERE game = ?1 AND reviewed_ms IS NULL",
+            params![game, at_ms],
+        )?;
         Ok(n > 0)
     }
 
     pub fn reviewed_ms(&self, game: &str) -> Result<Option<i64>> {
-        let row = self.conn.query_row("SELECT reviewed_ms FROM game_extra WHERE game = ?1", [game], |r| r.get(0)).optional()?;
+        let row = self
+            .conn
+            .query_row("SELECT reviewed_ms FROM game_extra WHERE game = ?1", [game], |r| r.get(0))
+            .optional()?;
         Ok(row.flatten())
     }
 
@@ -1231,9 +1247,9 @@ impl Store {
     }
 
     fn quests_where(&self, cond: &str, day: i64) -> Result<Vec<QuestRow>> {
-        let mut s = self
-            .conn
-            .prepare_cached(&format!("SELECT day, slot, kind, params, target, progress, done_ms FROM quest WHERE {cond} ORDER BY day, slot"))?;
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT day, slot, kind, params, target, progress, done_ms FROM quest WHERE {cond} ORDER BY day, slot"
+        ))?;
         let rows = s.query_map([day], |r| {
             Ok(QuestRow {
                 day: r.get(0)?,
@@ -1276,8 +1292,11 @@ impl Store {
     }
 
     pub fn month_badges(&self) -> Result<Vec<MonthRow>> {
-        let mut s = self.conn.prepare_cached("SELECT month, target, points, earned_ms FROM month_badge ORDER BY month")?;
-        let rows = s.query_map([], |r| Ok(MonthRow { month: r.get(0)?, target: r.get(1)?, points: r.get(2)?, earned_ms: r.get(3)? }))?;
+        let mut s =
+            self.conn.prepare_cached("SELECT month, target, points, earned_ms FROM month_badge ORDER BY month")?;
+        let rows = s.query_map([], |r| {
+            Ok(MonthRow { month: r.get(0)?, target: r.get(1)?, points: r.get(2)?, earned_ms: r.get(3)? })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -1317,19 +1336,30 @@ impl Store {
     /// under "find.<id>".
     pub fn record_rows(&self) -> Result<Vec<RecordRow>> {
         let mut s = self.conn.prepare_cached("SELECT id, value, ref, at_ms FROM record WHERE id NOT LIKE 'find.%'")?;
-        let rows = s.query_map([], |r| Ok(RecordRow { id: r.get(0)?, value: r.get(1)?, game: r.get(2)?, at_ms: r.get(3)? }))?;
+        let rows =
+            s.query_map([], |r| Ok(RecordRow { id: r.get(0)?, value: r.get(1)?, game: r.get(2)?, at_ms: r.get(3)? }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn save_record(&self, r: &RecordRow) -> Result<()> {
-        self.conn.execute("INSERT OR REPLACE INTO record(id, value, ref, at_ms) VALUES(?1, ?2, ?3, ?4)", params![r.id, r.value, r.game, r.at_ms])?;
+        self.conn.execute(
+            "INSERT OR REPLACE INTO record(id, value, ref, at_ms) VALUES(?1, ?2, ?3, ?4)",
+            params![r.id, r.value, r.game, r.at_ms],
+        )?;
         Ok(())
     }
 
     pub fn finds(&self) -> Result<Vec<FindRow>> {
-        let mut s = self.conn.prepare_cached("SELECT substr(id, 6), value, ref, at_ms FROM record WHERE id LIKE 'find.%' ORDER BY id")?;
+        let mut s = self
+            .conn
+            .prepare_cached("SELECT substr(id, 6), value, ref, at_ms FROM record WHERE id LIKE 'find.%' ORDER BY id")?;
         let rows = s.query_map([], |r| {
-            Ok(FindRow { id: r.get(0)?, ply: r.get::<_, f64>(1)? as u32, game: r.get::<_, Option<String>>(2)?.unwrap_or_default(), at_ms: r.get(3)? })
+            Ok(FindRow {
+                id: r.get(0)?,
+                ply: r.get::<_, f64>(1)? as u32,
+                game: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                at_ms: r.get(3)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -1381,7 +1411,9 @@ impl Store {
 
     /// Every step the player earned.
     pub fn steps(&self) -> Result<Vec<StepRow>> {
-        let mut s = self.conn.prepare_cached("SELECT badge, step, at_ms, value, proof, seen FROM badge_step ORDER BY badge, step")?;
+        let mut s = self
+            .conn
+            .prepare_cached("SELECT badge, step, at_ms, value, proof, seen FROM badge_step ORDER BY badge, step")?;
         let rows = s.query_map([], |r| {
             Ok(StepRow {
                 badge: r.get(0)?,
@@ -1505,7 +1537,14 @@ impl Store {
     /// Records a game's moves once, then keeps at most the newest `keep`
     /// facts, dropping whole games (or days) at a time. False if the game
     /// was already recorded.
-    pub fn add_facts(&self, game: &str, base_ms: Option<i64>, facts: &[crate::coach::MoveFact], at_ms: i64, keep: usize) -> Result<bool> {
+    pub fn add_facts(
+        &self,
+        game: &str,
+        base_ms: Option<i64>,
+        facts: &[crate::coach::MoveFact],
+        at_ms: i64,
+        keep: usize,
+    ) -> Result<bool> {
         let known: bool =
             self.conn.query_row("SELECT EXISTS(SELECT 1 FROM move_fact WHERE game = ?1)", [game], |r| r.get(0))?;
         if known || facts.is_empty() {
@@ -1517,7 +1556,18 @@ impl Store {
         )?;
         for f in facts {
             s.execute(params![
-                game, f.ply, f.fen, f.played, f.best, f.ep_before, f.ep_loss, f.class, f.phase, f.clock_ms, base_ms, at_ms
+                game,
+                f.ply,
+                f.fen,
+                f.played,
+                f.best,
+                f.ep_before,
+                f.ep_loss,
+                f.class,
+                f.phase,
+                f.clock_ms,
+                base_ms,
+                at_ms
             ])?;
         }
         let trimmed = self.conn.execute(
@@ -1865,10 +1915,8 @@ impl Store {
 
     /// Adds a card unless one with the same reference exists. Returns its id.
     pub fn add_card(&self, c: &CardRow) -> Result<(i64, bool)> {
-        if let Some(id) = self
-            .conn
-            .query_row("SELECT id FROM card WHERE ref = ?1", [&c.reference], |r| r.get(0))
-            .optional()?
+        if let Some(id) =
+            self.conn.query_row("SELECT id FROM card WHERE ref = ?1", [&c.reference], |r| r.get(0)).optional()?
         {
             return Ok((id, false));
         }
@@ -1897,7 +1945,9 @@ impl Store {
     /// Makes a card due now (a mistake repeated in a game), unless it is
     /// already due. Returns whether it changed.
     pub fn bring_due(&self, reference: &str, now_ms: i64) -> Result<bool> {
-        let n = self.conn.execute("UPDATE card SET due_ms = ?2 WHERE ref = ?1 AND due_ms > ?2", params![reference, now_ms])?;
+        let n = self
+            .conn
+            .execute("UPDATE card SET due_ms = ?2 WHERE ref = ?1 AND due_ms > ?2", params![reference, now_ms])?;
         Ok(n > 0)
     }
 
@@ -1956,7 +2006,9 @@ impl Store {
 
     /// Every card of one kind that is in use, the latest first.
     pub fn cards_of(&self, kind: CardKind) -> Result<Vec<CardRow>> {
-        let mut s = self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 ORDER BY id DESC"))?;
+        let mut s = self.conn.prepare_cached(&format!(
+            "SELECT {CARD_COLUMNS} FROM card WHERE suspended = 0 AND kind = ?1 ORDER BY id DESC"
+        ))?;
         let rows = s.query_map([kind.as_str()], card_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -2012,7 +2064,14 @@ impl Store {
              ORDER BY COALESCE(g.played_ms, g.added_ms) DESC, f.game, f.ep_before >= ?1 DESC, f.ply DESC",
         )?;
         let rows = s.query_map(params![won, open, held], |r| {
-            Ok(TurnRow { game: r.get(0)?, ply: r.get(1)?, fen: r.get(2)?, played: r.get(3)?, best: r.get(4)?, ep_before: r.get(5)? })
+            Ok(TurnRow {
+                game: r.get(0)?,
+                ply: r.get(1)?,
+                fen: r.get(2)?,
+                played: r.get(3)?,
+                best: r.get(4)?,
+                ep_before: r.get(5)?,
+            })
         })?;
         let mut out: Vec<TurnRow> = Vec::new();
         for row in rows {
@@ -2044,7 +2103,8 @@ impl Store {
     }
 
     pub fn cards_for_game(&self, game: &str) -> Result<Vec<CardRow>> {
-        let mut s = self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE game = ?1 ORDER BY id"))?;
+        let mut s =
+            self.conn.prepare_cached(&format!("SELECT {CARD_COLUMNS} FROM card WHERE game = ?1 ORDER BY id"))?;
         let rows = s.query_map([game], card_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -2282,7 +2342,9 @@ impl Store {
         let mut s = self
             .conn
             .prepare_cached("SELECT at_ms, reason, detail FROM program_change WHERE program = ?1 ORDER BY id DESC")?;
-        let rows = s.query_map([program], |r| Ok(ProgramChangeRow { at_ms: r.get(0)?, reason: r.get(1)?, detail: r.get(2)? }))?;
+        let rows = s.query_map([program], |r| {
+            Ok(ProgramChangeRow { at_ms: r.get(0)?, reason: r.get(1)?, detail: r.get(2)? })
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -2321,7 +2383,8 @@ impl Store {
 
     /// Puzzles tried from one day to another, oldest first.
     pub fn attempts_between(&self, first: i64, last: i64) -> Result<Vec<AttemptRow>> {
-        let mut s = self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE day BETWEEN ?1 AND ?2 ORDER BY at_ms")?;
+        let mut s =
+            self.conn.prepare_cached("SELECT * FROM puzzle_attempt WHERE day BETWEEN ?1 AND ?2 ORDER BY at_ms")?;
         let rows = s.query_map([first, last], attempt_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -2331,7 +2394,8 @@ impl Store {
         let mut s = self.conn.prepare_cached(
             "SELECT c.kind, c.skill FROM review_log l JOIN card c ON c.id = l.card WHERE l.at_ms >= ?1 AND l.at_ms < ?2",
         )?;
-        let rows = s.query_map([span.start, span.end], |r| Ok((CardKind::parse(&r.get::<_, String>(0)?), r.get(1)?)))?;
+        let rows =
+            s.query_map([span.start, span.end], |r| Ok((CardKind::parse(&r.get::<_, String>(0)?), r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -2358,16 +2422,18 @@ impl Store {
     }
 
     pub fn save_session(&self, id: i64, plan: &str, done: bool, xp: i64) -> Result<()> {
-        self.conn.execute(
-            "UPDATE session SET plan = ?2, done = ?3, xp = ?4 WHERE id = ?1",
-            params![id, plan, done, xp],
-        )?;
+        self.conn
+            .execute("UPDATE session SET plan = ?2, done = ?3, xp = ?4 WHERE id = ?1", params![id, plan, done, xp])?;
         Ok(())
     }
 
     /// Whether a daily session of this day was finished.
     pub fn session_done(&self, day: i64) -> Result<bool> {
-        let n: u32 = self.conn.query_row("SELECT COUNT(*) FROM session WHERE day = ?1 AND kind = 'daily' AND done = 1", [day], |r| r.get(0))?;
+        let n: u32 = self.conn.query_row(
+            "SELECT COUNT(*) FROM session WHERE day = ?1 AND kind = 'daily' AND done = 1",
+            [day],
+            |r| r.get(0),
+        )?;
         Ok(n > 0)
     }
 
@@ -2387,7 +2453,8 @@ impl Store {
 
     pub fn arms(&self) -> Result<HashMap<String, ArmRow>> {
         let mut s = self.conn.prepare_cached("SELECT activity, n, mean, m2 FROM bandit_arm")?;
-        let rows = s.query_map([], |r| Ok((r.get::<_, String>(0)?, ArmRow { n: r.get(1)?, mean: r.get(2)?, m2: r.get(3)? })))?;
+        let rows =
+            s.query_map([], |r| Ok((r.get::<_, String>(0)?, ArmRow { n: r.get(1)?, mean: r.get(2)?, m2: r.get(3)? })))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -2436,7 +2503,13 @@ mod tests {
             let version: i64 = s.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
             assert_eq!(version as usize, MIGRATIONS.len(), "from {from}");
             assert_eq!(s.get("goal").unwrap().as_deref(), Some("30"), "from {from}");
-            let entry = RepertoireEntry { fen: "k7/8/8/8/8/8/8/K7 w - -".into(), uci: "a1a2".into(), san: "Ka2".into(), mine: true, ..RepertoireEntry::default() };
+            let entry = RepertoireEntry {
+                fen: "k7/8/8/8/8/8/8/K7 w - -".into(),
+                uci: "a1a2".into(),
+                san: "Ka2".into(),
+                mine: true,
+                ..RepertoireEntry::default()
+            };
             assert!(s.add_repertoire("g", "white", &[entry], 1).unwrap(), "from {from}");
             assert_eq!(s.repertoire("white").unwrap().len(), 1, "from {from}");
             s.add_mind_scores("m", &[("g".into(), 1, vec![-1.0; 9], 3)]).unwrap();
@@ -2465,7 +2538,10 @@ mod tests {
         }
         let todo = s.unread_moments("m", 1500, 10, 100).unwrap();
         let brief: Vec<_> = todo.iter().map(|u| (u.game.as_str(), u.ply, u.best.as_str(), u.mistake)).collect();
-        assert_eq!(brief, [("new", 1, "a", false), ("new", 3, "c", true), ("old", 1, "a", false), ("old", 3, "c", true)]);
+        assert_eq!(
+            brief,
+            [("new", 1, "a", false), ("new", 3, "c", true), ("old", 1, "a", false), ("old", 3, "c", true)]
+        );
         assert_eq!(s.unread_moments("m", 1500, 1, 100).unwrap().len(), 1);
         assert_eq!(s.unread_moments("m", 1500, 10, 2).unwrap().len(), 2, "only the newest are worth reading");
 
@@ -2484,9 +2560,15 @@ mod tests {
         assert!(s.moments(None).unwrap().iter().all(|m| m.p_best == Some(0.5)));
         // Both rows of ply 3 share its code.
         let coded = s.coded_mistakes("m", "fork", false).unwrap();
-        assert_eq!(coded.iter().map(|c| (c.game.as_str(), c.ply)).collect::<Vec<_>>(), [("old", 3), ("old", 3), ("new", 3), ("new", 3)]);
+        assert_eq!(
+            coded.iter().map(|c| (c.game.as_str(), c.ply)).collect::<Vec<_>>(),
+            [("old", 3), ("old", 3), ("new", 3), ("new", 3)]
+        );
         assert_eq!(coded[3].code, Code::fold(&[1.0, 1.0, 2.0]));
-        assert!(s.coded_mistakes("m", "fork", true).unwrap().is_empty() && s.coded_mistakes("n", "fork", false).unwrap().is_empty());
+        assert!(
+            s.coded_mistakes("m", "fork", true).unwrap().is_empty()
+                && s.coded_mistakes("n", "fork", false).unwrap().is_empty()
+        );
         assert_eq!(s.moment_code(Some("m"), "old", 3).unwrap().map(|(m, _)| m).as_deref(), Some("m"));
         assert!(s.moment_code(None, "old", 1).unwrap().is_none(), "nothing went wrong there");
 
@@ -2501,7 +2583,12 @@ mod tests {
     #[test]
     fn moments_keep_the_newest_whole_games() {
         let s = Store::open_in_memory().unwrap();
-        let game = |id: &str, at_ms| MomentGameRow { game: id.into(), at_ms, think_ms: Some(4_000), ..MomentGameRow::default() };
+        let game = |id: &str, at_ms| MomentGameRow {
+            game: id.into(),
+            at_ms,
+            think_ms: Some(4_000),
+            ..MomentGameRow::default()
+        };
         let rows = |id: &str, n: u32| -> Vec<MomentRow> {
             (0..n)
                 .map(|i| MomentRow {
@@ -2552,16 +2639,27 @@ mod tests {
         game("bot", "pgn", "Coach bot 1500", "white", 60);
         game("club", "pgn", "Anna", "black", 39);
         for (ply, ep) in [(11, 0.4), (13, 0.85), (15, 0.7)] {
-            conn.execute("INSERT INTO move_fact VALUES('lichess', ?1, '', '', NULL, ?2, 0, 'good', 'opening', NULL, NULL, 5)", params![ply, ep]).unwrap();
+            conn.execute(
+                "INSERT INTO move_fact VALUES('lichess', ?1, '', '', NULL, ?2, 0, 'good', 'opening', NULL, NULL, 5)",
+                params![ply, ep],
+            )
+            .unwrap();
         }
         conn.execute("INSERT INTO card VALUES(1, 'mistake', 'r', '', '', '[]', '[]', NULL, 1500, '', NULL, 1, 1, 1, 9, 5, 1, 0, 5, 0)", []).unwrap();
         conn.execute("INSERT INTO review_log(card, at_ms, grade, ms) VALUES(1, 5, 3, 1000)", []).unwrap();
         let s = Store::init(conn).unwrap();
-        let all: HashMap<String, GameExtra> = s.game_extras().unwrap().into_iter().map(|g| (g.game.clone(), g)).collect();
+        let all: HashMap<String, GameExtra> =
+            s.game_extras().unwrap().into_iter().map(|g| (g.game.clone(), g)).collect();
         let l = &all["lichess"];
-        assert_eq!((l.mode.as_str(), l.own_moves, l.counts, l.best_ep, l.worst_ep), ("own", 20, true, Some(0.85), Some(0.4)));
+        assert_eq!(
+            (l.mode.as_str(), l.own_moves, l.counts, l.best_ep, l.worst_ep),
+            ("own", 20, true, Some(0.85), Some(0.4))
+        );
         assert_eq!((all["bot"].mode.as_str(), all["bot"].unaided, all["bot"].counts), ("bot", None, false));
-        assert_eq!((all["club"].mode.as_str(), all["club"].own_moves, all["club"].counts, all["club"].best_ep), ("own", 19, false, None));
+        assert_eq!(
+            (all["club"].mode.as_str(), all["club"].own_moves, all["club"].counts, all["club"].best_ep),
+            ("own", 19, false, None)
+        );
         assert_eq!(s.reviews().unwrap()[0].due, None);
     }
 

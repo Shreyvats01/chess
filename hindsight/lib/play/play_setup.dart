@@ -23,10 +23,22 @@ enum Guidance {
 enum Opponent {
   coach('Coach bot', 'Stockfish held to the rating: sharp ideas, odd mistakes.'),
   human('Human', 'The coach brain playing like a person of that rating: their openings, their mistakes.'),
-  shadow('Your shadow', 'The coach brain playing like you: each phase at the rating you play it at, and your openings.'),
-  nextLevel('Next-level you', 'Your shadow 200 points stronger in every phase, with your openings and style: the player you are becoming.'),
-  nemesis('Nemesis', 'The coach brain at that rating, steering into the positions where you slip, as long as its move stays sound.'),
-  rival('Rival', 'A named player, studied from their public games: each phase at the rating they play it at, their style and their openings.');
+  shadow(
+    'Your shadow',
+    'The coach brain playing like you: each phase at the rating you play it at, and your openings.',
+  ),
+  nextLevel(
+    'Next-level you',
+    'Your shadow 200 points stronger in every phase, with your openings and style: the player you are becoming.',
+  ),
+  nemesis(
+    'Nemesis',
+    'The coach brain at that rating, steering into the positions where you slip, as long as its move stays sound.',
+  ),
+  rival(
+    'Rival',
+    'A named player, studied from their public games: each phase at the rating they play it at, their style and their openings.',
+  );
 
   const Opponent(this.label, this.about);
   final String label;
@@ -56,15 +68,21 @@ class PlaySetup {
   /// improves. Off: it stops every clear mistake.
   final bool fade;
 
-  PlaySetup copyWith({int? botRating, Side? side, TimeControl? control, Guidance? guidance, bool? fade, Opponent? opponent}) =>
-      PlaySetup(
-        botRating: botRating ?? this.botRating,
-        side: side ?? this.side,
-        control: control ?? this.control,
-        guidance: guidance ?? this.guidance,
-        fade: fade ?? this.fade,
-        opponent: opponent ?? this.opponent,
-      );
+  PlaySetup copyWith({
+    int? botRating,
+    Side? side,
+    TimeControl? control,
+    Guidance? guidance,
+    bool? fade,
+    Opponent? opponent,
+  }) => PlaySetup(
+    botRating: botRating ?? this.botRating,
+    side: side ?? this.side,
+    control: control ?? this.control,
+    guidance: guidance ?? this.guidance,
+    fade: fade ?? this.fade,
+    opponent: opponent ?? this.opponent,
+  );
 
   Map<String, Object?> toJson() => {
     'bot': botRating,

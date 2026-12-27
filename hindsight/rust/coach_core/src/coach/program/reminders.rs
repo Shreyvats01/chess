@@ -59,19 +59,32 @@ fn lines(a: &Ahead<'_>) -> Vec<(&'static str, String)> {
     if a.due >= 2
         && let Some(e) = &a.endgame
     {
-        say("due_and_endgame", format!("{} positions are due, and an endgame: {}.", number(a.due), mistakes::uncapital(e)));
+        say(
+            "due_and_endgame",
+            format!("{} positions are due, and an endgame: {}.", number(a.due), mistakes::uncapital(e)),
+        );
     }
     if a.due > 0 {
         say("due", format!("{} {} due. Each comes back just before you would forget it.", number(a.due), are(a.due)));
     }
     if a.own > 0 {
-        say("own", format!("{} from your own games {} due. Find the move this time.", plural(a.own, "position", "positions"), if a.own == 1 { "is" } else { "are" }));
+        say(
+            "own",
+            format!(
+                "{} from your own games {} due. Find the move this time.",
+                plural(a.own, "position", "positions"),
+                if a.own == 1 { "is" } else { "are" }
+            ),
+        );
     }
     if let Some(e) = &a.endgame {
         say("endgame", format!("{e} is due again. Play it out against the best defence."));
     }
     if a.playout {
-        say("playout", "A position from one of your games is due to be played out. Keep what you have this time.".into());
+        say(
+            "playout",
+            "A position from one of your games is due to be played out. Keep what you have this time.".into(),
+        );
     }
     if let Some(g) = a.main {
         let noun = program::goal_noun(&g.id);
@@ -81,8 +94,18 @@ fn lines(a: &Ahead<'_>) -> Vec<(&'static str, String)> {
         if !program::focus(&g.id).is_empty() {
             say("focus", format!("To keep in mind today: {}", mistakes::uncapital(&program::focus(&g.id))));
         }
-        if g.before.of >= 5 && !counted(&g.id, &g.before).is_empty() && program::parse(&g.id).is_some_and(|(k, _)| k.counted()) {
-            say("before", format!("{}: {} before this plan. That is what today works on.", capital(&noun), counted(&g.id, &g.before)));
+        if g.before.of >= 5
+            && !counted(&g.id, &g.before).is_empty()
+            && program::parse(&g.id).is_some_and(|(k, _)| k.counted())
+        {
+            say(
+                "before",
+                format!(
+                    "{}: {} before this plan. That is what today works on.",
+                    capital(&noun),
+                    counted(&g.id, &g.before)
+                ),
+            );
         }
     }
     if let Some(g) = a.side {
@@ -112,7 +135,16 @@ fn lines(a: &Ahead<'_>) -> Vec<(&'static str, String)> {
         say("first", format!("Week {} of {} begins: {}.", a.week, a.weeks, mistakes::uncapital(a.purpose.about())));
     }
     if let Some(g) = a.main.filter(|_| a.open.is_some()) {
-        say("week", format!("{}, week {} of {}: {}.", program::goal_title(&g.id), a.week, a.weeks, mistakes::uncapital(a.purpose.about())));
+        say(
+            "week",
+            format!(
+                "{}, week {} of {}: {}.",
+                program::goal_title(&g.id),
+                a.week,
+                a.weeks,
+                mistakes::uncapital(a.purpose.about())
+            ),
+        );
     }
     if let Some(name) = a.game {
         say("review", format!("Your game against {name} is waiting to be looked at."));
@@ -128,7 +160,8 @@ impl Coach {
     /// player's games is.
     pub(super) fn to_play_out(&self, by_ms: i64) -> Result<(Option<String>, bool)> {
         let endgame = self.store.due_of(CardKind::Endgame, by_ms, 1)?;
-        let title = endgame.first().and_then(|c| endgames::get(c.reference.strip_prefix("endgame:")?)).map(|e| e.title.clone());
+        let title =
+            endgame.first().and_then(|c| endgames::get(c.reference.strip_prefix("endgame:")?)).map(|e| e.title.clone());
         Ok((title, self.store.waiting(CardKind::Playout, by_ms)?.due > 0))
     }
 
@@ -148,7 +181,13 @@ impl Coach {
         if passed >= AHEAD {
             p.intake.remind_at = None;
             self.save(&mut p)?;
-            self.note(&p, "reminders", "The last five reminders did not help, so they have stopped. You can turn them on again in your plan.".into(), clock)?;
+            self.note(
+                &p,
+                "reminders",
+                "The last five reminders did not help, so they have stopped. You can turn them on again in your plan."
+                    .into(),
+                clock,
+            )?;
             return Ok(Vec::new());
         }
 
@@ -162,7 +201,11 @@ impl Coach {
             None => None,
         };
         let badge = if self.badges_shown()? {
-            let near = self.badges()?.into_iter().filter(|b| b.step > 0 && b.next.is_some() && b.left <= 3).min_by_key(|b| b.left);
+            let near = self
+                .badges()?
+                .into_iter()
+                .filter(|b| b.step > 0 && b.next.is_some() && b.left <= 3)
+                .min_by_key(|b| b.left);
             near.map(|b| format!("{}: {}", b.name, b.to_next))
         } else {
             None
@@ -202,9 +245,15 @@ impl Coach {
                 used.clear();
                 can = lines(&a);
             }
-            let Some((id, text)) = can.get((a.day.rem_euclid(97) as usize * 5) % can.len().max(1)).cloned() else { continue };
+            let Some((id, text)) = can.get((a.day.rem_euclid(97) as usize * 5) % can.len().max(1)).cloned() else {
+                continue;
+            };
             used.push(id);
-            let title = if p.intake.cue.is_empty() { format!("Today's session, {} minutes", a.minutes) } else { format!("{}: {} minutes of chess", p.intake.cue, a.minutes) };
+            let title = if p.intake.cue.is_empty() {
+                format!("Today's session, {} minutes", a.minutes)
+            } else {
+                format!("{}: {} minutes of chess", p.intake.cue, a.minutes)
+            };
             out.push(Reminder { day, minute: at, title, text });
         }
         Ok(out)

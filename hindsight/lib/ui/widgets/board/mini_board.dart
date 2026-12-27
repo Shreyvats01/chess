@@ -18,7 +18,14 @@ class MiniBoard extends StatelessWidget {
   });
 
   /// Builds from a FEN; an unreadable FEN shows the start position.
-  factory MiniBoard.fen(String fen, {Key? key, Side orientation = Side.white, BoardTheme theme = BoardTheme.club, int pieceSet = 0, double? size}) {
+  factory MiniBoard.fen(
+    String fen, {
+    Key? key,
+    Side orientation = Side.white,
+    BoardTheme theme = BoardTheme.club,
+    int pieceSet = 0,
+    double? size,
+  }) {
     Board board;
     try {
       board = Board.parseFen(fen.split(' ').first);
@@ -94,5 +101,9 @@ class _MiniBoardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MiniBoardPainter old) =>
-      old.board != board || old.orientation != orientation || old.theme != theme || old.pieceSet != pieceSet || old.lastMove != lastMove;
+      old.board != board ||
+      old.orientation != orientation ||
+      old.theme != theme ||
+      old.pieceSet != pieceSet ||
+      old.lastMove != lastMove;
 }

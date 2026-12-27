@@ -24,9 +24,7 @@ void main() {
     const pgn = '[Event "x"]\n[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Nc6\n3. Bb5 a6 4. Bxe8 Nf6 *\n';
     expect(
       () => importPgn(pgn),
-      throwsA(isA<PgnImportException>()
-          .having((e) => e.line, 'line', 6)
-          .having((e) => e.moveText, 'move', '4.Bxe8')),
+      throwsA(isA<PgnImportException>().having((e) => e.line, 'line', 6).having((e) => e.moveText, 'move', '4.Bxe8')),
     );
   });
 

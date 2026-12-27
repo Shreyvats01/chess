@@ -20,9 +20,7 @@ void main() {
     expect(line.pv, ['g8f6', 'f3e5', 'd7d6']);
     expect(line.bound, isFalse);
 
-    final mate = parseInfoLine(
-      'info depth 5 seldepth 3 multipv 1 score mate -2 lowerbound nodes 9 pv a1a2',
-    )!;
+    final mate = parseInfoLine('info depth 5 seldepth 3 multipv 1 score mate -2 lowerbound nodes 9 pv a1a2')!;
     expect(mate.score.mate, -2);
     expect(mate.bound, isTrue);
     expect(parseInfoLine('info string NNUE evaluation using x'), isNull);
@@ -46,18 +44,13 @@ void main() {
       'setoption name Skill Level value 3',
     ]);
     // Full strength resets both.
-    expect(strengthCommands(), [
-      'setoption name UCI_LimitStrength value false',
-      'setoption name Skill Level value 20',
-    ]);
+    expect(strengthCommands(), ['setoption name UCI_LimitStrength value false', 'setoption name Skill Level value 20']);
     expect(const SearchRequest(fen: 'startpos', nodes: 1000).toJson()['nodes'], 1000);
   });
 
   final lib = Platform.environment['STOCKFISH_BRIDGE_LIBRARY'];
   final nnue = Platform.environment['STOCKFISH_NNUE'];
-  final skip = lib == null || nnue == null
-      ? 'set STOCKFISH_BRIDGE_LIBRARY and STOCKFISH_NNUE to run'
-      : null;
+  final skip = lib == null || nnue == null ? 'set STOCKFISH_BRIDGE_LIBRARY and STOCKFISH_NNUE to run' : null;
 
   group('engine', skip: skip, () {
     late StockfishEngine engine;
@@ -87,13 +80,7 @@ void main() {
 
     test('reports mated and stalemated positions', () async {
       final mated = await engine
-          .search(
-            const SearchRequest(
-              fen: 'startpos',
-              moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'],
-              depth: 5,
-            ),
-          )
+          .search(const SearchRequest(fen: 'startpos', moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], depth: 5))
           .result;
       expect(mated.bestMove, isNull);
       expect(mated.lines.first.score.mate, 0);
@@ -115,9 +102,7 @@ void main() {
 
     test('runs queued searches in order', () async {
       final a = engine.search(const SearchRequest(fen: 'startpos', depth: 8));
-      final b = engine.search(
-        const SearchRequest(fen: 'startpos', moves: ['e2e4'], depth: 8),
-      );
+      final b = engine.search(const SearchRequest(fen: 'startpos', moves: ['e2e4'], depth: 8));
       final ra = await a.result;
       final rb = await b.result;
       expect(ra.bestMove, isNotNull);

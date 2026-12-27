@@ -124,10 +124,7 @@ class PolyglotBook {
       if (name != null) openings[epd] = name;
       final listed = movesFor(pos);
       if (listed.isEmpty) continue;
-      moves[epd] = [
-        for (final m in listed)
-          BookMove(uci: m.uci, san: sanOfUci(pos, m.uci), games: m.weight),
-      ];
+      moves[epd] = [for (final m in listed) BookMove(uci: m.uci, san: sanOfUci(pos, m.uci), games: m.weight)];
       if (k < game.plies.length) {
         final played = game.plies[k].uci;
         final hit = listed.where((m) => m.uci == played && m.weight > 0).firstOrNull;

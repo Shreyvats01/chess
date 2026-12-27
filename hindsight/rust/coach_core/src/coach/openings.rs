@@ -228,7 +228,10 @@ mod tests {
         let e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
         assert!(c.opening_drill("black", e4).unwrap().is_none(), "not a costly move of a game");
         let d = c.opening_drill("black-line", e4).unwrap().unwrap();
-        assert_eq!((d.why.as_str(), d.accepted.as_slice()), ("A move from the lines you chose.", &["e7e5".to_string()][..]));
+        assert_eq!(
+            (d.why.as_str(), d.accepted.as_slice()),
+            ("A move from the lines you chose.", &["e7e5".to_string()][..])
+        );
         assert!(c.line_missed("black", start, "e2e4", &["e2e4".into()], now).is_err());
     }
 
@@ -276,7 +279,10 @@ mod tests {
         assert!(coach.opening_tree("black").unwrap().is_empty());
 
         // The card starts from the opponent's move, like a puzzle.
-        let d = coach.opening_drill("white", "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 9 9").unwrap().unwrap();
+        let d = coach
+            .opening_drill("white", "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 9 9")
+            .unwrap()
+            .unwrap();
         let pz = d.puzzle.as_ref().unwrap();
         assert_eq!(pz.moves, ["b8c6", "f1b5"]);
         assert_eq!(d.accepted, ["d2d4"]);

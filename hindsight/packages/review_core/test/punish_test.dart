@@ -14,7 +14,10 @@ Punishment? say(String fen, String played, String line, {int cp = 0, int? mate, 
   return punish(
     before: before,
     played: parseUciMove(before, played)!,
-    after: PositionEval(eval: eval, lines: [if (pv.isNotEmpty) EngineLine(uci: pv.first, eval: eval, pv: pv)]),
+    after: PositionEval(
+      eval: eval,
+      lines: [if (pv.isNotEmpty) EngineLine(uci: pv.first, eval: eval, pv: pv)],
+    ),
     solutions: [for (final s in solutions) parseUciMove(before, s)!],
   );
 }
@@ -34,13 +37,16 @@ void main() {
     const f = '4k3/8/4p3/3p4/8/4N3/8/4K3 w - - 0 1';
     expect(say(f, 'e3d5', 'e6d5', cp: -500)!.text, 'Nxd5 gives up the knight for a pawn after exd5.');
     // Rook for bishop.
-    expect(say('4k3/8/5n2/3b4/8/8/8/3RK3 w - - 0 1', 'd1d5', 'f6d5', cp: -330)!.text, 'Rxd5 loses the exchange to Nxd5.');
-    expect(say('3rk3/8/8/8/8/8/P7/3QK3 w - - 0 1', 'd1d8', 'e8d8', cp: 100)!.text, 'Qxd8+ gives up the queen for a rook after Kxd8.');
-    // An even trade first, then a pawn: the trade is not mentioned.
     expect(
-      say('3rk3/8/8/8/8/8/3P4/3RK3 w - - 0 1', 'e1f1', 'd8d2 d1d2', cp: 450)?.text,
-      isNot(contains('loses')),
+      say('4k3/8/5n2/3b4/8/8/8/3RK3 w - - 0 1', 'd1d5', 'f6d5', cp: -330)!.text,
+      'Rxd5 loses the exchange to Nxd5.',
     );
+    expect(
+      say('3rk3/8/8/8/8/8/P7/3QK3 w - - 0 1', 'd1d8', 'e8d8', cp: 100)!.text,
+      'Qxd8+ gives up the queen for a rook after Kxd8.',
+    );
+    // An even trade first, then a pawn: the trade is not mentioned.
+    expect(say('3rk3/8/8/8/8/8/3P4/3RK3 w - - 0 1', 'e1f1', 'd8d2 d1d2', cp: 450)?.text, isNot(contains('loses')));
   });
 
   test('nothing is lost when it is won back, or made up for', () {
@@ -73,12 +79,18 @@ void main() {
     const back = '3r2k1/5ppp/8/8/8/8/R4PPP/6K1 w - - 0 1';
     expect(say(back, 'a2a7', 'd8d1', mate: -1)!.text, 'Ra7 allows Rd1, mate.');
     expect(say(back, 'a2b2', 'd8d1 b2b1 d1b1', mate: -2)!.text, 'Rb2 allows mate in 2, starting with Rd1.');
-    expect(say('7k/8/5K2/8/8/8/8/6Q1 w - - 0 1', 'g1g2', 'h8h7', mate: 2)!.text, 'Qg2 still forces mate, but there is a faster one.');
+    expect(
+      say('7k/8/5K2/8/8/8/8/6Q1 w - - 0 1', 'g1g2', 'h8h7', mate: 2)!.text,
+      'Qg2 still forces mate, but there is a faster one.',
+    );
   });
 
   test('games thrown away as draws', () {
     expect(say('7k/8/5K2/8/8/8/8/6Q1 w - - 0 1', 'g1g6', '')!.text, 'Qg6 is stalemate, so the game is a draw.');
-    expect(say('7k/8/8/8/8/1p6/2K5/3B4 w - - 0 1', 'c2b3', '')!.text, 'Kxb3 leaves too little to mate with, so the game is a draw.');
+    expect(
+      say('7k/8/8/8/8/1p6/2K5/3B4 w - - 0 1', 'c2b3', '')!.text,
+      'Kxb3 leaves too little to mate with, so the game is a draw.',
+    );
   });
 
   test('quiet answers say where they leave you', () {

@@ -35,7 +35,13 @@ class BackupException implements Exception {
 /// What a backup holds, to describe it before it replaces anything.
 @immutable
 class BackupInfo {
-  const BackupInfo({required this.madeAt, required this.games, required this.puzzles, required this.days, required this.reviews});
+  const BackupInfo({
+    required this.madeAt,
+    required this.games,
+    required this.puzzles,
+    required this.days,
+    required this.reviews,
+  });
 
   final DateTime madeAt;
 
@@ -149,7 +155,9 @@ class BackupService {
       final to = dir.path;
       final about = await Isolate.run(() => _unpack(path, to));
       if (about['reviews_schema'] case final int v when v > ReviewStore.version) {
-        throw const BackupException('This backup was made by a newer version of Hindsight. Update the app, then restore it.');
+        throw const BackupException(
+          'This backup was made by a newer version of Hindsight. Update the app, then restore it.',
+        );
       }
       final cb.SnapshotInfo coach;
       try {
@@ -248,7 +256,9 @@ Map<String, Object?> _unpack(String path, String dir) {
       about = (jsonDecode(utf8.decode(text)) as Map).cast<String, Object?>();
       if (about['app'] != 'hindsight' || about['made_ms'] is! int) throw _notOurs;
       if ((about['format']! as int) > _format) {
-        throw const BackupException('This backup was made by a newer version of Hindsight. Update the app, then restore it.');
+        throw const BackupException(
+          'This backup was made by a newer version of Hindsight. Update the app, then restore it.',
+        );
       }
       files = (about['files']! as Map).cast<String, Object?>();
     } on BackupException {

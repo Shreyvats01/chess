@@ -1,4 +1,5 @@
 import 'package:dartchess/dartchess.dart' hide File;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -40,9 +41,8 @@ class StoredReview {
   final DateTime updatedAt;
   final String? analysisJson;
 
-  GameAnalysis? get analysis => analysisJson == null
-      ? null
-      : GameAnalysis.fromJson((jsonDecode(analysisJson!) as Map).cast<String, Object?>());
+  GameAnalysis? get analysis =>
+      analysisJson == null ? null : GameAnalysis.fromJson((jsonDecode(analysisJson!) as Map).cast<String, Object?>());
 
   static StoredReview fromRow(Map<String, Object?> r) => StoredReview(
     id: r['id']! as String,
@@ -98,10 +98,7 @@ class ReviewStore {
   static Future<ReviewStore> open(DatabaseFactory factory, Directory supportDir) async {
     final db = await factory.openDatabase(
       p.join(supportDir.path, 'reviews.sqlite'),
-      options: OpenDatabaseOptions(
-        version: version,
-        onCreate: (db, _) => db.execute('CREATE TABLE $_table'),
-      ),
+      options: OpenDatabaseOptions(version: version, onCreate: (db, _) => db.execute('CREATE TABLE $_table')),
     );
     return ReviewStore._(db);
   }
@@ -156,8 +153,20 @@ class ReviewStore {
     final rows = await _db.query(
       'reviews',
       columns: [
-        'id', 'pgn', 'white', 'black', 'white_rating', 'black_rating', 'result', 'date',
-        'white_accuracy', 'black_accuracy', 'engine_key', 'complete', 'review_side', 'updated_at',
+        'id',
+        'pgn',
+        'white',
+        'black',
+        'white_rating',
+        'black_rating',
+        'result',
+        'date',
+        'white_accuracy',
+        'black_accuracy',
+        'engine_key',
+        'complete',
+        'review_side',
+        'updated_at',
       ],
       orderBy: 'updated_at DESC',
       limit: limit,
@@ -178,27 +187,23 @@ class ReviewStore {
     required bool complete,
     required Side reviewSide,
   }) async {
-    await _db.insert(
-      'reviews',
-      {
-        'id': gameId(game),
-        'pgn': game.pgn,
-        'white': game.white.name,
-        'black': game.black.name,
-        'white_rating': game.white.rating,
-        'black_rating': game.black.rating,
-        'result': game.result,
-        'date': game.date,
-        'white_accuracy': review?.white.accuracy,
-        'black_accuracy': review?.black.accuracy,
-        'engine_key': engineKey,
-        'complete': complete ? 1 : 0,
-        'review_side': reviewSide.name,
-        'updated_at': DateTime.now().millisecondsSinceEpoch,
-        'analysis': jsonEncode(analysis.toJson()),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert('reviews', {
+      'id': gameId(game),
+      'pgn': game.pgn,
+      'white': game.white.name,
+      'black': game.black.name,
+      'white_rating': game.white.rating,
+      'black_rating': game.black.rating,
+      'result': game.result,
+      'date': game.date,
+      'white_accuracy': review?.white.accuracy,
+      'black_accuracy': review?.black.accuracy,
+      'engine_key': engineKey,
+      'complete': complete ? 1 : 0,
+      'review_side': reviewSide.name,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+      'analysis': jsonEncode(analysis.toJson()),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> updateAccuracies(String id, double? white, double? black) =>

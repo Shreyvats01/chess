@@ -55,7 +55,8 @@ final botFactoryProvider = Provider<Bot Function(PlaySetup setup)>((ref) {
     Opponent.nemesis => NemesisBot(
       rating: setup.botRating,
       mind: ref.read(mindProvider),
-      you: ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating ??
+      you:
+          ref.read(mindFingerprintProvider).value?.groups.where((g) => g.group == 'all').firstOrNull?.rating ??
           setup.botRating,
       phases: ref.read(reviewConfigProvider).phases,
     ),
@@ -155,8 +156,7 @@ class PlayState {
   Position get board => pending?.after ?? position;
 
   /// Takebacks: with guidance on, once you have moved.
-  bool get canTakeBack =>
-      !over && pending == null && setup.guidance.takebacks && moves.any((m) => m.after.turn != you);
+  bool get canTakeBack => !over && pending == null && setup.guidance.takebacks && moves.any((m) => m.after.turn != you);
 
   /// A hint, when the coach gives them and it is your move.
   bool get canHint => yourTurn && setup.guidance.givesHints && hintLevel < 3 && !hintLoading;
@@ -409,7 +409,9 @@ class PlayController extends Notifier<PlayState?> {
     _startClock();
     if (verdict != null && verdict.stops(_wheels.thresholdFor(verdict, fade: s.setup.fade))) {
       _helped.add(record.length + 1);
-      state = _copy(pending: PendingMove(normal, after, verdict: verdict, habit: _wheels.habitIn(verdict)));
+      state = _copy(
+        pending: PendingMove(normal, after, verdict: verdict, habit: _wheels.habitIn(verdict)),
+      );
       unawaited(_persist());
       return;
     }
@@ -492,7 +494,15 @@ class PlayController extends Notifier<PlayState?> {
     _lastBotMove = null;
     _epOwn = null;
     _prefetchKey = null;
-    state = _copy(botThinking: false, takebacks: s.takebacks + 1, error: null, hint: null, hintLevel: 0, comment: null, recall: null);
+    state = _copy(
+      botThinking: false,
+      takebacks: s.takebacks + 1,
+      error: null,
+      hint: null,
+      hintLevel: 0,
+      comment: null,
+      recall: null,
+    );
     _startClock();
     _look();
     await _persist();
@@ -589,12 +599,15 @@ class PlayController extends Notifier<PlayState?> {
           multiPv: 3,
           movetimeMs: 800,
         )
-        .then<PositionEval?>((e) => e, onError: (Object e) {
-          debugPrint('The coach could not look at the position: $e');
-          // Forget the failure, so the next look tries again.
-          if (_prefetchKey == key) _prefetchKey = null;
-          return null;
-        });
+        .then<PositionEval?>(
+          (e) => e,
+          onError: (Object e) {
+            debugPrint('The coach could not look at the position: $e');
+            // Forget the failure, so the next look tries again.
+            if (_prefetchKey == key) _prefetchKey = null;
+            return null;
+          },
+        );
   }
 
   /// The blunder check's verdict on your move, or null when it has nothing
@@ -661,7 +674,12 @@ class PlayController extends Notifier<PlayState?> {
     return null;
   }
 
-  CaughtBlunder _caughtRecord(GameRecord record, PendingMove p, MoveVerdict verdict, (PositionEval, PositionEval) evals) {
+  CaughtBlunder _caughtRecord(
+    GameRecord record,
+    PendingMove p,
+    MoveVerdict verdict,
+    (PositionEval, PositionEval) evals,
+  ) {
     final (before, after) = evals;
     final config = ref.read(reviewConfigProvider);
     final wp = config.winProbability;
@@ -705,7 +723,10 @@ class PlayController extends Notifier<PlayState?> {
       // Not the bot's fault on the clock: stop it until the retry.
       _clock?.pause();
       _flagTimer?.cancel();
-      state = _copy(botThinking: false, error: '${bot.name} could not move: ${e.toString().replaceFirst('Bad state: ', '')}');
+      state = _copy(
+        botThinking: false,
+        error: '${bot.name} could not move: ${e.toString().replaceFirst('Bad state: ', '')}',
+      );
       return;
     }
     if (generation != _generation || state == null || state!.over) return;
@@ -764,7 +785,9 @@ class PlayController extends Notifier<PlayState?> {
     final record = _record!;
     final mover = record.turn;
     final clock = _clock;
-    _clockHistory.add(clock == null ? (Duration.zero, Duration.zero) : (clock.remaining(Side.white), clock.remaining(Side.black)));
+    _clockHistory.add(
+      clock == null ? (Duration.zero, Duration.zero) : (clock.remaining(Side.white), clock.remaining(Side.black)),
+    );
     final after = clock?.press(mover);
     record.play(move, clock: after);
     final outcome = record.automaticOutcome();
@@ -891,7 +914,10 @@ class PlayController extends Notifier<PlayState?> {
       setup: s.setup,
       startFen: record.start.fen,
       ucis: record.ucis,
-      clocks: [for (final m in record.moves) if (m.clock != null) m.clock!.inMilliseconds],
+      clocks: [
+        for (final m in record.moves)
+          if (m.clock != null) m.clock!.inMilliseconds,
+      ],
       takebacks: s.takebacks,
       startedAt: _startedAt,
       assists: GameAssists(helped: {..._helped}, caught: [..._caught], hints: _hints),

@@ -145,7 +145,10 @@ impl Recent {
             _ => None,
         };
         let n = last.len();
-        Recent { theirs: to(n.checked_sub(1).and_then(|i| last.get(i))), ours: to(n.checked_sub(2).and_then(|i| last.get(i))) }
+        Recent {
+            theirs: to(n.checked_sub(1).and_then(|i| last.get(i))),
+            ours: to(n.checked_sub(2).and_then(|i| last.get(i))),
+        }
     }
 
     /// From the player's previous recorded move (its position and move) and
@@ -524,7 +527,8 @@ fn pick_lambda(cases: &[&Prepared], games: &[&str]) -> f64 {
 /// Fits your style residual on `cases` (newest first) and judges it on the
 /// newest tenth of the games. `None` with fewer than [`MIN_MOVES`] moves.
 pub fn fit_style(cases: &[Case]) -> Option<(Style, StyleReport)> {
-    let prepared: Vec<(usize, Prepared)> = cases.iter().enumerate().filter_map(|(i, c)| Some((i, prepare(c)?))).collect();
+    let prepared: Vec<(usize, Prepared)> =
+        cases.iter().enumerate().filter_map(|(i, c)| Some((i, prepare(c)?))).collect();
     if prepared.len() < MIN_MOVES {
         return None;
     }
@@ -690,7 +694,8 @@ fn slips_fit(xs: &[[f32; SLIP_FEATURES]], ys: &[bool]) -> Option<Slips> {
         mean[k] = m as f32;
         scale[k] = (v.sqrt() as f32).max(1e-3);
     }
-    let mut model = Slips { mean: mean.to_vec(), scale: scale.to_vec(), w: vec![0.0; SLIP_FEATURES + 1], cov: Vec::new() };
+    let mut model =
+        Slips { mean: mean.to_vec(), scale: scale.to_vec(), w: vec![0.0; SLIP_FEATURES + 1], cov: Vec::new() };
     let d = SLIP_FEATURES + 1;
     // Prior: N(0, 1) per standardised coefficient, a vague one on the bias.
     let prior = |k: usize| if k == 0 { 0.01 } else { 1.0 };
@@ -816,7 +821,8 @@ pub fn fit_slips(cases: &[Case]) -> Option<(Slips, SlipReport)> {
         .filter_map(|k| {
             let w = f64::from(model.w[k]);
             let sd = f64::from(model.cov[k * d + k]).max(0.0).sqrt();
-            (w - 1.96 * sd > 0.0 || w + 1.96 * sd < 0.0).then(|| (SLIP_FEATURE_NAMES[k - 1].to_string(), w.exp() as f32))
+            (w - 1.96 * sd > 0.0 || w + 1.96 * sd < 0.0)
+                .then(|| (SLIP_FEATURE_NAMES[k - 1].to_string(), w.exp() as f32))
         })
         .collect();
     factors.sort_by(|a, b| b.1.ln().abs().total_cmp(&a.1.ln().abs()));
@@ -852,7 +858,11 @@ mod tests {
     fn uniform(p: &Chess) -> Prediction {
         let legal = p.legal_moves();
         let q = 1.0 / legal.len() as f32;
-        Prediction { moves: legal.iter().map(|&m| (m, q)).collect(), value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 }, code: Vec::new() }
+        Prediction {
+            moves: legal.iter().map(|&m| (m, q)).collect(),
+            value: Wdl { win: 0.4, draw: 0.2, loss: 0.4 },
+            code: Vec::new(),
+        }
     }
 
     const FENS: [&str; 4] = [
@@ -935,11 +945,18 @@ mod tests {
         let ucis: Vec<String> = line.iter().map(|u| (*u).to_string()).collect();
         assert_eq!(Recent::from_uci(&ucis), r);
         assert_eq!(Recent::from_uci(&ucis[..1]), Recent { theirs: Some(sq("e4")), ours: None });
-        assert_eq!(history_features(&now, mv(&now, "b5a6"), &r), [1.0, 1.0, 1.0], "Bxa6 takes the pawn that attacked it");
+        assert_eq!(
+            history_features(&now, mv(&now, "b5a6"), &r),
+            [1.0, 1.0, 1.0],
+            "Bxa6 takes the pawn that attacked it"
+        );
         assert_eq!(history_features(&now, mv(&now, "b5a4"), &r), [0.0, 1.0, 1.0], "Ba4 answers the threat");
         assert_eq!(history_features(&now, mv(&now, "d2d3"), &r), [0.0, 0.0, 0.0]);
         // Not one opponent move apart: nothing known.
-        assert_eq!(Recent::between(&play(START, &line[..2]), mv(&play(START, &line[..2]), "g1f3"), &now), Recent::default());
+        assert_eq!(
+            Recent::between(&play(START, &line[..2]), mv(&play(START, &line[..2]), "g1f3"), &now),
+            Recent::default()
+        );
         // Castling lands on the king's square.
         let castled = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f8c5"];
         let before = play(START, &castled[..6]);
@@ -971,8 +988,11 @@ mod tests {
                     let again: Vec<Move> = pred.moves.iter().map(|m| m.0).filter(|m| m.from() == Some(last)).collect();
                     let other: Vec<Move> = pred.moves.iter().map(|m| m.0).filter(|m| m.from() != Some(last)).collect();
                     seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                    let played =
-                        if !(seed >> 33).is_multiple_of(3) { again[i % again.len()] } else { other[(seed >> 40) as usize % other.len()] };
+                    let played = if !(seed >> 33).is_multiple_of(3) {
+                        again[i % again.len()]
+                    } else {
+                        other[(seed >> 40) as usize % other.len()]
+                    };
                     cases.push(Case {
                         game: format!("g{g}"),
                         position: p,

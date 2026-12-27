@@ -105,7 +105,9 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
     _watch.stop();
     setState(() => _over = true);
     try {
-      final fb = await ref.read(coachProvider).checksDone(_right, _all!.length, _watch.elapsedMilliseconds, timed: widget.timed);
+      final fb = await ref
+          .read(coachProvider)
+          .checksDone(_right, _all!.length, _watch.elapsedMilliseconds, timed: widget.timed);
       if (!mounted) return;
       setState(() => _feedback = fb);
       ref.invalidate(checkRecordProvider);
@@ -133,7 +135,10 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
       ),
       body: SafeArea(
         child: switch (all) {
-          _ when _error != null => DrillProblem(message: coachErrorText(_error!), onRetry: _all == null ? _load : () => Navigator.maybePop(context)),
+          _ when _error != null => DrillProblem(
+            message: coachErrorText(_error!),
+            onRetry: _all == null ? _load : () => Navigator.maybePop(context),
+          ),
           null => const Center(child: CircularProgressIndicator()),
           [] => Center(
             child: Padding(
@@ -154,21 +159,27 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
 
   Widget _summary(List<CheckView> all) => Padding(
     padding: EdgeInsets.all(HSpace.margin(context)),
-    child: Column(children: [
-      const Spacer(),
-      Icon(HIcons.checkCircle, size: 56, color: HColors.win),
-      const SizedBox(height: HSpace.x4),
-      Text('$_right of ${all.length} right', style: HType.title1, textAlign: TextAlign.center),
-      const SizedBox(height: HSpace.x2),
-      Text(
-        'In your games the question is the same: what can they do after this move?',
-        style: HType.body.copyWith(color: HColors.textSecondary),
-        textAlign: TextAlign.center,
-      ),
-      if (_feedback case final fb?) Padding(padding: const EdgeInsets.only(top: HSpace.x4), child: FeedbackRow(feedback: fb)),
-      const Spacer(),
-      HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
-    ]),
+    child: Column(
+      children: [
+        const Spacer(),
+        Icon(HIcons.checkCircle, size: 56, color: HColors.win),
+        const SizedBox(height: HSpace.x4),
+        Text('$_right of ${all.length} right', style: HType.title1, textAlign: TextAlign.center),
+        const SizedBox(height: HSpace.x2),
+        Text(
+          'In your games the question is the same: what can they do after this move?',
+          style: HType.body.copyWith(color: HColors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+        if (_feedback case final fb?)
+          Padding(
+            padding: const EdgeInsets.only(top: HSpace.x4),
+            child: FeedbackRow(feedback: fb),
+          ),
+        const Spacer(),
+        HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
+      ],
+    ),
   );
 
   Widget _question(List<CheckView> all) {
@@ -197,44 +208,65 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
       semanticLabel: 'Board, ${p.turn == Side.white ? 'White' : 'Black'} to move',
     );
     final a = sanOfUci(p, q.first), b = q.second == null ? null : sanOfUci(p, q.second!);
-    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-        ['${_at + 1} of ${all.length}', if (q.game != null) q.opponent == null ? 'From your game' : 'From your game against ${q.opponent}'].join('  ·  '),
-        style: HType.caption,
-      ),
-      const SizedBox(height: HSpace.x2),
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          answered ? _verdict(q, a, b) : b == null ? 'Is $a safe?' : 'Which is safe: $a or $b?',
-          style: HType.headline.copyWith(color: switch (_correct) { null => HColors.text, true => HColors.win, false => HColors.danger }),
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [
+            '${_at + 1} of ${all.length}',
+            if (q.game != null) q.opponent == null ? 'From your game' : 'From your game against ${q.opponent}',
+          ].join('  ·  '),
+          style: HType.caption,
         ),
-      ),
-      if (answered && _why != null) ...[
         const SizedBox(height: HSpace.x2),
-        Text(_why!.text, style: HType.body),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            answered
+                ? _verdict(q, a, b)
+                : b == null
+                ? 'Is $a safe?'
+                : 'Which is safe: $a or $b?',
+            style: HType.headline.copyWith(
+              color: switch (_correct) {
+                null => HColors.text,
+                true => HColors.win,
+                false => HColors.danger,
+              },
+            ),
+          ),
+        ),
+        if (answered && _why != null) ...[const SizedBox(height: HSpace.x2), Text(_why!.text, style: HType.body)],
+        if (answered && !q.safe && b == null && q.best != null) ...[
+          const SizedBox(height: HSpace.x2),
+          Text('Better was ${sanOfUci(p, q.best!)}.', style: HType.body),
+        ],
       ],
-      if (answered && !q.safe && b == null && q.best != null) ...[
-        const SizedBox(height: HSpace.x2),
-        Text('Better was ${sanOfUci(p, q.best!)}.', style: HType.body),
-      ],
-    ]);
+    );
     final actions = answered
         ? HButton(_at + 1 < all.length ? 'Next' : 'See how it went', expand: true, onPressed: _next)
         : HPair(
             HButton(b == null ? 'Not safe' : a, kind: HButtonKind.ghost, onPressed: () => _answer(b != null)),
             HButton(b ?? 'Safe', kind: HButtonKind.ghost, onPressed: () => _answer(b == null)),
           );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: board)),
-          const SizedBox(height: HSpace.x4),
-          info,
-        ]),
-      ),
-      Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+            children: [
+              Center(
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: board),
+              ),
+              const SizedBox(height: HSpace.x4),
+              info,
+            ],
+          ),
+        ),
+        Padding(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3), child: actions),
+      ],
+    );
   }
 
   String _verdict(CheckView q, String a, String? b) {

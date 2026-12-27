@@ -37,7 +37,12 @@ impl Coach {
     }
 
     /// Hands what the planner looks at to `f`.
-    pub(super) fn with_inputs<R>(&mut self, budget: u32, clock: Clock, f: impl FnOnce(&mut planner::Inputs<'_>, &mut Rng) -> R) -> Result<R> {
+    pub(super) fn with_inputs<R>(
+        &mut self,
+        budget: u32,
+        clock: Clock,
+        f: impl FnOnce(&mut planner::Inputs<'_>, &mut Rng) -> R,
+    ) -> Result<R> {
         let skills = self.store.skills()?;
         let overall = skills.get(OVERALL).map(|r| r.glicko).unwrap_or_default();
         let lessons = self.store.lessons()?;
@@ -58,7 +63,14 @@ impl Coach {
             due_cards: cards - lines.due.min(cards),
             due_lines: lines.due,
             lines_wait,
-            endgame: self.pick_endgame(overall.rating, endgames.due, endgame_wait, endgame_last, program.as_ref().is_some_and(|d| d.endgame), clock)?,
+            endgame: self.pick_endgame(
+                overall.rating,
+                endgames.due,
+                endgame_wait,
+                endgame_last,
+                program.as_ref().is_some_and(|d| d.endgame),
+                clock,
+            )?,
             playout,
             side_yesterday: [lines_last, endgame_last, playout_last].contains(&Some(1)),
             game_wait: self.game_wait(clock)?,
@@ -96,7 +108,15 @@ impl Coach {
 
     /// The endgame most overdue, or every few days one that is new and
     /// about right for the player: any day when the plan's week `wants` one.
-    fn pick_endgame(&self, rating: f64, due: u32, wait: i64, last: Option<i64>, wants: bool, clock: Clock) -> Result<Option<EndgamePick>> {
+    fn pick_endgame(
+        &self,
+        rating: f64,
+        due: u32,
+        wait: i64,
+        last: Option<i64>,
+        wants: bool,
+        clock: Clock,
+    ) -> Result<Option<EndgamePick>> {
         let pick = |d: &EndgameDef, new, wait| EndgamePick { id: d.id.clone(), new, wait };
         if due > 0 {
             for card in self.store.due_of(CardKind::Endgame, clock.now_ms, 20)? {
@@ -155,9 +175,10 @@ impl Coach {
         }
         self.store.begin()?;
         let d = Drill { id: "game".into(), kind: DrillKind::Game, ..Drill::default() };
-        let done = self.store.set_json("game_played_ms", &clock.now_ms).and_then(|()| {
-            self.record_inner(&d, DrillResult { success: true, ms, hints: 0 }, "game", clock)
-        });
+        let done = self
+            .store
+            .set_json("game_played_ms", &clock.now_ms)
+            .and_then(|()| self.record_inner(&d, DrillResult { success: true, ms, hints: 0 }, "game", clock));
         match done {
             Ok(fb) => {
                 self.store.commit()?;
@@ -310,7 +331,10 @@ impl Coach {
             }
             BlockKind::Opening => {
                 let due = self.store.due_of(CardKind::Opening, clock.now_ms, 50)?;
-                Ok(due.iter().find(|c| !served.contains(&format!("card:{}", c.id))).map(|c| self.card_drill(c, String::new())))
+                Ok(due
+                    .iter()
+                    .find(|c| !served.contains(&format!("card:{}", c.id)))
+                    .map(|c| self.card_drill(c, String::new())))
             }
             BlockKind::Game => Ok(Some(Drill {
                 id: format!("game:{}", clock.now_ms),
@@ -396,8 +420,16 @@ impl Coach {
             }
             BlockKind::Placement => {
                 const SPREAD: [&str; 10] = [
-                    "forks", "mates", "loose_pieces", "pins", "back_rank", "discovered", "defenders", "pawns",
-                    "king_attack", "calculation",
+                    "forks",
+                    "mates",
+                    "loose_pieces",
+                    "pins",
+                    "back_rank",
+                    "discovered",
+                    "defenders",
+                    "pawns",
+                    "king_attack",
+                    "calculation",
                 ];
                 let def = skills::skill(SPREAD[block.done as usize % SPREAD.len()]);
                 let g = self.skill_rating(None, clock)?;
@@ -430,7 +462,14 @@ impl Coach {
         }
     }
 
-    pub(super) fn advance_session(&mut self, id: i64, d: &Drill, r: DrillResult, clock: Clock, fb: &mut Feedback) -> Result<()> {
+    pub(super) fn advance_session(
+        &mut self,
+        id: i64,
+        d: &Drill,
+        r: DrillResult,
+        clock: Clock,
+        fb: &mut Feedback,
+    ) -> Result<()> {
         let (mut plan, done) = self.load_plan(id)?;
         if done {
             return Ok(());
@@ -453,17 +492,18 @@ impl Coach {
         plan.xp += fb.xp;
         let b = plan.blocks[bi].clone();
         if b.kind == BlockKind::Lesson
-            && let Some(skill) = &b.skill {
-                let examples_done = b.done > lessons::EXAMPLES;
-                let practice_done = b.done >= b.count;
-                let practice_solved = b.solved;
-                if practice_done {
-                    self.finish_lesson(skill, practice_solved, clock)?;
-                    fb.xp += habits::XP_LESSON_STEP;
-                } else if examples_done {
-                    self.lesson_step(skill, lessons::STEP_EXAMPLES, 0, clock.now_ms)?;
-                }
+            && let Some(skill) = &b.skill
+        {
+            let examples_done = b.done > lessons::EXAMPLES;
+            let practice_done = b.done >= b.count;
+            let practice_solved = b.solved;
+            if practice_done {
+                self.finish_lesson(skill, practice_solved, clock)?;
+                fb.xp += habits::XP_LESSON_STEP;
+            } else if examples_done {
+                self.lesson_step(skill, lessons::STEP_EXAMPLES, 0, clock.now_ms)?;
             }
+        }
         if b.kind == BlockKind::Habit && b.finished() {
             self.finish_habit_block(&b, clock)?;
         }
@@ -502,18 +542,21 @@ impl Coach {
             let blocks: Vec<&Block> = plan
                 .blocks
                 .iter()
-                .filter(|b| matches!(b.kind, BlockKind::Focus | BlockKind::Lesson) && b.skill.as_deref() == Some(focus.as_str()))
+                .filter(|b| {
+                    matches!(b.kind, BlockKind::Focus | BlockKind::Lesson) && b.skill.as_deref() == Some(focus.as_str())
+                })
                 .collect();
             let before = blocks.iter().find_map(|b| b.rating_before);
             let minutes = blocks.iter().map(|b| b.ms).sum::<i64>() as f64 / 60_000.0;
             if let (Some(before), Some(row)) = (before, rows.get(&focus))
-                && minutes > 0.5 {
-                    let reward = ((row.glicko.rating - before) / minutes / 10.0).clamp(-3.0, 3.0);
-                    let mut arms = self.store.arms()?;
-                    let arm = arms.entry(activity.clone()).or_default();
-                    arm.add(reward);
-                    self.store.save_arm(&activity, arm)?;
-                }
+                && minutes > 0.5
+            {
+                let reward = ((row.glicko.rating - before) / minutes / 10.0).clamp(-3.0, 3.0);
+                let mut arms = self.store.arms()?;
+                let arm = arms.entry(activity.clone()).or_default();
+                arm.add(reward);
+                self.store.save_arm(&activity, arm)?;
+            }
         }
         plan.xp += habits::XP_SESSION_DONE;
         self.store.save_session(id, &serde_json::to_string(plan)?, true, plan.xp)?;
@@ -557,9 +600,19 @@ pub(super) mod tests {
     /// a different one for each `n`.
     fn leak(n: i64) -> GameDigest {
         const PAWNS: [&str; 6] = ["a2a3", "h2h3", "a2a4", "h2h4", "g2g3", "b2b3"];
-        let after = ["rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"];
+        let after = [
+            "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+        ];
         let (reply, fen) = [("e7e5", after[0]), ("c7c5", after[1])][(n / 6 % 2) as usize];
-        let ply = |ply, fen: &str, uci: &str, mine| OpeningPly { ply, fen: fen.into(), uci: uci.into(), san: uci.into(), mine, ..OpeningPly::default() };
+        let ply = |ply, fen: &str, uci: &str, mine| OpeningPly {
+            ply,
+            fen: fen.into(),
+            uci: uci.into(),
+            san: uci.into(),
+            mine,
+            ..OpeningPly::default()
+        };
         GameDigest {
             id: format!("leak-{n}"),
             site: "test".into(),
@@ -569,7 +622,11 @@ pub(super) mod tests {
             opening_plies: vec![
                 ply(1, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e2e4", true),
                 ply(2, "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", reply, false),
-                OpeningPly { ep_loss: Some(0.07), best: Some("g1f3".into()), ..ply(3, fen, PAWNS[(n % 6) as usize], true) },
+                OpeningPly {
+                    ep_loss: Some(0.07),
+                    best: Some("g1f3".into()),
+                    ..ply(3, fen, PAWNS[(n % 6) as usize], true)
+                },
             ],
             ..GameDigest::default()
         }
@@ -582,8 +639,13 @@ pub(super) mod tests {
         let dir = std::env::temp_dir().join(format!("coach-sessions-missing2-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (csv, out) = (dir.join("p.csv"), dir.join("core.sqlite"));
-        std::fs::write(&csv, synth::rows(&SynthOptions { rows: 1500, seed: 5, invalid_share: 0.0 }).replace("crushing", "advantage")).unwrap();
-        let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
+        std::fs::write(
+            &csv,
+            synth::rows(&SynthOptions { rows: 1500, seed: 5, invalid_share: 0.0 }).replace("crushing", "advantage"),
+        )
+        .unwrap();
+        let opts =
+            CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
         builder::build_core(&csv, &out, &opts, &SourceInfo::default()).unwrap();
         c.set_packs(Some(&out), None).unwrap();
         let s = c.start_lesson("conversion", at(0)).unwrap();
@@ -593,7 +655,13 @@ pub(super) mod tests {
         assert!(lessons::is_complete(c.store.lessons().unwrap()["conversion"].step));
 
         let mut plan = planner::lesson_plan("forks", 1500.0, 0).unwrap();
-        plan.blocks[0] = Block { kind: BlockKind::Mix, skill: None, mix: vec!["conversion".into(), "forks".into()], count: 4, ..plan.blocks[0].clone() };
+        plan.blocks[0] = Block {
+            kind: BlockKind::Mix,
+            skill: None,
+            mix: vec!["conversion".into(), "forks".into()],
+            count: 4,
+            ..plan.blocks[0].clone()
+        };
         let drill = c.drill_for_block(&mut plan, 0, at(0)).unwrap().unwrap();
         assert_eq!(drill.skill.as_deref(), Some("forks"));
         plan.blocks[0].mix = vec!["conversion".into()];
@@ -653,7 +721,12 @@ pub(super) mod tests {
                 let (plan, _) = c.load_plan(s.id).unwrap();
                 // As before, a five-minute session may hold one six-minute lesson.
                 let lesson = budget < 10 && kinds(&s).contains(&BlockKind::Lesson);
-                assert!(lesson || plan.minutes() <= f64::from(budget) * 1.25, "day {day}: {} of {budget} minutes, {:?}", plan.minutes(), kinds(&s));
+                assert!(
+                    lesson || plan.minutes() <= f64::from(budget) * 1.25,
+                    "day {day}: {} of {budget} minutes, {:?}",
+                    plan.minutes(),
+                    kinds(&s)
+                );
                 for (kind, waits) in open {
                     let w = waited.entry(kind).or_default();
                     if kinds(&s).contains(&kind) {

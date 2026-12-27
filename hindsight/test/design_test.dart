@@ -8,7 +8,9 @@ import 'package:hindsight/ui/format.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
-Widget _app(Widget child) => MaterialApp(home: Scaffold(body: Center(child: child)));
+Widget _app(Widget child) => MaterialApp(
+  home: Scaffold(body: Center(child: child)),
+);
 
 void main() {
   group('format helpers', () {
@@ -65,10 +67,16 @@ void main() {
 
     testWidgets('a disabled button does not fire', (tester) async {
       var taps = 0;
-      await tester.pumpWidget(_app(Column(children: [
-        HButton('Next', onPressed: () => taps++),
-        const HButton('Retry', onPressed: null),
-      ])));
+      await tester.pumpWidget(
+        _app(
+          Column(
+            children: [
+              HButton('Next', onPressed: () => taps++),
+              const HButton('Retry', onPressed: null),
+            ],
+          ),
+        ),
+      );
       await tester.tap(find.text('Next'));
       await tester.tap(find.text('Retry'), warnIfMissed: false);
       expect(taps, 1);
@@ -76,27 +84,36 @@ void main() {
 
     testWidgets('a switch row toggles from anywhere on the row', (tester) async {
       var value = false;
-      await tester.pumpWidget(_app(StatefulBuilder(
-        builder: (context, setState) => HGroup(children: [
-          HSwitchRow(title: 'Coordinates', value: value, onChanged: (v) => setState(() => value = v)),
-        ]),
-      )));
+      await tester.pumpWidget(
+        _app(
+          StatefulBuilder(
+            builder: (context, setState) => HGroup(
+              children: [HSwitchRow(title: 'Coordinates', value: value, onChanged: (v) => setState(() => value = v))],
+            ),
+          ),
+        ),
+      );
       await tester.tap(find.text('Coordinates'));
       await tester.pump();
       expect(value, isTrue);
     });
 
     testWidgets('sheets open with a title and close', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        theme: buildTheme(),
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: HButton('Open', onPressed: () => showHSheet<void>(context, title: 'All moves', builder: (_) => const Text('Table'))),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: HButton(
+                  'Open',
+                  onPressed: () => showHSheet<void>(context, title: 'All moves', builder: (_) => const Text('Table')),
+                ),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.text('All moves'), findsOneWidget);

@@ -16,7 +16,8 @@ abstract final class WorkAction {
 
 /// The notice about everything at work now; null when nothing is. One notice
 /// for all of it: the analysis leads, because its games are what the player
-/// waits for.
+/// waits for. How far it is stands in the title: folded, Android shows the
+/// bar in place of the text.
 Notice? describeWork(BatchProgress? batch, ExtraStates extras) {
   final games = batch != null && batch.running ? batch : null;
   final active = [
@@ -32,8 +33,8 @@ Notice? describeWork(BatchProgress? batch, ExtraStates extras) {
         ? ''
         : ' · ${extra.$1.title}${extra.$2.fraction == null ? '' : ' ${percent(extra.$2.fraction!)}%'}';
     return Notice(
-      title: 'Analysing your games',
-      text: '${games.done} of ${games.total} analysed$also',
+      title: '${games.done} of ${games.total} games analysed',
+      text: 'Your coach learns from your games$also',
       target: NoticeTarget.today,
       progress: percent(games.fraction),
       actions: [
@@ -44,12 +45,13 @@ Notice? describeWork(BatchProgress? batch, ExtraStates extras) {
   }
   final (e, s) = extra!;
   final more = active.length > 1 ? ' · ${active.last.$1.title} is next' : '';
+  final what = switch ((e, s.stage)) {
+    (_, ExtraStage.building) => 'Building the puzzle library',
+    (Extra.brain, _) => 'Downloading the coach brain',
+    (Extra.puzzles, _) => 'Downloading the puzzle library',
+  };
   return Notice(
-    title: switch ((e, s.stage)) {
-      (_, ExtraStage.building) => 'Building the puzzle library',
-      (Extra.brain, _) => 'Downloading the coach brain',
-      (Extra.puzzles, _) => 'Downloading the puzzle library',
-    },
+    title: s.fraction == null ? what : '$what · ${percent(s.fraction!)}%',
     text: '${s.detail}$more',
     target: e == Extra.brain ? NoticeTarget.brain : NoticeTarget.puzzles,
     progress: s.fraction == null ? null : percent(s.fraction!),

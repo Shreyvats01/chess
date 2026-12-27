@@ -6,7 +6,7 @@
 #   https://github.com/<owner>/<repo>/releases/latest/download/hindsight.apk
 #
 # Run from another branch, or with "publish" off, it does everything but
-# publish. See "Releases" in hindsight/README.md for the signing key.
+# publish. See "Signing key" in hindsight/docs/releasing.md.
 name: Release
 run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '(next version)' }}
 
@@ -78,7 +78,7 @@ jobs:
           # version. Such a build is a preview: it never becomes the latest
           # release, and leaves the version free for the real one.
           if [ "$HAS_KEY" != true ]; then
-            echo "::warning title=No signing key yet::This build is a preview, signed with a temporary key. Add the ANDROID_KEYSTORE_* secrets to publish for everyone; see Releases in hindsight/README.md."
+            echo "::warning title=No signing key yet::This build is a preview, signed with a temporary key. Add the ANDROID_KEYSTORE_* secrets to publish for everyone; see Signing key in hindsight/docs/releasing.md."
             if [ "$GITHUB_REF_TYPE" != tag ] && [[ "$version" != *-* ]]; then version="$version-preview.$GITHUB_RUN_NUMBER"; fi
           fi
 

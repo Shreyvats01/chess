@@ -375,7 +375,9 @@ pub fn read(f: &Facts<'_>) -> Result<Reading> {
 
     if f.gap >= CHANCE_GAP {
         let recapture = prev.as_ref().is_some_and(|(p, uci)| {
-            let (Ok(theirs), Ok(ours)) = (chess::legal_move(p, uci), chess::legal_move(&start, f.best)) else { return false };
+            let (Ok(theirs), Ok(ours)) = (chess::legal_move(p, uci), chess::legal_move(&start, f.best)) else {
+                return false;
+            };
             theirs.is_capture() && ours.is_capture() && theirs.to() == ours.to()
         });
         // Taking back is no chance: everyone sees it.
@@ -384,7 +386,9 @@ pub fn read(f: &Facts<'_>) -> Result<Reading> {
             let mut m = motif_of(&themes);
             // With no tactic in the line, a move that alone holds the
             // position is a defence, whatever else the line shows.
-            let tactic = m.is_some_and(|m| MOTIFS.iter().position(|x| x.id == m.id) < MOTIFS.iter().position(|x| x.id == "king_attack"));
+            let tactic = m.is_some_and(|m| {
+                MOTIFS.iter().position(|x| x.id == m.id) < MOTIFS.iter().position(|x| x.id == "king_attack")
+            });
             if !tactic && f.ep_before <= DEFENCE_MAX_EP {
                 m = motif("defence");
             }
@@ -514,15 +518,7 @@ mod tests {
     #[test]
     fn what_a_move_allows_is_read_from_the_reply() {
         // Qd1-d5 puts the queen where the rook takes it for nothing.
-        let r = moment(
-            "3r2k1/8/8/8/8/8/5PPP/3Q2K1 w - - 0 1",
-            "d1d5",
-            "d1d8",
-            "d8d5",
-            0.9,
-            0.85,
-            0.1,
-        );
+        let r = moment("3r2k1/8/8/8/8/8/5PPP/3Q2K1 w - - 0 1", "d1d5", "d1d8", "d8d5", 0.9, 0.85, 0.1);
         assert_eq!(r.chance, None);
         assert_eq!(r.allowed.as_deref(), Some("loose"));
         assert_eq!(r.allowed_piece.as_deref(), Some("queen"));

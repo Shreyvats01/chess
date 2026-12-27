@@ -37,28 +37,42 @@ void main() {
     }
   });
 
-  test('the engine agrees with every answer', () async {
-    final host = EngineHost(io.Directory.systemTemp.createTempSync('strategy'), memory: MemoryGovernor(budgetMb: 600), libraryPath: lib, networkPath: net);
-    final judge = EngineJudge(() => host.configured(threads: 4, hashMb: 64));
-    final curve = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync()).winProbability;
-    final wrong = <String>[];
-    for (final l in lessons) {
-      for (final s in l.steps.where((s) => s.accepted.isNotEmpty)) {
-        final p = Chess.fromSetup(Setup.parseFen(s.fen));
-        Future<double> after(Position at) async =>
-            (await judge.judge(startFen: at.fen, ucis: const [], position: at, depth: 18))!.eval.expectedPoints(p.turn, k: curve.k, cpClamp: curve.cpClamp);
-        final e = (await judge.judge(startFen: s.fen, ucis: const [], position: p, depth: 18))!;
-        final best = e.eval.expectedPoints(p.turn, k: curve.k, cpClamp: curve.cpClamp);
-        for (final m in s.accepted) {
-          final v = await after(p.play(parseUciMove(p, m)!));
-          if (best - v > 0.05) wrong.add('${l.id}: $m keeps $v of $best; best is ${e.best?.uci}');
-        }
-        for (final m in s.wrong.keys) {
-          final v = await after(p.play(parseUciMove(p, m)!));
-          if (best - v < 0.10) wrong.add('${l.id}: $m is called wrong, but keeps $v of $best');
+  test(
+    'the engine agrees with every answer',
+    () async {
+      final host = EngineHost(
+        io.Directory.systemTemp.createTempSync('strategy'),
+        memory: MemoryGovernor(budgetMb: 600),
+        libraryPath: lib,
+        networkPath: net,
+      );
+      final judge = EngineJudge(() => host.configured(threads: 4, hashMb: 64));
+      final curve = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync()).winProbability;
+      final wrong = <String>[];
+      for (final l in lessons) {
+        for (final s in l.steps.where((s) => s.accepted.isNotEmpty)) {
+          final p = Chess.fromSetup(Setup.parseFen(s.fen));
+          Future<double> after(Position at) async => (await judge.judge(
+            startFen: at.fen,
+            ucis: const [],
+            position: at,
+            depth: 18,
+          ))!.eval.expectedPoints(p.turn, k: curve.k, cpClamp: curve.cpClamp);
+          final e = (await judge.judge(startFen: s.fen, ucis: const [], position: p, depth: 18))!;
+          final best = e.eval.expectedPoints(p.turn, k: curve.k, cpClamp: curve.cpClamp);
+          for (final m in s.accepted) {
+            final v = await after(p.play(parseUciMove(p, m)!));
+            if (best - v > 0.05) wrong.add('${l.id}: $m keeps $v of $best; best is ${e.best?.uci}');
+          }
+          for (final m in s.wrong.keys) {
+            final v = await after(p.play(parseUciMove(p, m)!));
+            if (best - v < 0.10) wrong.add('${l.id}: $m is called wrong, but keeps $v of $best');
+          }
         }
       }
-    }
-    expect(wrong, isEmpty);
-  }, skip: lib == null || net == null ? 'needs the engine (see the top of this file)' : null, timeout: const Timeout(Duration(minutes: 5)));
+      expect(wrong, isEmpty);
+    },
+    skip: lib == null || net == null ? 'needs the engine (see the top of this file)' : null,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }

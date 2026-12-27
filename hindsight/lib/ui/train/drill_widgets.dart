@@ -41,73 +41,99 @@ class PuzzleInfo extends StatelessWidget {
       PuzzleStatus.solved => ('Solved, with help', HColors.textSecondary),
     };
     final fb = feedback;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text(title, style: HType.title2.copyWith(color: color))),
-        if (drill.why.isNotEmpty)
-          HIconButton(HIcons.info, tooltip: 'Why this?', size: 20, color: HColors.textSecondary, onPressed: () => _why(context)),
-      ]),
-      if (p.punishment case final punishment?) ...[
-        const SizedBox(height: HSpace.x1),
-        Semantics(liveRegion: true, child: Text(punishment.text, style: HType.body)),
-      ],
-      if (showSkill && drill.skillName != null) ...[
-        const SizedBox(height: 2),
-        Text(drill.skillName!, style: HType.caption),
-      ],
-      if (drill.note case final note? when drill.kind == DrillKind.card || drill.kind == DrillKind.moment) ...[
-        const SizedBox(height: HSpace.x3),
-        // A habit comes back with a library puzzle, which is rated.
-        if (drill.puzzle?.plays case final n? when n > 0)
-          Callout(icon: HIcons.repeat, title: 'Your habit', text: note)
-        else
-          Callout(icon: HIcons.flag, title: 'From your game', text: note),
-      ],
-      if ((p.hints >= 1 || example) && drill.idea.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x3),
-        Callout(icon: HIcons.lightbulb, title: example ? 'The idea' : 'Hint', text: drill.idea),
-      ],
-      if (fb != null) ...[
-        const SizedBox(height: HSpace.x4),
-        FeedbackRow(feedback: fb),
-        if (fb.retired) ...[
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(title, style: HType.title2.copyWith(color: color)),
+            ),
+            if (drill.why.isNotEmpty)
+              HIconButton(
+                HIcons.info,
+                tooltip: 'Why this?',
+                size: 20,
+                color: HColors.textSecondary,
+                onPressed: () => _why(context),
+              ),
+          ],
+        ),
+        if (p.punishment case final punishment?) ...[
+          const SizedBox(height: HSpace.x1),
+          Semantics(liveRegion: true, child: Text(punishment.text, style: HType.body)),
+        ],
+        if (showSkill && drill.skillName != null) ...[
+          const SizedBox(height: 2),
+          Text(drill.skillName!, style: HType.caption),
+        ],
+        if (drill.note case final note? when drill.kind == DrillKind.card || drill.kind == DrillKind.moment) ...[
           const SizedBox(height: HSpace.x3),
-          const Callout(
-            icon: HIcons.info,
-            title: 'This position leaves your reviews',
-            text: 'It has slipped away too often for repeating it to help. The coach goes on with new positions instead.',
+          // A habit comes back with a library puzzle, which is rated.
+          if (drill.puzzle?.plays case final n? when n > 0)
+            Callout(icon: HIcons.repeat, title: 'Your habit', text: note)
+          else
+            Callout(icon: HIcons.flag, title: 'From your game', text: note),
+        ],
+        if ((p.hints >= 1 || example) && drill.idea.isNotEmpty) ...[
+          const SizedBox(height: HSpace.x3),
+          Callout(icon: HIcons.lightbulb, title: example ? 'The idea' : 'Hint', text: drill.idea),
+        ],
+        if (fb != null) ...[
+          const SizedBox(height: HSpace.x4),
+          FeedbackRow(feedback: fb),
+          if (fb.retired) ...[
+            const SizedBox(height: HSpace.x3),
+            const Callout(
+              icon: HIcons.info,
+              title: 'This position leaves your reviews',
+              text: 'It has slipped away too often for repeating it to help. The coach goes on with new positions instead.',
+            ),
+          ],
+        ],
+        if (themes.isNotEmpty) ...[
+          const SizedBox(height: HSpace.x4),
+          Wrap(
+            spacing: HSpace.x2,
+            runSpacing: HSpace.x2,
+            children: [
+              for (final t in themes)
+                Tooltip(
+                  message: t.about,
+                  child: Chip(
+                    label: Text(t.name, style: HType.caption.copyWith(color: HColors.text)),
+                  ),
+                ),
+            ],
           ),
         ],
       ],
-      if (themes.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x4),
-        Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-          for (final t in themes)
-            Tooltip(
-              message: t.about,
-              child: Chip(label: Text(t.name, style: HType.caption.copyWith(color: HColors.text))),
-            ),
-        ]),
-      ],
-    ]);
+    );
   }
 
   void _why(BuildContext context) {
     final pz = drill.puzzle;
-    showHSheet<void>(context, title: 'Why this?', builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(drill.why, style: HType.body),
-      if (pz != null) ...[
-        const SizedBox(height: HSpace.x4),
-        Text(
-          [
-            'Puzzle rating ${pz.rating}',
-            if (pz.opening != null) pz.opening!.replaceAll('_', ' '),
-            if (drill.rated) 'Counts toward your rating' else 'Practice only',
-          ].join('  ·  '),
-          style: HType.caption,
-        ),
-      ],
-    ]));
+    showHSheet<void>(
+      context,
+      title: 'Why this?',
+      builder: (_) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(drill.why, style: HType.body),
+          if (pz != null) ...[
+            const SizedBox(height: HSpace.x4),
+            Text(
+              [
+                'Puzzle rating ${pz.rating}',
+                if (pz.opening != null) pz.opening!.replaceAll('_', ' '),
+                if (drill.rated) 'Counts toward your rating' else 'Practice only',
+              ].join('  ·  '),
+              style: HType.caption,
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -165,17 +191,23 @@ class Callout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HSurface(
     padding: const EdgeInsets.all(HSpace.x3),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 18, color: HColors.textSecondary),
-      const SizedBox(width: HSpace.x3),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: HType.caption),
-          const SizedBox(height: 2),
-          Text(text, style: HType.body),
-        ]),
-      ),
-    ]),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: HColors.textSecondary),
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: HType.caption),
+              const SizedBox(height: 2),
+              Text(text, style: HType.body),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -206,14 +238,23 @@ class DrillActions extends StatelessWidget {
     if (example) {
       return done
           ? HButton('Continue', expand: true, onPressed: onNext)
-          : HButton('Next move', icon: HIcons.forward, expand: true, onPressed: p.status == PuzzleStatus.playing ? onStep : null);
+          : HButton(
+              'Next move',
+              icon: HIcons.forward,
+              expand: true,
+              onPressed: p.status == PuzzleStatus.playing ? onStep : null,
+            );
     }
     if (done || feedback != null) {
-      return Row(children: [
-        Expanded(child: HButton('Try again', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: onRetry)),
-        const SizedBox(width: HSpace.x3),
-        Expanded(child: HButton('Next', onPressed: onNext)),
-      ]);
+      return Row(
+        children: [
+          Expanded(
+            child: HButton('Try again', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: onRetry),
+          ),
+          const SizedBox(width: HSpace.x3),
+          Expanded(child: HButton('Next', onPressed: onNext)),
+        ],
+      );
     }
     final hintLabel = switch (p.hints) {
       0 => 'Hint',
@@ -221,20 +262,27 @@ class DrillActions extends StatelessWidget {
       2 => 'Show the move',
       _ => 'Hint',
     };
-    return Row(children: [
-      Expanded(
-        child: HButton(
-          hintLabel,
-          kind: HButtonKind.ghost,
-          icon: HIcons.lightbulb,
-          onPressed: p.awaitingPlayer && p.hints < 3 ? onHint : null,
+    return Row(
+      children: [
+        Expanded(
+          child: HButton(
+            hintLabel,
+            kind: HButtonKind.ghost,
+            icon: HIcons.lightbulb,
+            onPressed: p.awaitingPlayer && p.hints < 3 ? onHint : null,
+          ),
         ),
-      ),
-      const SizedBox(width: HSpace.x3),
-      Expanded(
-        child: HButton('Solution', kind: HButtonKind.ghost, icon: HIcons.eye, onPressed: p.awaitingPlayer ? onSolution : null),
-      ),
-    ]);
+        const SizedBox(width: HSpace.x3),
+        Expanded(
+          child: HButton(
+            'Solution',
+            kind: HButtonKind.ghost,
+            icon: HIcons.eye,
+            onPressed: p.awaitingPlayer ? onSolution : null,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -248,10 +296,13 @@ class Stars extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: '$n of 3 stars',
     excludeSemantics: true,
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 0; i < 3; i++)
-        Icon(i < n ? HIcons.starFill : HIcons.star, size: size, color: i < n ? HColors.brass : HColors.textTertiary),
-    ]),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Icon(i < n ? HIcons.starFill : HIcons.star, size: size, color: i < n ? HColors.brass : HColors.textTertiary),
+      ],
+    ),
   );
 }
 
@@ -265,13 +316,16 @@ class DrillProblem extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(HSpace.x8),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(HIcons.warning, size: 32, color: HColors.danger),
-        const SizedBox(height: HSpace.x3),
-        Text(message, style: HType.body, textAlign: TextAlign.center),
-        const SizedBox(height: HSpace.x4),
-        HButton('Try again', kind: HButtonKind.ghost, onPressed: onRetry),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(HIcons.warning, size: 32, color: HColors.danger),
+          const SizedBox(height: HSpace.x3),
+          Text(message, style: HType.body, textAlign: TextAlign.center),
+          const SizedBox(height: HSpace.x4),
+          HButton('Try again', kind: HButtonKind.ghost, onPressed: onRetry),
+        ],
+      ),
     ),
   );
 }

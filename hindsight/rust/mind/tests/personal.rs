@@ -114,7 +114,12 @@ fn the_style_residual_finds_a_planted_habit_on_the_real_network() {
             .sum::<f32>()
             / test.len() as f32
     };
-    eprintln!("held-out ll: network {:.4}, fitted {:.4}, the planted habit itself {:.4}", ll(None), ll(Some(&style)), ll(Some(&oracle)));
+    eprintln!(
+        "held-out ll: network {:.4}, fitted {:.4}, the planted habit itself {:.4}",
+        ll(None),
+        ll(Some(&style)),
+        ll(Some(&oracle))
+    );
     assert!(report.active, "{report:?}");
     let names: Vec<&str> = report.traits.iter().filter(|t| t.1 > 0.0).map(|t| t.0.as_str()).collect();
     assert!(names.contains(&"capture") || names.contains(&"check"), "{report:?}");

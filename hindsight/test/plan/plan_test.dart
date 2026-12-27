@@ -53,8 +53,26 @@ WeekView _week(int n, {bool begun = false, bool closed = false, int trained = 0}
 );
 
 const _goals = [
-  GoalView(id: 'habit:missed:fork', title: 'Find forks', main: true, why: 'You missed 8 of your last 10 chances.', before: 'missed 19 of 24', since: 'missed 1 of 6', verdict: Verdict.likely, over: false),
-  GoalView(id: 'winning', title: 'Win your won games', main: false, why: '', before: '', since: '', verdict: Verdict.open, over: false),
+  GoalView(
+    id: 'habit:missed:fork',
+    title: 'Find forks',
+    main: true,
+    why: 'You missed 8 of your last 10 chances.',
+    before: 'missed 19 of 24',
+    since: 'missed 1 of 6',
+    verdict: Verdict.likely,
+    over: false,
+  ),
+  GoalView(
+    id: 'winning',
+    title: 'Win your won games',
+    main: false,
+    why: '',
+    before: '',
+    since: '',
+    verdict: Verdict.open,
+    over: false,
+  ),
 ];
 
 PlanView _plan({
@@ -71,7 +89,10 @@ PlanView _plan({
   status: status,
   intake: intake,
   goals: _goals,
-  weeks: [for (var n = 1; n <= 4; n++) _week(n, begun: n <= week, closed: n < week, trained: n < week ? 5 : (n == week ? 3 : 0))],
+  weeks: [
+    for (var n = 1; n <= 4; n++)
+      _week(n, begun: n <= week, closed: n < week, trained: n < week ? 5 : (n == week ? 3 : 0)),
+  ],
   week: week,
   trainsToday: true,
   nextDay: _monday + 8,
@@ -94,13 +115,32 @@ final _report = PlanReport(
   games: 9,
   reviews: 1,
   lessons: 3,
-  lost: const ReportLine(title: 'Points lost to mistakes', text: '1.90 points a game, over 9 games (before: 2.30).', verdict: Verdict.open, more: 14),
+  lost: const ReportLine(
+    title: 'Points lost to mistakes',
+    text: '1.90 points a game, over 9 games (before: 2.30).',
+    verdict: Verdict.open,
+    more: 14,
+  ),
   goals: const [
-    ReportLine(title: 'Find forks', text: 'You missed 3 of 14 chances (before: 9 of 15).', verdict: Verdict.clear, rating: (1200, 1290)),
-    ReportLine(title: 'Win your won games', text: 'You won 7 of the 9 games you were winning (before: 11 of 20).', verdict: Verdict.likely, more: 4),
+    ReportLine(
+      title: 'Find forks',
+      text: 'You missed 3 of 14 chances (before: 9 of 15).',
+      verdict: Verdict.clear,
+      rating: (1200, 1290),
+    ),
+    ReportLine(
+      title: 'Win your won games',
+      text: 'You won 7 of the 9 games you were winning (before: 11 of 20).',
+      verdict: Verdict.likely,
+      more: 4,
+    ),
   ],
   check: (5, 8),
-  next: const WantView(want: Want.endgames, title: 'Play better endgames', why: 'Endgames cost you about 0.30 points a game.'),
+  next: const WantView(
+    want: Want.endgames,
+    title: 'Play better endgames',
+    why: 'Endgames cost you about 0.30 points a game.',
+  ),
 );
 
 class _Coach implements CoachService {
@@ -121,7 +161,11 @@ class _Coach implements CoachService {
   @override
   Future<PlanOptions> planOptions() async => PlanOptions(
     wants: [
-      WantView(want: Want.tactics, title: 'See more tactics', why: informed ? 'You miss forks. You missed 8 of your last 10 chances.' : ''),
+      WantView(
+        want: Want.tactics,
+        title: 'See more tactics',
+        why: informed ? 'You miss forks. You missed 8 of your last 10 chances.' : '',
+      ),
       const WantView(want: Want.wonGames, title: 'Stop losing won games', why: ''),
       const WantView(want: Want.event, title: 'Get ready for an event', why: ''),
     ],
@@ -160,7 +204,9 @@ class _Coach implements CoachService {
   @override
   Future<PlanView?> setPlanTime(String cue, int? remindAt) async {
     times.add((cue, remindAt));
-    return now = _plan(intake: Intake(want: Want.tactics, days: 0x1F, minutes: 10, weeks: 4, cue: cue, remindAt: remindAt));
+    return now = _plan(
+      intake: Intake(want: Want.tactics, days: 0x1F, minutes: 10, weeks: 4, cue: cue, remindAt: remindAt),
+    );
   }
 
   @override
@@ -178,7 +224,9 @@ class _Coach implements CoachService {
   @override
   Future<PlanReport> planReport(int id) async => _report;
   @override
-  Future<List<PastPlan>> finishedPlans() async => [PastPlan(id: 7, firstDay: _monday, lastDay: _monday + 27, title: 'Take free pieces')];
+  Future<List<PastPlan>> finishedPlans() async => [
+    PastPlan(id: 7, firstDay: _monday, lastDay: _monday + 27, title: 'Take free pieces'),
+  ];
   @override
   Future<String?> profile(String key) async => kept[key];
   @override
@@ -225,21 +273,23 @@ void main() {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        coachProvider.overrideWithValue(coach),
-        reminderPhoneProvider.overrideWithValue(phone ?? _Phone()),
-      ],
-      child: MaterialApp(
-        theme: buildTheme(),
-        builder: (context, c) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: true),
-          child: c!,
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          coachProvider.overrideWithValue(coach),
+          reminderPhoneProvider.overrideWithValue(phone ?? _Phone()),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          builder: (context, c) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text), disableAnimations: true),
+            child: c!,
+          ),
+          home: child,
         ),
-        home: child,
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -267,14 +317,18 @@ void main() {
 
   /// A page that opens the questions, so that they can be left.
   Widget door() => Consumer(
-    builder: (context, ref, _) => Scaffold(body: Column(children: [
-      const SizedBox(height: 60),
-      TextButton(onPressed: () => openMakePlan(context), child: const Text('open')),
-      switch (ref.watch(planProvider).value) {
-        final p? => PlanCard(plan: p),
-        null => const Text('no plan'),
-      },
-    ])),
+    builder: (context, ref, _) => Scaffold(
+      body: Column(
+        children: [
+          const SizedBox(height: 60),
+          TextButton(onPressed: () => openMakePlan(context), child: const Text('open')),
+          switch (ref.watch(planProvider).value) {
+            final p? => PlanCard(plan: p),
+            null => const Text('no plan'),
+          },
+        ],
+      ),
+    ),
   );
 
   group('words', () {
@@ -329,9 +383,24 @@ void main() {
 
       await tester.enterText(find.byType(TextField), '1400');
       await tap(tester, 'See the plan');
-      const answered = Intake(want: Want.tactics, days: 0x3F, minutes: 20, weeks: 4, cue: 'Before bed', remindAt: 21 * 60 + 30, wish: 1400);
+      const answered = Intake(
+        want: Want.tactics,
+        days: 0x3F,
+        minutes: 20,
+        weeks: 4,
+        cue: 'Before bed',
+        remindAt: 21 * 60 + 30,
+        wish: 1400,
+      );
       expect(coach.previews, [answered]);
-      for (final text in ['Find forks', 'Win your won games', '1. Learn', '4. Prove', 'Lesson: Forks', 'From 1200 (Lichess rapid) that is a real step.']) {
+      for (final text in [
+        'Find forks',
+        'Win your won games',
+        '1. Learn',
+        '4. Prove',
+        'Lesson: Forks',
+        'From 1200 (Lichess rapid) that is a real step.',
+      ]) {
         await look(tester, find.text(text));
       }
       expect(coach.started, isEmpty);
@@ -436,7 +505,13 @@ void main() {
   });
 
   group('Today\'s strip', () {
-    Future<void> card(WidgetTester tester, _Coach coach) => show(tester, Scaffold(body: Center(child: PlanCard(plan: coach.now!))), coach: coach);
+    Future<void> card(WidgetTester tester, _Coach coach) => show(
+      tester,
+      Scaffold(
+        body: Center(child: PlanCard(plan: coach.now!)),
+      ),
+      coach: coach,
+    );
 
     testWidgets('where the plan is, spoken too', (tester) async {
       final handle = tester.ensureSemantics();
@@ -447,12 +522,19 @@ void main() {
     });
 
     testWidgets('one thing at a time: the look back, then the offer, then the note', (tester) async {
-      await card(tester, _Coach(now: _plan(checkDue: true, offer: 'Three days of 5 minutes would fit better.', note: 'A busy week.')));
+      await card(
+        tester,
+        _Coach(
+          now: _plan(checkDue: true, offer: 'Three days of 5 minutes would fit better.', note: 'A busy week.'),
+        ),
+      );
       expect(find.text('Look back on week 2'), findsOneWidget);
       expect(find.textContaining('would fit better'), findsNothing);
       expect(find.text('A busy week.'), findsNothing);
 
-      final offered = _Coach(now: _plan(offer: 'Three days of 5 minutes would fit better.', note: 'A busy week.'));
+      final offered = _Coach(
+        now: _plan(offer: 'Three days of 5 minutes would fit better.', note: 'A busy week.'),
+      );
       await card(tester, offered);
       expect(find.text('A busy week.'), findsNothing);
       await tap(tester, 'Make it smaller');
@@ -466,14 +548,21 @@ void main() {
     });
 
     testWidgets('paused, it asks for nothing', (tester) async {
-      await card(tester, _Coach(now: _plan(status: PlanStatus.paused, checkDue: true, note: 'A busy week.')));
+      await card(
+        tester,
+        _Coach(
+          now: _plan(status: PlanStatus.paused, checkDue: true, note: 'A busy week.'),
+        ),
+      );
       expect(find.text('Your plan is paused'), findsOneWidget);
       expect(find.byType(DayDots), findsNothing);
       expect(find.text('A busy week.'), findsNothing);
     });
 
     testWidgets('finished, it leads to the report, which is then read', (tester) async {
-      final coach = _Coach(now: _plan(status: PlanStatus.finished, week: 4, news: 'Your plan is done.'));
+      final coach = _Coach(
+        now: _plan(status: PlanStatus.finished, week: 4, news: 'Your plan is done.'),
+      );
       await card(tester, coach);
       await tap(tester, 'Your plan\'s report');
       expect(find.text('You trained on 17 of 20 days'), findsOneWidget);
@@ -487,7 +576,13 @@ void main() {
       await show(tester, const PlanScreen(), coach: coach);
       expect(find.text('Week 2 of 4'), findsOneWidget);
       expect(find.text('5/12'), findsOneWidget);
-      for (final text in ['Before: missed 19 of 24\nSince: missed 1 of 6', 'Likely', 'Now', 'A little easier this week.', 'Plans you finished']) {
+      for (final text in [
+        'Before: missed 19 of 24\nSince: missed 1 of 6',
+        'Likely',
+        'Now',
+        'A little easier this week.',
+        'Plans you finished',
+      ]) {
         await look(tester, find.text(text));
       }
       // A goal says how sure it is.
@@ -529,7 +624,12 @@ void main() {
   group('the look back', () {
     testWidgets('one question, and what follows from it', (tester) async {
       final coach = _Coach(now: _plan(checkDue: true))
-        ..check = WeekCheck(week: _week(2, begun: true, closed: true, trained: 4), moved: 'Forks: you missed 1 of 6 chances.', changes: const ['A little easier this week.'], next: _week(3));
+        ..check = WeekCheck(
+          week: _week(2, begun: true, closed: true, trained: 4),
+          moved: 'Forks: you missed 1 of 6 chances.',
+          changes: const ['A little easier this week.'],
+          next: _week(3),
+        );
       await show(tester, const WeekCheckScreen(), coach: coach);
       expect(find.text('You trained on 3 of the 5 days you chose.'), findsOneWidget);
       await tap(tester, 'Too hard');
@@ -541,7 +641,11 @@ void main() {
 
     testWidgets('the last one leads to the report', (tester) async {
       final coach = _Coach(now: _plan(checkDue: true, week: 4))
-        ..check = WeekCheck(week: _week(4, begun: true, closed: true, trained: 5), moved: 'You did it.', changes: const []);
+        ..check = WeekCheck(
+          week: _week(4, begun: true, closed: true, trained: 5),
+          moved: 'You did it.',
+          changes: const [],
+        );
       await show(tester, const WeekCheckScreen(), coach: coach);
       coach.now = _plan(status: PlanStatus.finished, week: 4, news: 'Your plan is done.');
       await tap(tester, 'About right');
@@ -569,10 +673,13 @@ void main() {
       (String, Uint8List)? saved;
       await show(
         tester,
-        ReportScreen(id: 7, savePicture: (name, png) async {
-          saved = (name, png);
-          return true;
-        }),
+        ReportScreen(
+          id: 7,
+          savePicture: (name, png) async {
+            saved = (name, png);
+            return true;
+          },
+        ),
         coach: _Coach(),
       );
       final button = find.text('Save as a picture');
@@ -600,21 +707,46 @@ void main() {
   });
 
   testWidgets('games carry the thing to keep in mind', (tester) async {
-    await show(tester, const Scaffold(body: FocusCard()), coach: _Coach(now: _plan(focus: 'Trade pieces, not pawns.')));
+    await show(
+      tester,
+      const Scaffold(body: FocusCard()),
+      coach: _Coach(now: _plan(focus: 'Trade pieces, not pawns.')),
+    );
     expect(find.text('Trade pieces, not pawns.'), findsOneWidget);
-    await show(tester, const Scaffold(body: FocusCard()), coach: _Coach(now: _plan()));
+    await show(
+      tester,
+      const Scaffold(body: FocusCard()),
+      coach: _Coach(now: _plan()),
+    );
     expect(find.text('Keep in mind'), findsNothing);
   });
 
   testWidgets('everything fits a small phone with large text', (tester) async {
-    final due = _plan(checkDue: true, note: 'A busy week. The next one keeps the work on forks and leaves the extras out.');
+    final due = _plan(
+      checkDue: true,
+      note: 'A busy week. The next one keeps the work on forks and leaves the extras out.',
+    );
     for (final screen in [
       const PlanScreen(),
       const WeekCheckScreen(),
       const ReportScreen(id: 7),
-      Scaffold(body: ListView(children: [PlanCard(plan: _plan(offer: 'Three days of 5 minutes would fit better.')), const PlanOffer(), PlanCard(plan: due)])),
+      Scaffold(
+        body: ListView(
+          children: [
+            PlanCard(plan: _plan(offer: 'Three days of 5 minutes would fit better.')),
+            const PlanOffer(),
+            PlanCard(plan: due),
+          ],
+        ),
+      ),
     ]) {
-      await show(tester, screen, coach: _Coach(now: due), text: 1.8, size: const Size(320, 640));
+      await show(
+        tester,
+        screen,
+        coach: _Coach(now: due),
+        text: 1.8,
+        size: const Size(320, 640),
+      );
       expect(tester.takeException(), isNull, reason: '${screen.runtimeType}');
     }
     final coach = _Coach();

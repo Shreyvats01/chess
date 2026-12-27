@@ -83,7 +83,10 @@ impl Coach {
             let mut tell = |id| {
                 found.entry(id).or_insert_with(|| (c.game.clone(), c.ply));
             };
-            if m.promotion().is_some_and(|r| r != Role::Queen) && good && c.best.as_deref().is_none_or(|b| b == c.played) {
+            if m.promotion().is_some_and(|r| r != Role::Queen)
+                && good
+                && c.best.as_deref().is_none_or(|b| b == c.played)
+            {
                 tell("underpromotion");
             }
             if c.class == "brilliant" {
@@ -121,7 +124,14 @@ impl Coach {
             .into_iter()
             .filter_map(|f| {
                 let (_, title, text) = FINDS.iter().find(|(id, _, _)| *id == f.id)?;
-                Some(Find { id: f.id, title: (*title).into(), text: (*text).into(), at_ms: f.at_ms, game: f.game, ply: f.ply })
+                Some(Find {
+                    id: f.id,
+                    title: (*title).into(),
+                    text: (*text).into(),
+                    at_ms: f.at_ms,
+                    game: f.game,
+                    ply: f.ply,
+                })
             })
             .collect();
         all.sort_by_key(|f| std::cmp::Reverse(f.at_ms));
@@ -158,12 +168,17 @@ impl Coach {
             }
         };
         let games = self.store.game_extras()?;
-        let fair = || games.iter().filter(|g| g.own_moves >= GAME_MOVES && (g.mode == "own" || g.unaided == Some(true)));
-        if let Some(g) = fair().filter(|g| g.accuracy.is_some()).max_by(|a, b| a.accuracy.unwrap_or(0.0).total_cmp(&b.accuracy.unwrap_or(0.0))) {
+        let fair =
+            || games.iter().filter(|g| g.own_moves >= GAME_MOVES && (g.mode == "own" || g.unaided == Some(true)));
+        if let Some(g) = fair()
+            .filter(|g| g.accuracy.is_some())
+            .max_by(|a, b| a.accuracy.unwrap_or(0.0).total_cmp(&b.accuracy.unwrap_or(0.0)))
+        {
             add("accuracy", g.accuracy.unwrap_or(0.0), 1.0, Some(g.game.clone()));
         }
         // The first to be beaten at that rating.
-        let beaten = games.iter().rev().filter(|g| g.mode == "own" && g.result == Some(1.0) && g.opponent_rating.is_some());
+        let beaten =
+            games.iter().rev().filter(|g| g.mode == "own" && g.result == Some(1.0) && g.opponent_rating.is_some());
         if let Some(g) = beaten.max_by_key(|g| g.opponent_rating) {
             add("beaten", f64::from(g.opponent_rating.unwrap_or(0)), 1.0, Some(g.game.clone()));
         }
@@ -182,7 +197,8 @@ impl Coach {
     /// Keeps the records, and notes those that were beaten. A streak grows
     /// every day and Rush says so itself, so neither is news.
     pub(super) fn settle_records(&mut self, clock: Clock) -> Result<()> {
-        let known: HashMap<String, RecordRow> = self.store.record_rows()?.into_iter().map(|r| (r.id.clone(), r)).collect();
+        let known: HashMap<String, RecordRow> =
+            self.store.record_rows()?.into_iter().map(|r| (r.id.clone(), r)).collect();
         let enough = self.store.game_extras()?.len() > RECORD_GAMES;
         let mut fresh: Vec<String> = self.store.get_json(FRESH_RECORDS_KEY)?.unwrap_or_default();
         for r in self.record_rows(clock)? {
@@ -201,7 +217,11 @@ impl Coach {
     /// The records beaten since the player last looked.
     pub(super) fn fresh_records(&self, clock: Clock) -> Result<Vec<Record>> {
         let fresh: Vec<String> = self.store.get_json(FRESH_RECORDS_KEY)?.unwrap_or_default();
-        Ok(if fresh.is_empty() { Vec::new() } else { self.records(clock)?.into_iter().filter(|r| fresh.contains(&r.id)).collect() })
+        Ok(if fresh.is_empty() {
+            Vec::new()
+        } else {
+            self.records(clock)?.into_iter().filter(|r| fresh.contains(&r.id)).collect()
+        })
     }
 
     pub(super) fn see_records(&self) -> Result<()> {
@@ -227,7 +247,15 @@ mod tests {
             opponent: Some("Anna".into()),
             opponent_rating: Some(1450),
             plies: 61,
-            moves: vec![MoveFact { ply: 61, fen: fen.into(), played: played.into(), best: Some(played.into()), class: class.into(), ep_before: 0.9, ..MoveFact::default() }],
+            moves: vec![MoveFact {
+                ply: 61,
+                fen: fen.into(),
+                played: played.into(),
+                best: Some(played.into()),
+                class: class.into(),
+                ep_before: 0.9,
+                ..MoveFact::default()
+            }],
             ..GameDigest::default()
         }
     }
@@ -263,7 +291,11 @@ mod tests {
         c.moments(at(0)).unwrap();
         let smothered = "6rk/6pp/8/6N1/8/8/8/K7 w - - 0 1";
         // With help it is not theirs.
-        let bot = |id: &str, unaided| GameDigest { mode: Some("bot".into()), unaided: Some(unaided), ..won(id, smothered, "g5f7", "best") };
+        let bot = |id: &str, unaided| GameDigest {
+            mode: Some("bot".into()),
+            unaided: Some(unaided),
+            ..won(id, smothered, "g5f7", "best")
+        };
         c.ingest_game(&bot("helped", false), at(1)).unwrap();
         assert!(c.moments(at(1)).unwrap().finds.is_empty());
         c.ingest_game(&bot("alone", true), at(2)).unwrap();
@@ -298,7 +330,11 @@ mod tests {
         g.moves[0].ep_before = 0.04;
         g.result = Some(0.5);
         c.ingest_game(&g, at(1)).unwrap();
-        c.ingest_game(&GameDigest { accuracy: Some(97.4), ..won("clean", "6k1/8/8/8/8/8/8/K3R3 w - - 0 1", "e1e2", "best") }, at(2)).unwrap();
+        c.ingest_game(
+            &GameDigest { accuracy: Some(97.4), ..won("clean", "6k1/8/8/8/8/8/8/K3R3 w - - 0 1", "e1e2", "best") },
+            at(2),
+        )
+        .unwrap();
         assert_eq!(ids(&c.moments(at(2)).unwrap()), ["narrow_escape", "near_perfect"]);
     }
 
@@ -307,7 +343,8 @@ mod tests {
         let mut c = Coach::in_memory(1).unwrap();
         let play = |c: &mut Coach, day: i64, accuracy, rating| {
             let g = won(&format!("g{day}"), "6k1/8/8/8/8/8/8/K3R3 w - - 0 1", "e1e2", "best");
-            c.ingest_game(&GameDigest { accuracy: Some(accuracy), opponent_rating: Some(rating), ..g }, at(day)).unwrap();
+            c.ingest_game(&GameDigest { accuracy: Some(accuracy), opponent_rating: Some(rating), ..g }, at(day))
+                .unwrap();
             let m = c.moments(at(day)).unwrap();
             c.see_moments(at(day)).unwrap();
             m.records
@@ -317,7 +354,10 @@ mod tests {
         }
         assert!(play(&mut c, 5, 70.0, 1400).is_empty());
         let r = play(&mut c, 6, 91.24, 1500);
-        assert_eq!(r.iter().map(|r| (r.id.as_str(), r.value.as_str())).collect::<Vec<_>>(), [("accuracy", "91.2%"), ("beaten", "1500")]);
+        assert_eq!(
+            r.iter().map(|r| (r.id.as_str(), r.value.as_str())).collect::<Vec<_>>(),
+            [("accuracy", "91.2%"), ("beaten", "1500")]
+        );
         assert_eq!((r[0].detail.as_str(), r[0].game.as_deref()), ("Against Anna", Some("g6")));
         assert!(play(&mut c, 7, 90.0, 1500).is_empty());
         let all = c.records(at(7)).unwrap();

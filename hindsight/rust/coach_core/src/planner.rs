@@ -444,12 +444,13 @@ pub fn focus_reason(def: &SkillDef, row: &SkillRow, overall: &Glicko) -> String 
     if row.impact_games >= 3 && row.impact >= 0.01 {
         let mut s = format!(
             "{} cost you about {:.2} points a game over your last {} analysed games",
-            def.name,
-            row.impact,
-            row.impact_games
+            def.name, row.impact, row.impact_games
         );
         if gap > 50.0 {
-            s.push_str(&format!(", and your {name} rating ({:.0}) is {:.0} below your overall {:.0}.", row.glicko.rating, gap, overall.rating));
+            s.push_str(&format!(
+                ", and your {name} rating ({:.0}) is {:.0} below your overall {:.0}.",
+                row.glicko.rating, gap, overall.rating
+            ));
         } else {
             s.push('.');
         }
@@ -541,7 +542,13 @@ fn side_blocks(inputs: &Inputs<'_>, budget: f64, game: bool) -> Vec<Block> {
         side.push((o.new, o.wait, playout_block(o, &o.why)));
     }
     if inputs.due_lines > 0 {
-        let most = if budget < 10.0 { 2 } else if budget < 20.0 { 3 } else { 5 };
+        let most = if budget < 10.0 {
+            2
+        } else if budget < 20.0 {
+            3
+        } else {
+            5
+        };
         let n = inputs.due_lines.min(most);
         let why = if n == 1 {
             "One move from your openings is due. It cost you points before.".to_string()
@@ -677,11 +684,16 @@ fn program_session(p: &mut Plan, inputs: &Inputs<'_>, day: &ProgramDay, rng: &mu
     left -= lesson.as_ref().map_or(0.0, Block::minutes);
     // As every other day without a plan, or when there is no day to spare.
     let turn = inputs.game_wait.is_none_or(|d| d >= GAME_EVERY_DAYS) || (day.game_now && inputs.game_wait != Some(0));
-    let game = (budget >= GAME_BUDGET && day.game && turn && left >= GAMES[1].1).then(|| game_block(inputs.game_wait, left - LEAST));
+    let game = (budget >= GAME_BUDGET && day.game && turn && left >= GAMES[1].1)
+        .then(|| game_block(inputs.game_wait, left - LEAST));
     left -= game.as_ref().map_or(0.0, Block::minutes);
 
     let whole = !checked && lesson.is_none() && game.is_none();
-    let mut side = if checked || (lesson.is_some() && budget < GAME_BUDGET) { Vec::new() } else { side_blocks(inputs, budget, !whole) };
+    let mut side = if checked || (lesson.is_some() && budget < GAME_BUDGET) {
+        Vec::new()
+    } else {
+        side_blocks(inputs, budget, !whole)
+    };
     // Endgames keep to their share too, and still never wait for long.
     if !day.endgame && !day.endgames && inputs.endgame.as_ref().is_some_and(|e| e.new || e.wait < 3) {
         side.retain(|b| b.kind != BlockKind::Endgame);
@@ -715,7 +727,8 @@ fn program_session(p: &mut Plan, inputs: &Inputs<'_>, day: &ProgramDay, rng: &mu
     }
     p.blocks.extend(reviews.into_iter().chain(lesson).chain(side));
     if !instead || left >= LEAST {
-        let own = if instead { left as u32 } else { ((budget * 0.15) as u32).max(1).min((left - goal).max(0.0) as u32) };
+        let own =
+            if instead { left as u32 } else { ((budget * 0.15) as u32).max(1).min((left - goal).max(0.0) as u32) };
         let own = inputs.new_mistakes.min(own);
         if own > 0 {
             p.blocks.push(own_block(own));
@@ -822,7 +835,9 @@ fn focus_and_mix(p: &mut Plan, inputs: &Inputs<'_>, mut left: f64, least: f64, b
         }
         // Winning won games is trained by winning them.
         let played = inputs.playout.as_ref().filter(|o| {
-            focus.skill.id == "conversion" && o.skill == "conversion" && !p.blocks.iter().any(|b| b.kind == BlockKind::Playout)
+            focus.skill.id == "conversion"
+                && o.skill == "conversion"
+                && !p.blocks.iter().any(|b| b.kind == BlockKind::Playout)
         });
         let n = (focus_minutes / MIN_PER_PUZZLE).round() as u32;
         if let Some(o) = played.filter(|_| left >= MIN_PER_PLAYOUT) {
@@ -940,7 +955,13 @@ mod tests {
     }
 
     fn won_game(new: bool, wait: i64) -> PlayoutPick {
-        PlayoutPick { id: "playout:g:41".into(), skill: "conversion".into(), new, wait, why: "You were winning here.".into() }
+        PlayoutPick {
+            id: "playout:g:41".into(),
+            skill: "conversion".into(),
+            new,
+            wait,
+            why: "You were winning here.".into(),
+        }
     }
 
     #[test]
@@ -960,7 +981,10 @@ mod tests {
         i.budget_min = 14;
         let p = plan(&i, &mut Rng::new(1));
         let k = kinds(&p);
-        assert!(k.contains(&BlockKind::Opening) && k.contains(&BlockKind::Playout) && !k.contains(&BlockKind::Focus), "{k:?}");
+        assert!(
+            k.contains(&BlockKind::Opening) && k.contains(&BlockKind::Playout) && !k.contains(&BlockKind::Focus),
+            "{k:?}"
+        );
         let b = p.blocks.iter().find(|b| b.kind == BlockKind::Playout).unwrap();
         assert!(b.why.contains("onver") && b.count == 1, "{}", b.why);
     }
@@ -988,7 +1012,10 @@ mod tests {
         // Room for both.
         i.budget_min = 15;
         let k = kinds(&plan(&i, &mut Rng::new(1)));
-        assert!(k.contains(&BlockKind::Opening) && k.contains(&BlockKind::Endgame) && k.contains(&BlockKind::Warmup), "{k:?}");
+        assert!(
+            k.contains(&BlockKind::Opening) && k.contains(&BlockKind::Endgame) && k.contains(&BlockKind::Warmup),
+            "{k:?}"
+        );
         // Five minutes: not every day, and never put off for long.
         i.budget_min = 5;
         i.endgame = None;
@@ -1004,7 +1031,13 @@ mod tests {
         let mut i = inputs(&s, &l, &a);
         i.endgame = lucena(false, 1);
         i.due_lines = 2;
-        for (budget, wait, base) in [(10, Some(9), None), (20, Some(1), None), (20, Some(2), Some(10)), (20, None, Some(10)), (30, Some(5), Some(15))] {
+        for (budget, wait, base) in [
+            (10, Some(9), None),
+            (20, Some(1), None),
+            (20, Some(2), Some(10)),
+            (20, None, Some(10)),
+            (30, Some(5), Some(15)),
+        ] {
             (i.budget_min, i.game_wait) = (budget, wait);
             let p = plan(&i, &mut Rng::new(1));
             let game = p.blocks.last().filter(|b| b.kind == BlockKind::Game);
@@ -1018,7 +1051,12 @@ mod tests {
     #[test]
     fn whatever_is_due_the_session_keeps_to_its_time() {
         let (s, mut l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
-        let habit = HabitPick { key: "missed:fork".into(), skill: "forks".into(), label: "You miss forks".into(), why: "Why.".into() };
+        let habit = HabitPick {
+            key: "missed:fork".into(),
+            skill: "forks".into(),
+            label: "You miss forks".into(),
+            why: "Why.".into(),
+        };
         let goal = |lesson: bool, check, game, labelled| ProgramDay {
             lesson: lesson.then(|| "pins".to_string()),
             check,
@@ -1061,7 +1099,12 @@ mod tests {
                 let budget = f64::from(i.budget_min);
                 // A lesson takes six minutes, also when only five were asked for.
                 let alone = budget < 10.0 && !p.blocks.iter().any(|b| b.kind.can_wait());
-                assert!(alone || p.minutes() <= budget * 1.25, "{} of {budget} minutes: {:?} {program:?}", p.minutes(), kinds(&p));
+                assert!(
+                    alone || p.minutes() <= budget * 1.25,
+                    "{} of {budget} minutes: {:?} {program:?}",
+                    p.minutes(),
+                    kinds(&p)
+                );
                 assert!(p.minutes() >= budget * 0.6, "{} of {budget} minutes: {:?}", p.minutes(), kinds(&p));
                 assert!(p.blocks.iter().all(|b| b.count > 0 && !b.why.is_empty()));
             }
@@ -1070,7 +1113,14 @@ mod tests {
 
     /// Main goal forks, side goal pins.
     fn forks_plan() -> ProgramDay {
-        ProgramDay { main: Some("forks".into()), side: Some("pins".into()), labelled: true, owed: true, share: 0.3, ..ProgramDay::default() }
+        ProgramDay {
+            main: Some("forks".into()),
+            side: Some("pins".into()),
+            labelled: true,
+            owed: true,
+            share: 0.3,
+            ..ProgramDay::default()
+        }
     }
 
     #[test]
@@ -1101,18 +1151,35 @@ mod tests {
         i.program = Some(ProgramDay { labelled: false, owed: false, ..forks_plan() });
         for seed in 0..20 {
             let p = plan(&i, &mut Rng::new(seed));
-            assert!(!kinds(&p).iter().any(|k| matches!(k, BlockKind::Focus | BlockKind::Lesson | BlockKind::Habit)), "{:?}", kinds(&p));
+            assert!(
+                !kinds(&p).iter().any(|k| matches!(k, BlockKind::Focus | BlockKind::Lesson | BlockKind::Habit)),
+                "{:?}",
+                kinds(&p)
+            );
             let mix = p.blocks.iter().find(|b| b.kind == BlockKind::Mix).unwrap();
-            assert!(mix.mix.iter().step_by(2).all(|s| s == "forks") && mix.mix.iter().skip(1).step_by(2).all(|s| s != "forks"), "{:?}", mix.mix);
+            assert!(
+                mix.mix.iter().step_by(2).all(|s| s == "forks")
+                    && mix.mix.iter().skip(1).step_by(2).all(|s| s != "forks"),
+                "{:?}",
+                mix.mix
+            );
             assert_eq!(mix.mix[1], "pins");
             assert!(!mix.why.to_lowercase().contains("fork"), "{}", mix.why);
         }
-        let d = |labelled, owed, habit: Option<&str>| ProgramDay { labelled, owed, habits: [habit.map(String::from), None], ..forks_plan() };
+        let d = |labelled, owed, habit: Option<&str>| ProgramDay {
+            labelled,
+            owed,
+            habits: [habit.map(String::from), None],
+            ..forks_plan()
+        };
         assert!(d(true, true, Some("missed:fork")).wants_habit() && d(true, false, None).wants_habit());
         assert!(!d(false, false, Some("missed:fork")).wants_habit(), "it would say what to look for");
         assert!(!d(true, true, None).wants_habit(), "the goal goes first");
         assert_eq!(d(true, true, Some("missed:fork")).habit_weight("missed:pin"), 0.0);
-        assert!(d(true, false, Some("missed:fork")).habit_weight("missed:fork") > d(true, false, Some("missed:fork")).habit_weight("missed:pin"));
+        assert!(
+            d(true, false, Some("missed:fork")).habit_weight("missed:fork")
+                > d(true, false, Some("missed:fork")).habit_weight("missed:pin")
+        );
     }
 
     #[test]
@@ -1132,7 +1199,13 @@ mod tests {
         // A game when the week wants one and the last is not of yesterday,
         // or when there is no day to spare.
         let game = |i: &Inputs<'_>| kinds(&plan(i, &mut Rng::new(1))).contains(&BlockKind::Game);
-        for (wants, now, wait, expected) in [(false, false, 9, false), (true, false, 1, false), (true, false, 2, true), (true, true, 1, true), (true, true, 0, false)] {
+        for (wants, now, wait, expected) in [
+            (false, false, 9, false),
+            (true, false, 1, false),
+            (true, false, 2, true),
+            (true, true, 1, true),
+            (true, true, 0, false),
+        ] {
             i.program = Some(ProgramDay { game: wants, game_now: now, ..forks_plan() });
             i.game_wait = Some(wait);
             assert_eq!(game(&i), expected, "{wants} {now} {wait}");
@@ -1156,7 +1229,12 @@ mod tests {
         i.due_lines = 9;
         i.lines_wait = 1;
         i.endgame = lucena(false, 1);
-        let forks = HabitPick { key: "missed:fork".into(), skill: "forks".into(), label: "You miss forks".into(), why: "Why.".into() };
+        let forks = HabitPick {
+            key: "missed:fork".into(),
+            skill: "forks".into(),
+            label: "You miss forks".into(),
+            why: "Why.".into(),
+        };
         for budget in [10, 15, 20, 30, 45] {
             i.budget_min = budget;
             for habit in [None, Some(forks.clone())] {
@@ -1165,7 +1243,8 @@ mod tests {
                 let p = plan(&i, &mut Rng::new(1));
                 let on: f64 = p.blocks.iter().filter(|b| b.skill.as_deref() == Some("forks")).map(Block::minutes).sum();
                 // One habit fills seven minutes at most.
-                let share = if i.habit.is_some() { 7.0f64.min(0.3 * f64::from(budget)) } else { 0.3 * f64::from(budget) };
+                let share =
+                    if i.habit.is_some() { 7.0f64.min(0.3 * f64::from(budget)) } else { 0.3 * f64::from(budget) };
                 assert!(on >= 3.0f64.max(share - 1.0), "{on} of {budget} minutes: {:?}", kinds(&p));
                 i.program = Some(ProgramDay { labelled: false, owed: false, ..forks_plan() });
                 i.habit = None;
@@ -1179,7 +1258,9 @@ mod tests {
     fn a_plan_can_be_easier_or_harder() {
         let (s, l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
         let mut i = inputs(&s, &l, &a);
-        let target = |i: &Inputs<'_>| plan(i, &mut Rng::new(1)).blocks.iter().find(|b| b.kind == BlockKind::OwnMistakes).unwrap().target;
+        let target = |i: &Inputs<'_>| {
+            plan(i, &mut Rng::new(1)).blocks.iter().find(|b| b.kind == BlockKind::OwnMistakes).unwrap().target
+        };
         assert_eq!(target(&i), TARGET);
         i.program = Some(ProgramDay { shift: -0.05, ..forks_plan() });
         assert!((target(&i) - 0.70).abs() < 1e-9);
@@ -1218,7 +1299,12 @@ mod tests {
     fn a_habit_gets_its_block_within_the_budget() {
         let (s, l, a) = (HashMap::new(), HashMap::new(), HashMap::new());
         let mut i = inputs(&s, &l, &a);
-        i.habit = Some(HabitPick { key: "missed:fork".into(), skill: "forks".into(), label: "You miss forks".into(), why: "Why.".into() });
+        i.habit = Some(HabitPick {
+            key: "missed:fork".into(),
+            skill: "forks".into(),
+            label: "You miss forks".into(),
+            why: "Why.".into(),
+        });
         for budget in [3, 5, 10, 15, 30] {
             i.budget_min = budget;
             for seed in 0..20 {

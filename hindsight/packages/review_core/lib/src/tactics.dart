@@ -165,9 +165,7 @@ int capturedValue(Position position, NormalMove move) {
   if (target != null && target.color != position.turn) {
     return pieceValue(target.role);
   }
-  if (position.board.roleAt(move.from) == Role.pawn &&
-      move.from.file != move.to.file &&
-      target == null) {
+  if (position.board.roleAt(move.from) == Role.pawn && move.from.file != move.to.file && target == null) {
     return 1;
   }
   return 0;

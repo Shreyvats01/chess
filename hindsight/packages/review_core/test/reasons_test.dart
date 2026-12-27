@@ -13,9 +13,15 @@ void main() {
   test('each reason speaks where it applies', () {
     const italian = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5';
     expect(_why(italian, 'e1e2', best: ['e1g1'])!.kind, 'castling');
-    expect(_why(italian, 'd1e2', best: ['e1g1'])!.text, startsWith('The queen comes out early while 2 of the knights and bishops are still at home. O-O castles.'));
+    expect(
+      _why(italian, 'd1e2', best: ['e1g1'])!.text,
+      startsWith('The queen comes out early while 2 of the knights and bishops are still at home. O-O castles.'),
+    );
     const castled = 'r2q1rk1/ppp2ppp/2n1bn2/3p4/3P4/2N1BN2/PPP2PPP/R2Q1RK1 w - - 0 10';
-    expect(_why(castled, 'g2g4', reply: ['f6g4', 'h2h3', 'g4f6', 'd1d2'], best: ['d1d2', 'd8d7', 'a1e1', 'a8e8'])!.text, contains('loses a pawn: 10...Nxg4'));
+    expect(
+      _why(castled, 'g2g4', reply: ['f6g4', 'h2h3', 'g4f6', 'd1d2'], best: ['d1d2', 'd8d7', 'a1e1', 'a8e8'])!.text,
+      contains('loses a pawn: 10...Nxg4'),
+    );
     expect(_why(castled, 'g2g4', reply: ['h7h6'], best: ['d1d2'])!.kind, 'king');
     expect(_why(castled, 'f3e1', best: ['d1d2'])!.kind, 'passive');
     const race = '4k3/8/8/2p5/3P4/8/8/4K3 w - - 0 1';

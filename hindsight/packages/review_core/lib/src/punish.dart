@@ -38,7 +38,9 @@ Punishment? punish({
   final next = before.play(played);
   if (next.isCheckmate) return null;
   if (next.isStalemate) return Punishment(text: '$san is stalemate, so the game is a draw.');
-  if (next.isInsufficientMaterial) return Punishment(text: '$san leaves too little to mate with, so the game is a draw.');
+  if (next.isInsufficientMaterial) {
+    return Punishment(text: '$san leaves too little to mate with, so the game is a draw.');
+  }
   final line = after.best?.pv ?? const <String>[];
   final reply = line.isEmpty ? null : parseUciMove(next, line.first);
   if (reply == null) return null;
@@ -186,7 +188,14 @@ class _Settled {
   (String, String?) words(Position before, Side you, {required bool vague}) {
     if (vague || !sure) return ('material', null);
     if (lost.isNotEmpty && won.isEmpty && lost.every((r) => r == Role.pawn)) {
-      return (switch (lost.length) { 1 => 'a pawn', 2 => 'two pawns', _ => 'several pawns' }, null);
+      return (
+        switch (lost.length) {
+          1 => 'a pawn',
+          2 => 'two pawns',
+          _ => 'several pawns',
+        },
+        null,
+      );
     }
     if (lost.length != 1) return ('material', null);
     final role = lost.single;

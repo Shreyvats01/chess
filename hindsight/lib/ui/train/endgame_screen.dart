@@ -33,33 +33,39 @@ class EndgamesScreen extends ConsumerWidget {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    'The defence is perfect: exact tables for king and queen, rook or pawn against king, '
-                    'and Stockfish for the rest. Every move is checked, so a slip is caught where it happens.',
-                    style: HType.caption,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'The defence is perfect: exact tables for king and queen, rook or pawn against king, '
+                      'and Stockfish for the rest. Every move is checked, so a slip is caught where it happens.',
+                      style: HType.caption,
+                    ),
                   ),
-                ),
-                const SizedBox(height: HSpace.x4),
-                for (final MapEntry(key: group, value: items) in groups.entries) ...[
-                  HGroup(label: group, children: [
-                    for (final e in items)
-                      HRow(
-                        leading: _GoalIcon(e),
-                        title: e.title,
-                        subtitle: [
-                          if (e.due) 'Due again',
-                          e.attempts == 0 ? e.about : '${e.attempts} ${e.attempts == 1 ? 'try' : 'tries'}',
-                        ].join('  ·  '),
-                        trailing: Stars(e.stars),
-                        onTap: () => openEndgame(context, ref, e),
-                      ),
-                  ]),
-                  const SizedBox(height: HSpace.x6),
+                  const SizedBox(height: HSpace.x4),
+                  for (final MapEntry(key: group, value: items) in groups.entries) ...[
+                    HGroup(
+                      label: group,
+                      children: [
+                        for (final e in items)
+                          HRow(
+                            leading: _GoalIcon(e),
+                            title: e.title,
+                            subtitle: [
+                              if (e.due) 'Due again',
+                              e.attempts == 0 ? e.about : '${e.attempts} ${e.attempts == 1 ? 'try' : 'tries'}',
+                            ].join('  ·  '),
+                            trailing: Stars(e.stars),
+                            onTap: () => openEndgame(context, ref, e),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: HSpace.x6),
+                  ],
                 ],
-              ]),
+              ),
             ),
           );
         },

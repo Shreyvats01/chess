@@ -133,33 +133,18 @@ void main() {
 
   group('Miss', () {
     test('fails to punish a blunder, stays short of winning', () {
-      expect(
-        classify(facts(epBefore: 0.85, epAfter: 0.60, opponentPrevious: MoveClass.blunder)),
-        MoveClass.miss,
-      );
+      expect(classify(facts(epBefore: 0.85, epAfter: 0.60, opponentPrevious: MoveClass.blunder)), MoveClass.miss);
       // Replaces Inaccuracy too.
-      expect(
-        classify(facts(epBefore: 0.74, epAfter: 0.68, opponentPrevious: MoveClass.mistake)),
-        MoveClass.miss,
-      );
+      expect(classify(facts(epBefore: 0.74, epAfter: 0.68, opponentPrevious: MoveClass.mistake)), MoveClass.miss);
     });
     test('becomes a Blunder when it loses 0.20+ and leaves EP below 0.40', () {
-      expect(
-        classify(facts(epBefore: 0.85, epAfter: 0.35, opponentPrevious: MoveClass.blunder)),
-        MoveClass.blunder,
-      );
+      expect(classify(facts(epBefore: 0.85, epAfter: 0.35, opponentPrevious: MoveClass.blunder)), MoveClass.blunder);
     });
     test('needs the opponent\'s previous move to be a Mistake or Blunder', () {
-      expect(
-        classify(facts(epBefore: 0.85, epAfter: 0.60, opponentPrevious: MoveClass.inaccuracy)),
-        MoveClass.blunder,
-      );
+      expect(classify(facts(epBefore: 0.85, epAfter: 0.60, opponentPrevious: MoveClass.inaccuracy)), MoveClass.blunder);
     });
     test('not a Miss if the mover is still winning', () {
-      expect(
-        classify(facts(epBefore: 0.95, epAfter: 0.80, opponentPrevious: MoveClass.blunder)),
-        MoveClass.mistake,
-      );
+      expect(classify(facts(epBefore: 0.95, epAfter: 0.80, opponentPrevious: MoveClass.blunder)), MoveClass.mistake);
     });
   });
 

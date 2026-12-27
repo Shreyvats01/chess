@@ -34,13 +34,9 @@ class _LearnCardState extends ConsumerState<LearnCard> {
       _error = null;
     });
     try {
-      await ref.read(gameLearnerProvider).learn(
-            id: s.id,
-            game: s.game,
-            review: review,
-            analysis: s.analysis,
-            side: s.reviewSide,
-          );
+      await ref
+          .read(gameLearnerProvider)
+          .learn(id: s.id, game: s.game, review: review, analysis: s.analysis, side: s.reviewSide);
     } catch (e) {
       debugPrint('Learning from ${s.id} failed: $e');
       if (mounted) setState(() => _error = coachErrorText(e));
@@ -78,7 +74,12 @@ class _LearnCardState extends ConsumerState<LearnCard> {
       below: habits,
       title: n == 1 ? '1 moment to train' : '$n moments to train',
       body: 'They come back in your daily sessions until they stick.',
-      action: HButton('Drill now', kind: HButtonKind.ghost, compact: true, onPressed: () => openDrills(context, ref, ListDrills(drills, 'This game'))),
+      action: HButton(
+        'Drill now',
+        kind: HButtonKind.ghost,
+        compact: true,
+        onPressed: () => openDrills(context, ref, ListDrills(drills, 'This game')),
+      ),
     );
   }
 }
@@ -93,23 +94,31 @@ class _Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HSurface(
-        padding: const EdgeInsets.all(HSpace.x4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
+    padding: const EdgeInsets.all(HSpace.x4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
             Icon(HIcons.cap, size: 24, color: HColors.win),
             const SizedBox(width: HSpace.x3),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: HType.headline),
-                const SizedBox(height: 2),
-                Text(body, style: HType.caption.copyWith(color: HColors.textSecondary)),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: HType.headline),
+                  const SizedBox(height: 2),
+                  Text(body, style: HType.caption.copyWith(color: HColors.textSecondary)),
+                ],
+              ),
             ),
             if (action != null) ...[const SizedBox(width: HSpace.x3), action!],
-          ]),
-          ?below,
-        ]),
-      );
+          ],
+        ),
+        ?below,
+      ],
+    ),
+  );
 }
 
 /// What a game says about one of the player's habits, in a few words.
@@ -121,9 +130,21 @@ class _Shell extends StatelessWidget {
     HabitStatus.new_ => (icon: HIcons.repeat, color: HColors.warning, text: 'A new habit: you $does.'),
     HabitStatus.returned => (icon: HIcons.repeat, color: HColors.danger, text: 'An old habit is back: you $does.'),
     HabitStatus.fixed => (icon: HIcons.checkCircleFill, color: HColors.win, text: 'Fixed: you no longer $does.'),
-    _ when h.misses == 0 => (icon: HIcons.checkCircle, color: HColors.win, text: 'Habit held off: you took ${h.chances == 1 ? 'your chance' : 'all ${h.chances} chances'} for ${h.noun}.'),
-    _ when h.kind == HabitKind.allowed || h.chances == 1 => (icon: HIcons.repeat, color: HColors.danger, text: 'It happened again: you $does.'),
-    _ => (icon: HIcons.repeat, color: HColors.danger, text: 'An old habit: you $does. You took $held of ${h.chances} chances.'),
+    _ when h.misses == 0 => (
+      icon: HIcons.checkCircle,
+      color: HColors.win,
+      text: 'Habit held off: you took ${h.chances == 1 ? 'your chance' : 'all ${h.chances} chances'} for ${h.noun}.',
+    ),
+    _ when h.kind == HabitKind.allowed || h.chances == 1 => (
+      icon: HIcons.repeat,
+      color: HColors.danger,
+      text: 'It happened again: you $does.',
+    ),
+    _ => (
+      icon: HIcons.repeat,
+      color: HColors.danger,
+      text: 'An old habit: you $does. You took $held of ${h.chances} chances.',
+    ),
   };
 }
 
@@ -143,18 +164,24 @@ class HabitLines extends StatelessWidget {
     if (told.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: HSpace.x3),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Divider(height: 1),
-        for (final line in told.map(habitLine))
-          Padding(
-            padding: const EdgeInsets.only(top: HSpace.x3),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(line.icon, size: 18, color: line.color),
-              const SizedBox(width: HSpace.x3),
-              Expanded(child: Text(line.text, style: HType.callout)),
-            ]),
-          ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(height: 1),
+          for (final line in told.map(habitLine))
+            Padding(
+              padding: const EdgeInsets.only(top: HSpace.x3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(line.icon, size: 18, color: line.color),
+                  const SizedBox(width: HSpace.x3),
+                  Expanded(child: Text(line.text, style: HType.callout)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

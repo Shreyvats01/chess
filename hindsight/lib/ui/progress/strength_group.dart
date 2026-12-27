@@ -57,24 +57,30 @@ class StrengthGroup extends StatelessWidget {
       context,
       title: s.name,
       subtitle: strengthDetail(s),
-      builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${s.rating.round()}', style: HType.display),
-        const SizedBox(height: HSpace.x4),
-        Sparkline(values: values, height: 120),
-        const SizedBox(height: HSpace.x1),
-        Text('Last ${values.length} days with games, between $low and $high', style: HType.caption.copyWith(color: HColors.textTertiary)),
-        const SizedBox(height: HSpace.x4),
-        Text(
-          [
-            if (change != null && change != 0) '${change > 0 ? 'Up' : 'Down'} ${change.abs()} in three months.',
-            s.rd == null
-                ? 'This is the site\'s own rating, from the games you brought in.'
-                : 'From your games without help. The true figure is in that range two times in three. '
-                      'More games make it narrower, a pause makes it wider.',
-          ].join(' '),
-          style: HType.callout.copyWith(color: HColors.textSecondary),
-        ),
-      ]),
+      builder: (_) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${s.rating.round()}', style: HType.display),
+          const SizedBox(height: HSpace.x4),
+          Sparkline(values: values, height: 120),
+          const SizedBox(height: HSpace.x1),
+          Text(
+            'Last ${values.length} days with games, between $low and $high',
+            style: HType.caption.copyWith(color: HColors.textTertiary),
+          ),
+          const SizedBox(height: HSpace.x4),
+          Text(
+            [
+              if (change != null && change != 0) '${change > 0 ? 'Up' : 'Down'} ${change.abs()} in three months.',
+              s.rd == null
+                  ? 'This is the site\'s own rating, from the games you brought in.'
+                  : 'From your games without help. The true figure is in that range two times in three. '
+                        'More games make it narrower, a pause makes it wider.',
+            ].join(' '),
+            style: HType.callout.copyWith(color: HColors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -86,12 +92,19 @@ class _Now extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final change = s.change?.round() ?? 0;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (change != 0) ...[
-        Icon(change > 0 ? HIcons.trendUp : HIcons.trendDown, size: 14, color: change > 0 ? HColors.win : HColors.danger),
-        const SizedBox(width: 4),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (change != 0) ...[
+          Icon(
+            change > 0 ? HIcons.trendUp : HIcons.trendDown,
+            size: 14,
+            color: change > 0 ? HColors.win : HColors.danger,
+          ),
+          const SizedBox(width: 4),
+        ],
+        Text('${s.rating.round()}', style: HType.headline),
       ],
-      Text('${s.rating.round()}', style: HType.headline),
-    ]);
+    );
   }
 }

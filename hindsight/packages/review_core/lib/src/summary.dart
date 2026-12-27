@@ -61,12 +61,7 @@ class PhaseGrade {
 
 /// One player's numbers.
 class SideSummary {
-  const SideSummary({
-    required this.accuracy,
-    required this.counts,
-    required this.gameRating,
-    required this.phases,
-  });
+  const SideSummary({required this.accuracy, required this.counts, required this.gameRating, required this.phases});
 
   final double? accuracy;
   final Map<MoveClass, int> counts;
@@ -84,13 +79,8 @@ class SideSummary {
 
   static SideSummary fromJson(Map<String, Object?> j) => SideSummary(
     accuracy: (j['accuracy'] as num?)?.toDouble(),
-    counts: {
-      for (final e in (j['counts']! as Map).entries)
-        MoveClass.parse(e.key as String): e.value as int,
-    },
-    gameRating: j['effectiveElo'] == null
-        ? null
-        : RatingEstimate.fromJson((j['effectiveElo']! as Map).cast()),
+    counts: {for (final e in (j['counts']! as Map).entries) MoveClass.parse(e.key as String): e.value as int},
+    gameRating: j['effectiveElo'] == null ? null : RatingEstimate.fromJson((j['effectiveElo']! as Map).cast()),
     phases: {
       for (final e in (j['phases']! as Map).entries)
         GamePhase.values.byName(e.key as String): PhaseGrade.fromJson((e.value as Map).cast()),
@@ -159,9 +149,7 @@ class OpeningReport {
     lastBookPly: j['lastBookPly'] as int?,
     firstNonBookPly: j['firstNonBookPly'] as int?,
     firstNonBookSan: j['firstNonBookSan'] as String?,
-    firstNonBookClass: j['firstNonBookClass'] == null
-        ? null
-        : MoveClass.parse(j['firstNonBookClass']! as String),
+    firstNonBookClass: j['firstNonBookClass'] == null ? null : MoveClass.parse(j['firstNonBookClass']! as String),
     leftBookFirst: j['leftBookFirst'] == null ? null : Side.values.byName(j['leftBookFirst']! as String),
     mostPlayed: j['mostPlayed'] == null ? null : BookMove.fromJson((j['mostPlayed']! as Map).cast()),
     evalAtBookEnd: Eval.fromJson((j['evalAtBookEnd']! as Map).cast()),
@@ -171,12 +159,7 @@ class OpeningReport {
 
 /// Middlegame or endgame summary.
 class PhaseSummary {
-  const PhaseSummary({
-    required this.phase,
-    required this.counts,
-    required this.biggestSwingPly,
-    required this.lines,
-  });
+  const PhaseSummary({required this.phase, required this.counts, required this.biggestSwingPly, required this.lines});
 
   final GamePhase phase;
   final Map<Side, Map<MoveClass, int>> counts;
@@ -189,8 +172,7 @@ class PhaseSummary {
   Map<String, Object?> toJson() => {
     'phase': phase.name,
     'counts': {
-      for (final s in counts.entries)
-        s.key.name: {for (final e in s.value.entries) e.key.name: e.value},
+      for (final s in counts.entries) s.key.name: {for (final e in s.value.entries) e.key.name: e.value},
     },
     'biggestSwingPly': biggestSwingPly,
     'lines': {for (final e in lines.entries) e.key.name: e.value},
@@ -205,9 +187,7 @@ class PhaseSummary {
         },
     },
     biggestSwingPly: j['biggestSwingPly'] as int?,
-    lines: {
-      for (final e in (j['lines']! as Map).entries) Side.values.byName(e.key as String): e.value as String,
-    },
+    lines: {for (final e in (j['lines']! as Map).entries) Side.values.byName(e.key as String): e.value as String},
   );
 }
 
@@ -262,7 +242,10 @@ class GameReview {
   /// First move of [cls] for [side] after ply [after] (cycling), for the
   /// summary table's tap-to-jump.
   int? nextOfClass(Side side, MoveClass cls, {int after = 0}) {
-    final matching = [for (final m in moves) if (m.side == side && m.moveClass == cls) m.ply];
+    final matching = [
+      for (final m in moves)
+        if (m.side == side && m.moveClass == cls) m.ply,
+    ];
     if (matching.isEmpty) return null;
     return matching.firstWhere((p) => p > after, orElse: () => matching.first);
   }
@@ -291,9 +274,7 @@ class GameReview {
     black: SideSummary.fromJson((j['black']! as Map).cast()),
     split: PhaseSplit.fromJson((j['split']! as Map).cast()),
     opening: OpeningReport.fromJson((j['opening']! as Map).cast()),
-    phaseSummaries: [
-      for (final p in j['phaseSummaries']! as List) PhaseSummary.fromJson((p as Map).cast()),
-    ],
+    phaseSummaries: [for (final p in j['phaseSummaries']! as List) PhaseSummary.fromJson((p as Map).cast())],
     keyMoments: (j['keyMoments']! as List).cast<int>(),
     overview: j['overview']! as String,
     ratingsUsed: {
@@ -305,21 +286,23 @@ class GameReview {
 
 String _numbered(MoveReview m) {
   final number = m.moveNumber;
-  return m.side == Side.white
-      ? '$number.${m.san}${m.moveClass.notation}'
-      : '$number...${m.san}${m.moveClass.notation}';
+  return m.side == Side.white ? '$number.${m.san}${m.moveClass.notation}' : '$number...${m.san}${m.moveClass.notation}';
 }
 
 /// Builds the middlegame/endgame summary.
 PhaseSummary buildPhaseSummary(GamePhase phase, List<MoveReview> moves, ImportedGame game) {
-  final inPhase = [for (final m in moves) if (m.phase == phase) m];
+  final inPhase = [
+    for (final m in moves)
+      if (m.phase == phase) m,
+  ];
   final counts = <Side, Map<MoveClass, int>>{};
   final lines = <Side, String>{};
   for (final side in Side.values) {
-    final own = [for (final m in inPhase) if (m.side == side) m];
-    counts[side] = {
-      for (final c in MoveClass.values) c: own.where((m) => m.moveClass == c).length,
-    };
+    final own = [
+      for (final m in inPhase)
+        if (m.side == side) m,
+    ];
+    counts[side] = {for (final c in MoveClass.values) c: own.where((m) => m.moveClass == c).length};
     lines[side] = _phaseLine(phase, own);
   }
   MoveReview? biggest;
@@ -337,9 +320,16 @@ PhaseSummary buildPhaseSummary(GamePhase phase, List<MoveReview> moves, Imported
 String _phaseLine(GamePhase phase, List<MoveReview> own) {
   final name = phase.label.toLowerCase();
   if (own.isEmpty) return 'No moves in the $name.';
-  final errors = own.where((m) => m.moveClass == MoveClass.blunder || m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.miss).toList();
+  final errors = own
+      .where(
+        (m) => m.moveClass == MoveClass.blunder || m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.miss,
+      )
+      .toList();
   final brilliant = own.where((m) => m.moveClass == MoveClass.brilliant).toList();
-  final accs = [for (final m in own) if (m.accuracy != null) m.accuracy!];
+  final accs = [
+    for (final m in own)
+      if (m.accuracy != null) m.accuracy!,
+  ];
   final acc = accs.isEmpty ? null : accs.reduce((a, b) => a + b) / accs.length;
   if (errors.isEmpty) {
     if (brilliant.isNotEmpty) {
@@ -349,7 +339,10 @@ String _phaseLine(GamePhase phase, List<MoveReview> own) {
     return 'Clean $name: no mistakes$pct.';
   }
   final worst = errors.reduce((a, b) => a.epLoss >= b.epLoss ? a : b);
-  final beforeWorst = [for (final m in own) if (m.ply < worst.ply && m.accuracy != null) m.accuracy!];
+  final beforeWorst = [
+    for (final m in own)
+      if (m.ply < worst.ply && m.accuracy != null) m.accuracy!,
+  ];
   final accBefore = beforeWorst.isEmpty ? null : beforeWorst.reduce((a, b) => a + b) / beforeWorst.length;
   final adjective = accBefore == null
       ? 'Shaky'
@@ -383,18 +376,23 @@ String buildOverview({
   final edge = bookEnd.isMate ? 1000 : bookEnd.cp!;
   final openingName = opening.opening?.name;
   final inOpening = openingName == null ? 'the opening' : 'the $openingName';
-  final openingErrors = moves.where((m) => m.phase == GamePhase.opening && (m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.blunder)).toList();
+  final openingErrors = moves
+      .where(
+        (m) => m.phase == GamePhase.opening && (m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.blunder),
+      )
+      .toList();
   if (openingErrors.isEmpty) {
     if (edge.abs() < 50) {
       sentences.add('Both sides handled $inOpening well.');
     } else {
-      sentences.add('${edge > 0 ? 'White' : 'Black'} came out of $inOpening with ${edge.abs() < 150 ? 'a small edge' : 'a clear advantage'}.');
+      sentences.add(
+        '${edge > 0 ? 'White' : 'Black'} came out of $inOpening with ${edge.abs() < 150 ? 'a small edge' : 'a clear advantage'}.',
+      );
     }
   }
 
   // The decisive error.
-  final errors = moves.where((m) => m.moveClass.isError).toList()
-    ..sort((a, b) => b.epLoss.compareTo(a.epLoss));
+  final errors = moves.where((m) => m.moveClass.isError).toList()..sort((a, b) => b.epLoss.compareTo(a.epLoss));
   if (errors.isNotEmpty && errors.first.epLoss >= 0.10) {
     final e = errors.first;
     final who = sideName(e.side);

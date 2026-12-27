@@ -96,24 +96,37 @@ class _AtYourLevelState extends ConsumerState<AtYourLevel> {
         final lines = <String>['Players at $_rating: $top.'];
         if (best != null && best != widget.played) {
           final b = prob(best);
-          lines.add('Your ${_san(widget.played)}: ${_pct(played)} of them. The best, ${_san(best)}: ${_pct(b)}'
-              '${b < 0.15 ? ', a hard find at this level' : b >= 0.5 ? ', which most of them find' : ''}.');
+          lines.add(
+            'Your ${_san(widget.played)}: ${_pct(played)} of them. The best, ${_san(best)}: ${_pct(b)}'
+            '${b < 0.15
+                ? ', a hard find at this level'
+                : b >= 0.5
+                ? ', which most of them find'
+                : ''}.',
+          );
         } else {
-          lines.add('${_pct(played)} of them play ${_san(widget.played)}'
-              '${played < 0.15 ? ': a hard find at this level' : ''}.');
+          lines.add(
+            '${_pct(played)} of them play ${_san(widget.played)}'
+            '${played < 0.15 ? ': a hard find at this level' : ''}.',
+          );
         }
         final realistic = realisticMove(widget.candidates, prob);
         if (realistic != null && best != null && realistic.$1 != best) {
           final (uci, cost) = realistic;
-          lines.add('Realistic at this level: ${_san(uci)}, which ${_pct(prob(uci))} of them find, '
-              'for ${cost < 0.005 ? 'no loss' : 'only ${(cost * 100).round()}% of a point less than the best'}.');
+          lines.add(
+            'Realistic at this level: ${_san(uci)}, which ${_pct(prob(uci))} of them find, '
+            'for ${cost < 0.005 ? 'no loss' : 'only ${(cost * 100).round()}% of a point less than the best'}.',
+          );
         }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: HSpace.x5),
-          HOverline('At your level'),
-          const SizedBox(height: HSpace.x2),
-          Text(lines.join(' '), style: HType.body.copyWith(color: HColors.textSecondary)),
-        ]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: HSpace.x5),
+            HOverline('At your level'),
+            const SizedBox(height: HSpace.x2),
+            Text(lines.join(' '), style: HType.body.copyWith(color: HColors.textSecondary)),
+          ],
+        );
       },
     );
   }

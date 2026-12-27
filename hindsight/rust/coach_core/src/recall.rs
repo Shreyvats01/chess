@@ -91,7 +91,11 @@ mod tests {
     fn folding_is_fixed() {
         let v: Vec<f32> = (0..4096).map(|i| ((i * 7919) % 101) as f32).collect();
         let c = Code::fold(&v);
-        let sum = c.to_bytes().iter().enumerate().fold(0u64, |s, (i, b)| s.wrapping_mul(31).wrapping_add(u64::from(*b) + i as u64));
+        let sum = c
+            .to_bytes()
+            .iter()
+            .enumerate()
+            .fold(0u64, |s, (i, b)| s.wrapping_mul(31).wrapping_add(u64::from(*b) + i as u64));
         assert_eq!(sum, 6_704_809_862_474_503_686);
     }
 }

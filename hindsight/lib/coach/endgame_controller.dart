@@ -103,7 +103,9 @@ class EndgameController extends BoardDrill {
       final how = extra == 0 ? 'the quickest way' : '$extra ${BoardDrill.movesWord(extra)} slower than perfect play';
       return 'Done in $moves ${BoardDrill.movesWord(moves)}: $how.';
     }
-    return par == null ? 'Done in $moves ${BoardDrill.movesWord(moves)}.' : 'Done in $moves ${BoardDrill.movesWord(moves)} (par $par).';
+    return par == null
+        ? 'Done in $moves ${BoardDrill.movesWord(moves)}.'
+        : 'Done in $moves ${BoardDrill.movesWord(moves)} (par $par).';
   }
 
   @override
@@ -187,7 +189,9 @@ class EndgameController extends BoardDrill {
         say('That still wins, but takes $more more ${BoardDrill.movesWord(more)}.', DrillTone.neutral);
       }
     } else {
-      if (judged.outcome == TbOutcome.loss) return slip('That loses: ${_side(player.opposite)} now wins with best play.');
+      if (judged.outcome == TbOutcome.loss) {
+        return slip('That loses: ${_side(player.opposite)} now wins with best play.');
+      }
       if (after.isInsufficientMaterial) return done('The pawn is gone: a dead draw.');
       if (moves >= (def.hold ?? 0)) return done('Held.');
       final left = (def.hold ?? 0) - moves;
@@ -231,7 +235,13 @@ class EndgameController extends BoardDrill {
 
   Future<void> _afterEngineMove(Position before, NormalMove m) async {
     final after = position;
-    final eval = await judge!.judge(startFen: def.fen, ucis: List.of(_ucis), position: after, depth: 14, movetimeMs: 700);
+    final eval = await judge!.judge(
+      startFen: def.fen,
+      ucis: List.of(_ucis),
+      position: after,
+      depth: 14,
+      movetimeMs: 700,
+    );
     if (disposed || eval == null) return;
     final e = eval.eval;
     if (winGoal) {
@@ -240,7 +250,10 @@ class EndgameController extends BoardDrill {
       if (m.promotion == Role.queen) return done('Promoted, still winning.');
       if (_outOfMoves()) return;
       final mate = e.mate;
-      say(mate != null && e.matingSide == player ? 'Still winning: mate in ${mate.abs()}.' : 'Still winning.', DrillTone.good);
+      say(
+        mate != null && e.matingSide == player ? 'Still winning: mate in ${mate.abs()}.' : 'Still winning.',
+        DrillTone.good,
+      );
     } else {
       if (_losing(e)) return slip('That loses: ${_side(player.opposite)} can now force the win.');
       if (after.isStalemate || after.isInsufficientMaterial) return done('A dead draw.');
@@ -310,7 +323,13 @@ class EndgameController extends BoardDrill {
       final best = p == null ? const <TbMove>[] : _best(p);
       return best.isEmpty ? null : parseUciMove(at, best.first.uci);
     }
-    final eval = await judge!.judge(startFen: def.fen, ucis: ucis ?? List.of(_ucis), position: at, depth: 14, movetimeMs: 800);
+    final eval = await judge!.judge(
+      startFen: def.fen,
+      ucis: ucis ?? List.of(_ucis),
+      position: at,
+      depth: 14,
+      movetimeMs: 800,
+    );
     final uci = eval?.lines.firstOrNull?.uci;
     return uci == null ? null : parseUciMove(at, uci);
   }

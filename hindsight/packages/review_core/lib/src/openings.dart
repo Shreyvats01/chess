@@ -12,11 +12,8 @@ class OpeningName {
   final String pgn;
 
   Map<String, Object?> toJson() => {'eco': eco, 'name': name, 'pgn': pgn};
-  static OpeningName fromJson(Map<String, Object?> j) => OpeningName(
-    eco: j['eco']! as String,
-    name: j['name']! as String,
-    pgn: j['pgn']! as String,
-  );
+  static OpeningName fromJson(Map<String, Object?> j) =>
+      OpeningName(eco: j['eco']! as String, name: j['name']! as String, pgn: j['pgn']! as String);
 }
 
 /// A book continuation from a position.
@@ -30,11 +27,8 @@ class BookMove {
   final int games;
 
   Map<String, Object?> toJson() => {'uci': uci, 'san': san, 'games': games};
-  static BookMove fromJson(Map<String, Object?> j) => BookMove(
-    uci: j['uci']! as String,
-    san: j['san']! as String,
-    games: j['games']! as int,
-  );
+  static BookMove fromJson(Map<String, Object?> j) =>
+      BookMove(uci: j['uci']! as String, san: j['san']! as String, games: j['games']! as int);
 }
 
 /// Opening knowledge, looked up by EPD (see [epdOf]).
@@ -136,14 +130,11 @@ class MemoryOpeningBook implements OpeningBook {
     games: (j['games']! as Map).cast<String, int>(),
     namedLinePositions: (j['named']! as List).cast<String>().toSet(),
     openings: {
-      for (final e in (j['openings']! as Map).entries)
-        e.key as String: OpeningName.fromJson((e.value as Map).cast()),
+      for (final e in (j['openings']! as Map).entries) e.key as String: OpeningName.fromJson((e.value as Map).cast()),
     },
     moves: {
       for (final e in (j['moves']! as Map).entries)
-        e.key as String: [
-          for (final m in e.value as List) BookMove.fromJson((m as Map).cast()),
-        ],
+        e.key as String: [for (final m in e.value as List) BookMove.fromJson((m as Map).cast())],
     },
   );
 }
@@ -151,16 +142,14 @@ class MemoryOpeningBook implements OpeningBook {
 /// SAN tokens of a PGN move list, without move numbers or annotations.
 List<String> sanTokens(String pgn) => [
   for (final t in pgn.split(RegExp(r'\s+')))
-    if (t.isNotEmpty && !RegExp(r'^\d+\.+$').hasMatch(t))
-      t.replaceFirst(RegExp(r'^\d+\.+'), ''),
+    if (t.isNotEmpty && !RegExp(r'^\d+\.+$').hasMatch(t)) t.replaceFirst(RegExp(r'^\d+\.+'), ''),
 ].where((t) => t.isNotEmpty && !const {'1-0', '0-1', '1/2-1/2', '*'}.contains(t)).toList();
 
 String _bareSan(String san) => san.replaceAll(RegExp(r'[+#!?]'), '');
 
 /// Thematic offbeat lines that count as Book even when unsound.
 class ThematicLines {
-  ThematicLines(List<String> lines)
-    : _lines = [for (final l in lines) sanTokens(l).map(_bareSan).toList()];
+  ThematicLines(List<String> lines) : _lines = [for (final l in lines) sanTokens(l).map(_bareSan).toList()];
 
   final List<List<String>> _lines;
 

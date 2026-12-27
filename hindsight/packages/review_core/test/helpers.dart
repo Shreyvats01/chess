@@ -4,8 +4,7 @@ import 'dart:io' as io;
 import 'package:review_core/review_core.dart';
 
 /// The app's config file, the single source of every threshold.
-ReviewConfig loadConfig() =>
-    ReviewConfig.parse(io.File('../../assets/config/review_config.json').readAsStringSync());
+ReviewConfig loadConfig() => ReviewConfig.parse(io.File('../../assets/config/review_config.json').readAsStringSync());
 
 String fixture(String name) => io.File('test/fixtures/$name').readAsStringSync();
 

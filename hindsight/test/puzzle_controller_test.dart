@@ -63,10 +63,7 @@ void main() {
 
   test('castling is accepted in either notation', () {
     // White mates with O-O: the rook lands on f1... checks the king on f-file.
-    final p = PuzzleController(
-      fen: '5k2/8/8/8/8/8/8/4K2R b K - 0 1',
-      moves: const ['f8g8', 'e1g1', 'g8h7', 'f1f7'],
-    );
+    final p = PuzzleController(fen: '5k2/8/8/8/8/8/8/4K2R b K - 0 1', moves: const ['f8g8', 'e1g1', 'g8h7', 'f1f7']);
     p.begin();
     // dartchess plays castling as king takes rook.
     expect(p.play(mv('e1h1')), MoveOutcome.correct);

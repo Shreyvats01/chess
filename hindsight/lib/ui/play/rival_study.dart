@@ -88,57 +88,63 @@ class _RivalStudyCardState extends ConsumerState<RivalStudyCard> {
     final rival = widget.rival;
     final busy = _stage != null;
     if (rival != null && !_editing && !busy) {
-      return HGroup(label: 'Rival', footer: _error, children: [
-        HRow(
-          title: rival.name,
-          subtitle: '${rival.site} · ${rival.games} games studied',
-          chevron: false,
-        ),
-        HRow(title: 'Study someone else', onTap: () => setState(() => _editing = true)),
-      ]);
+      return HGroup(
+        label: 'Rival',
+        footer: _error,
+        children: [
+          HRow(title: rival.name, subtitle: '${rival.site} · ${rival.games} games studied', chevron: false),
+          HRow(title: 'Study someone else', onTap: () => setState(() => _editing = true)),
+        ],
+      );
     }
     return HSurface(
       child: Padding(
         padding: const EdgeInsets.all(HSpace.x4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Who is your rival?', style: HType.headline),
-          const SizedBox(height: HSpace.x2),
-          Text(
-            'Their last $rivalGames public games are read and the coach brain learns how they play. '
-            'Nothing about you is sent.',
-            style: HType.caption,
-          ),
-          const SizedBox(height: HSpace.x3),
-          Wrap(spacing: HSpace.x2, children: [
-            for (final s in GameSite.values)
-              ChoiceChip(
-                label: Text(s == GameSite.lichess ? 'Lichess' : 'Chess.com'),
-                selected: _site == s,
-                onSelected: busy ? null : (_) => setState(() => _site = s),
-              ),
-          ]),
-          const SizedBox(height: HSpace.x3),
-          TextField(
-            controller: _name,
-            enabled: !busy,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Username'),
-            onSubmitted: (_) => unawaited(_study()),
-          ),
-          const SizedBox(height: HSpace.x3),
-          if (busy) ...[
-            Text(_stage!, style: HType.caption),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Who is your rival?', style: HType.headline),
             const SizedBox(height: HSpace.x2),
-            LinearProgressIndicator(value: _progress > 0 ? _progress : null),
-            const SizedBox(height: HSpace.x2),
-            HButton('Stop', kind: HButtonKind.ghost, onPressed: () => unawaited(ref.read(mindProvider).cancel())),
-          ] else
-            HButton('Study their games', expand: true, onPressed: () => unawaited(_study())),
-          if (_error != null) ...[
-            const SizedBox(height: HSpace.x2),
-            Text(_error!, style: HType.caption.copyWith(color: HColors.danger)),
+            Text(
+              'Their last $rivalGames public games are read and the coach brain learns how they play. '
+              'Nothing about you is sent.',
+              style: HType.caption,
+            ),
+            const SizedBox(height: HSpace.x3),
+            Wrap(
+              spacing: HSpace.x2,
+              children: [
+                for (final s in GameSite.values)
+                  ChoiceChip(
+                    label: Text(s == GameSite.lichess ? 'Lichess' : 'Chess.com'),
+                    selected: _site == s,
+                    onSelected: busy ? null : (_) => setState(() => _site = s),
+                  ),
+              ],
+            ),
+            const SizedBox(height: HSpace.x3),
+            TextField(
+              controller: _name,
+              enabled: !busy,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Username'),
+              onSubmitted: (_) => unawaited(_study()),
+            ),
+            const SizedBox(height: HSpace.x3),
+            if (busy) ...[
+              Text(_stage!, style: HType.caption),
+              const SizedBox(height: HSpace.x2),
+              LinearProgressIndicator(value: _progress > 0 ? _progress : null),
+              const SizedBox(height: HSpace.x2),
+              HButton('Stop', kind: HButtonKind.ghost, onPressed: () => unawaited(ref.read(mindProvider).cancel())),
+            ] else
+              HButton('Study their games', expand: true, onPressed: () => unawaited(_study())),
+            if (_error != null) ...[
+              const SizedBox(height: HSpace.x2),
+              Text(_error!, style: HType.caption.copyWith(color: HColors.danger)),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }

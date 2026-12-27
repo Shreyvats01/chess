@@ -14,9 +14,8 @@ class UciScore {
 
   Map<String, Object?> toJson() => {'cp': cp, 'mate': mate};
 
-  static UciScore fromJson(Map<String, Object?> json) => json['mate'] != null
-      ? UciScore.mate(json['mate']! as int)
-      : UciScore.cp(json['cp']! as int);
+  static UciScore fromJson(Map<String, Object?> json) =>
+      json['mate'] != null ? UciScore.mate(json['mate']! as int) : UciScore.cp(json['cp']! as int);
 
   @override
   String toString() => isMate ? '#$mate' : '${cp}cp';

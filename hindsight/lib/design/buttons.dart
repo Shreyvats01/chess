@@ -56,7 +56,10 @@ class HButton extends StatelessWidget {
             children: [
               if (icon != null) Icon(icon, size: 19, color: fg),
               if (icon != null && label.isNotEmpty) const SizedBox(width: 8),
-              if (label.isNotEmpty) Flexible(child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              if (label.isNotEmpty)
+                Flexible(
+                  child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
             ],
           );
     return Semantics(
@@ -80,7 +83,10 @@ class HButton extends StatelessWidget {
               splashColor: fg.withValues(alpha: 0.12),
               highlightColor: fg.withValues(alpha: 0.08),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 8 : (kind == HButtonKind.text || compact ? 12 : 14), vertical: 10),
+                padding: EdgeInsets.symmetric(
+                  horizontal: label.isEmpty ? 8 : (kind == HButtonKind.text || compact ? 12 : 14),
+                  vertical: 10,
+                ),
                 child: Center(widthFactor: expand ? null : 1, child: content),
               ),
             ),

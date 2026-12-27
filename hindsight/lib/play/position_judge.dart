@@ -84,7 +84,10 @@ Future<StockfishEngine> playEngine(Ref ref) {
 }
 
 /// Makes the judge for a game. Tests replace it.
-final positionJudgeProvider = Provider<PositionJudge Function()>((ref) => () => EngineJudge(() => playEngine(ref)));
+final positionJudgeProvider = Provider<PositionJudge Function()>(
+  (ref) =>
+      () => EngineJudge(() => playEngine(ref)),
+);
 
 /// The pattern the blunder check names for each idea a habit can be about.
 const _patterns = {
@@ -111,8 +114,15 @@ final trainingWheelsProvider = FutureProvider<TrainingWheels>((ref) async {
   try {
     final p = await ref.watch(progressProvider.future);
     final skill = p.skills.where((s) => s.id == 'blunder_check').firstOrNull;
-    final habits = await ref.watch(habitsEnabledProvider.future) ? watchedHabits(await ref.watch(habitsProvider.future)) : const <Motif, String>{};
-    return TrainingWheels(skill: skill?.rating, overall: p.rating, provisional: skill?.provisional ?? true, habits: habits);
+    final habits = await ref.watch(habitsEnabledProvider.future)
+        ? watchedHabits(await ref.watch(habitsProvider.future))
+        : const <Motif, String>{};
+    return TrainingWheels(
+      skill: skill?.rating,
+      overall: p.rating,
+      provisional: skill?.provisional ?? true,
+      habits: habits,
+    );
   } catch (_) {
     return const TrainingWheels();
   }

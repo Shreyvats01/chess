@@ -12,10 +12,12 @@ class HOverline extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Row(children: [
-      Expanded(child: Text(text, style: HType.overline)),
-      ?trailing,
-    ]),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: HType.overline)),
+        ?trailing,
+      ],
+    ),
   );
 }
 
@@ -43,12 +45,14 @@ class HGroup extends StatelessWidget {
           // The rows' ink is painted here, inside the rounded corners.
           child: Material(
             type: MaterialType.transparency,
-            child: Column(children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: HSpace.x4),
-                children[i],
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, indent: HSpace.x4),
+                  children[i],
+                ],
               ],
-            ]),
+            ),
           ),
         ),
       ),
@@ -101,34 +105,41 @@ class HRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: HSpace.x4, vertical: HSpace.x3),
-            child: Row(children: [
-              if (leading != null) ...[leading!, const SizedBox(width: HSpace.x3)],
-              Expanded(
-                flex: 3,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, style: HType.body.copyWith(color: destructive ? HColors.danger : HColors.text)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(subtitle!, style: HType.caption),
-                  ],
-                ]),
-              ),
-              if (value != null) ...[
-                const SizedBox(width: HSpace.x3),
-                Flexible(
-                  flex: 2,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(value!, textAlign: TextAlign.end, style: HType.callout.copyWith(color: HColors.textSecondary)),
+            child: Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: HSpace.x3)],
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, style: HType.body.copyWith(color: destructive ? HColors.danger : HColors.text)),
+                      if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle!, style: HType.caption)],
+                    ],
                   ),
                 ),
+                if (value != null) ...[
+                  const SizedBox(width: HSpace.x3),
+                  Flexible(
+                    flex: 2,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        value!,
+                        textAlign: TextAlign.end,
+                        style: HType.callout.copyWith(color: HColors.textSecondary),
+                      ),
+                    ),
+                  ),
+                ],
+                if (trailing != null) ...[const SizedBox(width: HSpace.x3), trailing!],
+                if (showChevron) ...[
+                  const SizedBox(width: HSpace.x2),
+                  Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+                ],
               ],
-              if (trailing != null) ...[const SizedBox(width: HSpace.x3), trailing!],
-              if (showChevron) ...[
-                const SizedBox(width: HSpace.x2),
-                Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
-              ],
-            ]),
+            ),
           ),
         ),
       ),
@@ -159,7 +170,14 @@ class HSwitchRow extends StatelessWidget {
 
 /// A choice in a sheet: title, optional subtitle, and a check when chosen.
 class HChoiceRow extends StatelessWidget {
-  const HChoiceRow({super.key, required this.title, this.subtitle, required this.selected, required this.onTap, this.leading});
+  const HChoiceRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.leading,
+  });
 
   final String title;
   final String? subtitle;

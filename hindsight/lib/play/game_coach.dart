@@ -170,20 +170,22 @@ MoveVerdict assessMove({
 
   String? comment;
   try {
-    final explained = explainMove(ExplainInput(
-      ply: GamePly(ply: ply, move: normal, san: san, uci: uci, before: before, after: after),
-      moveClass: result.moveClass,
-      before: evalBefore,
-      after: evalAfter,
-      evalBefore: best?.eval ?? evalBefore.eval,
-      evalAfter: line?.eval ?? evalAfter.eval,
-      epBefore: epBefore,
-      epAfter: epAfter,
-      sacrifice: result.sacrifice,
-      greatReason: result.reason,
-      previous: previous,
-      previousClass: opponentPrevious,
-    ));
+    final explained = explainMove(
+      ExplainInput(
+        ply: GamePly(ply: ply, move: normal, san: san, uci: uci, before: before, after: after),
+        moveClass: result.moveClass,
+        before: evalBefore,
+        after: evalAfter,
+        evalBefore: best?.eval ?? evalBefore.eval,
+        evalAfter: line?.eval ?? evalAfter.eval,
+        epBefore: epBefore,
+        epAfter: epAfter,
+        sacrifice: result.sacrifice,
+        greatReason: result.reason,
+        previous: previous,
+        previousClass: opponentPrevious,
+      ),
+    );
     comment = explained.text;
   } catch (_) {
     // The explanation is a nicety; the verdict stands without it.
@@ -248,7 +250,11 @@ MoveVerdict assessMove({
     final line = lineTactic(played, reply.to);
     if (line != null) {
       final kind = line.isPin ? 'pin' : 'skewer';
-      return ('This allows a $kind against your ${roleName(line.frontRole)}.', replyUci, line.isPin ? Motif.pin : Motif.skewer);
+      return (
+        'This allows a $kind against your ${roleName(line.frontRole)}.',
+        replyUci,
+        line.isPin ? Motif.pin : Motif.skewer,
+      );
     }
   }
   final bestUci = evalBefore.best?.uci;
@@ -283,7 +289,11 @@ MoveVerdict assessMove({
   for (final h in hangingPieces(after, mover)) {
     final was = already[h.square] ?? 0;
     if (h.loss <= was || h.loss - taken < 2 || h.capturer == null) continue;
-    return ('Your ${roleName(h.role)} on ${h.square.name} can be taken.', h.capturer!.name + h.square.name, Motif.hanging);
+    return (
+      'Your ${roleName(h.role)} on ${h.square.name} can be taken.',
+      h.capturer!.name + h.square.name,
+      Motif.hanging,
+    );
   }
   return null;
 }

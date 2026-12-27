@@ -7,7 +7,15 @@ import '../../design/design.dart';
 /// The engine's best lines from a position: the evaluation in a tag of the
 /// colour that is better, then the moves. Tapping one plays it through.
 class EngineLines extends StatelessWidget {
-  const EngineLines({super.key, required this.lines, required this.position, required this.evalText, this.depth, this.error, this.onTap});
+  const EngineLines({
+    super.key,
+    required this.lines,
+    required this.position,
+    required this.evalText,
+    this.depth,
+    this.error,
+    this.onTap,
+  });
 
   final List<EngineLine> lines;
   final Position position;
@@ -23,35 +31,40 @@ class EngineLines extends StatelessWidget {
         child: Text(error ?? (position.isGameOver ? 'The game is over here.' : 'Thinking…'), style: HType.caption),
       );
     }
-    return ListView(padding: EdgeInsets.zero, children: [
-      for (final (i, l) in lines.indexed)
-        Semantics(
-          button: onTap != null,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(HRadius.chip),
-            onTap: onTap == null ? null : () => onTap!(l),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(children: [
-                _Tag(l.eval, evalText(l.eval)),
-                const SizedBox(width: HSpace.x2),
-                Expanded(
-                  child: Text(
-                    numberedLine(position, sanLine(position, l.pv, max: 10)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HType.callout.copyWith(color: i == 0 ? HColors.text : HColors.textSecondary),
-                  ),
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        for (final (i, l) in lines.indexed)
+          Semantics(
+            button: onTap != null,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(HRadius.chip),
+              onTap: onTap == null ? null : () => onTap!(l),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    _Tag(l.eval, evalText(l.eval)),
+                    const SizedBox(width: HSpace.x2),
+                    Expanded(
+                      child: Text(
+                        numberedLine(position, sanLine(position, l.pv, max: 10)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HType.callout.copyWith(color: i == 0 ? HColors.text : HColors.textSecondary),
+                      ),
+                    ),
+                    if (i == 0 && depth != null && depth! > 0) ...[
+                      const SizedBox(width: HSpace.x2),
+                      Text('depth $depth', style: HType.caption.copyWith(color: HColors.textTertiary)),
+                    ],
+                  ],
                 ),
-                if (i == 0 && depth != null && depth! > 0) ...[
-                  const SizedBox(width: HSpace.x2),
-                  Text('depth $depth', style: HType.caption.copyWith(color: HColors.textTertiary)),
-                ],
-              ]),
+              ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 

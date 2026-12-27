@@ -59,8 +59,13 @@ abstract final class EngineCost {
 /// the size there is memory for, and ends when it has not been used for a
 /// while or the app is out of sight; the next use starts it again.
 class EngineHost implements HeavyPart {
-  EngineHost(this._supportDir, {MemoryGovernor? memory, this.keep = const Duration(minutes: 5), this.libraryPath, this.networkPath})
-    : _memory = memory ?? MemoryGovernor();
+  EngineHost(
+    this._supportDir, {
+    MemoryGovernor? memory,
+    this.keep = const Duration(minutes: 5),
+    this.libraryPath,
+    this.networkPath,
+  }) : _memory = memory ?? MemoryGovernor();
 
   final Directory _supportDir;
   final MemoryGovernor _memory;
@@ -236,6 +241,5 @@ class EngineHost implements HeavyPart {
     return target;
   }
 
-  static const _missing =
-      'The Stockfish network file is missing from this build. Run tool/fetch_nnue.sh and rebuild.';
+  static const _missing = 'The Stockfish network file is missing from this build. Run tool/fetch_nnue.sh and rebuild.';
 }

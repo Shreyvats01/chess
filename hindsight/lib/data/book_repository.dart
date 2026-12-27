@@ -56,9 +56,9 @@ class BookRepository {
         'SELECT epd, uci, san, games FROM moves WHERE epd IN ($marks) ORDER BY games DESC',
         chunk,
       )) {
-        moves.putIfAbsent(row['epd']! as String, () => []).add(
-          BookMove(uci: row['uci']! as String, san: row['san']! as String, games: row['games']! as int),
-        );
+        moves
+            .putIfAbsent(row['epd']! as String, () => [])
+            .add(BookMove(uci: row['uci']! as String, san: row['san']! as String, games: row['games']! as int));
       }
     }
     final builtIn = MemoryOpeningBook(games: games, namedLinePositions: named, openings: openings, moves: moves);

@@ -19,7 +19,14 @@ import 'scripted_play.dart';
 
 const _mateIn1 = '7k/8/6K1/8/8/8/8/5Q2 w - - 0 1';
 
-PlayoutView _view(String id, {String? opponent = 'Rival', PlayoutGoal goal = PlayoutGoal.win, int attempts = 0, bool passed = false, bool due = false}) => PlayoutView(
+PlayoutView _view(
+  String id, {
+  String? opponent = 'Rival',
+  PlayoutGoal goal = PlayoutGoal.win,
+  int attempts = 0,
+  bool passed = false,
+  bool due = false,
+}) => PlayoutView(
   id: 'playout:$id:41',
   goal: goal,
   fen: _mateIn1,
@@ -47,8 +54,16 @@ class _FakeCoach implements CoachService {
   Future<List<PlayoutView>> playouts() async => list;
 
   @override
-  Future<Drill> playoutDrill(String id) async =>
-      Drill(id: '$id:1', kind: DrillKind.playout, accepted: const [], idea: '', why: 'Test', rated: true, step: 0, steps: 0);
+  Future<Drill> playoutDrill(String id) async => Drill(
+    id: '$id:1',
+    kind: DrillKind.playout,
+    accepted: const [],
+    idea: '',
+    why: 'Test',
+    rated: true,
+    step: 0,
+    steps: 0,
+  );
 
   @override
   Future<DrillFeedback> record(Drill drill, {required bool success, required int ms, required int hints}) async {
@@ -105,10 +120,12 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(theme: buildTheme(), home: home),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: buildTheme(), home: home),
+      ),
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -140,7 +157,12 @@ void main() {
       ]),
       const PlayoutsScreen(),
     );
-    expect([for (final l in ['Due again', 'New', 'Played']) find.text(l).evaluate().length], [1, 1, 1]);
+    expect(
+      [
+        for (final l in ['Due again', 'New', 'Played']) find.text(l).evaluate().length,
+      ],
+      [1, 1, 1],
+    );
     expect(find.text('Win it against Rival'), findsOneWidget);
     expect(find.text('Hold it'), findsOneWidget);
     expect(find.text('Move 21  ·  not yet'), findsOneWidget);
@@ -186,7 +208,16 @@ void main() {
           onPressed: () => startQuest(
             context,
             ref,
-            const Quest(slot: 0, kind: QuestKind.playout, key: '', title: 'Play out', detail: '', target: 1, progress: 0, done: false),
+            const Quest(
+              slot: 0,
+              kind: QuestKind.playout,
+              key: '',
+              title: 'Play out',
+              detail: '',
+              target: 1,
+              progress: 0,
+              done: false,
+            ),
           ),
           child: const Text('go'),
         ),

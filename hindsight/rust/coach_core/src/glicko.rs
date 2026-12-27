@@ -125,11 +125,7 @@ impl Glicko {
         let phi_star = (phi * phi + new_sigma * new_sigma).sqrt();
         let new_phi = 1.0 / (1.0 / (phi_star * phi_star) + 1.0 / v).sqrt();
         let new_mu = mu + new_phi * new_phi * delta_sum;
-        Glicko {
-            rating: new_mu * SCALE + 1500.0,
-            rd: (new_phi * SCALE).clamp(MIN_RD, MAX_RD),
-            volatility: new_sigma,
-        }
+        Glicko { rating: new_mu * SCALE + 1500.0, rd: (new_phi * SCALE).clamp(MIN_RD, MAX_RD), volatility: new_sigma }
     }
 
     /// Uncertainty grows while a skill goes unpractised: one empty rating

@@ -163,7 +163,11 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: HIconButton(_step == 0 ? HIcons.close : HIcons.back, tooltip: _step == 0 ? 'Close' : 'Back', onPressed: _back),
+          leading: HIconButton(
+            _step == 0 ? HIcons.close : HIcons.back,
+            tooltip: _step == 0 ? 'Close' : 'Back',
+            onPressed: _back,
+          ),
           title: _step < _whole ? HDots(index: _step, count: _whole) : const Text('Your plan'),
         ),
         body: SafeArea(
@@ -173,7 +177,9 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(margin, HSpace.x4, margin, HSpace.x4),
                 child: switch (options) {
-                  _ when _error != null => Center(child: Text(coachErrorText(_error!), style: HType.callout, textAlign: TextAlign.center)),
+                  _ when _error != null => Center(
+                    child: Text(coachErrorText(_error!), style: HType.callout, textAlign: TextAlign.center),
+                  ),
                   null => const Center(child: CircularProgressIndicator()),
                   final o => AnimatedSwitcher(
                     duration: HMotion.of(context, HMotion.page),
@@ -197,21 +203,26 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
     );
   }
 
-  Widget _page({required String title, required String body, required List<Widget> children, Widget? action}) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: ListView(children: [
+  Widget _page({required String title, required String body, required List<Widget> children, Widget? action}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        child: ListView(
+          children: [
             Semantics(header: true, child: Text(title, style: HType.title1)),
             const SizedBox(height: HSpace.x2),
             Text(body, style: HType.body.copyWith(color: HColors.textSecondary)),
             const SizedBox(height: HSpace.x6),
             ...children,
             const SizedBox(height: HSpace.x4),
-          ]),
+          ],
         ),
-        const SizedBox(height: HSpace.x3),
-        action ?? HButton(_step + 1 < _whole ? 'Continue' : 'See the plan', expand: true, onPressed: _answered ? _next : null),
-      ]);
+      ),
+      const SizedBox(height: HSpace.x3),
+      action ??
+          HButton(_step + 1 < _whole ? 'Continue' : 'See the plan', expand: true, onPressed: _answered ? _next : null),
+    ],
+  );
 
   // ------------------------------------------------------- the questions --
 
@@ -233,7 +244,9 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
       helpText: 'When is it?',
       firstDate: first,
       lastDate: DateTime(today.year, today.month, today.day + _furthest),
-      initialDate: chosen == null ? DateTime(today.year, today.month, today.day + 21) : DateTime(chosen.year, chosen.month, chosen.day),
+      initialDate: chosen == null
+          ? DateTime(today.year, today.month, today.day + 21)
+          : DateTime(chosen.year, chosen.month, chosen.day),
     );
     if (date != null && mounted) setState(() => _eventDay = dayOf(date));
   }
@@ -250,9 +263,7 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
     );
     return _page(
       title: 'What do you want?',
-      body: o.informed
-          ? 'Your games say where the points are. What you want comes first.'
-          : 'Your coach does not know enough of your games yet. The first week looks at everything, and your games fill in the rest.',
+      body: o.informed ? 'Your games say where the points are. What you want comes first.' : 'Your coach does not know enough of your games yet. The first week looks at everything, and your games fill in the rest.',
       children: [
         if (o.informed) ...[
           HGroup(label: 'Your coach would start here', children: [row(o.wants.first)]),
@@ -261,14 +272,16 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
         HGroup(label: o.informed ? 'Or' : null, children: [for (final w in o.wants.skip(o.informed ? 1 : 0)) row(w)]),
         if (_want == Want.event) ...[
           const SizedBox(height: HSpace.x4),
-          HGroup(children: [
-            HRow(
-              leading: Icon(HIcons.calendar, color: HColors.text),
-              title: 'The day',
-              value: _eventDay == null ? 'Choose' : shortDate(_eventDay!),
-              onTap: _pickEvent,
-            ),
-          ]),
+          HGroup(
+            children: [
+              HRow(
+                leading: Icon(HIcons.calendar, color: HColors.text),
+                title: 'The day',
+                value: _eventDay == null ? 'Choose' : shortDate(_eventDay!),
+                onTap: _pickEvent,
+              ),
+            ],
+          ),
         ],
       ],
     );
@@ -330,14 +343,21 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
           : 'Your plan ends the day before, with games and what you already know. Nothing new at the last moment.',
       children: [
         if (event == null) ...[
-          HGroup(children: [
-            for (final (weeks, title, about) in const [
-              (2, 'Two weeks', 'A short push on one thing'),
-              (4, 'Four weeks', 'Learn it, drill it, use it, show it'),
-              (8, 'Eight weeks', 'Two rounds, the second on what is left'),
-            ])
-              HChoiceRow(title: title, subtitle: about, selected: _weeks == weeks, onTap: () => setState(() => _weeks = weeks)),
-          ]),
+          HGroup(
+            children: [
+              for (final (weeks, title, about) in const [
+                (2, 'Two weeks', 'A short push on one thing'),
+                (4, 'Four weeks', 'Learn it, drill it, use it, show it'),
+                (8, 'Eight weeks', 'Two rounds, the second on what is left'),
+              ])
+                HChoiceRow(
+                  title: title,
+                  subtitle: about,
+                  selected: _weeks == weeks,
+                  onTap: () => setState(() => _weeks = weeks),
+                ),
+            ],
+          ),
           const SizedBox(height: HSpace.x6),
         ],
         const HOverline('A rating you wish for'),
@@ -379,24 +399,37 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
       children: [
         if (p.instead case final other?) ...[
           HSurface(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Something else costs you more', style: HType.headline),
-              const SizedBox(height: HSpace.x1),
-              Text(other.why, style: HType.body.copyWith(color: HColors.textSecondary)),
-              const SizedBox(height: HSpace.x3),
-              HButton('${other.title} instead', kind: HButtonKind.ghost, compact: true, onPressed: () => _take(other.want)),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Something else costs you more', style: HType.headline),
+                const SizedBox(height: HSpace.x1),
+                Text(other.why, style: HType.body.copyWith(color: HColors.textSecondary)),
+                const SizedBox(height: HSpace.x3),
+                HButton(
+                  '${other.title} instead',
+                  kind: HButtonKind.ghost,
+                  compact: true,
+                  onPressed: () => _take(other.want),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: HSpace.x6),
         ],
-        HGroup(label: 'What it is about', children: [
-          for (final g in p.goals)
-            HRow(
-              leading: Icon(g.main ? HIcons.target : HIcons.plus, size: 22, color: HColors.textSecondary),
-              title: g.title,
-              subtitle: g.why.isEmpty ? (g.main ? 'The first weeks show how often it comes up' : 'On the side') : g.why,
-            ),
-        ]),
+        HGroup(
+          label: 'What it is about',
+          children: [
+            for (final g in p.goals)
+              HRow(
+                leading: Icon(g.main ? HIcons.target : HIcons.plus, size: 22, color: HColors.textSecondary),
+                title: g.title,
+                subtitle: g.why.isEmpty
+                    ? (g.main ? 'The first weeks show how often it comes up' : 'On the side')
+                    : g.why,
+              ),
+          ],
+        ),
         const SizedBox(height: HSpace.x6),
         WeeksGroup(p.weeks),
         const SizedBox(height: HSpace.x6),
@@ -405,16 +438,23 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
           if (p.check) 'Your coach knows only a few of your games. The first week also looks at everything, and the plan follows what it finds.',
           if (p.wish.isNotEmpty) p.wish,
           if (_cue.isNotEmpty) cueSentence(_cue),
-        ]) ...[
-          const SizedBox(height: HSpace.x4),
-          Text(line, style: HType.body.copyWith(color: HColors.textSecondary)),
-        ],
+        ]) ...[const SizedBox(height: HSpace.x4), Text(line, style: HType.body.copyWith(color: HColors.textSecondary))],
       ],
-      action: Row(children: [
-        Expanded(child: HButton('Change', kind: HButtonKind.ghost, onPressed: _starting ? null : () => setState(() => _step = 0))),
-        const SizedBox(width: HSpace.x3),
-        Expanded(child: HButton('Start', loading: _starting, onPressed: _start)),
-      ]),
+      action: Row(
+        children: [
+          Expanded(
+            child: HButton(
+              'Change',
+              kind: HButtonKind.ghost,
+              onPressed: _starting ? null : () => setState(() => _step = 0),
+            ),
+          ),
+          const SizedBox(width: HSpace.x3),
+          Expanded(
+            child: HButton('Start', loading: _starting, onPressed: _start),
+          ),
+        ],
+      ),
     );
   }
 }

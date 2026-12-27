@@ -55,16 +55,18 @@ Future<void> main(List<String> args) async {
         isRecapture: false,
       );
       final r = classifyMove(facts, config.classification, const ClassificationOptions());
-      stdout.writeln([
-        r.moveClass.name,
-        r.reason ?? (r.sacrifice == null ? '' : 'sac ${r.sacrifice!.netLoss}'),
-        bm,
-        'epB=${facts.epBefore.toStringAsFixed(3)}',
-        'epA=${facts.epAfter.toStringAsFixed(3)}',
-        'alt=${facts.epAlternative?.toStringAsFixed(3)}',
-        fen,
-        file.split('/').last,
-      ].join(' | '));
+      stdout.writeln(
+        [
+          r.moveClass.name,
+          r.reason ?? (r.sacrifice == null ? '' : 'sac ${r.sacrifice!.netLoss}'),
+          bm,
+          'epB=${facts.epBefore.toStringAsFixed(3)}',
+          'epA=${facts.epAfter.toStringAsFixed(3)}',
+          'alt=${facts.epAlternative?.toStringAsFixed(3)}',
+          fen,
+          file.split('/').last,
+        ].join(' | '),
+      );
     }
   }
   engine.quit();

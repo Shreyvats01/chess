@@ -18,24 +18,28 @@ class DayPicker extends StatelessWidget {
   static const _full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-    for (var i = 0; i < 7; i++)
-      Semantics(
-        label: _full[i],
-        child: ChoiceChip(
-          label: ExcludeSemantics(child: Text(_short[i])),
-          // Several can be on, and a mark would move the others about.
-          showCheckmark: false,
-          selected: days & (1 << i) != 0,
-          onSelected: (_) {
-            final next = days ^ (1 << i);
-            if (next == 0) return;
-            Haptics.step();
-            onChanged(next);
-          },
+  Widget build(BuildContext context) => Wrap(
+    spacing: HSpace.x2,
+    runSpacing: HSpace.x2,
+    children: [
+      for (var i = 0; i < 7; i++)
+        Semantics(
+          label: _full[i],
+          child: ChoiceChip(
+            label: ExcludeSemantics(child: Text(_short[i])),
+            // Several can be on, and a mark would move the others about.
+            showCheckmark: false,
+            selected: days & (1 << i) != 0,
+            onSelected: (_) {
+              final next = days ^ (1 << i);
+              if (next == 0) return;
+              Haptics.step();
+              onChanged(next);
+            },
+          ),
         ),
-      ),
-  ]);
+    ],
+  );
 }
 
 class MinutePicker extends StatelessWidget {
@@ -44,17 +48,21 @@ class MinutePicker extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-    for (final m in planMinutes)
-      ChoiceChip(
-        label: Text('$m min'),
-        selected: minutes == m,
-        onSelected: (_) {
-          Haptics.step();
-          onChanged(m);
-        },
-      ),
-  ]);
+  Widget build(BuildContext context) => Wrap(
+    spacing: HSpace.x2,
+    runSpacing: HSpace.x2,
+    children: [
+      for (final m in planMinutes)
+        ChoiceChip(
+          label: Text('$m min'),
+          selected: minutes == m,
+          onSelected: (_) {
+            Haptics.step();
+            onChanged(m);
+          },
+        ),
+    ],
+  );
 }
 
 /// What a session can follow, with a time of day that fits it.
@@ -69,7 +77,10 @@ const planCues = [
 int? timeOfCue(String cue) => planCues.where((c) => c.$1 == cue).firstOrNull?.$2;
 
 Future<int?> pickMinute(BuildContext context, int from) async {
-  final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: from ~/ 60, minute: from % 60));
+  final t = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: from ~/ 60, minute: from % 60),
+  );
   return t == null ? null : t.hour * 60 + t.minute;
 }
 
@@ -84,18 +95,20 @@ class CuePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final own = cue.isNotEmpty && timeOfCue(cue) == null;
-    return HGroup(children: [
-      for (final (name, minute) in planCues)
-        HChoiceRow(title: name, selected: cue == name, onTap: () => onChanged(name, minute)),
-      HChoiceRow(
-        title: own ? cue : 'At a set time',
-        selected: own,
-        onTap: () async {
-          final at = await pickMinute(context, 18 * 60);
-          if (at != null && context.mounted) onChanged('At ${timeText(context, at)}', at);
-        },
-      ),
-    ]);
+    return HGroup(
+      children: [
+        for (final (name, minute) in planCues)
+          HChoiceRow(title: name, selected: cue == name, onTap: () => onChanged(name, minute)),
+        HChoiceRow(
+          title: own ? cue : 'At a set time',
+          selected: own,
+          onTap: () async {
+            final at = await pickMinute(context, 18 * 60);
+            if (at != null && context.mounted) onChanged('At ${timeText(context, at)}', at);
+          },
+        ),
+      ],
+    );
   }
 }
 

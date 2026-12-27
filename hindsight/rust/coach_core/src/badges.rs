@@ -132,7 +132,8 @@ pub enum Piece {
 }
 
 impl Piece {
-    const ALL: [Piece; PIECES as usize] = [Piece::Pawn, Piece::Knight, Piece::Bishop, Piece::Rook, Piece::Queen, Piece::King];
+    const ALL: [Piece; PIECES as usize] =
+        [Piece::Pawn, Piece::Knight, Piece::Bishop, Piece::Rook, Piece::Queen, Piece::King];
 
     pub fn name(self) -> &'static str {
         ["Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][self as usize]
@@ -209,7 +210,13 @@ pub fn steps(def: &BadgeDef, evidence: &[Evidence]) -> Vec<StepRow> {
 /// help, and not against one far below the player. `strength` is the player's
 /// against the bots; until that is known, the strongest bot beaten so far
 /// (`best`) and the `puzzles` rating stand in for it.
-pub fn fair_bot(rating: Option<i32>, unaided: Option<bool>, strength: Option<f64>, best: Option<i32>, puzzles: f64) -> bool {
+pub fn fair_bot(
+    rating: Option<i32>,
+    unaided: Option<bool>,
+    strength: Option<f64>,
+    best: Option<i32>,
+    puzzles: f64,
+) -> bool {
     let level = strength.unwrap_or_else(|| best.map_or(f64::MIN, f64::from).max(puzzles - PUZZLES_ABOVE));
     unaided == Some(true) && rating.is_some_and(|r| f64::from(r) >= level - BOT_BELOW)
 }
@@ -261,7 +268,8 @@ pub fn evidence(store: &Store, id: &str, kept: &[(String, i64)]) -> Result<Vec<E
             count(store.attempt_marks()?.into_iter().filter_map(|a| {
                 // The first try at a puzzle is the one that counts, Rush or not.
                 let first = tried.insert(a.pid.clone());
-                (first && a.solved && a.mode != "rush" && f64::from(a.rating) >= a.level - PUZZLE_BELOW).then_some((a.at_ms, a.pid))
+                (first && a.solved && a.mode != "rush" && f64::from(a.rating) >= a.level - PUZZLE_BELOW)
+                    .then_some((a.at_ms, a.pid))
             }))
         }
         "second_look" | "long_memory" => {
@@ -298,19 +306,31 @@ pub fn evidence(store: &Store, id: &str, kept: &[(String, i64)]) -> Result<Vec<E
                 .collect()
         }
         "scholar" => {
-            let mut done: Vec<_> =
-                store.lessons()?.into_iter().filter(|(_, l)| crate::lessons::is_complete(l.step)).map(|(id, l)| (l.updated_ms, id)).collect();
+            let mut done: Vec<_> = store
+                .lessons()?
+                .into_iter()
+                .filter(|(_, l)| crate::lessons::is_complete(l.step))
+                .map(|(id, l)| (l.updated_ms, id))
+                .collect();
             done.sort();
             count(done)
         }
-        "regular" => count(store.daily_range(0, i64::MAX)?.into_iter().filter(|d| d.goal_met).map(|d| (noon(d.day), d.day.to_string()))),
+        "regular" => count(
+            store
+                .daily_range(0, i64::MAX)?
+                .into_iter()
+                .filter(|d| d.goal_met)
+                .map(|d| (noon(d.day), d.day.to_string())),
+        ),
         "plan_keeper" => {
             // One a week, however many plans are begun and stopped.
             let mut next = i64::MIN;
             count(store.kept_weeks()?.into_iter().filter_map(|w| {
                 let counts = w.trained >= WEEK_DAYS && w.first_day >= next;
                 next = if counts { w.first_day + 7 } else { next };
-                counts.then(|| (w.closed_ms.unwrap_or_else(|| noon(w.first_day + 6)), format!("{}:{}", w.program, w.week)))
+                counts.then(|| {
+                    (w.closed_ms.unwrap_or_else(|| noon(w.first_day + 6)), format!("{}:{}", w.program, w.week))
+                })
             }))
         }
         _ => Vec::new(),
@@ -341,21 +361,30 @@ mod tests {
     #[test]
     fn every_ladder_climbs_eighteen_steps() {
         for b in badges() {
-            let all: Vec<u32> = (1..=KING_STEPS).map(|s| b.threshold(s).unwrap_or_else(|| panic!("{} ends at {s}", b.id))).collect();
+            let all: Vec<u32> =
+                (1..=KING_STEPS).map(|s| b.threshold(s).unwrap_or_else(|| panic!("{} ends at {s}", b.id))).collect();
             assert!(all.windows(2).all(|w| w[0] < w[1]), "{}: {all:?}", b.id);
             let crown = (!b.ends).then(|| all[17] + 2 * b.every);
             assert_eq!(b.threshold(KING_STEPS + 1), crown, "{}", b.id);
             for (i, n) in all.iter().enumerate() {
                 assert_eq!((b.step_at(*n), b.step_at(n - 1)), (i as u32 + 1, i as u32), "{} at {n}", b.id);
             }
-            assert!(!b.what.is_empty() && !b.rule.is_empty() && !b.said(1).contains("{n}") && !b.said(7).contains("{n}"));
+            assert!(
+                !b.what.is_empty() && !b.rule.is_empty() && !b.said(1).contains("{n}") && !b.said(7).contains("{n}")
+            );
             let text = [&b.name, &b.what, &b.rule, &b.one, &b.many];
             assert!(text.iter().all(|t| !t.contains('!')), "{} shouts", b.id);
         }
         let king = |id| badge(id).unwrap().threshold(KING_STEPS).unwrap();
-        assert_eq!(["clean_game", "closer", "escape_artist", "habit_breaker", "ladder", "sharp_eye"].map(king), [44, 70, 43, 18, 2200, 220]);
+        assert_eq!(
+            ["clean_game", "closer", "escape_artist", "habit_breaker", "ladder", "sharp_eye"].map(king),
+            [44, 70, 43, 18, 2200, 220]
+        );
         assert_eq!(king("plan_keeper"), 56);
-        assert_eq!(["second_look", "long_memory", "reviewer", "endgame_technique", "scholar", "regular"].map(king), [210, 260, 82, 36, 21, 200]);
+        assert_eq!(
+            ["second_look", "long_memory", "reviewer", "endgame_technique", "scholar", "regular"].map(king),
+            [210, 260, 82, 36, 21, 200]
+        );
         // The two that end do so with the last star and the last lesson.
         assert_eq!(king("endgame_technique"), 3 * crate::endgames::catalogue().len() as u32);
         assert_eq!(king("scholar"), crate::lessons::units().len() as u32);
@@ -374,12 +403,18 @@ mod tests {
     fn a_step_is_proved_by_what_came_since_the_last() {
         let list = count((1..=6).map(|n| (n * 10, format!("g{n}"))));
         let closer = steps(badge("closer").unwrap(), &list);
-        assert_eq!(closer.iter().map(|s| (s.step, s.at_ms, s.value)).collect::<Vec<_>>(), [(1, 10, 1), (2, 20, 2), (3, 30, 3), (4, 50, 5)]);
+        assert_eq!(
+            closer.iter().map(|s| (s.step, s.at_ms, s.value)).collect::<Vec<_>>(),
+            [(1, 10, 1), (2, 20, 2), (3, 30, 3), (4, 50, 5)]
+        );
         assert_eq!(closer[3].proof, ["g4", "g5"]);
         // One win can be worth many rungs.
         let win = |at_ms, value, item: &str| Evidence { at_ms, value, item: item.into() };
         let ladder = steps(badge("ladder").unwrap(), &[win(1, 450, "a"), win(2, 720, "b"), win(3, 800, "c")]);
-        assert_eq!(ladder.iter().map(|s| (s.value, s.proof.last().unwrap().as_str())).collect::<Vec<_>>(), [(500, "b"), (600, "b"), (700, "b"), (800, "c")]);
+        assert_eq!(
+            ladder.iter().map(|s| (s.value, s.proof.last().unwrap().as_str())).collect::<Vec<_>>(),
+            [(500, "b"), (600, "b"), (700, "b"), (800, "c")]
+        );
     }
 
     #[test]
@@ -389,7 +424,20 @@ mod tests {
         let mut add = |pid: &str, rating, success, hints, mode: &str| {
             n += 1;
             let (pid, mode) = (pid.into(), mode.into());
-            let a = AttemptRow { pid, at_ms: n, day: 0, rating, themes: Vec::new(), success, ms: 9_000, hints, mode, before: 1500.0, after: 1500.0, level: None };
+            let a = AttemptRow {
+                pid,
+                at_ms: n,
+                day: 0,
+                rating,
+                themes: Vec::new(),
+                success,
+                ms: 9_000,
+                hints,
+                mode,
+                before: 1500.0,
+                after: 1500.0,
+                level: None,
+            };
             s.add_attempt(&a).unwrap();
         };
         add("good", 1300, true, 0, "session");
@@ -409,7 +457,15 @@ mod tests {
     fn a_plan_is_kept_a_week_at_a_time() {
         let s = Store::open_in_memory().unwrap();
         let week = |week, first_day, trained, kept| {
-            let w = ProgramWeekRow { program: 1, week, first_day, trained, kept, closed_ms: Some(noon(first_day + 6)), ..ProgramWeekRow::default() };
+            let w = ProgramWeekRow {
+                program: 1,
+                week,
+                first_day,
+                trained,
+                kept,
+                closed_ms: Some(noon(first_day + 6)),
+                ..ProgramWeekRow::default()
+            };
             s.save_program_week(&w).unwrap();
         };
         week(1, 100, 4, true);
@@ -428,8 +484,12 @@ mod tests {
         let card = |kind, reference: &str| {
             s.add_card(&CardRow { kind, reference: reference.into(), ..CardRow::default() }).unwrap().0
         };
-        let (own, early, puzzle, habit) =
-            (card(CardKind::Mistake, "a"), card(CardKind::Mistake, "b"), card(CardKind::Puzzle, "c"), card(CardKind::Habit, "d"));
+        let (own, early, puzzle, habit) = (
+            card(CardKind::Mistake, "a"),
+            card(CardKind::Mistake, "b"),
+            card(CardKind::Puzzle, "c"),
+            card(CardKind::Habit, "d"),
+        );
         let hours = |h: i64| h * 3_600_000;
         let log = |card, at, grade: Grade, due| s.log_review(card, at, grade as u32, 5_000, due).unwrap();
         log(own, hours(1), Grade::Good, true); // the day of the game

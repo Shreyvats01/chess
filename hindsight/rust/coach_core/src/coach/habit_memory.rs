@@ -2,11 +2,11 @@
 //! what a game did to them, and training one of them.
 
 use super::*;
-use crate::planner::ProgramDay;
 use crate::mistakes::{
     MOTIFS, Motif,
     habit::{self, GameHabit, Habit, HabitKind, HabitMoment, HabitStatus, Habits},
 };
+use crate::planner::ProgramDay;
 
 /// Habits the player asked to forget, and when.
 const FORGOTTEN_KEY: &str = "habits.forgotten";
@@ -341,7 +341,14 @@ impl Coach {
     }
 
     /// A library puzzle with the motif, at the player's level for it.
-    fn motif_puzzle(&mut self, m: &'static Motif, target: f64, offset: f64, served: &[String], clock: Clock) -> Result<Option<Drill>> {
+    fn motif_puzzle(
+        &mut self,
+        m: &'static Motif,
+        target: f64,
+        offset: f64,
+        served: &[String],
+        clock: Clock,
+    ) -> Result<Option<Drill>> {
         let def = skills::skill(m.skill);
         let g = self.skill_rating(def, clock)?;
         let r = self.pitch_for(&g, def, target, offset, clock)?;
@@ -366,7 +373,9 @@ impl Coach {
             id: format!("card:{}", c.id),
             kind: DrillKind::Card,
             card_id: Some(c.id),
-            note: d.note.or_else(|| Some(format!("An old habit: {}. A new position each time.", mistakes::uncapital(motif.label(kind))))),
+            note: d.note.or_else(|| {
+                Some(format!("An old habit: {}. A new position each time.", mistakes::uncapital(motif.label(kind))))
+            }),
             ..d
         }))
     }

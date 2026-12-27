@@ -42,25 +42,30 @@ class MomentsCard extends ConsumerWidget {
     final top = m.news.firstOrNull;
     final (Widget picture, String title) = switch (m) {
       _ when top != null => (BadgeEmblem(top.rank, size: 44), newsLine(top)),
-      Moments(months: [final month, ...]) => (MonthEmblem(month, size: 44), '${monthNames[month.month - 1]} ${month.year}'),
+      Moments(months: [final month, ...]) => (
+        MonthEmblem(month, size: 44),
+        '${monthNames[month.month - 1]} ${month.year}',
+      ),
       Moments(finds: [final find, ...]) => (const _Disc(HIcons.sparkle), find.title),
       _ => (const _Disc(HIcons.trophy), '${m.records.first.title}: ${m.records.first.value}'),
     };
     return Padding(
       padding: padding,
-      child: HGroup(children: [
-        HRow(
-          leading: picture,
-          title: m.first ? 'What you had already earned' : title,
-          subtitle: m.first
-              ? 'From your games and training so far'
-              : switch (m.count - 1) {
-                  0 => 'New',
-                  final n => 'New, and $n more',
-                },
-          onTap: () => openMoments(context, m),
-        ),
-      ]),
+      child: HGroup(
+        children: [
+          HRow(
+            leading: picture,
+            title: m.first ? 'What you had already earned' : title,
+            subtitle: m.first
+                ? 'From your games and training so far'
+                : switch (m.count - 1) {
+                    0 => 'New',
+                    final n => 'New, and $n more',
+                  },
+            onTap: () => openMoments(context, m),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -91,22 +96,28 @@ class MomentsLines extends ConsumerWidget {
     // New pieces have their screen next.
     final steps = m.news.where((n) => !n.newPiece).toList();
     if (steps.isEmpty) return const SizedBox.shrink();
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final n in steps.take(_shown))
-        Padding(
-          padding: const EdgeInsets.only(top: HSpace.x3),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            BadgeEmblem(n.rank, size: 32),
-            const SizedBox(width: HSpace.x3),
-            Flexible(child: Text(newsLine(n), style: HType.callout)),
-          ]),
-        ),
-      if (steps.length > _shown)
-        Padding(
-          padding: const EdgeInsets.only(top: HSpace.x3),
-          child: Text('and ${steps.length - _shown} more', style: HType.caption),
-        ),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final n in steps.take(_shown))
+          Padding(
+            padding: const EdgeInsets.only(top: HSpace.x3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BadgeEmblem(n.rank, size: 32),
+                const SizedBox(width: HSpace.x3),
+                Flexible(child: Text(newsLine(n), style: HType.callout)),
+              ],
+            ),
+          ),
+        if (steps.length > _shown)
+          Padding(
+            padding: const EdgeInsets.only(top: HSpace.x3),
+            child: Text('and ${steps.length - _shown} more', style: HType.caption),
+          ),
+      ],
+    );
   }
 }
 
@@ -157,7 +168,8 @@ class _MomentsScreenState extends ConsumerState<MomentsScreen> {
     if (!mounted) return;
     ref.invalidate(badgesShownProvider);
     refreshCoach(ref);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hidden. Settings › Coach shows them again.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Hidden. Settings › Coach shows them again.')));
     Navigator.pop(context);
   }
 
@@ -167,33 +179,46 @@ class _MomentsScreenState extends ConsumerState<MomentsScreen> {
     final margin = HSpace.margin(context);
     final one = !m.first && m.count == 1 && m.news.isNotEmpty && m.news.first.newPiece;
     return Scaffold(
-      appBar: AppBar(leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context))),
+      appBar: AppBar(
+        leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: one ? _One(m.news.first) : _Many(m)),
-              Padding(
-                padding: EdgeInsets.fromLTRB(margin, HSpace.x3, margin, margin),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (one) ...[
-                    HButton(
-                      'What earned it',
-                      kind: HButtonKind.ghost,
-                      expand: true,
-                      onPressed: () => showProof(context, id: m.news.first.id, step: m.news.first.step, title: m.news.first.name),
-                    ),
-                    const SizedBox(height: HSpace.x3),
-                  ],
-                  if (m.first) ...[
-                    HButton('Hide badges', kind: HButtonKind.text, expand: true, onPressed: _turnOff),
-                    const SizedBox(height: HSpace.x2),
-                  ],
-                  HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
-                ]),
-              ),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: one ? _One(m.news.first) : _Many(m)),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(margin, HSpace.x3, margin, margin),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (one) ...[
+                        HButton(
+                          'What earned it',
+                          kind: HButtonKind.ghost,
+                          expand: true,
+                          onPressed: () => showProof(
+                            context,
+                            id: m.news.first.id,
+                            step: m.news.first.step,
+                            title: m.news.first.name,
+                          ),
+                        ),
+                        const SizedBox(height: HSpace.x3),
+                      ],
+                      if (m.first) ...[
+                        HButton('Hide badges', kind: HButtonKind.text, expand: true, onPressed: _turnOff),
+                        const SizedBox(height: HSpace.x2),
+                      ],
+                      HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -213,22 +238,34 @@ class _One extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context)),
-        child: Column(children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: HMotion.of(context, HMotion.countUp),
-            curve: HMotion.emphasized,
-            builder: (context, v, _) => Transform.scale(scale: 0.9 + 0.1 * v, child: BadgeEmblem(n.rank, size: 176, filled: v)),
-          ),
-          const SizedBox(height: HSpace.x8),
-          Text(n.name, style: HType.headline.copyWith(color: HColors.textSecondary)),
-          const SizedBox(height: HSpace.x1),
-          Semantics(header: true, child: Text(n.rank.label, style: HType.title1, textAlign: TextAlign.center)),
-          const SizedBox(height: HSpace.x3),
-          Text(n.said, style: HType.body, textAlign: TextAlign.center),
-          const SizedBox(height: HSpace.x1),
-          Text(n.toNext, style: HType.body.copyWith(color: HColors.textSecondary), textAlign: TextAlign.center),
-        ]),
+        child: Column(
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: HMotion.of(context, HMotion.countUp),
+              curve: HMotion.emphasized,
+              builder: (context, v, _) => Transform.scale(
+                scale: 0.9 + 0.1 * v,
+                child: BadgeEmblem(n.rank, size: 176, filled: v),
+              ),
+            ),
+            const SizedBox(height: HSpace.x8),
+            Text(n.name, style: HType.headline.copyWith(color: HColors.textSecondary)),
+            const SizedBox(height: HSpace.x1),
+            Semantics(
+              header: true,
+              child: Text(n.rank.label, style: HType.title1, textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: HSpace.x3),
+            Text(n.said, style: HType.body, textAlign: TextAlign.center),
+            const SizedBox(height: HSpace.x1),
+            Text(
+              n.toNext,
+              style: HType.body.copyWith(color: HColors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -241,45 +278,57 @@ class _Many extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final margin = HSpace.margin(context);
-    return ListView(padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x4), children: [
-      Semantics(header: true, child: Text(m.first ? 'What you had already earned' : 'New for you', style: HType.title1)),
-      if (m.first) ...[
-        const SizedBox(height: HSpace.x2),
-        Text(
-          'Badges here measure your chess, not your time. These come from the games and training the coach already knew.',
-          style: HType.body.copyWith(color: HColors.textSecondary),
+    return ListView(
+      padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x4),
+      children: [
+        Semantics(
+          header: true,
+          child: Text(m.first ? 'What you had already earned' : 'New for you', style: HType.title1),
         ),
-      ],
-      const SizedBox(height: HSpace.x6),
-      if (m.news.isNotEmpty) ...[
-        HGroup(label: 'Badges', children: [
-          for (final n in m.news)
-            HRow(
-              leading: BadgeEmblem(n.rank, size: 52),
-              title: '${n.name}: ${n.rank.label}',
-              subtitle: n.said,
-              onTap: () => showProof(context, id: n.id, step: n.step, title: n.name),
-            ),
-        ]),
+        if (m.first) ...[
+          const SizedBox(height: HSpace.x2),
+          Text(
+            'Badges here measure your chess, not your time. These come from the games and training the coach already knew.',
+            style: HType.body.copyWith(color: HColors.textSecondary),
+          ),
+        ],
         const SizedBox(height: HSpace.x6),
+        if (m.news.isNotEmpty) ...[
+          HGroup(
+            label: 'Badges',
+            children: [
+              for (final n in m.news)
+                HRow(
+                  leading: BadgeEmblem(n.rank, size: 52),
+                  title: '${n.name}: ${n.rank.label}',
+                  subtitle: n.said,
+                  onTap: () => showProof(context, id: n.id, step: n.step, title: n.name),
+                ),
+            ],
+          ),
+          const SizedBox(height: HSpace.x6),
+        ],
+        if (m.months.isNotEmpty) ...[
+          HGroup(
+            label: 'Months',
+            children: [
+              for (final x in m.months)
+                HRow(
+                  leading: MonthEmblem(x, size: 52),
+                  title: '${monthNames[x.month - 1]} ${x.year}',
+                  subtitle: '${x.points} quests done',
+                ),
+            ],
+          ),
+          const SizedBox(height: HSpace.x6),
+        ],
+        if (m.finds.isNotEmpty) ...[
+          FindsGroup(m.finds, label: m.first ? 'Found in your games' : 'Found in a game of yours'),
+          const SizedBox(height: HSpace.x6),
+        ],
+        if (m.records.isNotEmpty) RecordsGroup(m.records, label: 'New records'),
       ],
-      if (m.months.isNotEmpty) ...[
-        HGroup(label: 'Months', children: [
-          for (final x in m.months)
-            HRow(
-              leading: MonthEmblem(x, size: 52),
-              title: '${monthNames[x.month - 1]} ${x.year}',
-              subtitle: '${x.points} quests done',
-            ),
-        ]),
-        const SizedBox(height: HSpace.x6),
-      ],
-      if (m.finds.isNotEmpty) ...[
-        FindsGroup(m.finds, label: m.first ? 'Found in your games' : 'Found in a game of yours'),
-        const SizedBox(height: HSpace.x6),
-      ],
-      if (m.records.isNotEmpty) RecordsGroup(m.records, label: 'New records'),
-    ]);
+    );
   }
 }
 
@@ -290,15 +339,18 @@ class FindsGroup extends ConsumerWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => HGroup(label: label, children: [
-    for (final f in finds)
-      HRow(
-        leading: const _Disc(HIcons.sparkle),
-        title: f.title,
-        subtitle: f.text,
-        onTap: () => openSavedReview(context, ref, f.game, ply: f.ply),
-      ),
-  ]);
+  Widget build(BuildContext context, WidgetRef ref) => HGroup(
+    label: label,
+    children: [
+      for (final f in finds)
+        HRow(
+          leading: const _Disc(HIcons.sparkle),
+          title: f.title,
+          subtitle: f.text,
+          onTap: () => openSavedReview(context, ref, f.game, ply: f.ply),
+        ),
+    ],
+  );
 }
 
 class RecordsGroup extends ConsumerWidget {
@@ -307,16 +359,19 @@ class RecordsGroup extends ConsumerWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => HGroup(label: label, children: [
-    for (final r in records)
-      HRow(
-        title: r.title,
-        subtitle: r.detail.isEmpty ? null : r.detail,
-        value: r.value,
-        onTap: switch (r.game) {
-          null => null,
-          final id => () => openSavedReview(context, ref, id),
-        },
-      ),
-  ]);
+  Widget build(BuildContext context, WidgetRef ref) => HGroup(
+    label: label,
+    children: [
+      for (final r in records)
+        HRow(
+          title: r.title,
+          subtitle: r.detail.isEmpty ? null : r.detail,
+          value: r.value,
+          onTap: switch (r.game) {
+            null => null,
+            final id => () => openSavedReview(context, ref, id),
+          },
+        ),
+    ],
+  );
 }

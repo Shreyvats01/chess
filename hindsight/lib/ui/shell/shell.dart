@@ -71,29 +71,28 @@ class _ShellState extends ConsumerState<Shell> {
       if (i == Tabs.today || i == Tabs.train || i == Tabs.progress) refreshCoach(ref);
     }
 
-    final pages = IndexedStack(index: index, children: const [
-      TodayScreen(),
-      TrainScreen(),
-      PlayScreen(),
-      HomeScreen(),
-      ProgressScreen(),
-    ]);
+    final pages = IndexedStack(
+      index: index,
+      children: const [TodayScreen(), TrainScreen(), PlayScreen(), HomeScreen(), ProgressScreen()],
+    );
     if (wide) {
       return Scaffold(
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: index,
-            onDestinationSelected: select,
-            labelType: NavigationRailLabelType.all,
-            backgroundColor: HColors.bg,
-            destinations: [
-              for (final (icon, selected, label) in _destinations)
-                NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label)),
-            ],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: pages),
-        ]),
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: index,
+              onDestinationSelected: select,
+              labelType: NavigationRailLabelType.all,
+              backgroundColor: HColors.bg,
+              destinations: [
+                for (final (icon, selected, label) in _destinations)
+                  NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: Text(label)),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: pages),
+          ],
+        ),
       );
     }
     return Scaffold(
@@ -105,12 +104,19 @@ class _ShellState extends ConsumerState<Shell> {
         ),
         child: SafeArea(
           top: false,
-          child: Row(children: [
-            for (final (i, (icon, selected, label)) in _destinations.indexed)
-              Expanded(
-                child: _Tab(icon: i == index ? selected : icon, label: label, selected: i == index, onTap: () => select(i)),
-              ),
-          ]),
+          child: Row(
+            children: [
+              for (final (i, (icon, selected, label)) in _destinations.indexed)
+                Expanded(
+                  child: _Tab(
+                    icon: i == index ? selected : icon,
+                    label: label,
+                    selected: i == index,
+                    onTap: () => select(i),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -136,17 +142,25 @@ class _Tab extends StatelessWidget {
           radius: 40,
           child: Padding(
             padding: const EdgeInsets.only(top: 9, bottom: 8),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 24, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                // The bar keeps its height; five labels leave little room.
-                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                style: HType.caption.copyWith(fontSize: 11.5, height: 1.25, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
-              ),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: color),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  // The bar keeps its height; five labels leave little room.
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                  style: HType.caption.copyWith(
+                    fontSize: 11.5,
+                    height: 1.25,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

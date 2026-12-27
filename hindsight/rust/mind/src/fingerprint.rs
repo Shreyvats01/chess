@@ -118,7 +118,11 @@ pub struct Scored {
 
 /// Scores each `(position, played move)` at every anchor. `progress` gets the
 /// fraction done after each batch and returns false to cancel.
-pub fn score(model: &dyn HumanModel, moves: &[(&Chess, Move)], progress: &mut dyn FnMut(f32) -> bool) -> Result<Vec<Scores>> {
+pub fn score(
+    model: &dyn HumanModel,
+    moves: &[(&Chess, Move)],
+    progress: &mut dyn FnMut(f32) -> bool,
+) -> Result<Vec<Scores>> {
     let a = ANCHORS.len();
     let mut out = vec![Scores { ll: [0.0; ANCHORS.len()], hits: 0 }; moves.len()];
     let jobs: Vec<(usize, usize)> = (0..moves.len()).flat_map(|s| (0..a).map(move |k| (s, k))).collect();
@@ -239,7 +243,8 @@ mod tests {
         // The good move is the fake network's first choice at every anchor.
         assert_eq!(scores[0].hits, (1 << ANCHORS.len()) - 1);
         assert_eq!(scores[59].hits, 0);
-        let rows: Vec<Scored> = scores.into_iter().map(|scores| Scored { scores, phase: Phase::Endgame, low_clock: true }).collect();
+        let rows: Vec<Scored> =
+            scores.into_iter().map(|scores| Scored { scores, phase: Phase::Endgame, low_clock: true }).collect();
         let f = summarise("fake", &rows);
         assert_eq!(f.get(Group::LowClock).unwrap().rating, f.get(Group::Endgame).unwrap().rating);
         assert_eq!(f.get(Group::Endgame).unwrap().top1, 0.5);
@@ -276,7 +281,12 @@ mod tests {
         (0..n)
             .map(|i| {
                 let good = (i as f32) < good_share * n as f32;
-                Sample { position: pos.clone(), played: legal[if good { 0 } else { 1 + i % 5 }], phase, low_clock: false }
+                Sample {
+                    position: pos.clone(),
+                    played: legal[if good { 0 } else { 1 + i % 5 }],
+                    phase,
+                    low_clock: false,
+                }
             })
             .collect()
     }

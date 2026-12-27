@@ -79,9 +79,11 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
       });
     }
     _incoming = IncomingFiles.instance.pgnTexts.listen(_openIncoming);
-    unawaited(IncomingFiles.instance.initialPgn().then((pgn) {
-      if (pgn != null) _openIncoming(pgn);
-    }));
+    unawaited(
+      IncomingFiles.instance.initialPgn().then((pgn) {
+        if (pgn != null) _openIncoming(pgn);
+      }),
+    );
   }
 
   void _openIncoming(String pgn) {
@@ -133,20 +135,20 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
   Widget build(BuildContext context) {
     _applyAppearance(ref.watch(settingsProvider.select((s) => s.appearance)));
     return MaterialApp(
-    title: 'Hindsight',
-    debugShowCheckedModeBanner: false,
-    navigatorKey: navigatorKey,
-    theme: buildTheme(),
-    builder: (context, child) => AnnotatedRegion(
-      value: systemBars(),
-      child: _devTextScale == null
-          ? child!
-          : MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
-              child: child!,
-            ),
-    ),
-    home: const AppHome(),
+      title: 'Hindsight',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      theme: buildTheme(),
+      builder: (context, child) => AnnotatedRegion(
+        value: systemBars(),
+        child: _devTextScale == null
+            ? child!
+            : MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
+                child: child!,
+              ),
+      ),
+      home: const AppHome(),
     );
   }
 }

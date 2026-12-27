@@ -61,10 +61,7 @@ pub fn identify(path: &Path) -> Result<&'static Tier> {
         hash.update(&buf[..n]);
     }
     let sha256: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    TIERS
-        .iter()
-        .find(|t| t.bytes == bytes && t.sha256 == sha256)
-        .ok_or(MindError::UnknownFile { bytes, sha256 })
+    TIERS.iter().find(|t| t.bytes == bytes && t.sha256 == sha256).ok_or(MindError::UnknownFile { bytes, sha256 })
 }
 
 #[cfg(test)]

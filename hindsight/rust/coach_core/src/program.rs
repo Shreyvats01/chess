@@ -35,7 +35,8 @@ pub enum Want {
     Event,
 }
 
-pub const WANTS: [Want; 6] = [Want::WonGames, Want::Blunders, Want::Tactics, Want::Endgames, Want::Openings, Want::Event];
+pub const WANTS: [Want; 6] =
+    [Want::WonGames, Want::Blunders, Want::Tactics, Want::Endgames, Want::Openings, Want::Event];
 
 /// What the player answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,12 +115,8 @@ impl Purpose {
     }
 
     pub fn about(self) -> &'static str {
-        [
-            "Understand the idea",
-            "Do it reliably",
-            "Do it when nobody says it is there",
-            "Do it in your games",
-        ][self as usize]
+        ["Understand the idea", "Do it reliably", "Do it when nobody says it is there", "Do it in your games"]
+            [self as usize]
     }
 
     /// The idea is told: drills name what they are about.
@@ -249,8 +246,12 @@ pub fn goal_title(id: &str) -> String {
         return t.clone();
     }
     match parse(id) {
-        Some((GoalKind::Habit, key)) => habit::parse_key(key).map_or(String::new(), |(_, m)| format!("Find {}", m.noun)),
-        Some((GoalKind::Skill, s)) => skills::skill(s).map_or(String::new(), |s| format!("Get better at {}", s.name.to_lowercase())),
+        Some((GoalKind::Habit, key)) => {
+            habit::parse_key(key).map_or(String::new(), |(_, m)| format!("Find {}", m.noun))
+        }
+        Some((GoalKind::Skill, s)) => {
+            skills::skill(s).map_or(String::new(), |s| format!("Get better at {}", s.name.to_lowercase()))
+        }
         _ => String::new(),
     }
 }
@@ -261,7 +262,11 @@ pub fn focus(id: &str) -> String {
         return t.clone();
     }
     // The first question of the skill's lesson.
-    goal_skills(id).first().and_then(|s| lessons::unit(s)).and_then(|u| u.checklist.first().cloned()).unwrap_or_default()
+    goal_skills(id)
+        .first()
+        .and_then(|s| lessons::unit(s))
+        .and_then(|u| u.checklist.first().cloned())
+        .unwrap_or_default()
 }
 
 /// The same inside a sentence: "forks", "won games".
@@ -432,13 +437,18 @@ pub fn tasks(purpose: Purpose, s: &Shape) -> Vec<Task> {
     let week = f64::from(s.days * s.minutes);
     let share = shares(s.level);
     let task = |kind, target: f64| Task { kind, key: String::new(), target: target.round().max(1.0) as u32 };
-    let games = if s.minutes >= GAME_SESSION { (week * share.games / GAME_MIN).round().clamp(1.0, f64::from(s.days)) } else { 1.0 };
+    let games = if s.minutes >= GAME_SESSION {
+        (week * share.games / GAME_MIN).round().clamp(1.0, f64::from(s.days))
+    } else {
+        1.0
+    };
     // A session holds one, and not every session does.
     let most = if s.endgames { s.days } else { s.days.div_ceil(2) };
     let endgames = |share: f64, most: u32| (week * share / ENDGAME_MIN).clamp(1.0, f64::from(most.max(1)));
     let beside = share.endgames * if s.endgames { 1.5 } else { 1.0 };
     let mut out = Vec::new();
-    let lesson = s.lesson.as_ref().filter(|_| s.puzzles && purpose != Purpose::Prove && !(s.light && purpose != Purpose::Learn));
+    let lesson =
+        s.lesson.as_ref().filter(|_| s.puzzles && purpose != Purpose::Prove && !(s.light && purpose != Purpose::Learn));
     out.extend(lesson.map(|key| Task { kind: TaskKind::Lesson, key: key.clone(), target: 1 }));
     // What a light week leaves out is not made up for.
     let mut goal = (week * share.goal - if lesson.is_some() || s.light { LESSON_MIN } else { 0.0 }).max(4.0);
@@ -453,7 +463,9 @@ pub fn tasks(purpose: Purpose, s: &Shape) -> Vec<Task> {
     let playouts = if s.light || s.playouts == 0 || played == 0.0 {
         0.0
     } else {
-        (played / PLAYOUT_MIN).round().clamp(1.0, f64::from(s.playouts.min(if s.playing { most } else { s.days / 2 }).max(1)))
+        (played / PLAYOUT_MIN)
+            .round()
+            .clamp(1.0, f64::from(s.playouts.min(if s.playing { most } else { s.days / 2 }).max(1)))
     };
     if playouts > 0.0 && s.playing {
         goal = (goal - playouts * PLAYOUT_MIN).max(4.0);
@@ -464,7 +476,10 @@ pub fn tasks(purpose: Purpose, s: &Shape) -> Vec<Task> {
                 out.push(task(TaskKind::Goal, goal));
             }
             if !s.light && (purpose == Purpose::Drill || s.endgames || s.check) {
-                out.push(task(TaskKind::Endgames, if s.check { endgames(beside, most).min(2.0) } else { endgames(beside, most) }));
+                out.push(task(
+                    TaskKind::Endgames,
+                    if s.check { endgames(beside, most).min(2.0) } else { endgames(beside, most) },
+                ));
             }
             if playouts > 0.0 {
                 out.push(task(TaskKind::Playouts, playouts));
@@ -633,7 +648,16 @@ mod tests {
     use crate::util::day_of;
 
     fn intake(want: Want) -> Intake {
-        Intake { want, days: 0b010_1010, minutes: 15, weeks: 4, event_day: None, cue: String::new(), remind_at: None, wish: None }
+        Intake {
+            want,
+            days: 0b010_1010,
+            minutes: 15,
+            weeks: 4,
+            event_day: None,
+            cue: String::new(),
+            remind_at: None,
+            wish: None,
+        }
     }
 
     fn candidate(id: &str, cost: f64) -> Candidate {
@@ -653,7 +677,8 @@ mod tests {
     #[test]
     fn answers_are_made_to_fit() {
         let day = 20_000;
-        let odd = Intake { days: 0, minutes: 500, weeks: 40, event_day: Some(day + 3), ..intake(Want::Tactics) }.tidy(day);
+        let odd =
+            Intake { days: 0, minutes: 500, weeks: 40, event_day: Some(day + 3), ..intake(Want::Tactics) }.tidy(day);
         assert_eq!((odd.days, odd.minutes, odd.weeks, odd.event_day), (0x7F, 60, 8, None));
         // An event sets the weeks, and falls in the last one.
         for (left, weeks) in [(-4, 1), (1, 1), (7, 1), (8, 2), (28, 4), (200, 8)] {
@@ -701,7 +726,12 @@ mod tests {
 
     #[test]
     fn the_player_is_heard_and_told_when_something_costs_more() {
-        let all = [candidate("skill:forks", 0.2), candidate("habit:missed:fork", 0.25), candidate("endgames", 0.3), candidate("openings", 0.05)];
+        let all = [
+            candidate("skill:forks", 0.2),
+            candidate("habit:missed:fork", 0.25),
+            candidate("endgames", 0.3),
+            candidate("openings", 0.05),
+        ];
         let c = choose(&all, Want::Tactics, &[]).unwrap();
         assert_eq!((c.main.id.as_str(), c.side.unwrap().id.as_str()), ("habit:missed:fork", "endgames"));
         assert!(c.instead.is_none(), "endgames cost more, but not twice as much");
@@ -720,8 +750,19 @@ mod tests {
         for days in 1..=7 {
             for minutes in MINUTES {
                 for level in [500.0, 1000.0, 1500.0, 2200.0] {
-                    for (p, (playouts, playing)) in purposes(4).into_iter().flat_map(|p| [(0, false), (9, false), (9, true)].map(|o| (p, o))) {
-                        let s = Shape { days, minutes, level, puzzles: true, lesson: Some("forks".into()), playouts, playing, ..Shape::default() };
+                    for (p, (playouts, playing)) in
+                        purposes(4).into_iter().flat_map(|p| [(0, false), (9, false), (9, true)].map(|o| (p, o)))
+                    {
+                        let s = Shape {
+                            days,
+                            minutes,
+                            level,
+                            puzzles: true,
+                            lesson: Some("forks".into()),
+                            playouts,
+                            playing,
+                            ..Shape::default()
+                        };
                         let tasks = tasks(p, &s);
                         let games = minutes >= GAME_SESSION;
                         let takes: f64 = tasks
@@ -740,13 +781,23 @@ mod tests {
                             .sum();
                         let time = f64::from(days * minutes);
                         // Under an hour a week, the smallest of each is more.
-                        assert!(takes <= time.max(60.0) * 1.1, "{days} days of {minutes} at {level}, {p:?}: {takes} minutes, {tasks:?}");
+                        assert!(
+                            takes <= time.max(60.0) * 1.1,
+                            "{days} days of {minutes} at {level}, {p:?}: {takes} minutes, {tasks:?}"
+                        );
                         assert!(tasks.iter().all(|t| t.target > 0));
                     }
                 }
             }
         }
-        let s = Shape { days: 4, minutes: 20, level: 1150.0, puzzles: true, lesson: Some("forks".into()), ..Shape::default() };
+        let s = Shape {
+            days: 4,
+            minutes: 20,
+            level: 1150.0,
+            puzzles: true,
+            lesson: Some("forks".into()),
+            ..Shape::default()
+        };
         let light = tasks(Purpose::Drill, &Shape { light: true, ..s.clone() });
         assert!(light.iter().any(|t| t.kind == TaskKind::Goal), "the goal stays");
         assert!(light.len() < tasks(Purpose::Drill, &s).len());

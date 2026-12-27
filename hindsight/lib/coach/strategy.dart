@@ -71,7 +71,11 @@ List<StrategyLesson> parseStrategy(String source) => [
     ),
 ];
 
-final strategyProvider = FutureProvider<List<StrategyLesson>>((ref) async => parseStrategy(await rootBundle.loadString('assets/lessons/strategy.json')));
+final strategyProvider = FutureProvider<List<StrategyLesson>>(
+  (ref) async => parseStrategy(await rootBundle.loadString('assets/lessons/strategy.json')),
+);
 
 /// The ids of the lessons that are finished.
-final strategyDoneProvider = FutureProvider<Set<String>>((ref) async => {...await ref.watch(coachProvider).strategyFinished()});
+final strategyDoneProvider = FutureProvider<Set<String>>(
+  (ref) async => {...await ref.watch(coachProvider).strategyFinished()},
+);

@@ -115,7 +115,9 @@ class MemoryGovernor extends ChangeNotifier {
   /// A part counts as pressing as its most pressing use of late, so that a
   /// lesser use in between does not cost a game its engine or its bot.
   void _press(_Held h, MemoryPriority priority) {
-    if (priority.index < h.priority.index || _now().difference(h.lastUsed ?? DateTime(0)) >= recent) h.priority = priority;
+    if (priority.index < h.priority.index || _now().difference(h.lastUsed ?? DateTime(0)) >= recent) {
+      h.priority = priority;
+    }
   }
 
   _Held _of(HeavyPart part) => _parts.putIfAbsent(part, _Held.new);

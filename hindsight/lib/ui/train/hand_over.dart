@@ -111,7 +111,8 @@ class _HandOverState extends ConsumerState<HandOver> {
       return _view(
         icon: HIcons.sword,
         title: 'An unfinished game',
-        detail: 'Against a bot of ${saved.setup.botRating}, move ${(saved.ucis.length + 2) ~/ 2}. Finishing it counts for today.',
+        detail:
+            'Against a bot of ${saved.setup.botRating}, move ${(saved.ucis.length + 2) ~/ 2}. Finishing it counts for today.',
         action: 'Resume',
         onOpen: () => _open(() => _game((play) => play.resume(saved))),
       );
@@ -129,7 +130,8 @@ class _HandOverState extends ConsumerState<HandOver> {
     return _view(
       icon: HIcons.sword,
       title: 'A game',
-      detail: 'Against the coach bot at $rating, ${control.label}, with $help. '
+      detail:
+          'Against the coach bot at $rating, ${control.label}, with $help. '
           'Any other game you play from the Play tab today counts too.',
       action: 'Play',
       onOpen: () => _open(
@@ -161,31 +163,43 @@ class _HandOverState extends ConsumerState<HandOver> {
         constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
           padding: EdgeInsets.all(margin),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(children: [
-                    Icon(icon, size: 48, color: HColors.text),
-                    const SizedBox(height: HSpace.x4),
-                    Text(title, style: HType.title1, textAlign: TextAlign.center),
-                    const SizedBox(height: HSpace.x3),
-                    Text(widget.drill.why, style: HType.body, textAlign: TextAlign.center),
-                    if (detail.isNotEmpty) ...[
-                      const SizedBox(height: HSpace.x3),
-                      Text(detail, style: HType.caption, textAlign: TextAlign.center),
-                    ],
-                    if (widget.drill.kind == DrillKind.game) const FocusCard(padding: EdgeInsets.only(top: HSpace.x6)),
-                  ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        Icon(icon, size: 48, color: HColors.text),
+                        const SizedBox(height: HSpace.x4),
+                        Text(title, style: HType.title1, textAlign: TextAlign.center),
+                        const SizedBox(height: HSpace.x3),
+                        Text(widget.drill.why, style: HType.body, textAlign: TextAlign.center),
+                        if (detail.isNotEmpty) ...[
+                          const SizedBox(height: HSpace.x3),
+                          Text(detail, style: HType.caption, textAlign: TextAlign.center),
+                        ],
+                        if (widget.drill.kind == DrillKind.game)
+                          const FocusCard(padding: EdgeInsets.only(top: HSpace.x6)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-            Row(children: [
-              Expanded(child: HButton('Not today', kind: HButtonKind.ghost, onPressed: _busy ? null : widget.onLater)),
-              const SizedBox(width: HSpace.x3),
-              Expanded(child: HButton(action, icon: HIcons.play, loading: _busy, onPressed: onOpen)),
-            ]),
-          ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: HButton('Not today', kind: HButtonKind.ghost, onPressed: _busy ? null : widget.onLater),
+                  ),
+                  const SizedBox(width: HSpace.x3),
+                  Expanded(
+                    child: HButton(action, icon: HIcons.play, loading: _busy, onPressed: onOpen),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

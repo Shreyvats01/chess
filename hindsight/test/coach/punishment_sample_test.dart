@@ -28,7 +28,12 @@ void main() {
   test('no wrong sentence, and no solution given away, in $count puzzles', skip: skip, timeout: Timeout.none, () async {
     final memory = MemoryGovernor(budgetMb: 1000);
     addTearDown(memory.dispose);
-    final host = EngineHost(Directory.systemTemp.createTempSync('punish'), memory: memory, libraryPath: lib, networkPath: net);
+    final host = EngineHost(
+      Directory.systemTemp.createTempSync('punish'),
+      memory: memory,
+      libraryPath: lib,
+      networkPath: net,
+    );
     final engine = await host.configured(threads: 1, hashMb: 64);
     final judge = EngineJudge(() async => engine);
 
@@ -139,15 +144,18 @@ void main() {
         final (low, high) = bands.entries.firstWhere((b) => rest.contains(b.key)).value;
         if (cp < low || cp > high) trouble.add('it is worth $cp');
       }
-      final line = '${before.fen} | ${sanOfUci(before, standardUci(before, solution))} | $cp | ${p.text}${p.reply == null ? ' [no reply]' : ''}';
+      final line =
+          '${before.fen} | ${sanOfUci(before, standardUci(before, solution))} | $cp | ${p.text}${p.reply == null ? ' [no reply]' : ''}';
       // ignore: avoid_print
       print('${trouble.isEmpty ? 'ok ' : 'BAD'} $line ${trouble.join(', ')}');
       if (trouble.isNotEmpty) problems.add('$line: ${trouble.join(', ')}');
     }
     times.sort();
     // ignore: avoid_print
-    print('$done puzzles, $silent without a sentence, $hidden without the reply, '
-        'half within ${times[times.length ~/ 2]} ms, 95% within ${times[times.length * 95 ~/ 100]} ms');
+    print(
+      '$done puzzles, $silent without a sentence, $hidden without the reply, '
+      'half within ${times[times.length ~/ 2]} ms, 95% within ${times[times.length * 95 ~/ 100]} ms',
+    );
     expect(problems, isEmpty);
   });
 }

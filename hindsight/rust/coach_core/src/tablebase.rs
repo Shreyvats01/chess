@@ -188,12 +188,7 @@ impl Table {
 
     /// The longest win in plies, with the stronger side to move.
     pub fn longest_win(&self) -> u32 {
-        (0..64 * 64 * 64)
-            .map(|i| self.values[i])
-            .filter(|&v| v < UNKNOWN)
-            .map(u32::from)
-            .max()
-            .unwrap_or(0)
+        (0..64 * 64 * 64).map(|i| self.values[i]).filter(|&v| v < UNKNOWN).map(u32::from).max().unwrap_or(0)
     }
 
     /// Positions with the stronger side to move: (won, drawn).

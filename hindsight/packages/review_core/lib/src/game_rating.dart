@@ -5,8 +5,7 @@ import 'config.dart';
 /// One scoring decision: the scaled loss δ of each candidate move (best
 /// first, δ = 0 for the best) and which candidate was played.
 class RatingMove {
-  RatingMove(this.deltas, this.played)
-    : assert(deltas.isNotEmpty && played >= 0 && played < deltas.length);
+  RatingMove(this.deltas, this.played) : assert(deltas.isNotEmpty && played >= 0 && played < deltas.length);
 
   final List<double> deltas;
   final int played;
@@ -15,11 +14,7 @@ class RatingMove {
   /// view (best first, mate already capped). [playedPawns] is the played
   /// move's value; [playedIndex] is its index among the candidates, or null
   /// if it is not one of them (it is then added).
-  factory RatingMove.fromEvals(
-    List<double> candidatePawns,
-    double playedPawns, {
-    int? playedIndex,
-  }) {
+  factory RatingMove.fromEvals(List<double> candidatePawns, double playedPawns, {int? playedIndex}) {
     final values = [...candidatePawns];
     var played = playedIndex;
     if (played == null) {
@@ -34,8 +29,7 @@ class RatingMove {
 
 /// F(x) = sign(x) · ln(1 + |x|): a pawn dropped at +5 counts for less than
 /// a pawn dropped at 0.
-double scaledEval(double pawns) =>
-    pawns.sign * math.log(1 + pawns.abs());
+double scaledEval(double pawns) => pawns.sign * math.log(1 + pawns.abs());
 
 /// Posterior summary of a rating estimate.
 class RatingEstimate {
@@ -61,13 +55,7 @@ class RatingEstimate {
 
   int _round(double v) => (v / roundTo).round() * roundTo;
 
-  Map<String, Object?> toJson() => {
-    'mean': mean,
-    'low': low,
-    'high': high,
-    'moves': scoringMoves,
-    'roundTo': roundTo,
-  };
+  Map<String, Object?> toJson() => {'mean': mean, 'low': low, 'high': high, 'moves': scoringMoves, 'roundTo': roundTo};
 
   static RatingEstimate fromJson(Map<String, Object?> j) => RatingEstimate(
     mean: (j['mean']! as num).toDouble(),
@@ -100,10 +88,7 @@ class RatingPrior {
 /// rating grid, combined with a prior from the players' ratings.
 class GameRatingEstimator {
   GameRatingEstimator(this.config)
-    : grid = [
-        for (var r = config.gridMin; r <= config.gridMax; r += config.gridStep)
-          r.toDouble(),
-      ];
+    : grid = [for (var r = config.gridMin; r <= config.gridMax; r += config.gridStep) r.toDouble()];
 
   final GameRatingConfig config;
   final List<double> grid;
@@ -113,9 +98,7 @@ class GameRatingEstimator {
     final s = config.sensitivity(rating);
     final c = config.consistencyAt(rating);
     // 1/y_i = exp((δ_i / s)^c); p_i = p0^(1/y_i) = exp(t · e_i), t = ln p0.
-    final e = [
-      for (final d in move.deltas) d <= 0 ? 1.0 : _safeExp(math.pow(d / s, c).toDouble()),
-    ];
+    final e = [for (final d in move.deltas) d <= 0 ? 1.0 : _safeExp(math.pow(d / s, c).toDouble())];
     final n = e.length;
     double total(double t) {
       var sum = 0.0;
@@ -143,9 +126,7 @@ class GameRatingEstimator {
 
   /// LL(R) = τ · Σ ln p(played at R), for every grid rating.
   List<double> logLikelihood(List<RatingMove> moves) => [
-    for (final r in grid)
-      config.tempering *
-          moves.fold<double>(0, (sum, m) => sum + logProbability(m, r)),
+    for (final r in grid) config.tempering * moves.fold<double>(0, (sum, m) => sum + logProbability(m, r)),
   ];
 
   /// Posterior estimate, or null with fewer than [minMoves] decisions

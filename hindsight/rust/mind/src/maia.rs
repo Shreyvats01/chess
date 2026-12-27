@@ -111,10 +111,10 @@ impl Maia {
             .with_ignore_value_info(true)
             .with_ignore_output_shapes(true);
         let mut model = onnx.model_for_path(path).map_err(model_err)?;
-        let names = |outlets: &[OutletId]| -> Vec<String> {
-            outlets.iter().map(|o| model.node(o.node).name.clone()).collect()
-        };
-        let (inputs, outputs) = (names(model.input_outlets().map_err(model_err)?), names(model.output_outlets().map_err(model_err)?));
+        let names =
+            |outlets: &[OutletId]| -> Vec<String> { outlets.iter().map(|o| model.node(o.node).name.clone()).collect() };
+        let (inputs, outputs) =
+            (names(model.input_outlets().map_err(model_err)?), names(model.output_outlets().map_err(model_err)?));
         if inputs != ["tokens", "elo_self", "elo_oppo"] {
             return Err(MindError::Model(format!("unexpected inputs {inputs:?}")));
         }
@@ -152,18 +152,17 @@ impl Maia {
                 .output_fact(2)
                 .ok()
                 .and_then(|f| {
-                    f.shape.iter().skip(1).try_fold(1usize, |w, d| usize::try_from(d.to_i64().ok()?).ok().map(|d| w * d))
+                    f.shape
+                        .iter()
+                        .skip(1)
+                        .try_fold(1usize, |w, d| usize::try_from(d.to_i64().ok()?).ok().map(|d| w * d))
                 })
                 .unwrap_or(0)
         } else {
             0
         };
         let executor = if threads > 1 {
-            match rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .thread_name(|i| format!("mind-{i}"))
-                .build()
-            {
+            match rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("mind-{i}")).build() {
                 Ok(pool) => Executor::MultiThread(Arc::new(pool)),
                 Err(_) => Executor::SingleThread,
             }
@@ -280,7 +279,8 @@ mod tests {
 
     #[test]
     fn softmax_is_over_legal_moves_only() {
-        let p: Chess = "4k3/8/8/8/8/8/8/4K2R w K - 0 1".parse::<Fen>().unwrap().into_position(CastlingMode::Standard).unwrap();
+        let p: Chess =
+            "4k3/8/8/8/8/8/8/4K2R w K - 0 1".parse::<Fen>().unwrap().into_position(CastlingMode::Standard).unwrap();
         let mut logits = vec![0.0f32; MOVES];
         // A huge logit on an illegal move (a1a8: from 0, to 56) must not take any mass.
         logits[56] = 50.0;

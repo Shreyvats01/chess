@@ -45,21 +45,16 @@ impl Coach {
                 after.play_unchecked(mv);
                 mv.is_capture() || after.is_check()
             });
-            let features = MomentFeatures {
-                forcing,
-                depth: best_line.len().div_ceil(2) as u32,
-                only_move_gap: m.only_move_gap,
-            };
+            let features =
+                MomentFeatures { forcing, depth: best_line.len().div_ceil(2) as u32, only_move_gap: m.only_move_gap };
             let difficulty = model::moment_difficulty(player, &features);
             let score = if m.kind == "found" { 1.0 } else { 0.0 };
             for id in &ids {
-                let entry = touched
-                    .entry(id)
-                    .or_insert_with(|| {
-                        let row = model::skill_or_new(&rows, id, &overall, clock.now_ms);
-                        let before = row.glicko.rating;
-                        (row, before)
-                    });
+                let entry = touched.entry(id).or_insert_with(|| {
+                    let row = model::skill_or_new(&rows, id, &overall, clock.now_ms);
+                    let before = row.glicko.rating;
+                    (row, before)
+                });
                 model::apply(&mut entry.0, difficulty, MOMENT_RD, score, clock.now_ms);
                 if m.kind == "mistake" {
                     *losses.entry(id).or_default() += m.ep_loss / ids.len() as f64;
@@ -87,43 +82,46 @@ impl Coach {
                 clock_ms: m.clock_ms,
                 at_ms: clock.now_ms,
             });
-            if (m.kind == "mistake" || m.kind == "caught") && m.ep_loss >= CARD_MIN_LOSS
-                && let (Some(pf), Some(pm)) = (&m.prev_fen, &m.prev_move) {
-                    let solver = if m.only_move_gap >= ONLY_MOVE_GAP && forcing { 3 } else { 1 };
-                    let take = best_line.len().min(2 * solver - 1);
-                    let take = if take.is_multiple_of(2) { take - 1 } else { take };
-                    let mut moves = vec![pm.clone()];
-                    moves.extend(best_line.iter().take(take.max(1)).cloned());
-                    if best_line.is_empty() {
-                        moves.push(m.best.clone());
-                    }
-                    let mut card_themes = theme_list.clone();
-                    if let Some(skill_theme) = ids.first().and_then(|s| skills::skill(s)).and_then(|s| s.drill_any.first())
-                        && card_themes.is_empty() {
-                            card_themes.push(skill_theme.to_string());
-                        }
-                    // The position without its move counters.
-                    card_positions.push(m.fen.split(' ').take(4).collect::<Vec<_>>().join(" "));
-                    cards.push(CardRow {
-                        id: 0,
-                        kind: CardKind::Mistake,
-                        reference: format!("game:{}:{}", g.id, m.ply),
-                        fen: pf.clone(),
-                        moves,
-                        accepted: m.accepted.clone(),
-                        themes: card_themes,
-                        skill: ids.first().map(|s| s.to_string()),
-                        rating: difficulty.round() as i32,
-                        note: m.note.clone(),
-                        game: Some(g.id.clone()),
-                        memory: None,
-                        due_ms: clock.now_ms,
-                        last_ms: None,
-                        reps: 0,
-                        lapses: 0,
-                        created_ms: clock.now_ms,
-                    });
+            if (m.kind == "mistake" || m.kind == "caught")
+                && m.ep_loss >= CARD_MIN_LOSS
+                && let (Some(pf), Some(pm)) = (&m.prev_fen, &m.prev_move)
+            {
+                let solver = if m.only_move_gap >= ONLY_MOVE_GAP && forcing { 3 } else { 1 };
+                let take = best_line.len().min(2 * solver - 1);
+                let take = if take.is_multiple_of(2) { take - 1 } else { take };
+                let mut moves = vec![pm.clone()];
+                moves.extend(best_line.iter().take(take.max(1)).cloned());
+                if best_line.is_empty() {
+                    moves.push(m.best.clone());
                 }
+                let mut card_themes = theme_list.clone();
+                if let Some(skill_theme) = ids.first().and_then(|s| skills::skill(s)).and_then(|s| s.drill_any.first())
+                    && card_themes.is_empty()
+                {
+                    card_themes.push(skill_theme.to_string());
+                }
+                // The position without its move counters.
+                card_positions.push(m.fen.split(' ').take(4).collect::<Vec<_>>().join(" "));
+                cards.push(CardRow {
+                    id: 0,
+                    kind: CardKind::Mistake,
+                    reference: format!("game:{}:{}", g.id, m.ply),
+                    fen: pf.clone(),
+                    moves,
+                    accepted: m.accepted.clone(),
+                    themes: card_themes,
+                    skill: ids.first().map(|s| s.to_string()),
+                    rating: difficulty.round() as i32,
+                    note: m.note.clone(),
+                    game: Some(g.id.clone()),
+                    memory: None,
+                    due_ms: clock.now_ms,
+                    last_ms: None,
+                    reps: 0,
+                    lapses: 0,
+                    created_ms: clock.now_ms,
+                });
+            }
         }
 
         let day = clock.local_day();
@@ -199,7 +197,11 @@ impl Coach {
         let mut costs: Vec<Cost> = losses
             .into_iter()
             .filter(|(_, l)| *l > 0.0)
-            .map(|(id, l)| Cost { skill: id.to_string(), name: skills::skill(id).map_or(id, |s| s.name).to_string(), points: l })
+            .map(|(id, l)| Cost {
+                skill: id.to_string(),
+                name: skills::skill(id).map_or(id, |s| s.name).to_string(),
+                points: l,
+            })
             .collect();
         costs.sort_by(|a, b| b.points.total_cmp(&a.points));
         report.costs = costs;
@@ -221,7 +223,11 @@ impl Coach {
 
     /// The player's own mistakes that are due, or their opening moves.
     pub fn due_drills(&mut self, openings: bool, clock: Clock) -> Result<Vec<Drill>> {
-        let (kind, why) = if openings { (CardKind::Opening, "From your openings.") } else { (CardKind::Mistake, "From your own games.") };
+        let (kind, why) = if openings {
+            (CardKind::Opening, "From your openings.")
+        } else {
+            (CardKind::Mistake, "From your own games.")
+        };
         let cards = self.store.due_of(kind, clock.now_ms, 10)?;
         let drills: Vec<Drill> = cards.iter().map(|c| self.card_drill(c, why.into())).collect();
         for d in &drills {

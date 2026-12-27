@@ -211,7 +211,8 @@ class CoachService {
     required List<String> bestLine,
     required double epBefore,
     required double gap,
-  }) => cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
+  }) =>
+      cb.knownChance(fen: fen, prevFen: prevFen, prevMove: prevMove, bestLine: bestLine, epBefore: epBefore, gap: gap);
 
   /// A short session on one habit.
   Future<cb.SessionView> startHabit(String key) => cb.startHabit(key: key, clock: clock);
@@ -304,7 +305,8 @@ class CoachService {
   Future<cb.PlanView?> setPlanMinutes(int minutes) => cb.setPlanMinutes(minutes: minutes, clock: clock);
 
   /// What the session follows, and the minute of the day to be reminded at.
-  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) => cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
+  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) =>
+      cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
   Future<cb.PlanView?> movePlan(cb.PlanStep step) => cb.movePlan(step: step, clock: clock);
   Future<cb.PlanReport> planReport(int id) => cb.planReport(id: id, clock: clock);
 
@@ -342,6 +344,7 @@ class CoachService {
   // ------------------------------------------------------------- openings
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
+
   /// The card for a move of [side]'s at [fen]: a costly one from the games,
   /// or with [line] one that was missed in a chosen line.
   Future<cb.Drill?> openingDrill(Side side, String fen, {bool line = false}) =>

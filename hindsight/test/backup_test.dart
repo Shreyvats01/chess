@@ -26,7 +26,11 @@ class _Phone {
   final SharedPreferences prefs;
   ReviewStore reviews;
 
-  static Future<_Phone> create(Map<String, Object> settings, {required String coach, List<String> reviews = const []}) async {
+  static Future<_Phone> create(
+    Map<String, Object> settings, {
+    required String coach,
+    List<String> reviews = const [],
+  }) async {
     final dir = Directory.systemTemp.createTempSync('backup');
     addTearDown(() => dir.deleteSync(recursive: true));
     SharedPreferences.setMockInitialValues(settings);
@@ -47,7 +51,10 @@ class _Phone {
   PendingRestore get restore => PendingRestore(dir, prefs);
 
   Future<void> addReview(String id) async {
-    final db = await databaseFactoryFfi.openDatabase(reviewsFile.path, options: OpenDatabaseOptions(singleInstance: false));
+    final db = await databaseFactoryFfi.openDatabase(
+      reviewsFile.path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
     await db.insert('reviews', {
       'id': id, 'pgn': '1. e4 *', 'white': 'A', 'black': 'B', 'result': '*', //
       'engine_key': 'k', 'complete': 1, 'review_side': 'white', 'updated_at': 5, 'analysis': '{"x": "${'y' * 5000}"}',
@@ -82,9 +89,8 @@ class _Phone {
   Map<String, Object?> settings() => {for (final k in prefs.getKeys()) k: prefs.get(k)};
 
   /// Every file in the phone's folder but the review database's own.
-  List<String> files() => [
-    for (final f in dir.listSync(recursive: true).whereType<File>()) p.relative(f.path, from: dir.path),
-  ]..sort();
+  List<String> files() =>
+      [for (final f in dir.listSync(recursive: true).whereType<File>()) p.relative(f.path, from: dir.path)]..sort();
 }
 
 const _oldSettings = <String, Object>{
@@ -110,7 +116,11 @@ void main() {
   test('a backup restores the coach, the reviews and the settings', () async {
     final file = await made();
     expect(p.basename(file.path), 'Hindsight 2026-12-03.hindsight');
-    final phone = await _Phone.create({'opened': 1, 'only.here': 'x', 'memory.steps': 1}, coach: 'new coach', reviews: ['c']);
+    final phone = await _Phone.create(
+      {'opened': 1, 'only.here': 'x', 'memory.steps': 1},
+      coach: 'new coach',
+      reviews: ['c'],
+    );
     final info = await phone.service().open(file.path);
     expect((info.games, info.puzzles, info.days, info.reviews), (12, 340, 9, 2));
     expect(info.madeAt, DateTime(2026, 12, 3, 9));
@@ -205,7 +215,11 @@ void main() {
           await phone.reviews.close();
           await phone.restore.undo();
           phone.reviews = await ReviewStore.open(databaseFactoryFfi, phone.dir);
-          expect((phone.coachFile.readAsStringSync(), wal.readAsStringSync()), ('new coach', 'new wal'), reason: reason);
+          expect(
+            (phone.coachFile.readAsStringSync(), wal.readAsStringSync()),
+            ('new coach', 'new wal'),
+            reason: reason,
+          );
           expect(await phone.ids(), 'c', reason: reason);
           expect(phone.settings(), {'opened': 1}, reason: reason);
         }
@@ -238,7 +252,11 @@ void main() {
     }
 
     /// [good] with its files, and then its manifest, changed.
-    List<int> changed({Map<String, List<int>> files = const {}, Map<String, Object?> about = const {}, bool resign = false}) {
+    List<int> changed({
+      Map<String, List<int>> files = const {},
+      Map<String, Object?> about = const {},
+      bool resign = false,
+    }) {
       final zip = ZipDecoder().decodeBytes(good.readAsBytesSync());
       final data = {for (final f in zip.files) f.name: files[f.name] ?? f.readBytes()!};
       final manifest = (jsonDecode(utf8.decode(data['manifest.json']!)) as Map).cast<String, Object?>()..addAll(about);
@@ -301,7 +319,9 @@ void main() {
       await refused(
         good.readAsBytesSync(),
         'made by a newer version of Hindsight. Update',
-        check: (_) async => throw const _Anyhow('This backup was made by a newer version of Hindsight. Update the app, then restore it.'),
+        check: (_) async => throw const _Anyhow(
+          'This backup was made by a newer version of Hindsight. Update the app, then restore it.',
+        ),
       );
     });
   });
@@ -322,21 +342,23 @@ void main() {
       }
     }
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        backupProvider.overrideWithValue(phone.service()),
-        restartProvider.overrideWithValue(() async => restarts++),
-      ],
-      child: MaterialApp(
-        home: BackupScreen(
-          saveFile: (f) async {
-            saved = f;
-            return keep;
-          },
-          pickFile: () async => file,
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backupProvider.overrideWithValue(phone.service()),
+          restartProvider.overrideWithValue(() async => restarts++),
+        ],
+        child: MaterialApp(
+          home: BackupScreen(
+            saveFile: (f) async {
+              saved = f;
+              return keep;
+            },
+            pickFile: () async => file,
+          ),
         ),
       ),
-    ));
+    );
     expect(find.textContaining('No backup saved'), findsOneWidget);
     // Choosing no place is not a backup.
     await tester.tap(find.text('Save a backup'));
@@ -400,12 +422,17 @@ class _EndingFile implements File {
   }
 
   @override
-  Future<File> create({bool recursive = false, bool exclusive = false}) => _file.create(recursive: recursive, exclusive: exclusive);
+  Future<File> create({bool recursive = false, bool exclusive = false}) =>
+      _file.create(recursive: recursive, exclusive: exclusive);
   @override
   Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
   @override
-  Future<File> writeAsString(String s, {FileMode mode = FileMode.write, Encoding encoding = utf8, bool flush = false}) =>
-      _file.writeAsString(s, mode: mode, encoding: encoding, flush: flush);
+  Future<File> writeAsString(
+    String s, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => _file.writeAsString(s, mode: mode, encoding: encoding, flush: flush);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

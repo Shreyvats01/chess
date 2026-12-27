@@ -52,7 +52,10 @@ class ScriptedJudge implements PositionJudge {
     }
     final MapEntry(key: from, value: to) = position.legalMoves.entries.firstWhere((e) => e.value.isNotEmpty);
     final best = '${from.name}${to.first!.name}';
-    return PositionEval(eval: Eval.cp(score), lines: [EngineLine(uci: best, eval: Eval.cp(score))]);
+    return PositionEval(
+      eval: Eval.cp(score),
+      lines: [EngineLine(uci: best, eval: Eval.cp(score))],
+    );
   }
 
   @override
@@ -77,4 +80,6 @@ class PawnBot extends Bot {
 }
 
 /// The player's twelve moves.
-final pushes = [for (var n = 0; n < 12; n++) '${'abcdefgh'[n % 8]}${n < 8 ? 2 : 3}${'abcdefgh'[n % 8]}${n < 8 ? 3 : 4}'];
+final pushes = [
+  for (var n = 0; n < 12; n++) '${'abcdefgh'[n % 8]}${n < 8 ? 2 : 3}${'abcdefgh'[n % 8]}${n < 8 ? 3 : 4}',
+];

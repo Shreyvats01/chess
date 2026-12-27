@@ -21,7 +21,13 @@ enum LineSlot {
 
 /// An opening to choose: a name, its idea and its lines in SAN.
 class OpeningSystem {
-  const OpeningSystem({required this.id, required this.slot, required this.name, required this.idea, required this.lines});
+  const OpeningSystem({
+    required this.id,
+    required this.slot,
+    required this.name,
+    required this.idea,
+    required this.lines,
+  });
   final String id, name, idea;
   final LineSlot slot;
   final List<List<String>> lines;
@@ -165,5 +171,7 @@ class ChosenOpenings extends AsyncNotifier<Map<LineSlot, OpeningSystem>> {
 final chosenOpeningsProvider = AsyncNotifierProvider<ChosenOpenings, Map<LineSlot, OpeningSystem>>(ChosenOpenings.new);
 
 /// The chosen lines as one side, for practice.
-LineBook lineBook(Side side, Map<LineSlot, OpeningSystem> chosen) =>
-    LineBook(side, [for (final s in chosen.values) if (s.slot.side == side) ...s.lines]);
+LineBook lineBook(Side side, Map<LineSlot, OpeningSystem> chosen) => LineBook(side, [
+  for (final s in chosen.values)
+    if (s.slot.side == side) ...s.lines,
+]);

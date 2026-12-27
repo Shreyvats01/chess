@@ -88,8 +88,12 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
     if (old.position != widget.position) {
       _selected = null;
       final m = widget.lastMove;
-      if (widget.animate && m != null && _dragFrom == null && old.position.board != widget.position.board &&
-          old.position.isLegal(m) && old.position.play(m).board == widget.position.board) {
+      if (widget.animate &&
+          m != null &&
+          _dragFrom == null &&
+          old.position.board != widget.position.board &&
+          old.position.isLegal(m) &&
+          old.position.play(m).board == widget.position.board) {
         _slide.forward(from: 0);
       } else {
         _slide.value = 1;
@@ -174,7 +178,11 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
                   onTap: () => Navigator.pop(context, role),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: PieceView(Piece(color: color, role: role), set: widget.pieceSet, size: 52),
+                    child: PieceView(
+                      Piece(color: color, role: role),
+                      set: widget.pieceSet,
+                      size: 52,
+                    ),
                   ),
                 ),
               ),
@@ -204,135 +212,151 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
       label: widget.semanticLabel ?? 'Chess board',
       child: AspectRatio(
         aspectRatio: 1,
-        child: LayoutBuilder(builder: (context, constraints) {
-          final size = constraints.maxWidth;
-          final s = size / 8;
-          final interactive = widget.onMove != null;
-          final targets = _selected == null ? const <Square, Square>{} : _targets(_selected!);
-          final dragTargets = _dragFrom == null ? const <Square, Square>{} : _targets(_dragFrom!);
-          final m = widget.lastMove;
-          final children = <Widget>[
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _SquaresPainter(
-                  theme: widget.theme,
-                  flipped: _flipped,
-                  coordinates: widget.coordinates,
-                  highlights: {
-                    if (m != null) ...{
-                      m.from: widget.lastMoveColor ?? widget.theme.highlight,
-                      _landing(m): widget.lastMoveColor ?? widget.theme.highlight,
-                    },
-                    ?_selected: widget.theme.highlight,
-                    ?_dragFrom: widget.theme.highlight,
-                  },
-                  dots: {...targets.keys, ...dragTargets.keys},
-                  marks: widget.marks,
-                  occupied: widget.position.board.occupied,
-                  check: widget.position.isCheck ? widget.position.board.kingOf(widget.position.turn) : null,
-                ),
-              ),
-            ),
-          ];
-          for (final (sq, piece) in widget.position.board.pieces) {
-            if (sq == _dragFrom) continue;
-            final origin = _squareOrigin(sq, s);
-            final animated = m != null && sq == _landing(m) && _slide.value < 1;
-            children.add(
-              animated
-                  ? AnimatedBuilder(
-                      animation: _slide,
-                      builder: (context, child) {
-                        final from = _squareOrigin(m.from, s);
-                        final t = Curves.easeOutCubic.transform(_slide.value);
-                        final o = Offset.lerp(from, origin, t)!;
-                        return Positioned(left: o.dx, top: o.dy, width: s, height: s, child: child!);
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.maxWidth;
+            final s = size / 8;
+            final interactive = widget.onMove != null;
+            final targets = _selected == null ? const <Square, Square>{} : _targets(_selected!);
+            final dragTargets = _dragFrom == null ? const <Square, Square>{} : _targets(_dragFrom!);
+            final m = widget.lastMove;
+            final children = <Widget>[
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _SquaresPainter(
+                    theme: widget.theme,
+                    flipped: _flipped,
+                    coordinates: widget.coordinates,
+                    highlights: {
+                      if (m != null) ...{
+                        m.from: widget.lastMoveColor ?? widget.theme.highlight,
+                        _landing(m): widget.lastMoveColor ?? widget.theme.highlight,
                       },
-                      child: PieceView(piece, set: widget.pieceSet),
-                    )
-                  : Positioned(left: origin.dx, top: origin.dy, width: s, height: s, child: PieceView(piece, set: widget.pieceSet)),
-            );
-          }
-          if (widget.arrows.isNotEmpty) {
-            children.add(Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _ArrowPainter(widget.arrows, (sq) => _squareOrigin(sq, s) + Offset(s / 2, s / 2), s)),
-              ),
-            ));
-          }
-          final badge = widget.badge;
-          if (badge != null) {
-            final o = _squareOrigin(badge.square, s);
-            final bs = math.max(18.0, s * 0.42);
-            children.add(Positioned(
-              // Overhang the square's corner, but stay inside the board's
-              // rounded clip on the top rank and the right-hand file.
-              left: math.min(o.dx + s - bs * 0.72, s * 8 - bs - 1),
-              top: math.max(o.dy - bs * 0.28, 1),
-              width: bs,
-              height: bs,
-              child: IgnorePointer(
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(badge.key),
-                  tween: Tween(begin: 0.2, end: 1),
-                  duration: HMotion.of(context, HMotion.badgePop),
-                  curve: Curves.easeOutBack,
-                  builder: (context, v, child) => Transform.scale(scale: v, child: child),
-                  child: ClassBadge(badge.moveClass, size: bs, ring: true),
+                      ?_selected: widget.theme.highlight,
+                      ?_dragFrom: widget.theme.highlight,
+                    },
+                    dots: {...targets.keys, ...dragTargets.keys},
+                    marks: widget.marks,
+                    occupied: widget.position.board.occupied,
+                    check: widget.position.isCheck ? widget.position.board.kingOf(widget.position.turn) : null,
+                  ),
                 ),
               ),
-            ));
-          }
-          if (_dragFrom != null && _dragPoint != null) {
-            final piece = widget.position.board.pieceAt(_dragFrom!);
-            if (piece != null) {
-              children.add(Positioned(
-                left: _dragPoint!.dx - s * 0.6,
-                top: _dragPoint!.dy - s * 0.9,
-                width: s * 1.2,
-                height: s * 1.2,
-                child: IgnorePointer(child: PieceView(piece, set: widget.pieceSet)),
-              ));
+            ];
+            for (final (sq, piece) in widget.position.board.pieces) {
+              if (sq == _dragFrom) continue;
+              final origin = _squareOrigin(sq, s);
+              final animated = m != null && sq == _landing(m) && _slide.value < 1;
+              children.add(
+                animated
+                    ? AnimatedBuilder(
+                        animation: _slide,
+                        builder: (context, child) {
+                          final from = _squareOrigin(m.from, s);
+                          final t = Curves.easeOutCubic.transform(_slide.value);
+                          final o = Offset.lerp(from, origin, t)!;
+                          return Positioned(left: o.dx, top: o.dy, width: s, height: s, child: child!);
+                        },
+                        child: PieceView(piece, set: widget.pieceSet),
+                      )
+                    : Positioned(
+                        left: origin.dx,
+                        top: origin.dy,
+                        width: s,
+                        height: s,
+                        child: PieceView(piece, set: widget.pieceSet),
+                      ),
+              );
             }
-          }
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            // Start drags where the finger went down, not where the drag
-            // was recognised (which can be on the next square).
-            dragStartBehavior: DragStartBehavior.down,
-            onTapUp: interactive ? (d) => _onTap(d.localPosition, s) : null,
-            onLongPress: widget.onLongPress,
-            onPanStart: interactive
-                ? (d) {
-                    final sq = _squareAt(d.localPosition, s);
-                    final piece = sq == null ? null : widget.position.board.pieceAt(sq);
-                    if (piece == null || piece.color != widget.position.turn) return;
-                    setState(() {
-                      _dragFrom = sq;
-                      _dragPoint = d.localPosition;
-                      _selected = null;
-                    });
-                  }
-                : null,
-            onPanUpdate: interactive
-                ? (d) {
-                    if (_dragFrom != null) setState(() => _dragPoint = d.localPosition);
-                  }
-                : null,
-            onPanEnd: interactive
-                ? (d) {
-                    final from = _dragFrom;
-                    final to = _dragPoint == null ? null : _squareAt(_dragPoint!, s);
-                    setState(() {
-                      _dragFrom = null;
-                      _dragPoint = null;
-                    });
-                    if (from != null && to != null && to != from) _tryMove(from, to);
-                  }
-                : null,
-            child: Stack(clipBehavior: Clip.none, children: children),
-          );
-        }),
+            if (widget.arrows.isNotEmpty) {
+              children.add(
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _ArrowPainter(widget.arrows, (sq) => _squareOrigin(sq, s) + Offset(s / 2, s / 2), s),
+                    ),
+                  ),
+                ),
+              );
+            }
+            final badge = widget.badge;
+            if (badge != null) {
+              final o = _squareOrigin(badge.square, s);
+              final bs = math.max(18.0, s * 0.42);
+              children.add(
+                Positioned(
+                  // Overhang the square's corner, but stay inside the board's
+                  // rounded clip on the top rank and the right-hand file.
+                  left: math.min(o.dx + s - bs * 0.72, s * 8 - bs - 1),
+                  top: math.max(o.dy - bs * 0.28, 1),
+                  width: bs,
+                  height: bs,
+                  child: IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(badge.key),
+                      tween: Tween(begin: 0.2, end: 1),
+                      duration: HMotion.of(context, HMotion.badgePop),
+                      curve: Curves.easeOutBack,
+                      builder: (context, v, child) => Transform.scale(scale: v, child: child),
+                      child: ClassBadge(badge.moveClass, size: bs, ring: true),
+                    ),
+                  ),
+                ),
+              );
+            }
+            if (_dragFrom != null && _dragPoint != null) {
+              final piece = widget.position.board.pieceAt(_dragFrom!);
+              if (piece != null) {
+                children.add(
+                  Positioned(
+                    left: _dragPoint!.dx - s * 0.6,
+                    top: _dragPoint!.dy - s * 0.9,
+                    width: s * 1.2,
+                    height: s * 1.2,
+                    child: IgnorePointer(child: PieceView(piece, set: widget.pieceSet)),
+                  ),
+                );
+              }
+            }
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // Start drags where the finger went down, not where the drag
+              // was recognised (which can be on the next square).
+              dragStartBehavior: DragStartBehavior.down,
+              onTapUp: interactive ? (d) => _onTap(d.localPosition, s) : null,
+              onLongPress: widget.onLongPress,
+              onPanStart: interactive
+                  ? (d) {
+                      final sq = _squareAt(d.localPosition, s);
+                      final piece = sq == null ? null : widget.position.board.pieceAt(sq);
+                      if (piece == null || piece.color != widget.position.turn) return;
+                      setState(() {
+                        _dragFrom = sq;
+                        _dragPoint = d.localPosition;
+                        _selected = null;
+                      });
+                    }
+                  : null,
+              onPanUpdate: interactive
+                  ? (d) {
+                      if (_dragFrom != null) setState(() => _dragPoint = d.localPosition);
+                    }
+                  : null,
+              onPanEnd: interactive
+                  ? (d) {
+                      final from = _dragFrom;
+                      final to = _dragPoint == null ? null : _squareAt(_dragPoint!, s);
+                      setState(() {
+                        _dragFrom = null;
+                        _dragPoint = null;
+                      });
+                      if (from != null && to != null && to != from) _tryMove(from, to);
+                    }
+                  : null,
+              child: Stack(clipBehavior: Clip.none, children: children),
+            );
+          },
+        ),
       ),
     );
   }
@@ -394,8 +418,7 @@ class _SquaresPainter extends CustomPainter {
       canvas.drawCircle(
         r.center,
         s * 0.5,
-        Paint()
-          ..shader = const RadialGradient(colors: [Color(0xB3E5605A), Color(0x00E5605A)]).createShader(r),
+        Paint()..shader = const RadialGradient(colors: [Color(0xB3E5605A), Color(0x00E5605A)]).createShader(r),
       );
     }
     final ring = Paint()
@@ -432,16 +455,30 @@ class _SquaresPainter extends CustomPainter {
         final leftFile = flipped ? 7 : 0;
         final fileSquareLight = (file + bottomRank).isOdd;
         final rankSquareLight = (leftFile + rank).isOdd;
-        _text(canvas, String.fromCharCode(97 + file), Offset((i + 1) * s - fs * 0.8, 8 * s - fs * 1.25), fs,
-            fileSquareLight ? theme.dark : theme.light);
-        _text(canvas, '${rank + 1}', Offset(fs * 0.25, i * s + fs * 0.15), fs, rankSquareLight ? theme.dark : theme.light);
+        _text(
+          canvas,
+          String.fromCharCode(97 + file),
+          Offset((i + 1) * s - fs * 0.8, 8 * s - fs * 1.25),
+          fs,
+          fileSquareLight ? theme.dark : theme.light,
+        );
+        _text(
+          canvas,
+          '${rank + 1}',
+          Offset(fs * 0.25, i * s + fs * 0.15),
+          fs,
+          rankSquareLight ? theme.dark : theme.light,
+        );
       }
     }
   }
 
   void _text(Canvas canvas, String t, Offset at, double size, Color color) {
     final tp = TextPainter(
-      text: TextSpan(text: t, style: TextStyle(fontFamily: HType.family, color: color, fontSize: size, fontWeight: FontWeight.w600)),
+      text: TextSpan(
+        text: t,
+        style: TextStyle(fontFamily: HType.family, color: color, fontSize: size, fontWeight: FontWeight.w600),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, at);

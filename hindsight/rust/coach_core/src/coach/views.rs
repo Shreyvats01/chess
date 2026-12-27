@@ -114,7 +114,11 @@ impl Coach {
         }
         if let Some(c) = costs.first().filter(|c| c.points >= 0.02) {
             let what = crate::program::goal_noun(&format!("skill:{}", c.skill));
-            return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", program::capital(&what), c.points));
+            return Ok(format!(
+                "{} cost you the most lately: about {:.2} points a game. Let's work on it.",
+                program::capital(&what),
+                c.points
+            ));
         }
         if t.streak.current > 0 && t.badges_shown {
             let left = (t.goal_xp - t.xp_today).max(0);
@@ -216,7 +220,8 @@ impl Coach {
         if !games.is_empty() {
             let acc: Vec<f64> = games.iter().filter_map(|g| g.accuracy).collect();
             summary.accuracy = (!acc.is_empty()).then(|| acc.iter().sum::<f64>() / acc.len() as f64);
-            summary.recent_accuracy = games.iter().take(20).filter_map(|g| g.accuracy).collect::<Vec<_>>().into_iter().rev().collect();
+            summary.recent_accuracy =
+                games.iter().take(20).filter_map(|g| g.accuracy).collect::<Vec<_>>().into_iter().rev().collect();
             summary.mistakes_per_game = games.iter().map(|g| f64::from(g.mistakes)).sum::<f64>() / n;
             summary.blunders_per_game = games.iter().map(|g| f64::from(g.blunders)).sum::<f64>() / n;
             summary.accuracy_by_phase = (0..3)
@@ -230,7 +235,8 @@ impl Coach {
             let total: f64 = mistakes.iter().map(|e| e.ep_loss).sum();
             let tt: Vec<&&EventRow> = mistakes.iter().filter(|e| e.skills.iter().any(|s| s == "time")).collect();
             summary.time_trouble_mistakes = tt.len() as u32;
-            summary.time_trouble_share = if total > 0.0 { tt.iter().map(|e| e.ep_loss).sum::<f64>() / total } else { 0.0 };
+            summary.time_trouble_share =
+                if total > 0.0 { tt.iter().map(|e| e.ep_loss).sum::<f64>() / total } else { 0.0 };
         }
 
         let mut by_opening: HashMap<String, (u32, f64, Vec<f64>)> = HashMap::new();
@@ -260,7 +266,12 @@ impl Coach {
         Ok(Progress {
             rating: overall.rating,
             rating_rd: overall.rd,
-            rating_history: self.store.skill_history(OVERALL, today - 180)?.into_iter().map(|(d, r, _, _)| (d, r)).collect(),
+            rating_history: self
+                .store
+                .skill_history(OVERALL, today - 180)?
+                .into_iter()
+                .map(|(d, r, _, _)| (d, r))
+                .collect(),
             skills: skills_view,
             costs: self.costs()?,
             games: summary,

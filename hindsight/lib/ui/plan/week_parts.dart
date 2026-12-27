@@ -19,11 +19,19 @@ class TaskRow extends StatelessWidget {
     final counted = begun && !t.done && t.target > 1;
     return Semantics(
       button: onTap != null,
-      label: [t.title, t.detail, if (begun && t.done) 'done' else if (counted) '${t.progress} of ${t.target}'].join(', '),
+      label: [
+        t.title,
+        t.detail,
+        if (begun && t.done) 'done' else if (counted) '${t.progress} of ${t.target}',
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: HRow(
-        leading: Icon(begun && t.done ? HIcons.checkCircleFill : t.kind.icon, size: 22, color: begun && t.done ? HColors.win : HColors.textSecondary),
+        leading: Icon(
+          begun && t.done ? HIcons.checkCircleFill : t.kind.icon,
+          size: 22,
+          color: begun && t.done ? HColors.win : HColors.textSecondary,
+        ),
         title: t.title,
         subtitle: t.detail,
         trailing: counted ? Text('${t.progress}/${t.target}', style: HType.caption) : null,
@@ -49,19 +57,26 @@ class WeeksGroup extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => HGroup(label: 'The weeks', children: [
-    for (final w in weeks)
-      HRow(
-        leading: Icon(w.closed ? HIcons.checkCircleFill : w.purpose.icon, size: 22, color: w.closed ? HColors.win : HColors.textSecondary),
-        title: '${w.week}. ${w.title}',
-        subtitle: w.about,
-        value: switch (_state(w)) {
-          '' => null,
-          final s => s,
-        },
-        onTap: () => showWeek(context, w),
-      ),
-  ]);
+  Widget build(BuildContext context) => HGroup(
+    label: 'The weeks',
+    children: [
+      for (final w in weeks)
+        HRow(
+          leading: Icon(
+            w.closed ? HIcons.checkCircleFill : w.purpose.icon,
+            size: 22,
+            color: w.closed ? HColors.win : HColors.textSecondary,
+          ),
+          title: '${w.week}. ${w.title}',
+          subtitle: w.about,
+          value: switch (_state(w)) {
+            '' => null,
+            final s => s,
+          },
+          onTap: () => showWeek(context, w),
+        ),
+    ],
+  );
 }
 
 Future<void> showWeek(BuildContext context, WeekView w) => showHSheet<void>(

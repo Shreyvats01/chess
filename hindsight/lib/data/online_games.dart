@@ -59,7 +59,11 @@ class OnlineGamesClient {
     };
   }
 
-  Future<http.Response> _get(Uri uri, {Map<String, String> headers = const {}, Duration backoff = const Duration(seconds: 5)}) async {
+  Future<http.Response> _get(
+    Uri uri, {
+    Map<String, String> headers = const {},
+    Duration backoff = const Duration(seconds: 5),
+  }) async {
     for (var attempt = 0; attempt < 4; attempt++) {
       final response = await _client
           .get(uri, headers: {'User-Agent': userAgent, ...headers})
@@ -87,16 +91,18 @@ class OnlineGamesClient {
         final white = (g['white'] as Map?) ?? const {};
         final black = (g['black'] as Map?) ?? const {};
         final pgn = g['pgn'] as String;
-        games.add(OnlineGame(
-          pgn: pgn,
-          white: white['username'] as String? ?? 'White',
-          black: black['username'] as String? ?? 'Black',
-          whiteRating: white['rating'] as int?,
-          blackRating: black['rating'] as int?,
-          result: RegExp(r'\[Result "([^"]+)"\]').firstMatch(pgn)?.group(1) ?? '*',
-          endedAt: g['end_time'] is int ? DateTime.fromMillisecondsSinceEpoch((g['end_time'] as int) * 1000) : null,
-          timeControl: _capitalise(g['time_class'] as String? ?? ''),
-        ));
+        games.add(
+          OnlineGame(
+            pgn: pgn,
+            white: white['username'] as String? ?? 'White',
+            black: black['username'] as String? ?? 'Black',
+            whiteRating: white['rating'] as int?,
+            blackRating: black['rating'] as int?,
+            result: RegExp(r'\[Result "([^"]+)"\]').firstMatch(pgn)?.group(1) ?? '*',
+            endedAt: g['end_time'] is int ? DateTime.fromMillisecondsSinceEpoch((g['end_time'] as int) * 1000) : null,
+            timeControl: _capitalise(g['time_class'] as String? ?? ''),
+          ),
+        );
         if (games.length >= count) return games;
       }
     }
@@ -129,20 +135,26 @@ class OnlineGamesClient {
         final black = (players['black'] as Map?) ?? const {};
         final winner = g['winner'] as String?;
         final status = g['status'] as String?;
-        games.add(OnlineGame(
-          pgn: g['pgn'] as String? ?? '',
-          white: ((white['user'] as Map?)?['name'] as String?) ?? (white['aiLevel'] != null ? 'Stockfish level ${white['aiLevel']}' : 'White'),
-          black: ((black['user'] as Map?)?['name'] as String?) ?? (black['aiLevel'] != null ? 'Stockfish level ${black['aiLevel']}' : 'Black'),
-          whiteRating: white['rating'] as int?,
-          blackRating: black['rating'] as int?,
-          result: winner == 'white'
-              ? '1-0'
-              : winner == 'black'
-              ? '0-1'
-              : (status == 'started' || status == 'created' ? '*' : '1/2-1/2'),
-          endedAt: g['lastMoveAt'] is int ? DateTime.fromMillisecondsSinceEpoch(g['lastMoveAt'] as int) : null,
-          timeControl: _capitalise(g['speed'] as String? ?? ''),
-        ));
+        games.add(
+          OnlineGame(
+            pgn: g['pgn'] as String? ?? '',
+            white:
+                ((white['user'] as Map?)?['name'] as String?) ??
+                (white['aiLevel'] != null ? 'Stockfish level ${white['aiLevel']}' : 'White'),
+            black:
+                ((black['user'] as Map?)?['name'] as String?) ??
+                (black['aiLevel'] != null ? 'Stockfish level ${black['aiLevel']}' : 'Black'),
+            whiteRating: white['rating'] as int?,
+            blackRating: black['rating'] as int?,
+            result: winner == 'white'
+                ? '1-0'
+                : winner == 'black'
+                ? '0-1'
+                : (status == 'started' || status == 'created' ? '*' : '1/2-1/2'),
+            endedAt: g['lastMoveAt'] is int ? DateTime.fromMillisecondsSinceEpoch(g['lastMoveAt'] as int) : null,
+            timeControl: _capitalise(g['speed'] as String? ?? ''),
+          ),
+        );
       }
       return games;
     }

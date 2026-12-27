@@ -44,28 +44,33 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
-            Row(children: [
-              for (final s in Side.values) ...[
-                Expanded(
-                  child: ChoiceChip(
-                    label: Center(child: Text(s == Side.white ? 'As White' : 'As Black')),
-                    selected: _side == s,
-                    onSelected: (_) => setState(() => _side = s),
-                  ),
-                ),
-                if (s == Side.white) const SizedBox(width: HSpace.x2),
-              ],
-            ]),
-            const SizedBox(height: HSpace.x4),
-            ChosenOpeningsCard(side: _side),
-            const SizedBox(height: HSpace.x6),
-            ...rep.when(
-              loading: () => [const Center(child: CircularProgressIndicator())],
-              error: (e, _) => [Text(coachErrorText(e), style: HType.callout)],
-              data: _content,
-            ),
-          ]),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
+            children: [
+              Row(
+                children: [
+                  for (final s in Side.values) ...[
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Center(child: Text(s == Side.white ? 'As White' : 'As Black')),
+                        selected: _side == s,
+                        onSelected: (_) => setState(() => _side = s),
+                      ),
+                    ),
+                    if (s == Side.white) const SizedBox(width: HSpace.x2),
+                  ],
+                ],
+              ),
+              const SizedBox(height: HSpace.x4),
+              ChosenOpeningsCard(side: _side),
+              const SizedBox(height: HSpace.x6),
+              ...rep.when(
+                loading: () => [const Center(child: CircularProgressIndicator())],
+                error: (e, _) => [Text(coachErrorText(e), style: HType.callout)],
+                data: _content,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -76,20 +81,23 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
     if (rep.isEmpty) {
       return [
         HSurface(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('No games as ${_side == Side.white ? 'White' : 'Black'} yet', style: HType.headline),
-            const SizedBox(height: HSpace.x1),
-            Text(
-              'Your openings fill in from the games the coach learns from: the first twelve moves of each, yours and your '
-              'opponents\'. Play a game, or review your own.',
-              style: HType.caption,
-            ),
-            const SizedBox(height: HSpace.x3),
-            if (backfill != null)
-              Text('Reading your reviewed games: ${backfill.$1} of ${backfill.$2}', style: HType.callout)
-            else
-              HButton('Read my reviewed games', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: _runBackfill),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('No games as ${_side == Side.white ? 'White' : 'Black'} yet', style: HType.headline),
+              const SizedBox(height: HSpace.x1),
+              Text(
+                'Your openings fill in from the games the coach learns from: the first twelve moves of each, yours and your '
+                'opponents\'. Play a game, or review your own.',
+                style: HType.caption,
+              ),
+              const SizedBox(height: HSpace.x3),
+              if (backfill != null)
+                Text('Reading your reviewed games: ${backfill.$1} of ${backfill.$2}', style: HType.callout)
+              else
+                HButton('Read my reviewed games', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: _runBackfill),
+            ],
+          ),
         ),
       ];
     }
@@ -105,10 +113,8 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
         'Practise your lines',
         icon: HIcons.play,
         expand: true,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => OpeningLineScreen(side: _side)),
-        ),
+        onPressed: () =>
+            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => OpeningLineScreen(side: _side))),
       ),
       const SizedBox(height: HSpace.x6),
       HGroup(
@@ -149,9 +155,12 @@ class _OpeningsScreenState extends ConsumerState<OpeningsScreen> {
   Future<void> _runBackfill() async {
     setState(() => _backfill = (0, 0));
     try {
-      await backfillHistory(ref, onProgress: (done, total) {
-        if (mounted) setState(() => _backfill = (done, total));
-      });
+      await backfillHistory(
+        ref,
+        onProgress: (done, total) {
+          if (mounted) setState(() => _backfill = (done, total));
+        },
+      );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coachErrorText(e))));
     }
@@ -196,7 +205,9 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
     setState(() => _error = null);
     try {
       final lines = widget.chosen ? lineBook(widget.side, await ref.read(chosenOpeningsProvider.future)) : null;
-      final rep = lines != null ? Repertoire(widget.side, const []) : await ref.read(repertoireProvider(widget.side).future);
+      final rep = lines != null
+          ? Repertoire(widget.side, const [])
+          : await ref.read(repertoireProvider(widget.side).future);
       if (!mounted) return;
       final books = ref.read(bookRepositoryProvider);
       final t = OpeningLineTrainer(
@@ -281,49 +292,56 @@ class _OpeningLineScreenState extends ConsumerState<OpeningLineScreen> {
       LineTone.bad => HColors.danger,
       LineTone.neutral => HColors.text,
     };
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: ChessBoard(
-                position: t.position,
-                orientation: widget.side,
-                theme: settings.boardTheme,
-                pieceSet: settings.pieceSet,
-                coordinates: settings.coordinates,
-                lastMove: t.lastMove,
-                arrows: [if (shown != null) BoardArrow(shown.from, shown.to)],
-                onMove: t.yourTurn ? _onMove : null,
-                semanticLabel: 'Opening board, you play ${widget.side == Side.white ? 'White' : 'Black'}',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: ChessBoard(
+                    position: t.position,
+                    orientation: widget.side,
+                    theme: settings.boardTheme,
+                    pieceSet: settings.pieceSet,
+                    coordinates: settings.coordinates,
+                    lastMove: t.lastMove,
+                    arrows: [if (shown != null) BoardArrow(shown.from, shown.to)],
+                    onMove: t.yourTurn ? _onMove : null,
+                    semanticLabel: 'Opening board, you play ${widget.side == Side.white ? 'White' : 'Black'}',
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: HSpace.x4),
+              Text(t.sans.isEmpty ? 'Start position' : formatLine(t.sans), style: HType.caption),
+              const SizedBox(height: HSpace.x2),
+              Semantics(
+                liveRegion: true,
+                child: Text(t.message, style: HType.headline.copyWith(color: color)),
+              ),
+              const SizedBox(height: HSpace.x2),
+              Text('${t.right} of ${t.asked} right first time', style: HType.caption),
+            ],
           ),
-          const SizedBox(height: HSpace.x4),
-          Text(
-            t.sans.isEmpty ? 'Start position' : formatLine(t.sans),
-            style: HType.caption,
-          ),
-          const SizedBox(height: HSpace.x2),
-          Semantics(
-            liveRegion: true,
-            child: Text(t.message, style: HType.headline.copyWith(color: color)),
-          ),
-          const SizedBox(height: HSpace.x2),
-          Text('${t.right} of ${t.asked} right first time', style: HType.caption),
-        ]),
-      ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
-        child: t.status == LineStatus.done
-            ? Row(children: [
-                Expanded(child: HButton('Again', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: _start)),
-                const SizedBox(width: HSpace.x3),
-                Expanded(child: HButton('Done', onPressed: () => Navigator.maybePop(context))),
-              ])
-            : HButton('End', kind: HButtonKind.ghost, expand: true, onPressed: () => Navigator.maybePop(context)),
-      ),
-    ]);
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
+          child: t.status == LineStatus.done
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: HButton('Again', kind: HButtonKind.ghost, icon: HIcons.retry, onPressed: _start),
+                    ),
+                    const SizedBox(width: HSpace.x3),
+                    Expanded(child: HButton('Done', onPressed: () => Navigator.maybePop(context))),
+                  ],
+                )
+              : HButton('End', kind: HButtonKind.ghost, expand: true, onPressed: () => Navigator.maybePop(context)),
+        ),
+      ],
+    );
   }
 }

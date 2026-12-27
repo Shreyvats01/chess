@@ -73,12 +73,14 @@ class Repertoire {
         if (reached == null) continue;
         final (position, line) = reached;
         final best = m.best == null ? null : parseUciMove(position, m.best!);
-        out.add(RepertoireLeak(
-          move: m,
-          line: line,
-          position: position,
-          bestSan: best == null ? null : position.makeSan(best).$2,
-        ));
+        out.add(
+          RepertoireLeak(
+            move: m,
+            line: line,
+            position: position,
+            bestSan: best == null ? null : position.makeSan(best).$2,
+          ),
+        );
       }
     }
     out.sort((a, b) => (b.move.avgLoss * b.move.games).compareTo(a.move.avgLoss * a.move.games));
@@ -147,23 +149,27 @@ Future<int> backfillHistory(WidgetRef ref, {void Function(int done, int total)? 
     try {
       final game = importPgn(stored.pgn);
       if (analysis.length != game.plies.length + 1) continue;
-      final book = await ref.read(bookRepositoryProvider).forGame(
-        game,
-        polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
-        minGames: config.classification.bookMinGames,
-      );
+      final book = await ref
+          .read(bookRepositoryProvider)
+          .forGame(
+            game,
+            polyglotPath: settings.bookSource == BookSource.polyglot ? settings.polyglotPath : null,
+            minGames: config.classification.bookMinGames,
+          );
       final review = await reviewInBackground(ReviewJob(config, book, game, analysis, settings.reviewSettings(side)));
       // The whole digest, so moves already carded as game mistakes are
       // not carded again as opening leaks.
-      cards += await coach.backfillGame(digestGame(
-        id: id,
-        game: game,
-        review: review,
-        analysis: analysis,
-        side: side,
-        config: config,
-        assistsUnknown: hindsightPlayer(game) != null,
-      ));
+      cards += await coach.backfillGame(
+        digestGame(
+          id: id,
+          game: game,
+          review: review,
+          analysis: analysis,
+          side: side,
+          config: config,
+          assistsUnknown: hindsightPlayer(game) != null,
+        ),
+      );
     } catch (_) {
       continue; // A game that no longer parses is skipped.
     }

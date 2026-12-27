@@ -98,39 +98,45 @@ class BadgeEmblem extends ConsumerWidget {
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
-        child: Stack(alignment: Alignment.center, children: [
-          CustomPaint(
-            size: Size.square(size),
-            painter: _Rim(r == null ? 0 : (crowns > 0 ? 3 : r.thirds - 1 + filled), math.max(2, size / 18)),
-          ),
-          Padding(
-            // Room for the crowns below it.
-            padding: EdgeInsets.only(bottom: crowns > 0 ? size * 0.16 : 0),
-            child: PieceView(
-              Piece(color: Side.white, role: r?.piece.role ?? Role.pawn),
-              set: set,
-              size: size * (crowns > 0 ? 0.54 : 0.62),
-              opacity: r == null ? 0.3 : 1,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: Size.square(size),
+              painter: _Rim(r == null ? 0 : (crowns > 0 ? 3 : r.thirds - 1 + filled), math.max(2, size / 18)),
             ),
-          ),
-          if (crowns > 0)
-            Positioned(
-              bottom: 0,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: size * 0.07, vertical: size * 0.02),
-                decoration: BoxDecoration(color: HColors.brass, borderRadius: BorderRadius.circular(size)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(HIcons.crown, size: size * 0.2, color: Colors.white),
-                  if (crowns > 1)
-                    Text(
-                      '$crowns',
-                      textScaler: TextScaler.noScaling,
-                      style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.18, height: 1.1),
-                    ),
-                ]),
+            Padding(
+              // Room for the crowns below it.
+              padding: EdgeInsets.only(bottom: crowns > 0 ? size * 0.16 : 0),
+              child: PieceView(
+                Piece(color: Side.white, role: r?.piece.role ?? Role.pawn),
+                set: set,
+                size: size * (crowns > 0 ? 0.54 : 0.62),
+                opacity: r == null ? 0.3 : 1,
               ),
             ),
-        ]),
+            if (crowns > 0)
+              Positioned(
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: size * 0.07, vertical: size * 0.02),
+                  decoration: BoxDecoration(color: HColors.brass, borderRadius: BorderRadius.circular(size)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(HIcons.crown, size: size * 0.2, color: Colors.white),
+                      if (crowns > 1)
+                        Text(
+                          '$crowns',
+                          textScaler: TextScaler.noScaling,
+                          style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.18, height: 1.1),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -188,28 +194,30 @@ class MonthEmblem extends ConsumerWidget {
             borderRadius: BorderRadius.circular(size * 0.2),
             child: CustomPaint(
               painter: _Pattern(m.year * 12 + m.month, theme),
-              child: Column(children: [
-                Expanded(
-                  child: Center(
-                    child: PieceView(
-                      Piece(color: Side.white, role: Role.values[(m.month * 5 + m.year) % Role.values.length]),
-                      set: set,
-                      size: size * 0.58,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: PieceView(
+                        Piece(color: Side.white, role: Role.values[(m.month * 5 + m.year) % Role.values.length]),
+                        set: set,
+                        size: size * 0.58,
+                      ),
                     ),
                   ),
-                ),
-                Container(
-                  width: double.infinity,
-                  color: const Color(0xB80C1F18),
-                  alignment: Alignment.center,
-                  height: size * 0.24,
-                  child: Text(
-                    '${m.year}',
-                    textScaler: TextScaler.noScaling,
-                    style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.15, height: 1.1),
+                  Container(
+                    width: double.infinity,
+                    color: const Color(0xB80C1F18),
+                    alignment: Alignment.center,
+                    height: size * 0.24,
+                    child: Text(
+                      '${m.year}',
+                      textScaler: TextScaler.noScaling,
+                      style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.15, height: 1.1),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           ),
         ),

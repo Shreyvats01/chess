@@ -20,25 +20,33 @@ class StrategyScreen extends ConsumerWidget {
     final done = ref.watch(strategyDoneProvider).value ?? const {};
     return Scaffold(
       appBar: AppBar(title: Text('Strategy', style: HType.headline)),
-      body: ref.watch(strategyProvider).when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => DrillProblem(message: coachErrorText(e), onRetry: () => ref.invalidate(strategyProvider)),
-        data: (all) => ListView(padding: EdgeInsets.all(HSpace.margin(context)), children: [
-          HGroup(
-            footer: 'What to play for when there is no tactic. Every move asked for was checked with Stockfish.',
-            children: [
-              for (final l in all)
-                HRow(
-                  title: l.title,
-                  subtitle: l.summary,
-                  semanticLabel: '${l.title}. ${l.summary}${done.contains(l.id) ? ' Done.' : ''}',
-                  trailing: done.contains(l.id) ? Icon(HIcons.checkCircle, color: HColors.win) : null,
-                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => StrategyLessonScreen(lesson: l))),
+      body: ref
+          .watch(strategyProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => DrillProblem(message: coachErrorText(e), onRetry: () => ref.invalidate(strategyProvider)),
+            data: (all) => ListView(
+              padding: EdgeInsets.all(HSpace.margin(context)),
+              children: [
+                HGroup(
+                  footer: 'What to play for when there is no tactic. Every move asked for was checked with Stockfish.',
+                  children: [
+                    for (final l in all)
+                      HRow(
+                        title: l.title,
+                        subtitle: l.summary,
+                        semanticLabel: '${l.title}. ${l.summary}${done.contains(l.id) ? ' Done.' : ''}',
+                        trailing: done.contains(l.id) ? Icon(HIcons.checkCircle, color: HColors.win) : null,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(builder: (_) => StrategyLessonScreen(lesson: l)),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+              ],
+            ),
           ),
-        ]),
-      ),
     );
   }
 }
@@ -98,12 +106,9 @@ class _StrategyLessonScreenState extends ConsumerState<StrategyLessonScreen> {
     _watch.stop();
     setState(() => _over = true);
     try {
-      final fb = await ref.read(coachProvider).strategyDone(
-        widget.lesson.id,
-        _right,
-        _steps.where((s) => s.asks).length,
-        _watch.elapsedMilliseconds,
-      );
+      final fb = await ref
+          .read(coachProvider)
+          .strategyDone(widget.lesson.id, _right, _steps.where((s) => s.asks).length, _watch.elapsedMilliseconds);
       if (!mounted) return;
       setState(() => _feedback = fb);
       ref.invalidate(strategyDoneProvider);
@@ -130,17 +135,27 @@ class _StrategyLessonScreenState extends ConsumerState<StrategyLessonScreen> {
 
   Widget _summary() => Padding(
     padding: EdgeInsets.all(HSpace.margin(context)),
-    child: Column(children: [
-      const Spacer(),
-      Icon(HIcons.checkCircle, size: 56, color: HColors.win),
-      const SizedBox(height: HSpace.x4),
-      Text('Lesson done', style: HType.title1, textAlign: TextAlign.center),
-      const SizedBox(height: HSpace.x2),
-      Text(widget.lesson.summary, style: HType.body.copyWith(color: HColors.textSecondary), textAlign: TextAlign.center),
-      if (_feedback case final fb? when fb.xp > 0) Padding(padding: const EdgeInsets.only(top: HSpace.x4), child: FeedbackRow(feedback: fb)),
-      const Spacer(),
-      HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
-    ]),
+    child: Column(
+      children: [
+        const Spacer(),
+        Icon(HIcons.checkCircle, size: 56, color: HColors.win),
+        const SizedBox(height: HSpace.x4),
+        Text('Lesson done', style: HType.title1, textAlign: TextAlign.center),
+        const SizedBox(height: HSpace.x2),
+        Text(
+          widget.lesson.summary,
+          style: HType.body.copyWith(color: HColors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+        if (_feedback case final fb? when fb.xp > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: HSpace.x4),
+            child: FeedbackRow(feedback: fb),
+          ),
+        const Spacer(),
+        HButton('Done', expand: true, onPressed: () => Navigator.maybePop(context)),
+      ],
+    ),
   );
 
   Widget _question() {
@@ -161,49 +176,71 @@ class _StrategyLessonScreenState extends ConsumerState<StrategyLessonScreen> {
       pieceSet: settings.pieceSet,
       coordinates: settings.coordinates,
       lastMove: identical(shown, p) ? null : solution,
-      arrows: [for (final a in s.arrows) BoardArrow(Square.fromName(a.substring(0, 2)), Square.fromName(a.substring(2, 4)))],
+      arrows: [
+        for (final a in s.arrows) BoardArrow(Square.fromName(a.substring(0, 2)), Square.fromName(a.substring(2, 4))),
+      ],
       // The marks of a question are its answer.
       marks: answered ? [for (final m in s.marks) Square.fromName(m)] : const [],
       onMove: !answered && solution != null ? _play : null,
       semanticLabel: 'Board, ${p.turn == Side.white ? 'White' : 'Black'} to move',
     );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4), children: [
-          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: board)),
-          const SizedBox(height: HSpace.x4),
-          Text('${_at + 1} of ${_steps.length}', style: HType.caption),
-          const SizedBox(height: HSpace.x2),
-          Text(s.text, style: s.asks ? HType.headline : HType.body),
-          if (_hint case final h?) ...[
-            const SizedBox(height: HSpace.x2),
-            Semantics(liveRegion: true, child: Text(h, style: HType.body.copyWith(color: HColors.textSecondary))),
-          ],
-          if (s.asks && answered) ...[
-            const SizedBox(height: HSpace.x3),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                '${_correct! ? 'Right.' : _found ? 'There it is.' : 'Not this time.'} ${solution != null ? sanOfUci(p, s.accepted.first) : s.choices[s.answer]}.',
-                style: HType.headline.copyWith(color: _correct! || _found ? HColors.win : HColors.danger),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x4),
+            children: [
+              Center(
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: board),
               ),
-            ),
-            const SizedBox(height: HSpace.x2),
-            Text(s.why, style: HType.body),
-          ],
-          if (!answered)
-            for (final i in order)
-              Padding(
-                padding: const EdgeInsets.only(top: HSpace.x2),
-                child: HButton(s.choices[i], kind: HButtonKind.ghost, expand: true, onPressed: () => _answered(i == s.answer)),
-              ),
-        ]),
-      ),
-      if (answered)
-        Padding(
-          padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
-          child: HButton(_at + 1 < _steps.length ? 'Next' : 'Finish', expand: true, onPressed: _next),
+              const SizedBox(height: HSpace.x4),
+              Text('${_at + 1} of ${_steps.length}', style: HType.caption),
+              const SizedBox(height: HSpace.x2),
+              Text(s.text, style: s.asks ? HType.headline : HType.body),
+              if (_hint case final h?) ...[
+                const SizedBox(height: HSpace.x2),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(h, style: HType.body.copyWith(color: HColors.textSecondary)),
+                ),
+              ],
+              if (s.asks && answered) ...[
+                const SizedBox(height: HSpace.x3),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${_correct!
+                        ? 'Right.'
+                        : _found
+                        ? 'There it is.'
+                        : 'Not this time.'} ${solution != null ? sanOfUci(p, s.accepted.first) : s.choices[s.answer]}.',
+                    style: HType.headline.copyWith(color: _correct! || _found ? HColors.win : HColors.danger),
+                  ),
+                ),
+                const SizedBox(height: HSpace.x2),
+                Text(s.why, style: HType.body),
+              ],
+              if (!answered)
+                for (final i in order)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HSpace.x2),
+                    child: HButton(
+                      s.choices[i],
+                      kind: HButtonKind.ghost,
+                      expand: true,
+                      onPressed: () => _answered(i == s.answer),
+                    ),
+                  ),
+            ],
+          ),
         ),
-    ]);
+        if (answered)
+          Padding(
+            padding: EdgeInsets.fromLTRB(margin, 0, margin, HSpace.x3),
+            child: HButton(_at + 1 < _steps.length ? 'Next' : 'Finish', expand: true, onPressed: _next),
+          ),
+      ],
+    );
   }
 }

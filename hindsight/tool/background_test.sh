@@ -151,6 +151,14 @@ fi
 adb shell input keyevent KEYCODE_HOME
 wait_for "^[1-9][0-9]* of [0-9]+ (games )?analysed" 180 || fail "no game was analysed out of sight"
 panel panel-games
+# Seen at a glance, without unfolding the notice.
+end=$((SECONDS + 30))
+while true; do
+  at "x" > /dev/null || true
+  if grep -oE "[0-9]+ of [0-9]+ games analysed" "$out/window.xml"; then break; fi
+  [ "$SECONDS" -lt "$end" ] || fail "the panel does not show how many games are analysed"
+  sleep 1
+done
 adb shell cmd statusbar collapse
 
 adb logcat -d > "$out/background-logcat.txt"

@@ -56,6 +56,7 @@ jobs:
           ASKED: ${{ inputs.version }}
           PUBLISH: ${{ github.event_name == 'push' || (inputs.publish && github.ref_name == github.event.repository.default_branch) }}
           HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref | sub("refs/tags/v"; "")')
           taken() { grep -qxF "$1" <<< "$tags"; }
@@ -89,6 +90,17 @@ jobs:
           fi
           if [ "$HAS_KEY" = true ] && [[ "$version" != *-* ]]; then prerelease=false; else prerelease=true; fi
           { echo "version=$version"; echo "publish=$PUBLISH"; echo "prerelease=$prerelease"; } | tee -a "$GITHUB_OUTPUT"
+
+          # Otherwise the skipped Publish at the end is the only sign of it.
+          if [ "$PUBLISH" != true ]; then
+            if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+              why="It was started from $GITHUB_REF_NAME. To publish, choose $DEFAULT_BRANCH under \"Use workflow from\"."
+            else
+              why='"publish" was off. To publish, leave it ticked.'
+            fi
+            echo "::warning title=This run will not publish::$why"
+            printf '### This run will not publish\n\n%s The files will be under *Artifacts*.\n' "$why" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   checks:
     name: Checks
@@ -242,7 +254,13 @@ jobs:
   publish:
     name: Publish
     needs: [plan, checks, build, try]
-    if: needs.plan.outputs.publish == 'true'
+    # Without a status function here, GitHub adds success(), which can be false
+    # because of the test APK that the checks leave out for a release. So this
+    # asks for each result itself.
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.publish == 'true' &&
+      needs.checks.result == 'success' && needs.build.result == 'success' &&
+      needs.try.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

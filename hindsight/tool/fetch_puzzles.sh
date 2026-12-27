@@ -17,7 +17,15 @@ URL="https://database.lichess.org/lichess_db_puzzle.csv.zst"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/hindsight"
 mkdir -p "$(dirname "$OUT")" "$CACHE"
 
+# The app copies the pack out of its bundle when this stamp changes. Without
+# it, the app takes its build to have no pack.
+stamp() {
+  printf '{"sha256":"%s","bytes":%s}\n' "$(sha256sum "$OUT" | cut -d' ' -f1)" "$(wc -c < "$OUT" | tr -d ' ')" \
+    > "$(dirname "$OUT")/core.json"
+}
+
 if [ -f "$OUT" ] && [ -z "${FORCE:-}" ]; then
+  [ -f "$(dirname "$OUT")/core.json" ] || stamp
   echo "$(basename "$OUT") already present (FORCE=1 rebuilds it)"
   exit 0
 fi
@@ -60,9 +68,7 @@ if ! build "$CSV"; then
   build "$PLAIN"
 fi
 mv "$OUT.part" "$OUT"
-# The app copies the pack out of its bundle when this stamp changes.
-printf '{"sha256":"%s","bytes":%s}\n' "$(sha256sum "$OUT" | cut -d' ' -f1)" "$(wc -c < "$OUT" | tr -d ' ')" \
-  > "$(dirname "$OUT")/core.json"
+stamp
 cargo run --quiet --release --manifest-path "$ROOT/rust/Cargo.toml" -p coach_tools -- \
   inspect "$OUT" --sample 1
 echo "OK: $OUT"

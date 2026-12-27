@@ -1,109 +1,125 @@
-# Publishes a GitHub release with signed APKs, an app bundle and checksums
-# whenever a version tag is pushed:
+# Publishes the app for everyone: Actions > Release > Run workflow, or a
+# pushed version tag (git tag v1.2.0 && git push origin v1.2.0).
 #
-#   git tag v1.0.0 && git push origin v1.0.0
+# It runs all the checks, builds and signs the APKs, opens the app on an
+# Android emulator, and only then publishes. The newest version is always at
+#   https://github.com/<owner>/<repo>/releases/latest/download/hindsight.apk
 #
-# Tags with a suffix (v1.1.0-beta.1) become pre-releases. See "Releases" in
-# hindsight/README.md for the signing secrets this needs.
-name: Android release
+# Run from another branch, or with "publish" off, it does everything but
+# publish. See "Releases" in hindsight/README.md for the signing key.
+name: Release
+run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to build and publish, for example v1.0.0
-        required: true
+      version:
+        description: Version, like 1.2.0 (empty for the next one)
         type: string
+      publish:
+        description: Publish it. Off, the files are only built and tested
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
+  # One release at a time, so that two cannot take the same version.
+  group: release
   cancel-in-progress: false
 
-env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  test:
-    name: Analyze and test
+  plan:
+    name: Plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    defaults:
-      run:
-        working-directory: hindsight
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
-
-      - name: Analyze
-        run: flutter analyze
-
-      - name: Test the app
-        run: flutter test
-
-      - name: Test review_core
-        working-directory: hindsight/packages/review_core
-        run: dart test
-
-      - name: Lint the Rust coach
-        working-directory: hindsight/rust
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Test the Rust coach
-        working-directory: hindsight/rust
-        run: cargo test --workspace --locked
-
-      - name: Test the coach bridge
-        working-directory: hindsight/packages/coach_bridge
-        # The test loads the host build of the library through the bindings.
+      - name: Choose the version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.version }}
+          PUBLISH: ${{ github.event_name == 'push' || (inputs.publish && github.ref_name == github.event.repository.default_branch) }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
-          cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
-          flutter test
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref | sub("refs/tags/v"; "")')
+          taken() { grep -qxF "$1" <<< "$tags"; }
+
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+          elif [ -n "$ASKED" ]; then
+            version="${ASKED#v}"
+          else
+            # pubspec.yaml's version, or the one after the newest release.
+            version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' hindsight/pubspec.yaml)
+            newest=$(printf '%s\n' "$tags" | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
+            if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$version" "$newest" | sort -V | tail -1)" = "$newest" ]; then
+              version="${newest%.*}.$((${newest##*.} + 1))"
+            fi
+          fi
+
+          # Without the signing key, phones could not update to the next
+          # version. Such a build is a preview: it never becomes the latest
+          # release, and leaves the version free for the real one.
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning title=No signing key yet::This build is a preview, signed with a temporary key. Add the ANDROID_KEYSTORE_* secrets to publish for everyone; see Releases in hindsight/README.md."
+            if [ "$GITHUB_REF_TYPE" != tag ] && [[ "$version" != *-* ]]; then version="$version-preview.$GITHUB_RUN_NUMBER"; fi
+          fi
+
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$version is not a version like 1.2.3 or 1.2.3-beta.1"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" != tag ] && taken "$version"; then
+            echo "::error::Version $version is already published"; exit 1
+          fi
+          if [ "$HAS_KEY" = true ] && [[ "$version" != *-* ]]; then prerelease=false; else prerelease=true; fi
+          { echo "version=$version"; echo "publish=$PUBLISH"; echo "prerelease=$prerelease"; } | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: plan
+    uses: ./.github/workflows/android-ci.yml
+    with:
+      for-release: true
 
   build:
-    name: Build signed APKs and bundle
-    needs: test
+    name: Build and sign
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
         working-directory: hindsight
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
       signed: ${{ steps.signing.outputs.signed }}
       certificate: ${{ steps.verify.outputs.certificate }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
           persist-credentials: false
-
-      - name: Read the version from the tag
-        id: version
-        run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::$TAG is not a version tag like v1.2.3 or v1.2.3-beta.1"
-            exit 1
-          fi
-          version="${TAG#v}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-hindsight
         with:
           android: 'true'
 
-      - name: Set up the upload key
+      - name: Set up the signing key
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -111,11 +127,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning title=Release signed with a temporary key::The ANDROID_KEYSTORE_BASE64 secret is not set. Phones cannot update this release in place; see Releases in hindsight/README.md."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "signed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           for name in KEYSTORE_PASSWORD KEY_ALIAS; do
             if [ -z "${!name}" ]; then echo "::error::The ANDROID_$name secret is not set"; exit 1; fi
           done
@@ -132,8 +144,6 @@ jobs:
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Every file gets the same version code, so a phone can move between
           # the universal and the per-ABI APKs without a downgrade error.
@@ -145,107 +155,160 @@ jobs:
 
           flutter build apk "${args[@]}" --split-per-abi
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            mv "$apks/app-$abi-release.apk" "$dist/hindsight-$VERSION-$abi.apk"
+            mv "$apks/app-$abi-release.apk" "$dist/hindsight-$abi.apk"
           done
 
+          # The names stay the same from version to version: they are part of
+          # the permanent download links.
           flutter build apk "${args[@]}"
-          mv "$apks/app-release.apk" "$dist/hindsight-$VERSION.apk"
+          mv "$apks/app-release.apk" "$dist/hindsight.apk"
 
           flutter build appbundle "${args[@]}"
-          mv build/app/outputs/bundle/release/app-release.aab "$dist/hindsight-$VERSION.aab"
+          mv build/app/outputs/bundle/release/app-release.aab "$dist/hindsight.aab"
 
-      - name: Verify signatures and write checksums
+      - name: Remove the signing key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload-keystore.jks"
+
+      - name: Check the contents
+        run: tool/check_apk.sh ../dist/*.apk
+
+      - name: Verify the signatures and write checksums
         id: verify
         working-directory: dist
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -1)
           for apk in *.apk; do "$apksigner" verify "$apk"; done
-          certificate=$("$apksigner" verify --print-certs "hindsight-$VERSION.apk" |
+          certificate=$("$apksigner" verify --print-certs hindsight.apk |
             sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p')
           echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
           sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Remove the upload key
-        if: always()
-        run: rm -f android/key.properties "$RUNNER_TEMP/upload-keystore.jks"
-
-      - name: Upload the release files
+      - name: Upload the files
         uses: actions/upload-artifact@v7
         with:
-          name: release-files
+          name: hindsight-${{ needs.plan.outputs.version }}
           path: dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
           compression-level: 0
 
-  publish:
-    name: Publish the GitHub release
-    needs: build
+  try:
+    name: Open it on Android
+    needs: [plan, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the files
+        uses: actions/download-artifact@v7
+        with:
+          name: hindsight-${{ needs.plan.outputs.version }}
+          path: dist
+
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and open
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: true
+          script: hindsight/tool/smoke_test.sh dist/hindsight-x86_64.apk smoke
+
+      - name: Keep the screenshot and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: [plan, checks, build, try]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
-      actions: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - name: Download the release files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh run download "$GITHUB_RUN_ID" --name release-files --dir dist
+      - name: Download the files
+        uses: actions/download-artifact@v7
+        with:
+          name: hindsight-${{ needs.plan.outputs.version }}
+          path: dist
 
-      - name: Write the release notes
+      - name: Write the notes
         env:
-          VERSION: ${{ needs.build.outputs.version }}
           SIGNED: ${{ needs.build.outputs.signed }}
           CERTIFICATE: ${{ needs.build.outputs.certificate }}
         run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS.txt)
+          size() { echo "$(du -m "dist/$1" | cut -f1) MB"; }
           {
             if [ "$SIGNED" != true ]; then
               echo '> [!WARNING]'
-              echo '> This build is signed with a temporary key. To install a later release,'
-              echo '> uninstall this one first (saved reviews are lost).'
+              echo '> A preview, signed with a temporary key. Before you install a later version,'
+              echo '> back up in Settings and uninstall this one.'
               echo
             fi
-            cat <<EOF
+            cat <<END
           ## Download
 
-          | File | For |
-          | --- | --- |
-          | **hindsight-$VERSION.apk** | Any Android phone. Pick this if unsure. |
-          | hindsight-$VERSION-arm64-v8a.apk | Smaller download for most phones from the last ten years |
-          | hindsight-$VERSION-armeabi-v7a.apk | Older 32-bit phones |
-          | hindsight-$VERSION-x86_64.apk | Emulators and Chromebooks |
-          | hindsight-$VERSION.aab | Uploading to Google Play; it cannot be installed directly |
-          | SHA256SUMS.txt | Checksums of the files above |
+          | File | Size | For |
+          | --- | --- | --- |
+          | **hindsight.apk** | $(size hindsight.apk) | Any Android phone. Pick this if unsure |
+          | hindsight-arm64-v8a.apk | $(size hindsight-arm64-v8a.apk) | Most phones from the last ten years |
+          | hindsight-armeabi-v7a.apk | $(size hindsight-armeabi-v7a.apk) | Older 32-bit phones |
+          | hindsight-x86_64.apk | $(size hindsight-x86_64.apk) | Emulators and Chromebooks |
+          | hindsight.aab | $(size hindsight.aab) | Uploading to Google Play; it cannot be installed directly |
 
           Open the APK on the phone and allow installs from your browser or file manager
-          when Android asks. Hindsight needs Android 7.0 or newer.
+          when Android asks. Hindsight needs Android 7.0 or newer and works offline.
 
-          Signing certificate SHA-256: \`${CERTIFICATE:-unknown}\`
+          <details><summary>Check the download</summary>
+
+          Compare its SHA-256 with \`SHA256SUMS.txt\`. Signing certificate SHA-256:
+          \`${CERTIFICATE:-unknown}\`
+
+          </details>
 
           Hindsight includes Stockfish, which is licensed under the GPLv3. The complete
           source for this build is the source code archive attached to this release.
 
-          EOF
+          END
           } > notes.md
-          cat notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Create or update the release
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
             # A re-run replaces the files and leaves the notes alone.
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$tag" dist/* --clobber
           else
-            flags=(--title "Hindsight $VERSION" --notes-file notes.md --generate-notes --verify-tag)
-            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
-            gh release create "$TAG" dist/* "${flags[@]}"
+            flags=(--title "Hindsight $VERSION" --notes-file notes.md --generate-notes --target "$GITHUB_SHA")
+            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+            gh release create "$tag" dist/* "${flags[@]}"
           fi
-          echo "Published https://github.com/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published https://github.com/$GH_REPO/releases/tag/$tag" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -202,6 +202,7 @@ Other licences:
 - Puzzles: the Lichess puzzle database, CC0.
 - Rust crates: shakmaty (GPL-3.0), fsrs (BSD-3-Clause), rusqlite (MIT), ruzstd (MIT), flutter_rust_bridge (MIT/Apache-2.0).
 - Opening names: CC0.
+- How players score with each opening: the Lichess open database, CC0.
 - `divider.dart`: a port of Lichess's MIT-licensed `Divider.scala`; the notice is kept in the file.
 - Geist and Geist Mono: SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 - Phosphor icons: MIT (`assets/fonts/Phosphor-LICENSE.txt`). The font files are bundled and used through `lib/design/icons.dart` rather than the `phosphor_flutter` package, which fails to compile on Flutter 3.50 (it subclasses `IconData`, which that release forbids).
@@ -288,7 +289,7 @@ Run `selftest` after changing either implementation.
 
 | Script | Purpose |
 | --- | --- |
-| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone. Run it with `--results` to add how players of each rating band score after each opening move, which the app shows with its suggestions. `tool/build_book_test.py` tests that part |
+| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines, and with `--results` how players of each rating band score after each opening move, which the app shows with its suggestions (1.96 million blitz, rapid and classical games from the first days of January, April, July and October 2026). Run it with `--pgn` as well to add frequencies, so Book follows the 50-game rule rather than named lines alone. `tool/build_book_test.py` tests that part |
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
 | `tool/fetch_puzzles.sh` | Downloads the Lichess puzzle export and builds `assets/puzzles/core.sqlite` with `coach-tools build-core` (`PUZZLE_CSV=` uses a file you have) |
 | `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `simulate-habits`, `simulate-training`, `simulate-badges`, `simulate-program`, `synth` (test rows) |

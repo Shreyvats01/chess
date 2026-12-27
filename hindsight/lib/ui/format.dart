@@ -14,6 +14,9 @@ String? displayDate(String? pgnDate) {
   return known.isEmpty ? null : known.join('-');
 }
 
+/// "1,234,567".
+String groupedNumber(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
 /// "14.Qe7" or "14…Qe7".
 String numberedMove(MoveReview m) => m.side == Side.white ? '${m.moveNumber}.${m.san}' : '${m.moveNumber}…${m.san}';
 

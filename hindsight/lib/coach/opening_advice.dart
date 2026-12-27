@@ -87,7 +87,7 @@ enum SuggestionKind {
 
 /// Something else to play instead of an opening that keeps losing.
 class OpeningSuggestion {
-  const OpeningSuggestion({required this.system, required this.kind, required this.line, this.instead, this.record, this.results, this.score = 0});
+  const OpeningSuggestion({required this.system, required this.kind, required this.line, this.instead, this.record, this.results, this.now, this.score = 0});
 
   final OpeningSystem system;
   final SuggestionKind kind;
@@ -103,6 +103,9 @@ class OpeningSuggestion {
 
   /// How players of about their rating do from the end of [line].
   final PositionResults? results;
+
+  /// How they do with what the player plays now.
+  final PositionResults? now;
 
   /// The higher, the sooner it is suggested.
   final double score;
@@ -188,6 +191,11 @@ List<OpeningAdvice> openingAdvice({
   final bad = {for (final r in losing) r.name};
   final byName = {for (final r in records) r.name: r};
 
+  PositionResults? known(List<String> line) {
+    final r = results[epdOf(positionAfter(line))];
+    return r != null && r.games >= minResultGames ? r : null;
+  }
+
   OpeningSuggestion? suggest(OpeningSystem s, OpeningRecord r, List<String> start) {
     final through = map.lines(s, r.name);
     var line = s.start;
@@ -207,14 +215,20 @@ List<OpeningAdvice> openingAdvice({
     // Nothing is gained by a change to another opening that keeps losing.
     if (kind == SuggestionKind.change && leads.any((x) => bad.contains(x.name))) return null;
     final own = kind == SuggestionKind.change ? leads.firstOrNull : null;
-    final at = results[epdOf(positionAfter(line))];
-    final enough = at != null && at.games >= minResultGames ? at : null;
+    final at = known(line);
+    final now = known(kind == SuggestionKind.change ? start : [...line.take(line.length - 1), instead!]);
+    // Their own move does better at their level: not the one to change.
+    if (kind == SuggestionKind.improve && at != null && now != null && at.score(side) < now.score(side) - 0.01) return null;
+    // What is usual for the side to score, before the choice is made.
+    final usual = known([if (side == Side.black) ?start.firstOrNull])?.score(side) ?? 0.5;
     final score = (kind == SuggestionKind.change ? 0.5 : 0.0) +
         switch (s.style) { OpeningStyle.solid => 0.8, OpeningStyle.balanced => 0.4, OpeningStyle.sharp => 0.0 } -
         (s.theory - 1) * _studyCost(rating) +
         switch (own?.verdict) { OpeningVerdict.good => 1.5, OpeningVerdict.fine => 0.5, _ => 0.0 } +
-        (enough == null ? 0 : (enough.score(side) - 0.5) * 10);
-    return OpeningSuggestion(system: s, kind: kind, line: line, instead: instead, record: own, results: enough, score: score);
+        // Ten points of a hundred weigh as much as an own opening that does
+        // well; the fewer games, the less.
+        (at == null ? 0 : (at.score(side) - usual) * 15 * at.games / (at.games + 1000));
+    return OpeningSuggestion(system: s, kind: kind, line: line, instead: instead, record: own, results: at, now: now, score: score);
   }
 
   return [
@@ -248,8 +262,9 @@ List<OpeningAdvice> openingAdvice({
   ];
 }
 
-/// Results from fewer games than this are chance.
-const minResultGames = 100;
+/// Results from fewer games than this are mostly chance: with 400 the score
+/// is still up to five points off.
+const minResultGames = 400;
 
 /// The first move in the line [through] an opening that the player does not
 /// usually play, as the moves up to it and what they play there instead.
@@ -303,17 +318,24 @@ final openingAdviceProvider = FutureProvider.family<List<OpeningAdvice>, Side>((
   final starts = <String, List<String>>{
     for (final r in losing) r.name: ?await books.lineTo(r.name),
   };
+  final repertoire = await ref.watch(repertoireProvider(side).future);
+  final at = {
+    for (final l in [...starts.values, for (final s in systems) ...[s.start, ...s.lines]])
+      for (final p in positionsAlong(l)) epdOf(p): p,
+  };
   final results = await books.resultsAt([
-    for (final s in systems)
-      for (final l in [s.start, ...s.lines])
-        for (final p in positionsAlong(l)) epdOf(p),
+    ...at.keys,
+    // And after what the player plays there.
+    for (final p in at.values)
+      if (repertoire.mine(p).firstOrNull case final m?)
+        if (parseUciMove(p, m.uci) case final move?) epdOf(p.play(move)),
   ], resultBand(rating));
   return openingAdvice(
     side: side,
     records: records,
     systems: systems,
     map: await ref.watch(systemMapProvider.future),
-    repertoire: await ref.watch(repertoireProvider(side).future),
+    repertoire: repertoire,
     starts: starts,
     chosen: await ref.watch(chosenOpeningsProvider.future),
     results: results,

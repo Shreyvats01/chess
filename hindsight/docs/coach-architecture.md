@@ -292,8 +292,9 @@ Train › Your openings shows how each of your openings does, what to play inste
 **What to play instead** (`lib/coach/opening_advice.dart`):
 - The suggestions come from `assets/openings/systems.json`: 16 openings for the three slots below, each with its style (solid, balanced, sharp), how much there is to learn (1 to 3), what to play for, and its lines.
 - **Another opening** is one whose lines do not go through the one that keeps losing. As White that means another first move, because what follows is Black's choice. One that leads to another opening you keep losing with is left out.
-- **The same opening, played another way:** the first move of a line that differs from what you usually play, such as 2.c3 against the Sicilian.
-- They are ranked by style and study (a low rating counts study more), your own results with them, and how players of your level score with them when the book has results. At most three are shown, both ways out if there are both.
+- **The same opening, played another way:** the first move of a line that differs from what you usually play, such as 2.c3 against the Sicilian. It is left out when players of your level score better with your move.
+- They are ranked by style and study (a low rating counts study more), your own results with them, and how players of your level score with them. At most three are shown, both ways out if there are both.
+- **How players of your level score** comes from Lichess's open database (CC0), in the `results` table of the book: games, White's wins and draws after each move of the named lines and one move beyond them, for ratings under 1200, 1200 to 1600, 1600 to 2000 and over 2000. Both players are in the band, and bullet is left out. Nothing is shown from fewer than 400 games. In the ranking a score is compared with the usual one for that side, and counts less the fewer games there are.
 - "Learn this opening" makes it your choice for that slot and starts its lines.
 
 **What goes wrong** (`packages/review_core/lib/src/opening_mistakes.dart`):

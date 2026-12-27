@@ -19,7 +19,7 @@ Three sources:
    A game counts until it leaves those lines, so one that comes back to them
    by another order of moves is missed. This decides nothing about Book: it
    is what the app shows as "how players of your level do" and uses to rank
-   the openings it suggests. The app ignores positions with under 100 games.
+   the openings it suggests. The app ignores positions with under 400 games.
 
 Positions are keyed by EPD (the first four FEN fields, en passant square only
 when a capture is legal), the same key review_core's epdOf() produces.
@@ -29,7 +29,9 @@ Usage:
     python3 tool/build_book.py                                   # named lines only
     python3 tool/build_book.py --pgn lichess_db_standard_rated_2025-01.pgn.zst \
         --min-elo 2200 --max-plies 30 --max-games 2000000
-    python3 tool/build_book.py --results lichess_db_standard_rated_2014-07.pgn.zst
+    python3 tool/build_book.py --results lichess_db_standard_rated_2026-*.pgn.zst
+A recent month is about 30 GB. The first part of a file works too:
+    curl -r 0-400000000 -O https://database.lichess.org/standard/<file>
 
 Schema:
     positions(epd TEXT PRIMARY KEY, games INTEGER, named INTEGER)
@@ -46,6 +48,7 @@ import bisect
 import collections
 import io
 import json
+import multiprocessing
 import os
 import re
 import sqlite3
@@ -130,7 +133,7 @@ class Results:
                     key, _, rest = line[1:].partition(" ")
                     headers[key] = rest[1:rest.rfind('"')]
                     continue
-                if not line.strip():
+                if not line.strip() or not line.endswith("\n"):  # cut off in a partial file
                     continue
                 h, headers = headers, {}
                 band = self._band(h)
@@ -152,6 +155,26 @@ class Results:
         return bands.pop() if len(bands) == 1 else None
 
 
+def _results_of(job):
+    path, known, max_games = job
+    results = Results(known)
+    results.read(path, max_games)
+    return dict(results.table), results.games
+
+
+def read_results(paths, known, max_games=0):
+    """The results of all [paths], each read by a process of its own."""
+    table, games = collections.defaultdict(lambda: [0, 0, 0]), 0
+    with multiprocessing.Pool(min(len(paths), os.cpu_count() or 1)) as pool:
+        for part, n in pool.imap_unordered(_results_of, [(p, known, max_games) for p in paths]):
+            games += n
+            for key, row in part.items():
+                total = table[key]
+                for i in range(3):
+                    total[i] += row[i]
+    return table, games
+
+
 def main() -> int:
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
@@ -161,9 +184,9 @@ def main() -> int:
     ap.add_argument("--min-elo", type=int, default=2200)
     ap.add_argument("--max-plies", type=int, default=30)
     ap.add_argument("--min-games", type=int, default=5, help="drop rarer positions from the file")
-    ap.add_argument("--max-games", type=int, default=0, help="stop after this many qualifying games (0 = all)")
+    ap.add_argument("--max-games", type=int, default=0, help="stop after this many qualifying games, with --results in each file (0 = all)")
     ap.add_argument("--results", nargs="*", default=[], help="games to take results by rating from")
-    ap.add_argument("--min-results", type=int, default=100, help="drop positions with fewer results in a band")
+    ap.add_argument("--min-results", type=int, default=400, help="drop positions with fewer results in a band")
     ap.add_argument("--systems", default=os.path.join(root, "assets/openings/systems.json"))
     ap.add_argument("--out", default=os.path.join(root, "assets/book/book.sqlite"))
     args = ap.parse_args()
@@ -237,10 +260,8 @@ def main() -> int:
                     for san in line.split():
                         board.push_san(san)
                         known.add(epd(board))
-        results = Results(known)
-        for path in args.results:
-            results.read(path, args.max_games)
-            print(f"results from {results.games} games, {time.time() - started:.0f}s", file=sys.stderr)
+        results, result_games = read_results(args.results, known, args.max_games)
+        print(f"results from {result_games} games, {time.time() - started:.0f}s", file=sys.stderr)
 
     if os.path.exists(args.out):
         os.remove(args.out)
@@ -267,9 +288,9 @@ def main() -> int:
             "CREATE TABLE results(epd TEXT NOT NULL, band INTEGER NOT NULL, games INTEGER NOT NULL, white INTEGER NOT NULL,"
             " draws INTEGER NOT NULL, PRIMARY KEY (epd, band)) WITHOUT ROWID"
         )
-        rows = [(e, band, *r) for (e, band), r in results.table.items() if r[0] >= args.min_results]
+        rows = [(e, band, *r) for (e, band), r in results.items() if r[0] >= args.min_results]
         db.executemany("INSERT INTO results VALUES (?,?,?,?,?)", rows)
-        db.execute("INSERT INTO meta VALUES ('resultGames', ?)", (str(results.games),))
+        db.execute("INSERT INTO meta VALUES ('resultGames', ?)", (str(result_games),))
         print(f"results: {len(rows)} positions by band", file=sys.stderr)
     db.executemany("INSERT INTO meta VALUES (?,?)", [
         ("version", time.strftime("%Y%m%d%H%M%S")),

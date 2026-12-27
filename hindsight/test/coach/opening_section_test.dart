@@ -176,12 +176,26 @@ void main() {
   });
 
   testWidgets('results of players like you are shown when the book has them', (tester) async {
-    final results = {epdOf(after(['e4', 'c5', 'c3'])): const PositionResults(games: 2000, white: 1000, draws: 120)};
+    final results = {
+      epdOf(after(['e4', 'c5', 'c3'])): const PositionResults(games: 2000, white: 1000, draws: 120),
+      epdOf(after(['e4', 'c5', 'Bc4'])): const PositionResults(games: 5000, white: 2300, draws: 200),
+      epdOf(after(['d4'])): const PositionResults(games: 399, white: 399, draws: 0),
+    };
     await open(tester, const OpeningsScreen(), books: _Books(results));
     expect(find.textContaining('53% at your level'), findsOneWidget);
     await tester.tap(find.text('Stay with it, but play 2.c3'));
     await tester.pumpAndSettle();
-    expect(find.text('White scores 53% after 2.c3 between players rated 1200 to 1600 on Lichess (2000 games).'), findsOneWidget);
+    expect(find.text('White scores 53% after 2.c3 between players rated 1200 to 1600 on Lichess (2,000 games), and 48% after Bc4.'), findsOneWidget);
+  });
+
+  testWidgets('a move that does worse at your level is not suggested', (tester) async {
+    final results = {
+      epdOf(after(['e4', 'c5', 'c3'])): const PositionResults(games: 2000, white: 900, draws: 100),
+      epdOf(after(['e4', 'c5', 'Bc4'])): const PositionResults(games: 2000, white: 1000, draws: 100),
+    };
+    await open(tester, const OpeningsScreen(), books: _Books(results));
+    expect(find.text('Stay with it, but play 2.c3'), findsNothing);
+    expect(find.text('1.d4 with the London'), findsOneWidget);
   });
 
   testWidgets('mistakes by kind, and each with what to play instead', (tester) async {

@@ -46,11 +46,13 @@ void main() {
     const r = PositionResults(games: 200, white: 90, draws: 20);
     expect(r.score(Side.white), 0.5);
     expect(r.score(Side.black), 0.5);
-    // Whether or not the book was built with results.
-    final found = await books.resultsAt([at('e4 c5')], 1200);
-    for (final x in found.values) {
-      expect(x.games, greaterThanOrEqualTo(100));
-      expect(x.score(Side.white), inInclusiveRange(0.3, 0.7));
+    for (final band in resultBands) {
+      final found = await books.resultsAt([at('e4'), at('e4 c5'), at('a3 a6 h3 h6 a4')], band);
+      expect(found.keys, unorderedEquals([at('e4'), at('e4 c5')]), reason: 'in band $band');
+      for (final x in found.values) {
+        expect(x.games, greaterThanOrEqualTo(400));
+        expect(x.score(Side.white), inInclusiveRange(0.45, 0.6));
+      }
     }
   });
 }

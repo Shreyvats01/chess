@@ -147,6 +147,28 @@ void main() {
     expect(first(50), isNot(contains('sicilian')));
   });
 
+  test('it is the score against the usual one that counts, and what is played now is told', () {
+    final french = systems.singleWhere((s) => s.id == 'french');
+    // Black scores 48% after 1.e4, 50% in the French and 44% in the Pirc.
+    PositionResults black(double score) => PositionResults(games: 10000, white: ((1 - score) * 10000).round(), draws: 0);
+    List<OpeningSuggestion> with_(double usual) => advise(
+      Side.black,
+      [record(Side.black, 'Pirc Defense')],
+      {'Pirc Defense': pirc},
+      results: {
+        epdOf(positionAfter(['e4'])): black(usual),
+        epdOf(positionAfter(french.start)): black(0.5),
+        epdOf(positionAfter(pirc)): black(0.44),
+      },
+      rating: 1700,
+    ).single.suggestions;
+    final now = with_(0.48).firstWhere((s) => s.system.id == 'french');
+    expect(now.results!.score(Side.black), closeTo(0.5, 1e-9));
+    expect(now.now!.score(Side.black), closeTo(0.44, 1e-9));
+    final other = with_(0.40).firstWhere((s) => s.system.id == 'french');
+    expect(other.score, greaterThan(now.score + 0.5));
+  });
+
   test('without an answer in the catalogue it still says what is wrong', () {
     final a = advise(
       Side.black,

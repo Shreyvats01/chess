@@ -8,6 +8,7 @@ import '../../coach/repertoire.dart';
 import '../../data/book_repository.dart';
 import '../../design/design.dart';
 import '../../settings/settings_controller.dart';
+import '../format.dart';
 import '../widgets/board/chess_board.dart';
 import 'openings_screen.dart';
 
@@ -122,7 +123,8 @@ class _OpeningSuggestionScreenState extends ConsumerState<OpeningSuggestionScree
       if (s.record case final r?) 'You have made ${halves(r.points)} of ${r.judged} points with it so far.',
       if (s.results case final r?)
         '${widget.advice.side == Side.white ? 'White' : 'Black'} scores ${(r.score(widget.advice.side) * 100).round()}% after ${s.move} '
-            'between players rated ${resultBandLabel(resultBand(rating ?? 0))} on Lichess (${r.games} games).',
+            'between players rated ${resultBandLabel(resultBand(rating ?? 0))} on Lichess (${groupedNumber(r.games)} games)'
+            '${s.now == null ? '' : ', and ${(s.now!.score(widget.advice.side) * 100).round()}% ${s.kind == SuggestionKind.change ? 'in the $name' : 'after ${s.instead}'}'}.',
       '${s.system.style.label}. ${s.system.study}.',
     ];
     return Scaffold(

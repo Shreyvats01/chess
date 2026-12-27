@@ -34,7 +34,7 @@ found = None
 wanted, after = sys.argv[2].lower(), sys.argv[3].lower()
 for n in tree.parse(sys.argv[1]).iter("node"):
     # Android writes some of its buttons in capitals.
-    said = [n.get(k, "").lower() for k in ("text", "content-desc", "hint")]
+    said = [n.get(k, "").lower() for k in ("text", "content-desc", "class")]
     if after:
         after = "" if any(s.startswith(after) for s in said) else after
         continue
@@ -136,9 +136,7 @@ adb shell cmd statusbar collapse
 echo "== The first games"
 adb shell am start -W -n "$package/.MainActivity" > /dev/null
 tap "From Lichess" || fail "the setup lost its place"
-where=$(at "Username") || fail "no field for the username"
-# shellcheck disable=SC2086 # Two numbers.
-adb shell input tap $where
+tap "android.widget.EditText" || fail "no field for the username"
 sleep 1
 adb shell input text "$player"
 adb shell input keyevent KEYCODE_ENTER

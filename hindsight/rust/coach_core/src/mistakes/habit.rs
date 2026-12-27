@@ -129,6 +129,9 @@ pub struct Rules {
 pub const FORM_DAYS: i64 = 120;
 /// Chances since forming (or coming back) before a habit's course is told.
 const SETTLE: u32 = 3;
+/// Chances after which a fixed habit counts as gone for good. A few that
+/// had not changed are called fixed by luck, and most show it by then.
+const KEPT_CHANCES: u32 = 5;
 /// "Improving": below this share of the rate it formed at, with
 /// [`Rules::improving_p`].
 const IMPROVING_SHARE: f64 = 0.8;
@@ -192,6 +195,10 @@ pub struct Tracker {
     games: u32,
     last_game: u32,
     misses_since_fixed: u32,
+    /// Chances since it was fixed, and when it had first stayed so for
+    /// [`KEPT_CHANCES`] of them.
+    fixed_for: u32,
+    kept: Option<i64>,
     /// The first misses, for forming.
     early: Vec<(i64, u32)>,
 }
@@ -211,6 +218,8 @@ impl Tracker {
             games: 0,
             last_game: u32::MAX,
             misses_since_fixed: 0,
+            fixed_for: 0,
+            kept: None,
             early: Vec::new(),
         }
     }
@@ -283,11 +292,16 @@ impl Tracker {
             if self.misses_since_fixed >= 2 && p_fixed < self.rules.returned_p {
                 (self.chances, self.games) = (0, 0);
                 self.set(at_ms, HabitStatus::Returned);
+                return;
+            }
+            self.fixed_for += 1;
+            if self.fixed_for >= KEPT_CHANCES {
+                self.kept.get_or_insert(at_ms);
             }
             return;
         }
         if self.chances >= self.rules.fixed_chances && self.games >= self.rules.fixed_games && p_fixed >= self.rules.fixed_p {
-            self.misses_since_fixed = 0;
+            (self.misses_since_fixed, self.fixed_for) = (0, 0);
             self.set(at_ms, HabitStatus::Fixed);
         } else if self.chances >= self.rules.improving_chances
             && self.p_below(formed_rate * IMPROVING_SHARE) >= self.rules.improving_p
@@ -412,6 +426,10 @@ pub struct Habit {
     pub formed_ms: i64,
     /// Since when it has its status.
     pub status_ms: i64,
+    /// When it had first been fixed for a while. It stays, even if the
+    /// habit comes back.
+    #[serde(default)]
+    pub kept_ms: Option<i64>,
     pub last_ms: i64,
     /// The share of the last few chances that went wrong, at each chance
     /// since it formed (the latest). Plain counts, so that it agrees with
@@ -609,40 +627,51 @@ fn points_lost(games: &[MomentGameRow], by_game: &HashMap<&str, Vec<&MomentRow>>
 /// game. Mistakes before a key's time in `since` are left out: the player
 /// asked to forget them.
 pub fn derive(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<String, i64>) -> Habits {
-    replay(games, moments, since, None).0
+    let (courses, mut out, _) = replay(games, moments, since, None);
+    conclude(courses, games, &mut out);
+    out
+}
+
+/// Every chance there was, by the habit's key, whether it is a habit or
+/// not: when, and whether it went wrong.
+pub fn chances(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<String, i64>) -> HashMap<String, Vec<(i64, bool)>> {
+    let (courses, _, _) = replay(games, moments, since, None);
+    courses.into_iter().map(|((kind, id), c)| (key(kind, id), c.chances)).collect()
 }
 
 /// What the game `id` did to the player's habits: those that had a chance
 /// to happen in it, the ones it made or changed first.
 pub fn derive_game(games: &[MomentGameRow], moments: &[MomentRow], since: &HashMap<String, i64>, id: &str) -> Vec<GameHabit> {
-    replay(games, moments, since, Some(id)).1
+    let (_, _, mut watched) = replay(games, moments, since, Some(id));
+    watched.sort_by_key(|w| (w.became.is_none(), w.misses == 0));
+    watched
 }
+
+type Courses = BTreeMap<(HabitKind, &'static str), Course>;
 
 fn replay(
     games: &[MomentGameRow],
     moments: &[MomentRow],
     since: &HashMap<String, i64>,
     watch: Option<&str>,
-) -> (Habits, Vec<GameHabit>) {
+) -> (Courses, Habits, Vec<GameHabit>) {
     let mut watched: Vec<GameHabit> = Vec::new();
     let mut out = Habits { games: games.len() as u32, ..Habits::default() };
-    let Some(now) = games.iter().map(|g| g.at_ms).max() else { return (out, watched) };
+    let mut courses = Courses::new();
+    let Some(now) = games.iter().map(|g| g.at_ms).max() else { return (courses, out, watched) };
     let mut by_game: HashMap<&str, Vec<&MomentRow>> = HashMap::new();
     for m in moments {
         by_game.entry(m.game.as_str()).or_default().push(m);
     }
     (out.lost_now, out.lost_before, out.window) = points_lost(games, &by_game);
-    let mut courses: BTreeMap<(HabitKind, &'static str), Course> = BTreeMap::new();
     // Players miss about four in ten; they allow a given idea in one game
     // in twenty or so. Their own games soon say better.
     let mut average = [Average::new(0.4, 8.0, 100.0), Average::new(0.05, 40.0, 600.0)];
     let mut checks = [HabitCheck::default(); 2];
-    let mut weight = 0.0;
 
     for (n, g) in games.iter().enumerate() {
         let n = n as u32;
-        let w = 0.5f64.powf((now - g.at_ms) as f64 / (COST_HALF_LIFE_DAYS * DAY_MS as f64));
-        weight += w;
+        let w = cost_weight(now, g);
         let rows = by_game.get(g.game.as_str()).map(Vec::as_slice).unwrap_or_default();
         let forgotten = |kind, id| since.get(&key(kind, id)).is_some_and(|&t| g.at_ms <= t);
         // `at` is the ply of a chance to take.
@@ -751,7 +780,18 @@ fn replay(
         }
     }
     [out.check_missed, out.check_allowed] = checks;
+    (courses, out, watched)
+}
 
+/// What a game counts towards what a habit costs now.
+fn cost_weight(now: i64, g: &MomentGameRow) -> f64 {
+    0.5f64.powf((now - g.at_ms) as f64 / (COST_HALF_LIFE_DAYS * DAY_MS as f64))
+}
+
+/// The habits among the courses, as they stand after the last game.
+fn conclude(courses: Courses, games: &[MomentGameRow], out: &mut Habits) {
+    let Some(now) = games.iter().map(|g| g.at_ms).max() else { return };
+    let weight: f64 = games.iter().map(|g| cost_weight(now, g)).sum();
     for ((kind, id), mut c) in courses {
         let (Some((formed_ms, formed_rate)), Some(m)) = (c.tracker.formed(), super::motif(id)) else { continue };
         let detail = detail(kind, m, &c);
@@ -800,6 +840,7 @@ fn replay(
             causes: causes.into_iter().map(|(cause, count)| CauseCount { cause, count }).collect(),
             formed_ms,
             status_ms: t.changes.last().map_or(formed_ms, |(at, _)| *at),
+            kept_ms: t.kept,
             last_ms,
             curve,
             moments: c.moments,
@@ -808,8 +849,6 @@ fn replay(
     }
     let rank = |h: &Habit| (h.dormant, h.status == HabitStatus::Fixed);
     out.habits.sort_by(|a, b| rank(a).cmp(&rank(b)).then(b.priority().total_cmp(&a.priority())));
-    watched.sort_by_key(|w| (w.became.is_none(), w.misses == 0));
-    (out, watched)
 }
 
 #[cfg(test)]
@@ -893,6 +932,21 @@ mod tests {
         let h = of(next + 4, &rows).habits.remove(0);
         assert_eq!(h.status, HabitStatus::Returned);
         assert!(h.needed.is_some());
+    }
+
+    #[test]
+    fn a_habit_is_kept_off_after_five_more_chances() {
+        let mut rows = vec![fork(0, 11, "mistake"), fork(1, 11, "mistake"), fork(2, 11, "mistake")];
+        let needed = i64::from(of(3, &rows).habits[0].needed.unwrap());
+        rows.extend((0..needed + 5).map(|n| fork(3 + n, 11, "found")));
+        let fixed = 3 + needed;
+        assert_eq!(of(fixed, &rows[..fixed as usize]).habits[0].status, HabitStatus::Fixed);
+        assert_eq!(of(fixed + 4, &rows[..rows.len() - 1]).habits[0].kept_ms, None);
+        assert_eq!(of(fixed + 5, &rows).habits[0].kept_ms, Some((fixed + 4) * DAY));
+        // Coming back does not undo it.
+        rows.extend((0..12).map(|n| fork(fixed + 5 + n, 11, "mistake")));
+        let h = of(fixed + 17, &rows).habits.remove(0);
+        assert_eq!((h.status, h.kept_ms), (HabitStatus::Returned, Some((fixed + 4) * DAY)));
     }
 
     #[test]
@@ -1039,6 +1093,17 @@ mod tests {
         for bad in ["", "fork", "missed:", "missed:nothing", "seen:fork"] {
             assert!(parse_key(bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn every_chance_is_kept_with_its_time() {
+        let rows = [fork(0, 11, "mistake"), fork(2, 11, "found"), fork(2, 21, "mistake")];
+        let games: Vec<_> = (0..20).map(game).collect();
+        let all = chances(&games, &rows, &HashMap::new());
+        assert_eq!(all["missed:fork"], [(0, true), (2 * DAY, false), (2 * DAY, true)]);
+        // Something to allow is one chance a game.
+        assert_eq!(all["allowed:fork"].len(), 20);
+        assert!(chances(&[], &[], &HashMap::new()).is_empty());
     }
 
     #[test]

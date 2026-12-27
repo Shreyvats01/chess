@@ -18,10 +18,13 @@ val hasUploadKey = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "dev.hindsight.hindsight"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications is built against 37.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // java.time for the reminders on phones older than Android 8.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -68,4 +71,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

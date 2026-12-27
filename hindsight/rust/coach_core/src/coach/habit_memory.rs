@@ -2,6 +2,7 @@
 //! what a game did to them, and training one of them.
 
 use super::*;
+use crate::planner::ProgramDay;
 use crate::mistakes::{
     MOTIFS, Motif,
     habit::{self, GameHabit, Habit, HabitKind, HabitMoment, HabitStatus, Habits},
@@ -33,10 +34,21 @@ fn why(h: &Habit) -> String {
     s
 }
 
+/// What a habit is: its label without "You ", which all of them start with.
+fn does(h: &Habit) -> &str {
+    h.label.trim_start_matches("You ")
+}
+
 impl Coach {
     /// Habits the player asked to forget, and when.
     pub(super) fn forgotten(&self) -> Result<HashMap<String, i64>> {
         Ok(self.store.get_json(FORGOTTEN_KEY)?.unwrap_or_default())
+    }
+
+    /// What was worked out from the games is worked out again.
+    pub(super) fn games_changed(&mut self) {
+        self.habits = None;
+        self.past = None;
     }
 
     /// Every habit, worked out again only when a game has been added.
@@ -60,18 +72,21 @@ impl Coach {
         Ok(habit::derive_game(&games, &self.store.moments(None)?, &forgotten, game))
     }
 
-    /// What to say about the habits today: one just fixed, or the one that
-    /// costs the most.
-    pub(super) fn habit_news(&mut self, clock: Clock) -> Result<Option<String>> {
+    /// A habit that was just fixed, for Today.
+    pub(super) fn habit_fixed(&mut self, clock: Clock) -> Result<Option<String>> {
+        if !self.habits_enabled()? {
+            return Ok(None);
+        }
+        let fixed = |h: &&Habit| h.status == HabitStatus::Fixed && clock.now_ms - h.status_ms < NEWS_MS;
+        Ok(self.habits()?.habits.iter().find(fixed).map(|h| format!("Well done: you no longer {}.", does(h))))
+    }
+
+    /// The habit that costs the most, for Today.
+    pub(super) fn habit_line(&mut self) -> Result<Option<String>> {
         if !self.habits_enabled()? {
             return Ok(None);
         }
         let habits = self.habits()?.habits;
-        // Habit labels all start with "You ".
-        let does = |h: &Habit| h.label.trim_start_matches("You ").to_string();
-        if let Some(h) = habits.iter().find(|h| h.status == HabitStatus::Fixed && clock.now_ms - h.status_ms < NEWS_MS) {
-            return Ok(Some(format!("Well done: you no longer {}.", does(h))));
-        }
         let Some(h) = habits.first().filter(|h| h.priority() >= 0.02) else { return Ok(None) };
         Ok(Some(match h.status {
             HabitStatus::Returned => format!("An old habit is back: you {}. Let's work on it.", does(h)),
@@ -102,7 +117,7 @@ impl Coach {
             s.set_json(FORGOTTEN_KEY, &forgotten)?;
             s.remove_card(&card_ref(key))
         })?;
-        self.habits = None;
+        self.games_changed();
         Ok(())
     }
 
@@ -119,14 +134,14 @@ impl Coach {
             s.set_json(FORGOTTEN_KEY, &HashMap::<String, i64>::new())?;
             s.set_json(TRAINED_KEY, &HashMap::<String, i64>::new())
         })?;
-        self.habits = None;
+        self.games_changed();
         Ok(())
     }
 
     /// Called once a new game is recorded: a habit that came back is
     /// reviewed at once.
     pub(super) fn habits_after_game(&mut self, game: &str, clock: Clock) -> Result<()> {
-        self.habits = None;
+        self.games_changed();
         for g in self.game_habits(game)? {
             if g.became == Some(HabitStatus::Returned) {
                 self.store.bring_due(&card_ref(&g.key), clock.now_ms)?;
@@ -136,11 +151,13 @@ impl Coach {
     }
 
     /// The habit to train today: the likely savings of each, with some luck
-    /// so that more than one gets its turn, and rest between turns.
-    pub(super) fn pick_habit(&mut self, clock: Clock) -> Result<Option<planner::HabitPick>> {
-        if !self.habits_enabled()? {
+    /// so that more than one gets its turn, and rest between turns. A plan
+    /// may want none today, or its own goal's first.
+    pub(super) fn pick_habit(&mut self, day: Option<&ProgramDay>, clock: Clock) -> Result<Option<planner::HabitPick>> {
+        if !self.habits_enabled()? || day.is_some_and(|d| !d.wants_habit()) {
             return Ok(None);
         }
+        let goal = |key: &str| day.map_or(1.0, |d| d.habit_weight(key));
         let trained: HashMap<String, i64> = self.store.get_json(TRAINED_KEY)?.unwrap_or_default();
         let mut best: Option<(f64, Habit)> = None;
         for h in self.habits()?.habits {
@@ -152,7 +169,10 @@ impl Coach {
                 continue;
             }
             let spacing = (rested as f64 / (3 * DAY_MS) as f64).clamp(0.3, 1.0);
-            let weight = h.priority() * spacing * (0.4 * self.rng.normal()).exp();
+            let weight = goal(&h.key) * h.priority() * spacing * (0.4 * self.rng.normal()).exp();
+            if weight <= 0.0 {
+                continue;
+            }
             if best.as_ref().is_none_or(|(w, _)| weight > *w) {
                 best = Some((weight, h));
             }

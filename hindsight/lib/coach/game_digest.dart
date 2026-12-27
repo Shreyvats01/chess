@@ -55,6 +55,10 @@ GameDigest digestGame({
     openingPlies: openingPliesOf(game: game, review: review, analysis: analysis, side: side, config: config),
     usualThinkMs: _median([for (final m in facts) ?think[m.ply]]),
     moves: facts,
+    mode: hindsightPlayer(game) == null ? 'own' : 'bot',
+    unaided: assists?.unaided,
+    botStrength: assists?.strength,
+    ownRating: hindsightPlayer(game) == null ? (side == Side.white ? game.white : game.black).rating : null,
     moments: [
       for (final m in moments)
         if (m.kind != MomentKind.found || (!helped.contains(m.ply) && !(m.extra && assistsUnknown)))

@@ -127,6 +127,7 @@ impl Coach {
         }
 
         let day = clock.local_day();
+        let extra = self.game_extra(g, player, clock)?;
         let game_row = GameRow {
             id: g.id.clone(),
             site: g.site.clone(),
@@ -159,6 +160,7 @@ impl Coach {
         let cards = fresh;
         self.store.tx(|s| {
             s.add_game(&game_row)?;
+            s.add_game_extra(&extra)?;
             for e in &events {
                 s.add_event(e)?;
             }
@@ -182,6 +184,7 @@ impl Coach {
             }
             Ok(())
         })?;
+        self.games_changed();
         let mut changes: Vec<SkillChange> = touched
             .iter()
             .map(|(id, (row, before))| SkillChange {
@@ -214,6 +217,17 @@ impl Coach {
         }
         self.store.save_daily(&daily)?;
         Ok(report)
+    }
+
+    /// The player's own mistakes that are due, or their opening moves.
+    pub fn due_drills(&mut self, openings: bool, clock: Clock) -> Result<Vec<Drill>> {
+        let (kind, why) = if openings { (CardKind::Opening, "From your openings.") } else { (CardKind::Mistake, "From your own games.") };
+        let cards = self.store.due_of(kind, clock.now_ms, 10)?;
+        let drills: Vec<Drill> = cards.iter().map(|c| self.card_drill(c, why.into())).collect();
+        for d in &drills {
+            self.pending.insert(d.id.clone(), d.clone());
+        }
+        Ok(drills)
     }
 
     /// Cards made from a game (for "Learn from this game").

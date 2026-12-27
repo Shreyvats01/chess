@@ -9,15 +9,18 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../coach/coach_providers.dart';
-import '../../coach/coach_service.dart' show coachErrorText;
+import '../../coach/coach_service.dart' show CoachService, PlanStatus, coachErrorText;
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../providers.dart';
+import '../../reminders/reminders.dart';
 import '../../session/review_session.dart';
 import '../../settings/settings.dart';
 import '../../settings/settings_controller.dart';
+import '../plan/plan_screen.dart';
 import '../widgets/board/mini_board.dart';
 import '../widgets/board/pieces.dart';
+import 'backup_screen.dart';
 import 'coach_brain_screen.dart';
 import 'memory_screen.dart';
 import 'puzzle_library_screen.dart';
@@ -31,16 +34,19 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  late final String _engineKeyAtOpen = ref.read(settingsProvider).engineKey;
-  late final String _classKeyAtOpen = ref.read(settingsProvider).classificationKey;
+  late final String _engineKeyAtOpen, _classKeyAtOpen;
+
   void _set(AppSettings Function(AppSettings s) change) => ref.read(settingsProvider.notifier).update(change);
 
   @override
-  void dispose() {
-    _applyChanges();
-    super.dispose();
+  void initState() {
+    super.initState();
+    final s = ref.read(settingsProvider);
+    _engineKeyAtOpen = s.engineKey;
+    _classKeyAtOpen = s.classificationKey;
   }
 
+  /// On the way out, while the screen can still reach the providers.
   /// Classification changes recompute the open review from its cached
   /// analysis; engine changes mark cached reviews stale and offer a re-run.
   void _applyChanges() {
@@ -347,7 +353,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (prefs.hasError) {
       return [HRow(title: 'Coach', subtitle: 'The coach could not start on this device.', chevron: false)];
     }
-    final coach = ref.read(coachProvider);
+    // Read when needed: this may be built before it is known that the coach
+    // did not open, and Settings › Backup must still be reachable then.
+    CoachService coach() => ref.read(coachProvider);
     return [
       HRow(
         title: 'Daily goal',
@@ -359,7 +367,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 'XP to earn each day to keep your streak.',
                 const [(20, 'Casual', '20 XP · about 5 minutes'), (50, 'Regular', '50 XP · about 10 minutes'), (100, 'Serious', '100 XP · about 20 minutes')],
                 (x) => x.goalXp,
-                coach.setGoalXp,
+                (v) => coach().setGoalXp(v),
               ),
       ),
       HRow(
@@ -370,18 +378,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             : () => _coachChoice(
                 'Session length',
                 'How long the daily session usually runs.',
-                const [(5, '5 minutes', null), (10, '10 minutes', null), (20, '20 minutes', null)],
+                const [(5, '5 minutes', null), (10, '10 minutes', null), (20, '20 minutes', null), (30, '30 minutes', null)],
                 (x) => x.budgetMin,
-                coach.setBudgetMin,
+                // With a plan, its weeks are sized again.
+                (v) => switch (ref.read(planProvider).value?.status) {
+                  PlanStatus.active || PlanStatus.paused => coach().setPlanMinutes(v),
+                  _ => coach().setBudgetMin(v),
+                },
               ),
       ),
+      if (ref.watch(reminderPhoneProvider).supported)
+        HRow(
+          title: 'Reminders',
+          subtitle: 'On the training days of your plan',
+          value: switch (ref.watch(planProvider).value) {
+            final p? when p.status != PlanStatus.finished => reminderText(context, p),
+            _ => 'Off',
+          },
+          onTap: () => showReminders(context),
+        ),
       HSwitchRow(
         title: 'Train my habits',
         subtitle: 'Practise mistakes you repeat in the daily session',
         value: ref.watch(habitsEnabledProvider).value ?? true,
         onChanged: (on) async {
-          await coach.setHabitsEnabled(on);
+          await coach().setHabitsEnabled(on);
           ref.invalidate(habitsEnabledProvider);
+          refreshCoach(ref);
+        },
+      ),
+      HSwitchRow(
+        title: 'Quests, badges and streaks',
+        subtitle: 'They go on counting while hidden',
+        value: ref.watch(badgesShownProvider).value ?? true,
+        onChanged: (on) async {
+          await coach().showBadges(on);
+          ref.invalidate(badgesShownProvider);
           refreshCoach(ref);
         },
       ),
@@ -407,6 +439,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
     final margin = HSpace.margin(context);
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _applyChanges();
+      },
+      child: _screen(context, s, margin),
+    );
+  }
+
+  Widget _screen(BuildContext context, AppSettings s, double margin) {
     String cap(String x) => x[0].toUpperCase() + x.substring(1);
     return Scaffold(
       appBar: AppBar(
@@ -530,6 +571,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ]),
               const SizedBox(height: HSpace.x8),
               HGroup(label: 'Data', children: [
+                HRow(
+                  title: 'Backup',
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
+                ),
                 HRow(
                   title: 'Memory use',
                   onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MemoryScreen())),

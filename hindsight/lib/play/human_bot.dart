@@ -32,6 +32,17 @@ class HumanBot extends Bot {
   @override
   final int rating;
 
+  @override
+  int get strength => strengthOf(rating);
+
+  /// How strong it plays as people of [rating], on the scale of the Coach
+  /// bot. It makes each move with the chance that one of them would, so it
+  /// also makes all of their slips, one after another, and plays below them:
+  /// the more so the better they are. Measured with both models
+  /// (`test/play/bot_levels_test.dart`).
+  static int strengthOf(int rating) => BotStrength.between(_strength, rating).round();
+  static const _strength = [(600, 830.0), (1000, 1240.0), (1400, 1370.0), (1800, 1560.0), (2200, 1650.0), (2600, 1720.0)];
+
   final MindService mind;
 
   /// The player's rating, which the network also takes into account; the

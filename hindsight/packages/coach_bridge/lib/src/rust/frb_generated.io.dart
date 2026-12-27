@@ -32,6 +32,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  BadgeNews dco_decode_badge_news(dynamic raw);
+
+  @protected
+  BadgeStep dco_decode_badge_step(dynamic raw);
+
+  @protected
+  BadgeView dco_decode_badge_view(dynamic raw);
+
+  @protected
   BlockKind dco_decode_block_kind(dynamic raw);
 
   @protected
@@ -44,10 +53,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockKind dco_decode_box_autoadd_block_kind(dynamic raw);
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
   Clock dco_decode_box_autoadd_clock(dynamic raw);
 
   @protected
   Drill dco_decode_box_autoadd_drill(dynamic raw);
+
+  @protected
+  DrillFeedback dco_decode_box_autoadd_drill_feedback(dynamic raw);
 
   @protected
   DrillResult dco_decode_box_autoadd_drill_result(dynamic raw);
@@ -71,6 +86,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  Intake dco_decode_box_autoadd_intake(dynamic raw);
+
+  @protected
   LessonUnit dco_decode_box_autoadd_lesson_unit(dynamic raw);
 
   @protected
@@ -92,10 +110,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindTier dco_decode_box_autoadd_mind_tier(dynamic raw);
 
   @protected
+  PlanView dco_decode_box_autoadd_plan_view(dynamic raw);
+
+  @protected
   Puzzle dco_decode_box_autoadd_puzzle(dynamic raw);
 
   @protected
   Question dco_decode_box_autoadd_question(dynamic raw);
+
+  @protected
+  Rank dco_decode_box_autoadd_rank(dynamic raw);
+
+  @protected
+  (double, double) dco_decode_box_autoadd_record_f_64_f_64(dynamic raw);
+
+  @protected
+  (int, int) dco_decode_box_autoadd_record_u_32_u_32(dynamic raw);
+
+  @protected
+  Repair dco_decode_box_autoadd_repair(dynamic raw);
+
+  @protected
+  ReportLine dco_decode_box_autoadd_report_line(dynamic raw);
 
   @protected
   SessionView dco_decode_box_autoadd_session_view(dynamic raw);
@@ -110,10 +146,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  WantView dco_decode_box_autoadd_want_view(dynamic raw);
+
+  @protected
+  WeekCheck dco_decode_box_autoadd_week_check(dynamic raw);
+
+  @protected
+  WeekView dco_decode_box_autoadd_week_view(dynamic raw);
+
+  @protected
   Cause dco_decode_cause(dynamic raw);
 
   @protected
   CauseCount dco_decode_cause_count(dynamic raw);
+
+  @protected
+  CheckRecord dco_decode_check_record(dynamic raw);
+
+  @protected
+  CheckView dco_decode_check_view(dynamic raw);
 
   @protected
   Clock dco_decode_clock(dynamic raw);
@@ -152,6 +203,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  Feel dco_decode_feel(dynamic raw);
+
+  @protected
+  Find dco_decode_find(dynamic raw);
+
+  @protected
   GameDigest dco_decode_game_digest(dynamic raw);
 
   @protected
@@ -159,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GamesSummary dco_decode_games_summary(dynamic raw);
+
+  @protected
+  GoalView dco_decode_goal_view(dynamic raw);
 
   @protected
   Habit dco_decode_habit(dynamic raw);
@@ -194,6 +254,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IngestReport dco_decode_ingest_report(dynamic raw);
 
   @protected
+  Intake dco_decode_intake(dynamic raw);
+
+  @protected
   KnowledgeReport dco_decode_knowledge_report(dynamic raw);
 
   @protected
@@ -209,10 +272,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<BadgeNews> dco_decode_list_badge_news(dynamic raw);
+
+  @protected
+  List<BadgeStep> dco_decode_list_badge_step(dynamic raw);
+
+  @protected
+  List<BadgeView> dco_decode_list_badge_view(dynamic raw);
+
+  @protected
   List<BlockView> dco_decode_list_block_view(dynamic raw);
 
   @protected
   List<CauseCount> dco_decode_list_cause_count(dynamic raw);
+
+  @protected
+  List<CheckView> dco_decode_list_check_view(dynamic raw);
 
   @protected
   List<Cost> dco_decode_list_cost(dynamic raw);
@@ -224,7 +299,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> dco_decode_list_endgame_view(dynamic raw);
 
   @protected
+  List<Find> dco_decode_list_find(dynamic raw);
+
+  @protected
   List<GameHabit> dco_decode_list_game_habit(dynamic raw);
+
+  @protected
+  List<GoalView> dco_decode_list_goal_view(dynamic raw);
 
   @protected
   List<Habit> dco_decode_list_habit(dynamic raw);
@@ -266,6 +347,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> dco_decode_list_moment(dynamic raw);
 
   @protected
+  List<MonthView> dco_decode_list_month_view(dynamic raw);
+
+  @protected
   List<MoveFact> dco_decode_list_move_fact(dynamic raw);
 
   @protected
@@ -281,19 +365,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PackInfo> dco_decode_list_pack_info(dynamic raw);
 
   @protected
+  List<PastPlan> dco_decode_list_past_plan(dynamic raw);
+
+  @protected
   List<PathUnit> dco_decode_list_path_unit(dynamic raw);
+
+  @protected
+  List<PlanNote> dco_decode_list_plan_note(dynamic raw);
+
+  @protected
+  List<PlayoutView> dco_decode_list_playout_view(dynamic raw);
 
   @protected
   Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
 
   @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<ProofItem> dco_decode_list_proof_item(dynamic raw);
+
+  @protected
+  List<Quest> dco_decode_list_quest(dynamic raw);
+
+  @protected
+  List<Record> dco_decode_list_record(dynamic raw);
 
   @protected
   List<(PlatformInt64, double)> dco_decode_list_record_i_64_f_64(dynamic raw);
 
   @protected
+  List<Reminder> dco_decode_list_reminder(dynamic raw);
+
+  @protected
   List<RepertoireMove> dco_decode_list_repertoire_move(dynamic raw);
+
+  @protected
+  List<ReportLine> dco_decode_list_report_line(dynamic raw);
 
   @protected
   List<SkillChange> dco_decode_list_skill_change(dynamic raw);
@@ -305,10 +416,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SlipPattern> dco_decode_list_slip_pattern(dynamic raw);
 
   @protected
+  List<Strength> dco_decode_list_strength(dynamic raw);
+
+  @protected
+  List<TaskView> dco_decode_list_task_view(dynamic raw);
+
+  @protected
   List<TbMove> dco_decode_list_tb_move(dynamic raw);
 
   @protected
   List<ThemeChoice> dco_decode_list_theme_choice(dynamic raw);
+
+  @protected
+  List<WantView> dco_decode_list_want_view(dynamic raw);
+
+  @protected
+  List<WeekView> dco_decode_list_week_view(dynamic raw);
 
   @protected
   Lookalike dco_decode_lookalike(dynamic raw);
@@ -359,6 +482,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Moment dco_decode_moment(dynamic raw);
 
   @protected
+  Moments dco_decode_moments(dynamic raw);
+
+  @protected
+  MonthView dco_decode_month_view(dynamic raw);
+
+  @protected
   MoveFact dco_decode_move_fact(dynamic raw);
 
   @protected
@@ -374,7 +503,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockKind? dco_decode_opt_box_autoadd_block_kind(dynamic raw);
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
   Drill? dco_decode_opt_box_autoadd_drill(dynamic raw);
+
+  @protected
+  DrillFeedback? dco_decode_opt_box_autoadd_drill_feedback(dynamic raw);
 
   @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
@@ -413,10 +548,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindTier? dco_decode_opt_box_autoadd_mind_tier(dynamic raw);
 
   @protected
+  PlanView? dco_decode_opt_box_autoadd_plan_view(dynamic raw);
+
+  @protected
   Puzzle? dco_decode_opt_box_autoadd_puzzle(dynamic raw);
 
   @protected
   Question? dco_decode_opt_box_autoadd_question(dynamic raw);
+
+  @protected
+  Rank? dco_decode_opt_box_autoadd_rank(dynamic raw);
+
+  @protected
+  (double, double)? dco_decode_opt_box_autoadd_record_f_64_f_64(dynamic raw);
+
+  @protected
+  (int, int)? dco_decode_opt_box_autoadd_record_u_32_u_32(dynamic raw);
+
+  @protected
+  Repair? dco_decode_opt_box_autoadd_repair(dynamic raw);
+
+  @protected
+  ReportLine? dco_decode_opt_box_autoadd_report_line(dynamic raw);
 
   @protected
   SessionView? dco_decode_opt_box_autoadd_session_view(dynamic raw);
@@ -431,28 +584,109 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
+  WantView? dco_decode_opt_box_autoadd_want_view(dynamic raw);
+
+  @protected
+  WeekCheck? dco_decode_opt_box_autoadd_week_check(dynamic raw);
+
+  @protected
+  WeekView? dco_decode_opt_box_autoadd_week_view(dynamic raw);
+
+  @protected
   List<MindTrap>? dco_decode_opt_list_mind_trap(dynamic raw);
 
   @protected
   PackInfo dco_decode_pack_info(dynamic raw);
 
   @protected
+  PastPlan dco_decode_past_plan(dynamic raw);
+
+  @protected
   PathUnit dco_decode_path_unit(dynamic raw);
+
+  @protected
+  Piece dco_decode_piece(dynamic raw);
+
+  @protected
+  PlanNote dco_decode_plan_note(dynamic raw);
+
+  @protected
+  PlanOptions dco_decode_plan_options(dynamic raw);
+
+  @protected
+  PlanPreview dco_decode_plan_preview(dynamic raw);
+
+  @protected
+  PlanReport dco_decode_plan_report(dynamic raw);
+
+  @protected
+  PlanStatus dco_decode_plan_status(dynamic raw);
+
+  @protected
+  PlanStep dco_decode_plan_step(dynamic raw);
+
+  @protected
+  PlanView dco_decode_plan_view(dynamic raw);
+
+  @protected
+  PlayoutGoal dco_decode_playout_goal(dynamic raw);
+
+  @protected
+  PlayoutView dco_decode_playout_view(dynamic raw);
 
   @protected
   Progress dco_decode_progress(dynamic raw);
 
   @protected
+  Proof dco_decode_proof(dynamic raw);
+
+  @protected
+  ProofItem dco_decode_proof_item(dynamic raw);
+
+  @protected
+  Purpose dco_decode_purpose(dynamic raw);
+
+  @protected
   Puzzle dco_decode_puzzle(dynamic raw);
+
+  @protected
+  Quest dco_decode_quest(dynamic raw);
+
+  @protected
+  QuestKind dco_decode_quest_kind(dynamic raw);
 
   @protected
   Question dco_decode_question(dynamic raw);
 
   @protected
+  Quests dco_decode_quests(dynamic raw);
+
+  @protected
+  Rank dco_decode_rank(dynamic raw);
+
+  @protected
+  Record dco_decode_record(dynamic raw);
+
+  @protected
+  (double, double) dco_decode_record_f_64_f_64(dynamic raw);
+
+  @protected
   (PlatformInt64, double) dco_decode_record_i_64_f_64(dynamic raw);
 
   @protected
+  (int, int) dco_decode_record_u_32_u_32(dynamic raw);
+
+  @protected
+  Reminder dco_decode_reminder(dynamic raw);
+
+  @protected
+  Repair dco_decode_repair(dynamic raw);
+
+  @protected
   RepertoireMove dco_decode_repertoire_move(dynamic raw);
+
+  @protected
+  ReportLine dco_decode_report_line(dynamic raw);
 
   @protected
   SessionView dco_decode_session_view(dynamic raw);
@@ -470,7 +704,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SlipReport dco_decode_slip_report(dynamic raw);
 
   @protected
+  SnapshotInfo dco_decode_snapshot_info(dynamic raw);
+
+  @protected
   Streak dco_decode_streak(dynamic raw);
+
+  @protected
+  Strength dco_decode_strength(dynamic raw);
+
+  @protected
+  TaskKind dco_decode_task_kind(dynamic raw);
+
+  @protected
+  TaskView dco_decode_task_view(dynamic raw);
 
   @protected
   TbMove dco_decode_tb_move(dynamic raw);
@@ -503,6 +749,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  Verdict dco_decode_verdict(dynamic raw);
+
+  @protected
+  Want dco_decode_want(dynamic raw);
+
+  @protected
+  WantView dco_decode_want_view(dynamic raw);
+
+  @protected
+  WeekCheck dco_decode_week_check(dynamic raw);
+
+  @protected
+  WeekView dco_decode_week_view(dynamic raw);
+
+  @protected
   Weekly dco_decode_weekly(dynamic raw);
 
   @protected
@@ -517,6 +778,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  BadgeNews sse_decode_badge_news(SseDeserializer deserializer);
+
+  @protected
+  BadgeStep sse_decode_badge_step(SseDeserializer deserializer);
+
+  @protected
+  BadgeView sse_decode_badge_view(SseDeserializer deserializer);
+
+  @protected
   BlockKind sse_decode_block_kind(SseDeserializer deserializer);
 
   @protected
@@ -529,10 +799,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockKind sse_decode_box_autoadd_block_kind(SseDeserializer deserializer);
 
   @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   Clock sse_decode_box_autoadd_clock(SseDeserializer deserializer);
 
   @protected
   Drill sse_decode_box_autoadd_drill(SseDeserializer deserializer);
+
+  @protected
+  DrillFeedback sse_decode_box_autoadd_drill_feedback(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DrillResult sse_decode_box_autoadd_drill_result(SseDeserializer deserializer);
@@ -554,6 +832,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  Intake sse_decode_box_autoadd_intake(SseDeserializer deserializer);
 
   @protected
   LessonUnit sse_decode_box_autoadd_lesson_unit(SseDeserializer deserializer);
@@ -579,10 +860,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindTier sse_decode_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
+  PlanView sse_decode_box_autoadd_plan_view(SseDeserializer deserializer);
+
+  @protected
   Puzzle sse_decode_box_autoadd_puzzle(SseDeserializer deserializer);
 
   @protected
   Question sse_decode_box_autoadd_question(SseDeserializer deserializer);
+
+  @protected
+  Rank sse_decode_box_autoadd_rank(SseDeserializer deserializer);
+
+  @protected
+  (double, double) sse_decode_box_autoadd_record_f_64_f_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  (int, int) sse_decode_box_autoadd_record_u_32_u_32(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Repair sse_decode_box_autoadd_repair(SseDeserializer deserializer);
+
+  @protected
+  ReportLine sse_decode_box_autoadd_report_line(SseDeserializer deserializer);
 
   @protected
   SessionView sse_decode_box_autoadd_session_view(SseDeserializer deserializer);
@@ -597,10 +900,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  WantView sse_decode_box_autoadd_want_view(SseDeserializer deserializer);
+
+  @protected
+  WeekCheck sse_decode_box_autoadd_week_check(SseDeserializer deserializer);
+
+  @protected
+  WeekView sse_decode_box_autoadd_week_view(SseDeserializer deserializer);
+
+  @protected
   Cause sse_decode_cause(SseDeserializer deserializer);
 
   @protected
   CauseCount sse_decode_cause_count(SseDeserializer deserializer);
+
+  @protected
+  CheckRecord sse_decode_check_record(SseDeserializer deserializer);
+
+  @protected
+  CheckView sse_decode_check_view(SseDeserializer deserializer);
 
   @protected
   Clock sse_decode_clock(SseDeserializer deserializer);
@@ -639,6 +957,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  Feel sse_decode_feel(SseDeserializer deserializer);
+
+  @protected
+  Find sse_decode_find(SseDeserializer deserializer);
+
+  @protected
   GameDigest sse_decode_game_digest(SseDeserializer deserializer);
 
   @protected
@@ -646,6 +970,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GamesSummary sse_decode_games_summary(SseDeserializer deserializer);
+
+  @protected
+  GoalView sse_decode_goal_view(SseDeserializer deserializer);
 
   @protected
   Habit sse_decode_habit(SseDeserializer deserializer);
@@ -681,6 +1008,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IngestReport sse_decode_ingest_report(SseDeserializer deserializer);
 
   @protected
+  Intake sse_decode_intake(SseDeserializer deserializer);
+
+  @protected
   KnowledgeReport sse_decode_knowledge_report(SseDeserializer deserializer);
 
   @protected
@@ -696,10 +1026,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<BadgeNews> sse_decode_list_badge_news(SseDeserializer deserializer);
+
+  @protected
+  List<BadgeStep> sse_decode_list_badge_step(SseDeserializer deserializer);
+
+  @protected
+  List<BadgeView> sse_decode_list_badge_view(SseDeserializer deserializer);
+
+  @protected
   List<BlockView> sse_decode_list_block_view(SseDeserializer deserializer);
 
   @protected
   List<CauseCount> sse_decode_list_cause_count(SseDeserializer deserializer);
+
+  @protected
+  List<CheckView> sse_decode_list_check_view(SseDeserializer deserializer);
 
   @protected
   List<Cost> sse_decode_list_cost(SseDeserializer deserializer);
@@ -711,7 +1053,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<EndgameView> sse_decode_list_endgame_view(SseDeserializer deserializer);
 
   @protected
+  List<Find> sse_decode_list_find(SseDeserializer deserializer);
+
+  @protected
   List<GameHabit> sse_decode_list_game_habit(SseDeserializer deserializer);
+
+  @protected
+  List<GoalView> sse_decode_list_goal_view(SseDeserializer deserializer);
 
   @protected
   List<Habit> sse_decode_list_habit(SseDeserializer deserializer);
@@ -757,6 +1105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Moment> sse_decode_list_moment(SseDeserializer deserializer);
 
   @protected
+  List<MonthView> sse_decode_list_month_view(SseDeserializer deserializer);
+
+  @protected
   List<MoveFact> sse_decode_list_move_fact(SseDeserializer deserializer);
 
   @protected
@@ -774,13 +1125,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PackInfo> sse_decode_list_pack_info(SseDeserializer deserializer);
 
   @protected
+  List<PastPlan> sse_decode_list_past_plan(SseDeserializer deserializer);
+
+  @protected
   List<PathUnit> sse_decode_list_path_unit(SseDeserializer deserializer);
+
+  @protected
+  List<PlanNote> sse_decode_list_plan_note(SseDeserializer deserializer);
+
+  @protected
+  List<PlayoutView> sse_decode_list_playout_view(SseDeserializer deserializer);
 
   @protected
   Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
 
   @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ProofItem> sse_decode_list_proof_item(SseDeserializer deserializer);
+
+  @protected
+  List<Quest> sse_decode_list_quest(SseDeserializer deserializer);
+
+  @protected
+  List<Record> sse_decode_list_record(SseDeserializer deserializer);
 
   @protected
   List<(PlatformInt64, double)> sse_decode_list_record_i_64_f_64(
@@ -788,9 +1160,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<Reminder> sse_decode_list_reminder(SseDeserializer deserializer);
+
+  @protected
   List<RepertoireMove> sse_decode_list_repertoire_move(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<ReportLine> sse_decode_list_report_line(SseDeserializer deserializer);
 
   @protected
   List<SkillChange> sse_decode_list_skill_change(SseDeserializer deserializer);
@@ -802,10 +1180,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SlipPattern> sse_decode_list_slip_pattern(SseDeserializer deserializer);
 
   @protected
+  List<Strength> sse_decode_list_strength(SseDeserializer deserializer);
+
+  @protected
+  List<TaskView> sse_decode_list_task_view(SseDeserializer deserializer);
+
+  @protected
   List<TbMove> sse_decode_list_tb_move(SseDeserializer deserializer);
 
   @protected
   List<ThemeChoice> sse_decode_list_theme_choice(SseDeserializer deserializer);
+
+  @protected
+  List<WantView> sse_decode_list_want_view(SseDeserializer deserializer);
+
+  @protected
+  List<WeekView> sse_decode_list_week_view(SseDeserializer deserializer);
 
   @protected
   Lookalike sse_decode_lookalike(SseDeserializer deserializer);
@@ -856,6 +1246,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Moment sse_decode_moment(SseDeserializer deserializer);
 
   @protected
+  Moments sse_decode_moments(SseDeserializer deserializer);
+
+  @protected
+  MonthView sse_decode_month_view(SseDeserializer deserializer);
+
+  @protected
   MoveFact sse_decode_move_fact(SseDeserializer deserializer);
 
   @protected
@@ -873,7 +1269,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   Drill? sse_decode_opt_box_autoadd_drill(SseDeserializer deserializer);
+
+  @protected
+  DrillFeedback? sse_decode_opt_box_autoadd_drill_feedback(
+    SseDeserializer deserializer,
+  );
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
@@ -924,10 +1328,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MindTier? sse_decode_opt_box_autoadd_mind_tier(SseDeserializer deserializer);
 
   @protected
+  PlanView? sse_decode_opt_box_autoadd_plan_view(SseDeserializer deserializer);
+
+  @protected
   Puzzle? sse_decode_opt_box_autoadd_puzzle(SseDeserializer deserializer);
 
   @protected
   Question? sse_decode_opt_box_autoadd_question(SseDeserializer deserializer);
+
+  @protected
+  Rank? sse_decode_opt_box_autoadd_rank(SseDeserializer deserializer);
+
+  @protected
+  (double, double)? sse_decode_opt_box_autoadd_record_f_64_f_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  (int, int)? sse_decode_opt_box_autoadd_record_u_32_u_32(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Repair? sse_decode_opt_box_autoadd_repair(SseDeserializer deserializer);
+
+  @protected
+  ReportLine? sse_decode_opt_box_autoadd_report_line(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SessionView? sse_decode_opt_box_autoadd_session_view(
@@ -946,22 +1374,93 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  WantView? sse_decode_opt_box_autoadd_want_view(SseDeserializer deserializer);
+
+  @protected
+  WeekCheck? sse_decode_opt_box_autoadd_week_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WeekView? sse_decode_opt_box_autoadd_week_view(SseDeserializer deserializer);
+
+  @protected
   List<MindTrap>? sse_decode_opt_list_mind_trap(SseDeserializer deserializer);
 
   @protected
   PackInfo sse_decode_pack_info(SseDeserializer deserializer);
 
   @protected
+  PastPlan sse_decode_past_plan(SseDeserializer deserializer);
+
+  @protected
   PathUnit sse_decode_path_unit(SseDeserializer deserializer);
+
+  @protected
+  Piece sse_decode_piece(SseDeserializer deserializer);
+
+  @protected
+  PlanNote sse_decode_plan_note(SseDeserializer deserializer);
+
+  @protected
+  PlanOptions sse_decode_plan_options(SseDeserializer deserializer);
+
+  @protected
+  PlanPreview sse_decode_plan_preview(SseDeserializer deserializer);
+
+  @protected
+  PlanReport sse_decode_plan_report(SseDeserializer deserializer);
+
+  @protected
+  PlanStatus sse_decode_plan_status(SseDeserializer deserializer);
+
+  @protected
+  PlanStep sse_decode_plan_step(SseDeserializer deserializer);
+
+  @protected
+  PlanView sse_decode_plan_view(SseDeserializer deserializer);
+
+  @protected
+  PlayoutGoal sse_decode_playout_goal(SseDeserializer deserializer);
+
+  @protected
+  PlayoutView sse_decode_playout_view(SseDeserializer deserializer);
 
   @protected
   Progress sse_decode_progress(SseDeserializer deserializer);
 
   @protected
+  Proof sse_decode_proof(SseDeserializer deserializer);
+
+  @protected
+  ProofItem sse_decode_proof_item(SseDeserializer deserializer);
+
+  @protected
+  Purpose sse_decode_purpose(SseDeserializer deserializer);
+
+  @protected
   Puzzle sse_decode_puzzle(SseDeserializer deserializer);
 
   @protected
+  Quest sse_decode_quest(SseDeserializer deserializer);
+
+  @protected
+  QuestKind sse_decode_quest_kind(SseDeserializer deserializer);
+
+  @protected
   Question sse_decode_question(SseDeserializer deserializer);
+
+  @protected
+  Quests sse_decode_quests(SseDeserializer deserializer);
+
+  @protected
+  Rank sse_decode_rank(SseDeserializer deserializer);
+
+  @protected
+  Record sse_decode_record(SseDeserializer deserializer);
+
+  @protected
+  (double, double) sse_decode_record_f_64_f_64(SseDeserializer deserializer);
 
   @protected
   (PlatformInt64, double) sse_decode_record_i_64_f_64(
@@ -969,7 +1468,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
+
+  @protected
+  Reminder sse_decode_reminder(SseDeserializer deserializer);
+
+  @protected
+  Repair sse_decode_repair(SseDeserializer deserializer);
+
+  @protected
   RepertoireMove sse_decode_repertoire_move(SseDeserializer deserializer);
+
+  @protected
+  ReportLine sse_decode_report_line(SseDeserializer deserializer);
 
   @protected
   SessionView sse_decode_session_view(SseDeserializer deserializer);
@@ -987,7 +1498,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SlipReport sse_decode_slip_report(SseDeserializer deserializer);
 
   @protected
+  SnapshotInfo sse_decode_snapshot_info(SseDeserializer deserializer);
+
+  @protected
   Streak sse_decode_streak(SseDeserializer deserializer);
+
+  @protected
+  Strength sse_decode_strength(SseDeserializer deserializer);
+
+  @protected
+  TaskKind sse_decode_task_kind(SseDeserializer deserializer);
+
+  @protected
+  TaskView sse_decode_task_view(SseDeserializer deserializer);
 
   @protected
   TbMove sse_decode_tb_move(SseDeserializer deserializer);
@@ -1020,6 +1543,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  Verdict sse_decode_verdict(SseDeserializer deserializer);
+
+  @protected
+  Want sse_decode_want(SseDeserializer deserializer);
+
+  @protected
+  WantView sse_decode_want_view(SseDeserializer deserializer);
+
+  @protected
+  WeekCheck sse_decode_week_check(SseDeserializer deserializer);
+
+  @protected
+  WeekView sse_decode_week_view(SseDeserializer deserializer);
+
+  @protected
   Weekly sse_decode_weekly(SseDeserializer deserializer);
 
   @protected
@@ -1038,6 +1576,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_badge_news(BadgeNews self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_badge_step(BadgeStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_badge_view(BadgeView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_block_kind(BlockKind self, SseSerializer serializer);
 
   @protected
@@ -1053,10 +1600,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_clock(Clock self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_drill(Drill self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_drill_feedback(
+    DrillFeedback self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_drill_result(
@@ -1090,6 +1646,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PlatformInt64 self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_intake(Intake self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_lesson_unit(
@@ -1134,10 +1693,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_plan_view(
+    PlanView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_puzzle(Puzzle self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_question(Question self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_rank(Rank self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_record_f_64_f_64(
+    (double, double) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_record_u_32_u_32(
+    (int, int) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_repair(Repair self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_report_line(
+    ReportLine self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_session_view(
@@ -1158,10 +1747,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_want_view(
+    WantView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_week_check(
+    WeekCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_week_view(
+    WeekView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_cause(Cause self, SseSerializer serializer);
 
   @protected
   void sse_encode_cause_count(CauseCount self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_check_record(CheckRecord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_check_view(CheckView self, SseSerializer serializer);
 
   @protected
   void sse_encode_clock(Clock self, SseSerializer serializer);
@@ -1200,6 +1813,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_feel(Feel self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_find(Find self, SseSerializer serializer);
+
+  @protected
   void sse_encode_game_digest(GameDigest self, SseSerializer serializer);
 
   @protected
@@ -1207,6 +1826,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_games_summary(GamesSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_goal_view(GoalView self, SseSerializer serializer);
 
   @protected
   void sse_encode_habit(Habit self, SseSerializer serializer);
@@ -1242,6 +1864,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ingest_report(IngestReport self, SseSerializer serializer);
 
   @protected
+  void sse_encode_intake(Intake self, SseSerializer serializer);
+
+  @protected
   void sse_encode_knowledge_report(
     KnowledgeReport self,
     SseSerializer serializer,
@@ -1260,6 +1885,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_badge_news(
+    List<BadgeNews> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_badge_step(
+    List<BadgeStep> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_badge_view(
+    List<BadgeView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_block_view(
     List<BlockView> self,
     SseSerializer serializer,
@@ -1268,6 +1911,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_cause_count(
     List<CauseCount> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_check_view(
+    List<CheckView> self,
     SseSerializer serializer,
   );
 
@@ -1284,10 +1933,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_find(List<Find> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_game_habit(
     List<GameHabit> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_goal_view(List<GoalView> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_habit(List<Habit> self, SseSerializer serializer);
@@ -1353,6 +2008,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_moment(List<Moment> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_month_view(
+    List<MonthView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_move_fact(List<MoveFact> self, SseSerializer serializer);
 
   @protected
@@ -1377,11 +2038,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_pack_info(List<PackInfo> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_past_plan(List<PastPlan> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_path_unit(List<PathUnit> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_plan_note(List<PlanNote> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_playout_view(
+    List<PlayoutView> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_f_64_strict(
     Float64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
     SseSerializer serializer,
   );
 
@@ -1392,14 +2071,35 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_proof_item(
+    List<ProofItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_quest(List<Quest> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_record(List<Record> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_record_i_64_f_64(
     List<(PlatformInt64, double)> self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_reminder(List<Reminder> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_repertoire_move(
     List<RepertoireMove> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_report_line(
+    List<ReportLine> self,
     SseSerializer serializer,
   );
 
@@ -1422,6 +2122,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_strength(List<Strength> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_task_view(List<TaskView> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_tb_move(List<TbMove> self, SseSerializer serializer);
 
   @protected
@@ -1429,6 +2135,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<ThemeChoice> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_want_view(List<WantView> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_week_view(List<WeekView> self, SseSerializer serializer);
 
   @protected
   void sse_encode_lookalike(Lookalike self, SseSerializer serializer);
@@ -1485,6 +2197,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_moment(Moment self, SseSerializer serializer);
 
   @protected
+  void sse_encode_moments(Moments self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_month_view(MonthView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_move_fact(MoveFact self, SseSerializer serializer);
 
   @protected
@@ -1503,7 +2221,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_drill(Drill? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_drill_feedback(
+    DrillFeedback? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
@@ -1569,6 +2296,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_plan_view(
+    PlanView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_puzzle(
     Puzzle? self,
     SseSerializer serializer,
@@ -1577,6 +2310,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_question(
     Question? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_rank(Rank? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_record_f_64_f_64(
+    (double, double)? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_record_u_32_u_32(
+    (int, int)? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_repair(
+    Repair? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_report_line(
+    ReportLine? self,
     SseSerializer serializer,
   );
 
@@ -1602,6 +2362,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_want_view(
+    WantView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_week_check(
+    WeekCheck? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_week_view(
+    WeekView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_mind_trap(
     List<MindTrap>? self,
     SseSerializer serializer,
@@ -1611,16 +2389,79 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_pack_info(PackInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_past_plan(PastPlan self, SseSerializer serializer);
+
+  @protected
   void sse_encode_path_unit(PathUnit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_piece(Piece self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_note(PlanNote self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_options(PlanOptions self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_preview(PlanPreview self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_report(PlanReport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_status(PlanStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_step(PlanStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plan_view(PlanView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playout_goal(PlayoutGoal self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playout_view(PlayoutView self, SseSerializer serializer);
 
   @protected
   void sse_encode_progress(Progress self, SseSerializer serializer);
 
   @protected
+  void sse_encode_proof(Proof self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_proof_item(ProofItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_purpose(Purpose self, SseSerializer serializer);
+
+  @protected
   void sse_encode_puzzle(Puzzle self, SseSerializer serializer);
 
   @protected
+  void sse_encode_quest(Quest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_quest_kind(QuestKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_question(Question self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_quests(Quests self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rank(Rank self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record(Record self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record_f_64_f_64(
+    (double, double) self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_record_i_64_f_64(
@@ -1629,10 +2470,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_reminder(Reminder self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_repair(Repair self, SseSerializer serializer);
+
+  @protected
   void sse_encode_repertoire_move(
     RepertoireMove self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_report_line(ReportLine self, SseSerializer serializer);
 
   @protected
   void sse_encode_session_view(SessionView self, SseSerializer serializer);
@@ -1650,7 +2503,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_slip_report(SlipReport self, SseSerializer serializer);
 
   @protected
+  void sse_encode_snapshot_info(SnapshotInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_streak(Streak self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_strength(Strength self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_task_kind(TaskKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_task_view(TaskView self, SseSerializer serializer);
 
   @protected
   void sse_encode_tb_move(TbMove self, SseSerializer serializer);
@@ -1681,6 +2546,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_verdict(Verdict self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_want(Want self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_want_view(WantView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_week_check(WeekCheck self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_week_view(WeekView self, SseSerializer serializer);
 
   @protected
   void sse_encode_weekly(Weekly self, SseSerializer serializer);

@@ -16,6 +16,10 @@ final packsProvider = FutureProvider<List<PackInfo>>((ref) => ref.watch(coachPro
 /// The endgame drills with your stars and what is due again.
 final endgamesProvider = FutureProvider<List<EndgameView>>((ref) => ref.watch(coachProvider).endgames());
 
+/// Positions from your games to play on from.
+final checkRecordProvider = FutureProvider<CheckRecord>((ref) => ref.watch(coachProvider).checkRecord());
+final playoutsProvider = FutureProvider<List<PlayoutView>>((ref) => ref.watch(coachProvider).playouts());
+
 /// Your openings as White or as Black, from your games.
 final repertoireProvider = FutureProvider.family<Repertoire, Side>((ref, side) async {
   return Repertoire(side, await ref.watch(coachProvider).openingTree(side));
@@ -51,6 +55,29 @@ final coachPrefsProvider = FutureProvider<({int goalXp, int budgetMin})>((ref) a
   return (goalXp: await coach.goalXp(), budgetMin: await coach.budgetMin());
 });
 
+/// Whether quests, badges and streaks are shown (Settings › Coach).
+final badgesShownProvider = FutureProvider<bool>((ref) => ref.watch(coachProvider).badgesShown());
+
+/// Today's quests and the month's badge.
+final questsProvider = FutureProvider<Quests>((ref) => ref.watch(coachProvider).quests());
+
+final badgesProvider = FutureProvider<List<BadgeView>>((ref) => ref.watch(coachProvider).badges());
+
+/// What was earned and has not been seen yet.
+final momentsProvider = FutureProvider<Moments>((ref) => ref.watch(coachProvider).moments());
+
+/// Everything else on the badges screen: months, records and finds.
+final trophiesProvider = FutureProvider<({List<MonthView> months, List<Record> records, List<Find> finds})>((ref) async {
+  final coach = ref.watch(coachProvider);
+  return (months: await coach.earnedMonths(), records: await coach.records(), finds: await coach.finds());
+});
+
+/// The plan that runs or is paused, or a finished one that has news.
+final planProvider = FutureProvider<PlanView?>((ref) => ref.watch(coachProvider).plan());
+
+/// Plans that came to their end, the latest first.
+final pastPlansProvider = FutureProvider<List<PastPlan>>((ref) => ref.watch(coachProvider).finishedPlans());
+
 /// Best Puzzle Rush score, kept with the coach.
 final rushBestProvider = FutureProvider<int>((ref) async {
   final v = await ref.watch(coachProvider).profile('rush_best');
@@ -58,20 +85,22 @@ final rushBestProvider = FutureProvider<int>((ref) async {
 });
 
 /// Everything the coach shows changed (after training, a game or a setting).
-void refreshCoach(WidgetRef ref) {
-  ref.invalidate(todayProvider);
-  ref.invalidate(endgamesProvider);
-  ref.invalidate(repertoireProvider);
-  ref.invalidate(progressProvider);
-  ref.invalidate(habitsProvider);
-  ref.invalidate(pathProvider);
-}
+void refreshCoach(WidgetRef ref) => _coachViews.forEach(ref.invalidate);
 
-void refreshCoachFrom(Ref ref) {
-  ref.invalidate(todayProvider);
-  ref.invalidate(endgamesProvider);
-  ref.invalidate(repertoireProvider);
-  ref.invalidate(progressProvider);
-  ref.invalidate(habitsProvider);
-  ref.invalidate(pathProvider);
-}
+void refreshCoachFrom(Ref ref) => _coachViews.forEach(ref.invalidate);
+
+final _coachViews = [
+  todayProvider,
+  planProvider,
+  pastPlansProvider,
+  endgamesProvider,
+  playoutsProvider,
+  repertoireProvider,
+  progressProvider,
+  habitsProvider,
+  pathProvider,
+  questsProvider,
+  momentsProvider,
+  badgesProvider,
+  trophiesProvider,
+];

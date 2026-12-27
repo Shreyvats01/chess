@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The day a streak was last brought back.
+const REPAIRED_KEY: &str = "streak.repaired";
+
 impl Coach {
     pub(super) fn settle_days(&self, clock: Clock) -> Result<()> {
         let today = clock.local_day();
@@ -21,6 +24,35 @@ impl Coach {
         }
         self.store.set_json("freezes", &left)?;
         self.store.set_json("settled_day", &(today - 1))?;
+        Ok(())
+    }
+
+    /// A streak that broke in the last days, and what brings it back.
+    fn repair(&self, day: i64) -> Result<Option<(Vec<i64>, Repair)>> {
+        let last: Option<i64> = self.store.get_json(REPAIRED_KEY)?;
+        if last.is_some_and(|d| day - d < habits::REPAIR_EVERY) {
+            return Ok(None);
+        }
+        let need = 2 * self.goal_xp()?;
+        let left = (need - self.store.daily(day)?.xp).max(0);
+        let broken = habits::broken(&self.store.daily_range(day - 1000, day)?, day);
+        Ok(broken.map(|(missed, days)| (missed, Repair { days, xp_left: left })))
+    }
+
+    /// Brings a broken streak back after a day of twice the goal.
+    pub(super) fn settle_repair(&self, day: i64) -> Result<()> {
+        if self.store.daily(day)?.xp < 2 * self.goal_xp()? {
+            return Ok(());
+        }
+        if let Some((missed, r)) = self.repair(day)?
+            && r.xp_left == 0
+        {
+            for d in missed {
+                let row = DailyRow { freeze_used: true, ..self.store.daily(d)? };
+                self.store.save_daily(&row)?;
+            }
+            self.store.set_json(REPAIRED_KEY, &day)?;
+        }
         Ok(())
     }
 
@@ -68,13 +100,23 @@ impl Coach {
         if t.goal_met {
             return Ok("Goal done for today. Anything more is a bonus.".into());
         }
-        if let Some(line) = self.habit_news(clock)? {
+        if let Some(line) = self.program_line(clock)? {
+            return Ok(line);
+        }
+        if let Some(line) = self.habit_fixed(clock)? {
+            return Ok(line);
+        }
+        if let Some(line) = self.week_line()? {
+            return Ok(line);
+        }
+        if let Some(line) = self.habit_line()? {
             return Ok(line);
         }
         if let Some(c) = costs.first().filter(|c| c.points >= 0.02) {
-            return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", c.name, c.points));
+            let what = crate::program::goal_noun(&format!("skill:{}", c.skill));
+            return Ok(format!("{} cost you the most lately: about {:.2} points a game. Let's work on it.", program::capital(&what), c.points));
         }
-        if t.streak.current > 0 {
+        if t.streak.current > 0 && t.badges_shown {
             let left = (t.goal_xp - t.xp_today).max(0);
             return Ok(format!("Keep your {}-day streak going: {left} XP to go today.", t.streak.current));
         }
@@ -86,6 +128,7 @@ impl Coach {
 
     /// Everything the Today tab shows.
     pub fn today(&mut self, clock: Clock) -> Result<Today> {
+        self.settle_program(clock)?;
         self.settle_days(clock)?;
         let day = clock.local_day();
         let daily = self.store.daily(day)?;
@@ -95,8 +138,14 @@ impl Coach {
             Some(id) => Some(self.session(id)?),
             None => None,
         };
+        // Yesterday's double day counts, even when the app was not opened since.
+        self.settle_repair(day - 1)?;
+        self.settle_repair(day)?;
         let mut t = Today {
             coach_line: String::new(),
+            repair: self.repair(day)?.map(|(_, r)| r),
+            days_met: self.store.days_met()?,
+            badges_shown: self.badges_shown()?,
             streak: self.streak(clock)?,
             freezes: self.store.get_json("freezes")?.unwrap_or(0),
             xp_today: daily.xp,
@@ -207,6 +256,7 @@ impl Coach {
         openings.sort_by(|a, b| b.games.cmp(&a.games).then(a.name.cmp(&b.name)));
 
         let recent = self.store.attempts_since(clock.now_ms - 30 * DAY_MS)?;
+        let strengths = self.strengths(clock)?;
         Ok(Progress {
             rating: overall.rating,
             rating_rd: overall.rd,
@@ -224,7 +274,19 @@ impl Coach {
             due_cards: self.store.count_due(clock.now_ms)?,
             reviews: u32::try_from(self.store.review_count()?).unwrap_or(u32::MAX),
             slips: self.slips()?,
+            suggested_bot: strength::suggested_bot(
+                strengths.iter().find(|s| s.rd.is_some()),
+                rows.get(OVERALL).map(|r| r.glicko.rating),
+                crate::badges::PUZZLES_ABOVE,
+            ),
+            strength: strengths,
         })
+    }
+
+    /// How strong the player is in games, on each scale they have games on:
+    /// against the bots first.
+    pub fn strengths(&self, clock: Clock) -> Result<Vec<Strength>> {
+        Ok(strength::scales(&self.store.rated_games()?, clock.now_ms))
     }
 
     /// The skill path, most useful unit first.

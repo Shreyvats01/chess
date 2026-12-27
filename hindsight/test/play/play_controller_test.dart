@@ -363,6 +363,7 @@ void main() {
       expect(caught.epLoss, greaterThan(0.15));
       expect(caught.note, contains('Your bishop on a6 can be taken.'));
       expect(assists.helped, contains(3));
+      expect(assists.unaided, isFalse);
     });
 
     test('keeping a stopped move plays it', () async {
@@ -550,6 +551,9 @@ void main() {
       expect(judge.calls, 0);
       expect(c.read(playControllerProvider)!.moves.length, 4);
       expect(c.read(playControllerProvider)!.canTakeBack, isFalse);
+      play.resign();
+      await _until(() => c.read(playControllerProvider)!.reviewId != null);
+      expect(GameAssists.load(prefs, c.read(playControllerProvider)!.reviewId!)!.unaided, isTrue);
     });
   });
 }

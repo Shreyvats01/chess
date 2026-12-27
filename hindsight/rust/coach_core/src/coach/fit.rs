@@ -100,7 +100,7 @@ mod tests {
             let mut t = 1_700_000_000_000 + card * 3_600_000;
             for _ in 0..per_card {
                 let grade = if rng.f64() < 0.7 { Grade::Good } else { Grade::Again };
-                coach.store.log_review(card, t, grade as u32, 5_000).unwrap();
+                coach.store.log_review(card, t, grade as u32, 5_000, true).unwrap();
                 t += rng.range_i64(1, 6) * DAY_MS;
             }
         }

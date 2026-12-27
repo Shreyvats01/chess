@@ -52,6 +52,9 @@ dependencies:
   coach_bridge:
     path: packages/coach_bridge
   dartchess: ^0.15.0
+  archive: ^4.8.0
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:
@@ -79,6 +82,9 @@ flutter:
     - assets/book/book.sqlite
     - assets/sounds/
     - assets/nnue/
+    - assets/mind/
+    - assets/lessons/strategy.json
+    - assets/openings/systems.json
     - assets/puzzles/
 
   # Geist (SIL Open Font License 1.1, assets/fonts/OFL.txt).

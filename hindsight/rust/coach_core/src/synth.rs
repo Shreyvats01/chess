@@ -94,6 +94,8 @@ pub fn rows(opts: &SynthOptions) -> String {
             }
         }
         tags.push(match start.board().occupied().count() {
+            // Random moves hardly ever reach one, so some are only called it.
+            _ if n.is_multiple_of(8) => "endgame",
             0..=12 => "endgame",
             13..=26 => "middlegame",
             _ => "opening",
@@ -103,6 +105,8 @@ pub fn rows(opts: &SynthOptions) -> String {
             2 => "short",
             _ => "long",
         });
+        // Every real puzzle says how much is won.
+        tags.push(["crushing", "advantage"][(n % 2) as usize]);
         let opening = if rng.f64() < 0.4 { OPENINGS[rng.range_i64(0, OPENINGS.len() as i64 - 1) as usize] } else { "" };
         out.push_str(&format!(
             "{},{},{},{rating},{rd},{popularity},{plays},{},https://lichess.org/synthetic{n},{opening}\n",

@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/coach/chosen_lines.dart';
 import 'package:hindsight/coach/coach_providers.dart';
 import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/coach/repertoire.dart';
@@ -27,7 +28,7 @@ class _FakeCoach implements CoachService {
   final recorded = <(String fen, bool success)>[];
 
   @override
-  Future<Drill?> openingDrill(Side side, String fen) async => epdOf(Chess.fromSetup(Setup.parseFen(fen))) ==
+  Future<Drill?> openingDrill(Side side, String fen, {bool line = false}) async => epdOf(Chess.fromSetup(Setup.parseFen(fen))) ==
           epdOf(after(['e4', 'c5']))
       ? Drill(
           id: 'card:1:$fen',
@@ -146,4 +147,63 @@ void main() {
     expect(find.textContaining('as far as your games and the book go'), findsOneWidget);
     expect(find.text('Again'), findsOneWidget);
   });
+
+  testWidgets('chosen lines: picked in the sheet, practised, a miss becomes a card', (tester) async {
+    SharedPreferences.setMockInitialValues({'settings.v1': '{"sound": false}'});
+    final prefs = await SharedPreferences.getInstance();
+    final coach = _LineCoach();
+    await tester.binding.setSurfaceSize(const Size(420, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const caro = OpeningSystem(id: 'caro', slot: LineSlot.e4, name: 'The Caro-Kann', idea: 'Solid.', lines: [['e4', 'c6', 'd4', 'd5']]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        coachProvider.overrideWithValue(coach),
+        bookRepositoryProvider.overrideWithValue(_FakeBooks()),
+        openingSystemsProvider.overrideWith((ref) => const [caro]),
+        repertoireProvider.overrideWith((ref, side) => Repertoire(side, const [])),
+      ],
+      child: MaterialApp(theme: buildTheme(), home: const OpeningsScreen()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('As Black'));
+    await tester.pumpAndSettle();
+    expect(find.text('Practise these lines'), findsNothing);
+    await tester.tap(find.text('Against 1.e4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The Caro-Kann'));
+    await tester.pumpAndSettle();
+    expect(coach.saved, '{"e4":"caro"}');
+    expect(find.text('2 moves to know. One you miss comes back in Review.'), findsOneWidget);
+    await tester.tap(find.text('Practise these lines'));
+    await tester.pumpAndSettle();
+    Future<void> play(String uci) async {
+      tester.widget<ChessBoard>(find.byType(ChessBoard)).onMove!(Move.parse(uci)! as NormalMove);
+      await tester.pumpAndSettle();
+    }
+
+    await play('e7e5');
+    expect(find.text('Your line goes on another way. Play c6 instead.'), findsOneWidget);
+    expect(coach.missed, [('e2e4', 'c7c6')]);
+    await play('c7c6');
+    await play('d7d5');
+    expect(find.text('The end of this line. 1 of 2 right first time.'), findsOneWidget);
+    expect(coach.missed, hasLength(1));
+  });
+}
+
+class _LineCoach implements CoachService {
+  String? saved;
+  final missed = <(String, String)>[];
+  @override
+  Future<String?> profile(String key) async => saved;
+  @override
+  Future<void> setProfile(String key, String value) async => saved = value;
+  @override
+  Future<Drill?> openingDrill(Side side, String fen, {bool line = false}) async => null;
+  @override
+  Future<void> lineMissed(Side side, {required String fen, required String previous, required List<String> moves}) async =>
+      missed.add((previous, moves.first));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

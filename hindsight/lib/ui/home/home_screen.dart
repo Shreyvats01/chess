@@ -8,6 +8,7 @@ import '../../data/review_store.dart';
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../settings/settings_controller.dart';
+import '../import/enter_game_screen.dart';
 import '../import/fetch_games_screen.dart';
 import '../import/import_flow.dart';
 import '../import/paste_pgn_screen.dart';
@@ -77,7 +78,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The four ways in: paste, file, Chess.com, Lichess.
+/// The ways in: on the board, paste, file, Chess.com, Lichess.
 Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
   void go(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
   Widget icon(IconData i) => Container(
@@ -87,6 +88,15 @@ Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
     child: Icon(i, size: 20, color: HColors.text),
   );
   return showHSheet<void>(context, title: 'New review', subtitle: 'Bring in a finished game.', builder: (sheet) => HGroup(children: [
+    HRow(
+      leading: icon(HIcons.horse),
+      title: 'Enter it on the board',
+      subtitle: 'Move by move, no connection needed',
+      onTap: () {
+        Navigator.pop(sheet);
+        go(const EnterGameScreen());
+      },
+    ),
     HRow(
       leading: icon(HIcons.paste),
       title: 'Paste PGN',
@@ -108,7 +118,7 @@ Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
     HRow(
       leading: icon(HIcons.globe),
       title: 'From Chess.com',
-      subtitle: 'Your recent games by username',
+      subtitle: 'Recent games by username. Needs a connection',
       onTap: () {
         Navigator.pop(sheet);
         go(const FetchGamesScreen(site: GameSite.chessCom));
@@ -117,7 +127,7 @@ Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
     HRow(
       leading: icon(HIcons.globe),
       title: 'From Lichess',
-      subtitle: 'Your recent games by username',
+      subtitle: 'Recent games by username. Needs a connection',
       onTap: () {
         Navigator.pop(sheet);
         go(const FetchGamesScreen(site: GameSite.lichess));

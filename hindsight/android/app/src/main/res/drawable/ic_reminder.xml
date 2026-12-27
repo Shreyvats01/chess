@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark (paintHindsightGlyph) in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M16.07 3.34 A9.57 9.57 0 1 0 21.55 12.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.98"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M19.74 12.6 a1.81 1.81 0 1 0 3.63 0 a1.81 1.81 0 1 0 -3.63 0 Z"
+        android:fillColor="#FFFFFFFF"/>
+    <path
+        android:pathData="M9.95 9.2 a2.05 2.05 0 1 0 4.09 0 a2.05 2.05 0 1 0 -4.09 0 Z"
+        android:fillColor="#FFFFFFFF"/>
+    <path
+        android:pathData="M10.68 11.01 L13.32 11.01 Q13.48 13.98 15.13 15.79 L8.87 15.79 Q10.52 13.98 10.68 11.01 Z"
+        android:fillColor="#FFFFFFFF"/>
+    <path
+        android:pathData="M8.37 15.71 h7.26 v1.16 h-7.26 Z"
+        android:fillColor="#FFFFFFFF"/>
+</vector>

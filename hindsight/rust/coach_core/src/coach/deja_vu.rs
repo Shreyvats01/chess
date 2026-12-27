@@ -79,7 +79,7 @@ impl Coach {
     /// Records what the coach brain read.
     pub fn add_mind_readings(&mut self, model: &str, elo: u32, rows: &[MindReading]) -> Result<()> {
         // What is beyond the player's level no longer counts as a chance.
-        self.habits = None;
+        self.games_changed();
         self.store.tx(|s| s.add_mind_readings(model, elo, rows, KEEP_READ))
     }
 

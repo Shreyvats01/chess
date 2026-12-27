@@ -5,6 +5,8 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
 import 'package:review_core/review_core.dart' show BookMove, parseUciMove, standardUci;
 
+import 'chosen_lines.dart';
+import 'coach_service.dart' show RepertoireMove;
 import 'repertoire.dart';
 
 enum LineStatus {
@@ -27,11 +29,13 @@ enum LineTone { neutral, good, bad }
 /// the moves your opponents actually played (as often as they played
 /// them), then with book moves once your games run out. Each of your moves
 /// is checked against what the review found best in your own games, or the
-/// book where your games have not been.
+/// book where your games have not been. With [lines] it asks for the lines
+/// you chose instead, and nothing else.
 class OpeningLineTrainer extends ChangeNotifier {
   OpeningLineTrainer({
     required this.repertoire,
     required this.book,
+    this.lines,
     this.onJudged,
     this.maxMoves = 8,
     math.Random? random,
@@ -42,6 +46,9 @@ class OpeningLineTrainer extends ChangeNotifier {
   /// Book moves at a position, most played first.
   final Future<List<BookMove>> Function(Position position) book;
 
+  /// Lines to know by heart, when that is what is practised.
+  final LineBook? lines;
+
   /// Told once per position you are asked about: right first time or not.
   final Future<void> Function(Position position, bool right)? onJudged;
 
@@ -51,6 +58,9 @@ class OpeningLineTrainer extends ChangeNotifier {
 
   Position position = Chess.initial;
   NormalMove? lastMove;
+
+  /// The position before [lastMove].
+  Position? before;
   final List<String> sans = [];
   LineStatus status = LineStatus.loading;
   bool busy = false;
@@ -66,7 +76,7 @@ class OpeningLineTrainer extends ChangeNotifier {
   bool _fromBook = false;
   bool _disposed = false;
 
-  Side get side => repertoire.side;
+  Side get side => lines?.side ?? repertoire.side;
   bool get yourTurn => !busy && (status == LineStatus.yourTurn || status == LineStatus.retry);
 
   @override
@@ -110,7 +120,9 @@ class OpeningLineTrainer extends ChangeNotifier {
         status = LineStatus.retry;
         final instead = shown == null ? '' : ' Play ${_san(shown)} instead.';
         _say(
-          leak != null
+          lines != null
+              ? 'Your line goes on another way.$instead'
+              : leak != null
               ? 'This is the move that has cost you here, about ${(leak.avgLoss * 100).round()}% a game.$instead'
               : _fromBook
               ? 'Not a main book move here.$instead'
@@ -125,11 +137,12 @@ class OpeningLineTrainer extends ChangeNotifier {
     _apply(m, san);
     shown = null;
     if (asked >= maxMoves) return _finish();
-    _say(wasRetry ? 'That is the one.' : (_fromBook ? 'Good: a book move.' : 'Good: your best move here.'), LineTone.good);
+    _say(wasRetry ? 'That is the one.' : lines != null ? 'Right.' : (_fromBook ? 'Good: a book move.' : 'Good: your best move here.'), LineTone.good);
     await _reply();
   }
 
   void _apply(NormalMove m, String san) {
+    before = position;
     position = position.play(m);
     lastMove = m;
     sans.add(san);
@@ -141,8 +154,13 @@ class OpeningLineTrainer extends ChangeNotifier {
     if (position.isGameOver) return _finish();
     busy = true;
     _notify();
-    final weighted = <(String, int)>[for (final m in repertoire.theirs(position)) (m.uci, m.games)];
-    if (weighted.isEmpty) {
+    final weighted = <(String, int)>[
+      if (lines case final l?)
+        for (final u in l.at(position)) (u, 1)
+      else
+        for (final m in repertoire.theirs(position)) (m.uci, m.games),
+    ];
+    if (weighted.isEmpty && lines == null) {
       final moves = await book(position);
       if (_disposed) return;
       weighted.addAll([for (final b in moves.take(4)) (b.uci, math.max(1, b.games))]);
@@ -170,9 +188,9 @@ class OpeningLineTrainer extends ChangeNotifier {
   /// games have not been, any book move.
   Future<void> _yourTurn() async {
     if (position.isGameOver) return _finish();
-    final good = <String>{};
-    String? best;
-    for (final m in repertoire.mine(position)) {
+    final good = <String>{...?lines?.at(position)};
+    String? best = good.firstOrNull;
+    for (final m in lines != null ? const <RepertoireMove>[] : repertoire.mine(position)) {
       if (m.best case final b?) {
         best ??= b;
         good.add(b);
@@ -180,7 +198,7 @@ class OpeningLineTrainer extends ChangeNotifier {
       good.addAll(m.accepted);
       if (m.book || (!m.leak && m.avgLoss < 0.03)) good.add(m.uci);
     }
-    _fromBook = good.isEmpty;
+    _fromBook = good.isEmpty && lines == null;
     if (_fromBook) {
       busy = true;
       _notify();
@@ -195,7 +213,7 @@ class OpeningLineTrainer extends ChangeNotifier {
     _best = best ?? good.first;
     status = LineStatus.yourTurn;
     if (sans.isEmpty) {
-      _say('Play your usual first move.', LineTone.neutral);
+      _say(lines != null ? 'Play the first move of your line.' : 'Play your usual first move.', LineTone.neutral);
     } else if (tone != LineTone.good) {
       _say('Your move.', LineTone.neutral);
     } else {
@@ -207,7 +225,14 @@ class OpeningLineTrainer extends ChangeNotifier {
     busy = false;
     status = LineStatus.done;
     final score = asked == 0 ? 'No moves asked.' : '$right of $asked right first time.';
-    _say(outOfLine ? 'That is as far as your games and the book go. $score' : score, LineTone.neutral);
+    _say(
+      lines != null
+          ? 'The end of this line. $score'
+          : outOfLine
+          ? 'That is as far as your games and the book go. $score'
+          : score,
+      LineTone.neutral,
+    );
   }
 
   void _say(String text, LineTone t) {

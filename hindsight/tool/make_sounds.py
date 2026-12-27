@@ -54,4 +54,5 @@ if __name__ == "__main__":
     write("capture", knock(0.07, 480, 55, seed=5) + knock(0.09, 760, 50, seed=8))
     write("correct", chime([659.3, 880.0]))
     write("wrong", chime([392.0, 311.1], length=0.14))
+    write("badge", chime([523.3, 659.3, 784.0, 1046.5], length=0.18))
     print("wrote", sorted(os.listdir(OUT)))

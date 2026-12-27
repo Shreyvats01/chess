@@ -11,8 +11,12 @@
 //! - [`habits`]: XP, daily goal and streaks.
 //! - [`mistakes`]: repeated mistakes, and the ideas they turn on.
 //! - [`planner`]: the daily session.
+//! - [`program`]: a plan of some weeks, with goals.
 //! - [`coach`]: the facade the app talks to, over [`store`] (coach.sqlite).
+//! - [`backup`]: a copy of that database, and checking one.
 
+pub mod backup;
+pub mod badges;
 pub mod builder;
 pub mod chess;
 pub mod coach;
@@ -28,9 +32,11 @@ pub mod mistakes;
 pub mod model;
 pub mod pack;
 pub mod planner;
+pub mod program;
 pub mod recall;
 pub mod skills;
 pub mod store;
+pub mod strength;
 pub mod synth;
 pub mod tablebase;
 pub mod tagger;

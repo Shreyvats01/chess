@@ -37,6 +37,9 @@ class NemesisBot extends Bot {
   @override
   final int rating;
 
+  @override
+  int get strength => HumanBot.strengthOf(rating);
+
   /// Your rating (your fingerprint's), at which your replies are predicted.
   final int you;
   final MindService mind;

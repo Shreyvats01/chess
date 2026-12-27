@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/coach_service.dart';
+import 'package:hindsight/coach/board_drill.dart';
 import 'package:hindsight/coach/endgame_controller.dart';
 import 'package:hindsight/play/position_judge.dart';
 import 'package:review_core/review_core.dart';
@@ -68,7 +69,7 @@ void main() {
 
   /// Plays the tables' first choice until the drill stops.
   Future<void> playBest(EndgameController c, {int max = 80}) async {
-    while (c.status == EndgameStatus.playing && max-- > 0) {
+    while (c.status == BoardDrillStatus.playing && max-- > 0) {
       final p = (await tables.probe(c.position.fen))!;
       await c.play(_m(p.moves.first.uci));
     }
@@ -78,11 +79,11 @@ void main() {
     test('a mate in one is three stars', () async {
       final c = make(_def('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', limit: 5));
       await c.begin();
-      expect(c.status, EndgameStatus.playing);
+      expect(c.status, BoardDrillStatus.playing);
       expect(c.bestPlies, 1);
       expect(c.message, contains('Mate in 1'));
       await c.play(_m('b1b8'));
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       expect((c.success, c.stars, c.recordHints, c.moves, c.wasted), (true, 3, 0, 1, 0));
       expect(c.summary, 'Done in 1 move: the quickest way.');
     });
@@ -91,16 +92,16 @@ void main() {
       final c = make(_def('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', limit: 5));
       await c.begin();
       await c.play(_m('b1b3'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, startsWith('Stalemate'));
       expect(c.position.isStalemate, isTrue);
       expect(c.yourTurn, isFalse);
 
       c.takeBack();
-      expect((c.status, c.moves, c.help), (EndgameStatus.playing, 0, 1));
+      expect((c.status, c.moves, c.help), (BoardDrillStatus.playing, 0, 1));
       expect(c.position.fen, c.start.fen);
       await c.play(_m('b1b8'));
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       expect((c.success, c.stars, c.recordHints), (false, 0, 1));
       expect(c.summary, contains('counts as a miss'));
     });
@@ -109,9 +110,9 @@ void main() {
       final c = make(_def('7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', limit: 5));
       await c.begin();
       await c.play(_m('b1a2'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       await c.giveUp();
-      expect(c.status, EndgameStatus.ended);
+      expect(c.status, BoardDrillStatus.ended);
       expect(c.betterSan, 'Qb8#');
       expect(c.summary, endsWith('Better was Qb8#.'));
       expect(c.success, isFalse);
@@ -122,7 +123,7 @@ void main() {
       await c.begin();
       expect(c.bestPlies, 13);
       await c.play(_m('h1e4'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, 'That leaves the queen to be taken: a draw.');
     });
 
@@ -133,9 +134,9 @@ void main() {
       await c.play(_m('h1h2'));
       expect(c.wasted, 6);
       expect(c.message, 'That still wins, but takes 3 more moves.');
-      expect(c.tone, EndgameTone.neutral);
+      expect(c.tone, DrillTone.neutral);
       await playBest(c);
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       expect(c.position.isCheckmate, isTrue);
       expect(c.moves, (13 + 6 + 1) ~/ 2);
       expect((c.success, c.stars, c.recordHints), (true, 2, 1));
@@ -161,7 +162,7 @@ void main() {
       final c = make(_def('8/8/8/4k3/8/8/8/4K2Q w - - 0 1', limit: 2));
       await c.begin();
       await playBest(c);
-      expect(c.status, EndgameStatus.ended);
+      expect(c.status, BoardDrillStatus.ended);
       expect(c.moves, 2);
       expect(c.message, 'Out of moves: the goal was 2.');
       expect(c.success, isFalse);
@@ -172,7 +173,7 @@ void main() {
       await c.begin();
       expect(c.message, 'Win: queen the pawn safely.');
       await playBest(c);
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       expect(c.lastMove!.promotion, Role.queen);
       expect((c.success, c.stars), (true, 3));
     });
@@ -181,7 +182,7 @@ void main() {
       final c = make(_def('8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', limit: 25));
       await c.begin();
       await c.play(_m('e3d3'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, 'That lets the win slip: with best defence it is a draw.');
     });
   });
@@ -192,7 +193,7 @@ void main() {
       await c.begin();
       expect(c.message, 'Hold the draw for 6 moves.');
       await playBest(c);
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       expect((c.success, c.stars, c.moves), (true, 3, 6));
       expect(c.summary, 'You held the draw for 6 moves.');
     });
@@ -201,7 +202,7 @@ void main() {
       final c = make(_def('8/8/8/3k4/8/4K3/4P3/8 b - - 0 1', goal: EndgameGoal.draw, hold: 6));
       await c.begin();
       await c.play(_m('d5c4'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, 'That loses: White now wins with best play.');
     });
 
@@ -209,7 +210,7 @@ void main() {
       final c = make(_def('8/8/8/3k4/8/4K3/4P3/8 b - - 0 1', goal: EndgameGoal.draw, hold: 6));
       await c.begin();
       await c.play(_m('d5e5'));
-      expect(c.status, EndgameStatus.playing);
+      expect(c.status, BoardDrillStatus.playing);
       final reply = c.lastMove!;
       final before = Chess.fromSetup(Setup.parseFen('8/8/8/4k3/8/4K3/4P3/8 w - - 1 2'));
       final options = (await tables.probe(before.fen))!.moves.where((m) => m.outcome == TbOutcome.draw);
@@ -231,7 +232,7 @@ void main() {
     test('a drill beyond the tables needs the engine', () async {
       final c = make(_def(rooks, judge: EndgameJudge.engine, par: 6, limit: 15));
       await c.begin();
-      expect(c.status, EndgameStatus.unavailable);
+      expect(c.status, BoardDrillStatus.unavailable);
       expect(c.message, 'This drill needs the engine.');
     });
 
@@ -246,13 +247,13 @@ void main() {
       await c.begin();
       expect(c.message, 'Win: par is 6 moves.');
       await c.play(_m('h1h5'));
-      expect(c.status, EndgameStatus.playing);
+      expect(c.status, BoardDrillStatus.playing);
       expect(c.message, 'Still winning: mate in 4.');
       expect(c.lastMove, _m('d5c6'));
       expect(c.position.turn, Side.white);
 
       await c.play(_m('a1a2'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, 'That lets the win slip.');
       c.takeBack();
       expect(judge.cancels, 1);
@@ -272,7 +273,7 @@ void main() {
       await c.begin();
       lose = true;
       await c.play(_m('a6a1'));
-      expect(c.status, EndgameStatus.slipped);
+      expect(c.status, BoardDrillStatus.slipped);
       expect(c.message, 'That loses: White can now force the win.');
       c.takeBack();
       lose = false;
@@ -282,7 +283,7 @@ void main() {
           .where((e) => c.position.board.roleAt(e.key) == Role.king)
           .map((e) => NormalMove(from: e.key, to: e.value.squares.first).uci)
           .first));
-      expect(c.status, EndgameStatus.done);
+      expect(c.status, BoardDrillStatus.done);
       // The slip still counts: held after a takeback, the attempt is a miss.
       expect((c.success, c.stars, c.recordHints), (false, 0, 1));
     });
@@ -291,6 +292,6 @@ void main() {
   test('a position outside the tables is unavailable', () async {
     final c = make(_def('8/8/8/3k4/8/8/8/R3K2R w - - 0 1'));
     await c.begin();
-    expect(c.status, EndgameStatus.unavailable);
+    expect(c.status, BoardDrillStatus.unavailable);
   });
 }

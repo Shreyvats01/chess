@@ -7,8 +7,14 @@ import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../data/online_games.dart';
 import '../../design/design.dart';
+import '../badges/moments.dart';
+import '../badges/quests_card.dart';
+import '../import/enter_game_screen.dart';
 import '../import/fetch_games_screen.dart';
+import '../plan/plan_card.dart';
 import '../settings/settings_screen.dart';
+import '../shell/shell.dart';
+import '../badges/training.dart';
 import '../train/drill_screen.dart';
 import '../train/train_screen.dart';
 import '../widgets/eval_widgets.dart' show HindsightMark;
@@ -32,6 +38,7 @@ class TodayScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
+    final plan = ref.watch(planProvider);
     final margin = HSpace.margin(context);
     return Scaffold(
       appBar: AppBar(
@@ -43,7 +50,7 @@ class TodayScreen extends ConsumerWidget {
           Text('Today', style: HType.title2),
         ]),
         actions: [
-          if (today.value case final t?) _StreakChip(streak: t.streak.current, met: t.goalMet),
+          if (today.value case final t? when t.badgesShown && t.streak.current > 0) _StreakChip(streak: t.streak.current, met: t.goalMet),
           HIconButton(
             HIcons.settings,
             tooltip: 'Settings',
@@ -53,9 +60,10 @@ class TodayScreen extends ConsumerWidget {
         ],
       ),
       body: today.when(
+        // Both at once, so that the page does not jump.
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(coachErrorText(e), style: HType.callout)),
-        data: (t) => RefreshIndicator(
+        data: (t) => plan.isLoading && !plan.hasValue && !plan.hasError ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
           onRefresh: () async => refreshCoach(ref),
           child: TodayView(
             today: t,
@@ -63,6 +71,14 @@ class TodayScreen extends ConsumerWidget {
             onContinue: (id) => openDrills(context, ref, SessionDrills(id, 'Today')),
             onReview: () => openDrills(context, ref, const TrainDrills(TrainKind.review, 'Review')),
             onImport: (site) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => FetchGamesScreen(site: site))),
+            onPlay: () => showTab(context, ref, Tabs.play),
+            news: const MomentsCard(padding: EdgeInsets.only(bottom: HSpace.x4)),
+            quests: const QuestsCard(),
+            plan: switch (plan.value) {
+              final p? => PlanCard(plan: p),
+              null => null,
+            },
+            offer: plan.hasValue && plan.value == null && t.placementDone ? const PlanOffer() : null,
           ),
         ),
       ),
@@ -79,6 +95,11 @@ class TodayView extends StatelessWidget {
     required this.onContinue,
     required this.onReview,
     required this.onImport,
+    this.onPlay,
+    this.news,
+    this.quests,
+    this.plan,
+    this.offer,
   });
 
   final Today today;
@@ -86,6 +107,13 @@ class TodayView extends StatelessWidget {
   final void Function(int sessionId) onContinue;
   final VoidCallback onReview;
   final void Function(GameSite site) onImport;
+  final VoidCallback? onPlay;
+
+  /// Something that was earned, and today's quests.
+  final Widget? news, quests;
+
+  /// Where the plan is; without one, the offer to make one.
+  final Widget? plan, offer;
 
   @override
   Widget build(BuildContext context) {
@@ -99,9 +127,14 @@ class TodayView extends StatelessWidget {
           const SizedBox(height: HSpace.x6),
           _HabitRow(today: t),
           const SizedBox(height: HSpace.x6),
+          ?news,
           const BatchCard(),
           if (!t.hasPuzzles) ...[
             const LibraryNeededCard(),
+            const SizedBox(height: HSpace.x4),
+          ],
+          if (plan != null) ...[
+            plan!,
             const SizedBox(height: HSpace.x4),
           ],
           _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
@@ -116,9 +149,17 @@ class TodayView extends StatelessWidget {
               ),
             ]),
           ],
+          if (offer != null) ...[
+            const SizedBox(height: HSpace.x4),
+            offer!,
+          ],
           const SizedBox(height: HSpace.x8),
+          if (quests != null && t.badgesShown) ...[
+            quests!,
+            const SizedBox(height: HSpace.x8),
+          ],
           if (t.games == 0) ...[
-            _GamesCard(onImport: onImport),
+            _GamesCard(onImport: onImport, onPlay: onPlay),
             const SizedBox(height: HSpace.x8),
           ],
           _WeeklyCard(weekly: t.weekly, games: t.games),
@@ -148,6 +189,25 @@ class _StreakChip extends StatelessWidget {
   );
 }
 
+/// The streak in a line. One that ended is not a zero: there is what brings
+/// it back, or what stays.
+String _streakLine(Today t) {
+  String days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+  final trained = '${days(t.daysMet)} trained in all';
+  if (!t.badgesShown) return trained;
+  if (t.repair case final r?) {
+    return 'Your ${r.days}-day streak ended. ${r.xpLeft} XP today brings it back.';
+  }
+  if (t.streak.current == 0) {
+    return t.daysMet == 0 ? 'Reach it to start a streak' : 'Best streak ${days(t.streak.best)}  ·  $trained';
+  }
+  return [
+    '${t.streak.current}-day streak',
+    'best ${t.streak.best}',
+    if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
+  ].join('  ·  ');
+}
+
 class _HabitRow extends StatelessWidget {
   const _HabitRow({required this.today});
   final Today today;
@@ -166,11 +226,7 @@ class _HabitRow extends StatelessWidget {
             Text(t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal', style: HType.headline),
             const SizedBox(height: HSpace.x1),
             Text(
-              [
-                '${t.streak.current}-day streak',
-                'best ${t.streak.best}',
-                if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
-              ].join('  ·  '),
+              _streakLine(t),
               style: HType.caption,
             ),
             const SizedBox(height: HSpace.x1),
@@ -236,6 +292,16 @@ class _SessionCardState extends State<_SessionCard> {
   late int _minutes = widget.today.budgetMin;
 
   @override
+  void didUpdateWidget(_SessionCard old) {
+    super.didUpdateWidget(old);
+    // A plan or a setting changed the usual length.
+    if (old.today.budgetMin != widget.today.budgetMin) _minutes = widget.today.budgetMin;
+  }
+
+  /// A plan can ask for half an hour.
+  List<int> get _lengths => widget.today.budgetMin >= 30 ? const [10, 20, 30] : const [5, 10, 20];
+
+  @override
   Widget build(BuildContext context) {
     final t = widget.today;
     final s = t.session;
@@ -254,7 +320,9 @@ class _SessionCardState extends State<_SessionCard> {
             backgroundColor: HColors.overlay,
           ),
           const SizedBox(height: HSpace.x3),
-          for (final b in s.blocks) BlockRow(block: b),
+          // One put off for today is gone from the list.
+          for (final b in s.blocks)
+            if (b.count > 0) BlockRow(block: b),
           const SizedBox(height: HSpace.x3),
           HButton('Continue', icon: HIcons.play, expand: true, onPressed: () => widget.onContinue(s.id.toInt())),
         ]),
@@ -272,14 +340,18 @@ class _SessionCardState extends State<_SessionCard> {
         Text(
           done
               ? 'Want more? Your coach can build another one.'
-              : (t.placementDone
-                  ? 'Built for you: reviews, your own mistakes, one skill to focus on, and a mix.'
-                  : 'First, ten puzzles to find your level. Then your coach builds sessions for you.'),
+              : switch (t.placementDone) {
+                  false => 'First, ten puzzles to find your level. Then your coach builds sessions for you.',
+                  // Long enough for a game (the planner's GAME_BUDGET).
+                  _ when _minutes >= 20 => 'Reviews, one skill, endgames and openings. Every other day, a game.',
+                  _ => 'Built for you: reviews, one skill to focus on, endgames and openings.',
+                },
           style: HType.body.copyWith(color: HColors.textSecondary),
         ),
         const SizedBox(height: HSpace.x4),
         Row(children: [
-          for (final m in const [5, 10, 20]) ...[
+          for (final (i, m) in _lengths.indexed) ...[
+            if (i > 0) const SizedBox(width: HSpace.x2),
             Expanded(
               child: ChoiceChip(
                 label: Center(child: Text('$m min')),
@@ -287,7 +359,6 @@ class _SessionCardState extends State<_SessionCard> {
                 onSelected: (_) => setState(() => _minutes = m),
               ),
             ),
-            if (m != 20) const SizedBox(width: HSpace.x2),
           ],
         ]),
         const SizedBox(height: HSpace.x4),
@@ -341,19 +412,27 @@ class BlockRow extends StatelessWidget {
     BlockKind.focus => HIcons.target,
     BlockKind.mix => HIcons.sparkle,
     BlockKind.habit => HIcons.repeat,
+    BlockKind.endgame => HIcons.crown,
+    BlockKind.playout => HIcons.play,
+    BlockKind.opening => HIcons.book,
+    BlockKind.game => HIcons.sword,
+    BlockKind.check => HIcons.gauge,
   };
 }
 
 class _GamesCard extends StatelessWidget {
-  const _GamesCard({required this.onImport});
+  const _GamesCard({required this.onImport, required this.onPlay});
   final void Function(GameSite site) onImport;
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context) => HGroup(
     label: 'Learn from your games',
     footer: 'Review a game you played and your coach turns your mistakes into training. '
-        'Games you fetch by username count as yours.',
+        'Games you fetch by username count as yours. Only Chess.com and Lichess need a connection.',
     children: [
+      if (onPlay != null) HRow(leading: const Icon(HIcons.sword, color: HColors.text), title: 'Play a first game here', onTap: onPlay),
+      HRow(leading: const Icon(HIcons.horse, color: HColors.text), title: 'Enter one on the board', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen()))),
       HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => onImport(GameSite.chessCom)),
       HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => onImport(GameSite.lichess)),
     ],

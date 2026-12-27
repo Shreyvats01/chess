@@ -14,9 +14,21 @@ Widget _app(Widget child) => ProviderScope(child: MaterialApp(theme: buildTheme(
 
 const _weekly = Weekly(xp: 120, activeDays: 4, puzzles: 30, solved: 22, reviews: 9, minutes: 41, ratingChange: 35);
 
-Today _today({SessionView? session, bool hasPuzzles = true, int games = 3, int dueCards = 0}) => Today(
+Today _today({
+  SessionView? session,
+  bool hasPuzzles = true,
+  int games = 3,
+  int dueCards = 0,
+  Streak streak = const Streak(current: 6, best: 9, todayMet: false),
+  Repair? repair,
+  int daysMet = 40,
+  bool badgesShown = true,
+}) => Today(
       coachLine: 'Forks cost you most this week. Let\'s fix that.',
-      streak: const Streak(current: 6, best: 9, todayMet: false),
+      streak: streak,
+      repair: repair,
+      daysMet: daysMet,
+      badgesShown: badgesShown,
       freezes: 1,
       xpToday: 15,
       goalXp: 50,
@@ -111,6 +123,29 @@ void main() {
     expect(continued, 7);
   });
 
+  testWidgets('a streak that ended shows what stays, never a zero', (tester) async {
+    Future<void> show(Today t) => tester.pumpWidget(_app(TodayView(
+      today: t,
+      onStart: (_) {},
+      onContinue: (_) {},
+      onReview: () {},
+      onImport: (_) {},
+      quests: const Text('the quests'),
+    )));
+    const over = Streak(current: 0, best: 12, todayMet: false);
+    await show(_today(streak: over, repair: const Repair(days: 12, xpLeft: 85)));
+    expect(find.text('Your 12-day streak ended. 85 XP today brings it back.'), findsOneWidget);
+    await show(_today(streak: over));
+    expect(find.text('Best streak 12 days  ·  40 days trained in all'), findsOneWidget);
+    await show(_today(streak: const Streak(current: 0, best: 0, todayMet: false), daysMet: 0));
+    expect(find.textContaining('0-day'), findsNothing);
+    await tester.scrollUntilVisible(find.text('the quests'), 200);
+    // Hidden in Settings: neither streaks nor quests.
+    await show(_today(badgesShown: false));
+    expect(find.text('the quests', skipOffstage: false), findsNothing);
+    expect(find.textContaining('streak'), findsNothing);
+  });
+
   testWidgets('Today asks for games and a puzzle library when it has neither', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
@@ -126,6 +161,8 @@ void main() {
     expect(find.byType(LibraryNeededCard), findsOneWidget);
     await tester.scrollUntilVisible(find.text('LEARN FROM YOUR GAMES'), 300);
     await tester.scrollUntilVisible(find.text('From Lichess'), 200);
+    await tester.ensureVisible(find.text('From Lichess'));
+    await tester.pump();
     await tester.tap(find.text('From Lichess'));
     expect(site, GameSite.lichess);
   });
@@ -174,6 +211,11 @@ void main() {
         twentiethToday: -0.2,
       ),
       knowledgeOff: false,
+      suggestedBot: 1210,
+      strength: const [
+        Strength(id: 'bots', name: 'Against the app\'s bots', rating: 1212, rd: 81, games: 14, needs: 0, change: 40, line: [(0, 1172), (86400000, 1212)]),
+        Strength(id: 'lichess:blitz', name: 'Lichess blitz', rating: 1433, games: 1, needs: 0, line: [(0, 1433)]),
+      ],
       slips: const SlipReport(
         moves: 640,
         needed: 300,
@@ -198,6 +240,14 @@ void main() {
       onKnowledge: (on) => knowledge = on,
     )));
     expect(find.text('1512'), findsOneWidget);
+    expect(find.text('1130 to 1290  ·  14 games without help'), findsOneWidget);
+    expect(find.text('1 game'), findsOneWidget);
+    await tester.tap(find.text('Against the app\'s bots'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Up 40 in three months.'), findsOneWidget);
+    expect(find.text('Last 2 days with games, between 1172 and 1212'), findsOneWidget);
+    Navigator.of(tester.element(find.textContaining('Up 40 in three months.'))).pop();
+    await tester.pumpAndSettle();
     expect(find.text('What\'s costing you points'.toUpperCase()), findsOneWidget);
     expect(find.text('Hanging pieces'), findsOneWidget);
     await tester.tap(find.text('Forks').first);

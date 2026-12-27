@@ -302,4 +302,148 @@ void main() {
     await mindUnload();
     expect(await mindLoaded(), isNull);
   }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('play-outs: where a game turned, played on and due again', () async {
+    final now = DateTime.utc(2026, 7, 26, 9);
+    await openCoach(dbPath: '${dir.path}/playouts.sqlite', seed: 1);
+    expect(await playouts(clock: _at(now)), isEmpty);
+    await ingestGame(
+      game: const GameDigest(
+        id: 'thrown',
+        site: 'test',
+        side: 'white',
+        opponent: 'Anna',
+        result: 0,
+        plies: 60,
+        openingPlies: [],
+        moments: [],
+        moves: [
+          MoveFact(
+            ply: 41,
+            fen: _fork,
+            played: 'e1e2',
+            best: 'd5c7',
+            epBefore: 0.9,
+            epLoss: 0.4,
+            class_: 'blunder',
+            phase: 'middlegame',
+          ),
+        ],
+      ),
+      clock: _at(now),
+    );
+    final p = (await playouts(clock: _at(now))).single;
+    expect((p.id, p.goal, p.fen, p.played, p.opponent), ('playout:thrown:41', PlayoutGoal.win, _fork, 'e1e2', 'Anna'));
+    expect((p.skill, p.attempts, p.due), ('conversion', 0, false));
+    final drill = await playoutDrill(id: p.id, clock: _at(now));
+    expect((drill.kind, drill.puzzle!.fen), (DrillKind.playout, _fork));
+    final fb = await recordDrill(
+      drillId: drill.id,
+      result: const DrillResult(success: false, ms: 90000, hints: 1),
+      clock: _at(now.add(const Duration(minutes: 2))),
+    );
+    expect(fb.nextReviewDays, isNotNull);
+    final later = (await playouts(clock: _at(now.add(Duration(days: fb.nextReviewDays!.ceil()))))).single;
+    expect((later.attempts, later.passed, later.due), (1, false, true));
+    await expectLater(playoutDrill(id: 'playout:other:1', clock: _at(now)), throwsA(anything));
+  }, skip: lib == null ? 'libcoach_api not built' : false);
+
+  test('badges: a ladder each, news once, and the proof of a step', () async {
+    final now = _at(DateTime.utc(2026, 7, 26, 9));
+    await openCoach(dbPath: '${dir.path}/badges.sqlite', seed: 1);
+    final before = await moments(clock: now);
+    expect(before.first, isTrue);
+    expect(before.news, isEmpty);
+    final played = _missedFork('won', opponent: 'Anna');
+    await ingestGame(
+      game: GameDigest(
+        id: 'won',
+        site: 'lichess',
+        side: 'white',
+        opponent: 'Anna',
+        result: 1,
+        plies: 60,
+        openingPlies: const [],
+        moves: const [],
+        moments: played.moments,
+        mode: 'own',
+      ),
+      clock: now,
+    );
+    expect(await markReviewed(game: 'won', clock: now), isTrue);
+    final all = await badges();
+    expect(all, hasLength(13));
+    expect(all.every((b) => b.ladder.length == 18), isTrue);
+    final clean = all.firstWhere((b) => b.id == 'clean_game');
+    expect((clean.value, clean.step, clean.rank?.piece, clean.rank?.thirds), (1, 1, Piece.pawn, 1));
+    final news = await moments(clock: now);
+    expect(news.first, isFalse);
+    expect(news.news.map((n) => n.id), unorderedEquals(['clean_game', 'reviewer']));
+    final day = await quests(clock: now);
+    expect(day.quests.first.kind, QuestKind.session);
+    expect((day.month.year, day.month.month, day.month.earned), (2026, 7, false));
+    await seeMoments(clock: now);
+    expect((await moments(clock: now)).news, isEmpty);
+    expect(await records(clock: now), isEmpty);
+    expect(await badgesShown(), isTrue);
+    await showBadges(shown: false);
+    expect(await badgesShown(), isFalse);
+    final proof = await badgeProof(id: 'clean_game', step: 1);
+    expect((proof.single.title, proof.single.detail, proof.single.game), ('Anna', 'Won', 'won'));
+  });
+
+  test('a plan: asked for, seen first, started, changed and stopped', () async {
+    final now = _at(DateTime.utc(2026, 11, 2, 9));
+    await openCoach(dbPath: '${dir.path}/plan.sqlite', seed: 1);
+    final asked = await planOptions(clock: now);
+    expect(asked.wants.map((w) => w.want), unorderedEquals(Want.values));
+    expect(asked.informed, isFalse);
+    const intake = Intake(want: Want.endgames, days: 0x15, minutes: 20, weeks: 4, cue: 'After dinner', remindAt: 1170);
+    final seen = await previewPlan(intake: intake, clock: now);
+    expect(seen.weeks.map((w) => w.purpose), Purpose.values);
+    expect((seen.goals.first.main, seen.check), (true, true));
+    expect(await currentPlan(clock: now), isNull);
+
+    final plan = await startPlan(intake: intake, clock: now);
+    expect((plan.status, plan.week, plan.trainsToday, plan.checkDue), (PlanStatus.active, 1, true, false));
+    expect(plan.weeks.first.tasks, isNotEmpty);
+    expect(await checkWeek(feel: Feel.right, clock: now), isNull);
+    // Monday, Wednesday and Friday, half past seven in the evening.
+    final said = await reminders(clock: now);
+    expect(said.length, 5);
+    expect(said.map((r) => r.day - said.first.day), [0, 2, 4, 7, 9]);
+    expect(said.every((r) => r.minute == 1170 && r.title.isNotEmpty && r.text.isNotEmpty), isTrue);
+    expect((await setPlanDays(days: 0x1F, clock: now))!.intake.days, 0x1F);
+    expect((await setPlanMinutes(minutes: 10, clock: now))!.intake.minutes, 10);
+    final at = await setPlanTime(cue: 'Before bed', clock: now);
+    expect((at!.intake.cue, at.intake.remindAt), ('Before bed', null));
+    expect(await reminders(clock: now), isEmpty);
+    expect((await movePlan(step: PlanStep.pause, clock: now))!.status, PlanStatus.paused);
+    expect((await movePlan(step: PlanStep.resume, clock: now))!.status, PlanStatus.active);
+    expect((await planReport(id: plan.id, clock: now)).trained, 0);
+    expect(await movePlan(step: PlanStep.stop, clock: now), isNull);
+    expect(await finishedPlans(), isEmpty);
+  });
+
+  test('a backup: the open coach copied, checked, and opened in its place', () async {
+    final live = '${dir.path}/backup_live.sqlite', copy = '${dir.path}/backup_copy.sqlite';
+    await openCoach(dbPath: live, seed: 1);
+    await setGoalXp(xp: 100);
+    await ingestGame(game: _missedFork('b1'), clock: _at(DateTime.utc(2026, 3, 1)));
+    final info = await snapshotCoach(to: copy);
+    expect(info.games, 1);
+    expect(info.schema, greaterThan(6));
+    await setGoalXp(xp: 20);
+
+    // Checked while the coach stays open, then put in its place.
+    expect((await checkSnapshot(path: copy)).games, 1);
+    expect(await goalXp(), 20);
+    await closeCoach();
+    await openCoach(dbPath: copy, seed: 1);
+    expect(await goalXp(), 100);
+    expect((await habits()).games, 1);
+
+    final other = File('${dir.path}/other')..writeAsStringSync('1. e4 e5 *');
+    await expectLater(checkSnapshot(path: other.path), throwsA(predicate((e) => '$e'.contains('not a Hindsight backup'))));
+  }, skip: lib == null ? 'libcoach_api not built' : false);
 }

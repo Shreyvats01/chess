@@ -9,6 +9,9 @@ import 'package:path/path.dart' as p;
 
 export 'package:coach_bridge/coach_bridge.dart'
     show
+        BadgeNews,
+        BadgeStep,
+        BadgeView,
         BlockKind,
         BlockView,
         Cause,
@@ -23,9 +26,16 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameGoal,
         EndgameJudge,
         EndgameView,
+        PlayoutGoal,
+        PlayoutView,
+        CheckView,
+        CheckRecord,
+        Feel,
+        Find,
         GameDigest,
         GameHabit,
         GamesSummary,
+        GoalView,
         Habit,
         HabitCheck,
         HabitKind,
@@ -35,34 +45,67 @@ export 'package:coach_bridge/coach_bridge.dart'
         Habits,
         ImportUpdate,
         IngestReport,
+        Intake,
         KnowledgeReport,
         LessonUnit,
         Level,
         LibrarySize,
         Lookalike,
         Moment,
+        Moments,
+        MonthView,
         MoveFact,
         OpeningPly,
         OpeningView,
         PackInfo,
+        PastPlan,
         PathUnit,
+        PlanNote,
+        PlanOptions,
+        PlanPreview,
+        PlanReport,
+        PlanStatus,
+        PlanStep,
+        PlanView,
         Progress,
+        Strength,
+        Proof,
+        ProofItem,
+        Purpose,
         RepertoireMove,
         Puzzle,
+        Quest,
+        QuestKind,
+        Quests,
         Question,
+        Rank,
+        Record,
+        Reminder,
+        Repair,
+        ReportLine,
         SessionView,
         SkillChange,
         SkillView,
         SlipPattern,
         SlipReport,
         Streak,
+        TaskKind,
+        TaskView,
         TbMove,
         TbOutcome,
         TbProbe,
         ThemeChoice,
         Today,
         TrainKind,
+        Verdict,
+        Want,
+        WantView,
+        WeekCheck,
+        WeekView,
         Weekly;
+
+/// The piece a badge has reached (dartchess has a `Piece` of its own).
+typedef BadgePiece = cb.Piece;
 
 /// Where the full Lichess puzzle export is published (CC0).
 final lichessPuzzlesUrl = Uri.parse('https://database.lichess.org/lichess_db_puzzle.csv.zst');
@@ -88,7 +131,7 @@ class CoachService {
   /// Loads the library, installs the bundled puzzle pack if this build has
   /// one, and opens coach.sqlite in [support].
   static Future<CoachService> open(Directory support) async {
-    await cb.RustLib.init();
+    await cb.initCoachBridge();
     final dir = Directory(p.join(support.path, 'coach'));
     await dir.create(recursive: true);
     final service = CoachService._(dir);
@@ -101,6 +144,9 @@ class CoachService {
     );
     return service;
   }
+
+  /// Closes the coach, if one is open.
+  static Future<void> close() => cb.closeCoach();
 
   /// SQLite needs a real file: copy the pack out of the app bundle once per
   /// build of it (core.json stamps each build).
@@ -193,10 +239,102 @@ class CoachService {
   Future<cb.SessionView> session(int id) => cb.session(id: id);
   Future<cb.Drill?> sessionNext(int id) => cb.sessionNext(id: id, clock: clock);
 
+  /// "Not today": drops the session's endgame, play-out, openings or game.
+  Future<cb.SessionView> putOff(int id) => cb.putOff(id: id, clock: clock);
+
+  /// A game against the coach has ended. Null when it was too short to count.
+  Future<cb.DrillFeedback?> gamePlayed({required int plies, required int ms}) =>
+      cb.gamePlayed(plies: plies, ms: ms.clamp(0, 0x7fffffff), clock: clock);
+
+  // --------------------------------------------------------------- badges
+
+  Future<List<cb.BadgeView>> badges() => cb.badges();
+
+  /// What was earned and has not been seen yet. The first time, that is what
+  /// the history had already earned.
+  Future<cb.Moments> moments() => cb.moments(clock: clock);
+
+  /// The player has seen all that [moments] told.
+  Future<void> seeMoments() => cb.seeMoments(clock: clock);
+
+  /// Whether quests, badges and streaks are shown at all.
+  Future<bool> badgesShown() => cb.badgesShown();
+  Future<void> showBadges(bool on) => cb.showBadges(shown: on);
+
+  Future<cb.Quests> quests() => cb.quests(clock: clock);
+
+  /// Swaps one of today's quests for another, once a day.
+  Future<cb.Quests> swapQuest(int slot) => cb.swapQuest(slot: slot, clock: clock);
+
+  /// Months whose badge was earned, oldest first.
+  Future<List<cb.MonthView>> earnedMonths() => cb.earnedMonths();
+  Future<List<cb.Record>> records() => cb.records(clock: clock);
+
+  /// Rare things found in the player's games, newest first.
+  Future<List<cb.Find>> finds() => cb.finds();
+
+  /// The player's own mistakes that are due, or their opening moves.
+  Future<List<cb.Drill>> dueDrills({bool openings = false}) => cb.dueDrills(openings: openings, clock: clock);
+
+  /// The games, puzzles or positions that earned a step.
+  Future<List<cb.ProofItem>> badgeProof(String id, int step) => cb.badgeProof(id: id, step: step);
+
+  /// The player went through a game's review to the end.
+  Future<bool> markReviewed(String game) => cb.markReviewed(game: game, clock: clock);
+
+  /// A game that would count once it is reviewed to the end.
+  Future<bool> reviewOpen(String game) => cb.reviewOpen(game: game);
+
+  // ----------------------------------------------------------------- plan
+
+  /// What a plan can be about, the coach's own pick first.
+  Future<cb.PlanOptions> planOptions() => cb.planOptions(clock: clock);
+
+  /// The whole plan as it would be. Nothing is kept.
+  Future<cb.PlanPreview> previewPlan(cb.Intake intake) => cb.previewPlan(intake: intake, clock: clock);
+  Future<cb.PlanView> startPlan(cb.Intake intake) => cb.startPlan(intake: intake, clock: clock);
+
+  /// The plan that runs or is paused, or a finished one whose report has
+  /// something new to say.
+  Future<cb.PlanView?> plan() => cb.currentPlan(clock: clock);
+
+  /// Closes the week. Null when it cannot be looked back on yet.
+  Future<cb.WeekCheck?> checkWeek(cb.Feel feel) => cb.checkWeek(feel: feel, clock: clock);
+  Future<cb.PlanView?> setPlanDays(int days) => cb.setPlanDays(days: days, clock: clock);
+  Future<cb.PlanView?> setPlanMinutes(int minutes) => cb.setPlanMinutes(minutes: minutes, clock: clock);
+
+  /// What the session follows, and the minute of the day to be reminded at.
+  Future<cb.PlanView?> setPlanTime(String cue, int? remindAt) => cb.setPlanTime(cue: cue, remindAt: remindAt, clock: clock);
+  Future<cb.PlanView?> movePlan(cb.PlanStep step) => cb.movePlan(step: step, clock: clock);
+  Future<cb.PlanReport> planReport(int id) => cb.planReport(id: id, clock: clock);
+
+  /// Plans that came to their end, the latest first.
+  Future<List<cb.PastPlan>> finishedPlans() => cb.finishedPlans();
+
+  /// The reminders to hold from now on.
+  Future<List<cb.Reminder>> reminders() => cb.reminders(clock: clock);
+
   // ------------------------------------------------------------- endgames
 
   Future<List<cb.EndgameView>> endgames() => cb.endgames(clock: clock);
   Future<cb.Drill> endgameDrill(String id) => cb.endgameDrill(id: id, clock: clock);
+
+  /// Positions from your games to play on from: due ones, new ones, the rest.
+  Future<List<cb.PlayoutView>> playouts() => cb.playouts(clock: clock);
+  Future<cb.Drill> playoutDrill(String id) => cb.playoutDrill(id: id, clock: clock);
+
+  /// Questions about moves: safe or not, or which of two.
+  Future<List<cb.CheckView>> checks(int n) => cb.checks(n: n, clock: clock);
+  Future<cb.CheckRecord> checkRecord() => cb.checkRecord();
+  Future<cb.DrillFeedback> checksDone(int right, int total, int ms, {required bool timed}) =>
+      cb.checksDone(right: right, total: total, ms: ms, timed: timed, clock: clock);
+
+  /// The ids of the strategy lessons that were finished.
+  Future<List<String>> strategyFinished() => cb.strategyFinished();
+
+  /// A strategy lesson is finished, [right] of [total] at the first try.
+  Future<cb.DrillFeedback> strategyDone(String id, int right, int total, int ms) =>
+      cb.strategyDone(id: id, right: right, total: total, ms: ms, clock: clock);
 
   /// The exact verdict for a king and queen, rook or pawn against king.
   Future<cb.TbProbe?> probe(String fen) => cb.tablebaseProbe(fen: fen);
@@ -204,7 +342,15 @@ class CoachService {
   // ------------------------------------------------------------- openings
 
   Future<List<cb.RepertoireMove>> openingTree(Side side) => cb.openingTree(side: side.name);
-  Future<cb.Drill?> openingDrill(Side side, String fen) => cb.openingDrill(side: side.name, fen: fen);
+  /// The card for a move of [side]'s at [fen]: a costly one from the games,
+  /// or with [line] one that was missed in a chosen line.
+  Future<cb.Drill?> openingDrill(Side side, String fen, {bool line = false}) =>
+      cb.openingDrill(side: line ? '${side.name}-line' : side.name, fen: fen);
+
+  /// Makes a card of a move missed in a chosen line: after [previous] at
+  /// [fen], one of [moves], the main one first.
+  Future<void> lineMissed(Side side, {required String fen, required String previous, required List<String> moves}) =>
+      cb.lineMissed(side: side.name, fen: fen, previous: previous, moves: moves, clock: clock);
   Future<int> backfillGame(cb.GameDigest game) async => (await cb.backfillGame(game: game, clock: clock));
 
   // ---------------------------------------------------------------- games

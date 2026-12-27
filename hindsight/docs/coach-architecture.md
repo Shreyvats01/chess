@@ -29,7 +29,7 @@ Flutter UI (Dart): Today · Train · Play · Review · Progress
   ├── review_core       move classes, accuracy, explanations, motifs, training moments
   ├── stockfish_bridge  Stockfish 19 over FFI (C++)
   └── coach_bridge      flutter_rust_bridge plugin ──► rust/coach_api ──► rust/coach_core
-rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, synth, bench-pack, probes
+rust/coach_tools        offline CLI: build-core, import, inspect, eval-tagger, simulate-planner, simulate-habits, simulate-training, simulate-badges, simulate-program, synth, bench-pack, probes
 ```
 
 **Why Rust for the coach.** The same crate serves two jobs:
@@ -48,7 +48,7 @@ So the build tools and the app share identical code. The libraries it needs are 
 
 | Crate | Role |
 | --- | --- |
-| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::facts` (your move record), `mistakes` (what a moment turned on, and the habits it belongs to), `recall` (position codes), `store` (coach.sqlite), `coach` (the facade) |
+| `coach_core` | All logic. Modules: `chess` (FEN/UCI, packing, SEE), `themes` (128-bit theme sets), `skills` (21 coaching skills mapped to Lichess themes), `glicko`, `lichess` (CSV rows), `pack` (puzzle SQLite and queries), `builder` (core pack and full import), `tagger`, `memory` (FSRS), `model` (skills and impact), `planner`, `habits`, `lessons`, `tablebase` (exact KQK, KRK, KPK), `endgames` (the drill catalogue), `coach::openings` (the repertoire), `coach::playouts` (where your games turned), `coach::facts` (your move record), `mistakes` (what a moment turned on, and the habits it belongs to), `recall` (position codes), `store` (coach.sqlite), `coach` (the facade) |
 | `coach_api` | The bridge surface: one `Coach` behind a mutex, plain DTOs mirrored to Dart, a stream for import progress |
 | `mind` | The Mind: Maia-3 on tract (`maia`), its input and output encoding (`encode`), the two accepted model files (`tiers`), the rating fingerprint (`fingerprint`) |
 | `coach_tools` | `coach-tools`, the offline CLI |
@@ -80,10 +80,14 @@ All of it is small, explainable models, not a black box. Every number the UI sho
 6. **Planner.** It builds a session for your time budget:
    - warm-up (target 85% success);
    - due reviews;
+   - an endgame to play out, or moves from your openings: the two take turns, so neither waits over three days;
    - your own recent mistakes;
    - the habit most worth fixing (see "The mistake memory");
    - a focus block on the chosen skill;
-   - a mix.
+   - a mix;
+   - in 20 minutes or more, every other day, a game.
+
+   The endgame and the game open their own screens from the session. Played from anywhere else in the app they complete the same block (`Coach::record`, `Coach::game_played`), and "Not today" (`Coach::put_off`) leaves them for another day.
 
    Puzzles are picked where your expected score is about 75%. Three misses in a row lower the pitch, and three quick clean solves raise it. Inside the focus block, a small bandit chooses between a lesson and plain practice, rewarded by rating gained per minute. Every block carries a "Why this?" with the numbers behind it.
 7. **Habits.** XP, a daily goal (20, 50 or 100 XP), and a streak that counts days the goal is met. A freeze is earned every 7 days, up to 2.
@@ -137,32 +141,52 @@ The coach's own database lives in the app's support folder.
 | --- | --- |
 | `profile` | Key/values: goal, budget, level, onboarding, Rush best, learned games |
 | `skill`, `skill_history` | Glicko-2 per skill, impact, daily snapshots for trends |
-| `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after |
+| `puzzle_attempt` | Every attempt: puzzle, time, result, hints, mode, rating before and after, and the rating it was chosen by |
 | `game`, `game_event` | Digests of learned games and their moments |
-| `card`, `review_log` | FSRS cards and every grade (the optimiser's input) |
+| `game_extra` | What a game was, for badges: against a bot or not, played without help, your own moves, the best and worst you stood, whether it counts, and when you reviewed it (migration 8); how strong the bot played, and your own rating at the site (migration 9) |
+| `card`, `review_log` | FSRS cards and every grade (the optimiser's input), and whether the card was due |
 | `repertoire`, `repertoire_game` | Your openings: each move by position and side, with games, points lost, book and the best move; the games already counted |
 | `move_fact` | Every judged move of your games (not book, not forced): position, move, best move, expected points before and lost, class, phase, clock. The newest 40,000 are kept |
 | `moment`, `moment_game` | Every chance and mistake of your games, read: the idea, the piece, what it cost, think time, whether you had help. The newest 20,000 are kept (migration 6) |
 | `moment_mind` | Per model and moment: the position code (2 KB) and the share of players at your level who find the move. Derived; the newest 3,000 (migration 7) |
 | `mind_score` | Per model and recorded move: its log-probability at each fingerprint anchor and which anchors had it first. Derived; dropped with its move |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
-| `daily` | XP, minutes, puzzles, goal met (streaks) |
+| `daily` | XP, minutes, puzzles, goal met (streaks), days of rest |
+| `badge_step` | Every badge step earned: when, at what value, the games or positions that earned it, and whether you were told |
+| `quest`, `month_badge`, `record` | Daily quests, the month's badge, and your records and finds (a find is a record named `find.<id>`) |
+| `program`, `program_week`, `program_change` | Your plan: what you asked for, its goals with what was counted before, its state; each week's tasks, days, and what came of it; every change with its reason (migration 10) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
 | `lesson_progress` | Step and stars per path unit |
+
+### Backup
+
+Settings › Backup saves one file and restores from one (`lib/data/backup.dart`). There is no other copy: nothing runs on its own, and Android's own backup is off.
+
+- **The file** (`.hindsight`) is a zip: `coach.sqlite` (a `VACUUM INTO` copy, `coach_core::backup`), `reviews.sqlite`, `settings.json`, and `manifest.json` with versions, counts, and the size and SHA-256 of each. The engine, the puzzle packs, the brain and the phone's own memory limit are left out.
+- **Checked before anything changes:** the checksums, SQLite's own integrity check, no triggers or views, and a version this app knows. An older coach database is brought up to date.
+- **Put in place** by `PendingRestore` at a start of the app, before anything is opened, with the old data set aside until the restored data has opened. `restart` in `main.dart` closes everything and starts again, so the player does not have to.
+
+A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_up_to_date` covers it. A new file with the player's data has to be added to `backup.dart`.
 
 ## The app
 
 | Tab | What it does |
 | --- | --- |
-| Today | Coach line, streak, daily-goal ring, the session card (5, 10 or 20 minutes), due reviews, background analysis progress, weekly report |
-| Train | Puzzles at your level, review, Puzzle Rush, your openings, endgames, by theme, the skill path |
+| Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
+| Train | Puzzles at your level, review, Puzzle Rush, blunder check, against the clock, your openings, endgames, play it out, by theme, the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
-| Progress | Puzzle rating and trend, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
+| Progress | Puzzle rating and trend, playing strength, what costs you points, skills by group, accuracy by phase, time-trouble mistakes, when you slip, your openings, training totals |
 
 Onboarding asks for your level, your daily goal, and optionally a Chess.com or Lichess username. "Learn from all" on the fetched list analyses those games in the background:
 - a quick pass at depth 12 with MultiPV 3;
 - it waits whenever a review on screen is using the engine.
+
+### A wrong answer
+
+A wrong move in a puzzle, or in Review's Retry, is played on the board, answered with the engine's best reply, explained in one sentence and taken back. `Refuter` (`lib/coach/refuter.dart`) runs the shared Stockfish for 0.3 seconds, with background reviews paused, and gives up after 1.5 seconds: then the move is simply taken back. `punish()` (`packages/review_core/lib/src/punish.dart`) turns the engine's line into the sentence. It names a piece only when the piece falls at once and stays lost to the end of the line, and it hides a reply that would point at the solution. A rush has no time for this and skips it.
+
+`test/coach/punishment_sample_test.dart` checks the sentences on sampled puzzles with the real engine. It is skipped unless the engine library and a puzzle file are given.
 
 ## Playing the coach
 
@@ -170,11 +194,25 @@ The Play tab sets up a game: the bot's rating (the coach suggests your own), you
 
 ### The bot
 
-`StockfishBot` (`lib/play/bot.dart`) plays near a rating:
-- from 1320 up, with Stockfish's own `UCI_Elo` limit;
-- below it, with `Skill Level` and a depth cap, set by feel.
+`StockfishBot` (`lib/play/bot.dart`) plays at a rating by blending two weaker players, move by move (`BotStrength`):
+- from 1320 up, two neighbouring `Skill Level`s of Stockfish: "2.3" is level 3 in three moves of ten;
+- below it, level 0 and careless moves: any legal move, the better ones more often (`pickCareless`).
+
+The scale is measured. It starts at Stockfish's own figure for level 0, 1320, and 100 points more score 64% against the level below. `test/play/bot_levels_test.dart` plays the matches, and the workflow `bot-levels.yml` runs them when a bot or Stockfish changes. Stockfish's `UCI_Elo` limit is not used: its steps are uneven, and 100 points of it are worth about 70.
+
+The coach brain's bots carry the rating of the *people* they imitate. `HumanBot.strengthOf` says which Coach bot plays as strongly, and that figure counts for the player's strength and for badges.
+
+It is the bots' own scale. How a person rated 1500 somewhere does against the bot of 1500 is not known.
 
 It thinks for a share of its clock (1/40 of what is left, plus most of the increment, between 0.1 and 3 s) and waits a human-looking moment before moving. While a game holds the engine, the background review waits and the review on screen pauses.
+
+### Playing strength
+
+`strength.rs` rates the player on each scale apart: against the app's bots, and at each site and speed they have games from. The scales are never mixed.
+- **Against the bots** it is Glicko-2, game by game, from games without help only. It is shown after 10 games, as a range.
+- **At a site** it is the rating in the game itself. The site has every game; the app has some.
+
+Nothing is stored: it is worked out from the games each time. The bot suggested in Play follows it. Until there are 10 games, the puzzle rating less 300 stands in for the missing ones.
 
 ### Clocks
 
@@ -229,11 +267,29 @@ Train › Endgames holds 12 drills (`rust/coach_core/data/endgames.json`): the b
   A drill finished after a slip counts as a miss.
 - **Scheduling.** Each drill you have tried is a card (`endgame:<id>`) on the usual FSRS schedule. Its target time is 20 seconds a move, and its result updates the drill's skill. Endgame cards are kept out of the general review queue: the list marks them "Due again".
 
+## Play-outs
+
+Train › Play it out holds positions from your own games, from the move where they turned (`coach::playouts`). `turning_points` finds, per game, the last move that gave a win away, or else the last that lost a game that never opened up again. You play on against the coach bot at your level (`PlayoutController`); Stockfish judges every move at depth 14. Expected points under the goal after a loss of 0.15 or more stop play until the move is taken back. An attempt left in the middle is kept in the settings under `playout.current` and goes on from there. Results are spaced like other cards and move `conversion` or `defence`.
+
+## Blunder checks
+
+Train › Blunder check asks whether a move is safe, or which of two is (`coach::checks`). Questions come from the player's recorded moves (`check_moves`: at least 0.15 lost, or at most 0.02) and from puzzles. `Refuter` shows the answer to a wrong move. The count and the best timed round are kept under `checks` in `coach.sqlite`.
+
+## Strategy lessons
+
+Train › Strategy has twelve lessons in `assets/lessons/strategy.json`. A step says something about a position, asks for a move, or asks a question with choices. `Coach::strategy_done` records a finished lesson, as practice only the first time. `test/coach/strategy_test.dart` checks with the engine that each accepted move is within 0.05 expected points of the best. The questions with choices are not checked by anything.
+
 ## Openings
 
-Train › Your openings is built from your own games. Nothing is typed in.
+Train › Your openings has two parts: lines you choose to learn, and the openings of your own games.
 
-**The repertoire** (`coach_core::coach::openings`, migration 3):
+**Lines to learn** (`lib/coach/chosen_lines.dart`):
+- There are three slots: as White, against 1.e4 and against 1.d4. Each holds one of the openings in `assets/openings/systems.json`, or the player's own PGN with variations. The choice is kept in the profile (`repertoire.chosen`), so a backup has it.
+- `LineBook` merges the lines by position. The same trainer as below asks for them, without the book and without your games.
+- A miss becomes a card (`opening:<side>-line:<position>`, `Coach::line_missed`), apart from the leak cards.
+- `test/coach/chosen_lines_test.dart` checks that the lines are legal and, with the engine, that no move costs 0.08 or more.
+
+**The repertoire of your games** (`coach_core::coach::openings`, migration 3):
 - Every game the coach learns from adds its first 24 plies, both sides', to a tree keyed by position (a FEN without move counters, so transpositions meet). Each game counts once.
 - Each of your moves keeps:
   - how often you played it;
@@ -287,6 +343,43 @@ A mistake you make again and again is a **habit**: "You miss forks", "You leave 
 
 The last line assumes that practising an idea makes you better at it. It shows that the coach finds the right habits and spends the time on them. It does not show how much a person will improve; only your own later games can, and Progress › Your habits is where you see that.
 
+## Badges
+
+`badges.rs` holds the rules, `data/badges.json` the names, texts and ladders, `coach/badges.rs` what the app asks for.
+
+- **Evidence.** Each badge is a list of what counts, in order: a clean game, a habit that stayed fixed, a puzzle solved at the first try. `evidence()` reads it from the tables above and changes nothing. What is easy, repeated or helped is never on the list.
+- **Steps.** The ladder says how much evidence each step takes, so a step knows its date and its proof, and an old history counts at once. `award()` adds new steps to `badge_step` and never removes one.
+- **When.** Nothing runs in the background. Opening the badges (`badges`) or asking for news (`moments`, after a session or game) awards first. News stays until `see_moments`. After two years of daily training that takes about 30 ms on a desktop.
+
+Three smaller things sit beside the badges:
+
+- **Quests** (`coach/quests.rs`). Three are made when a day is first looked at. How far each is comes from that day's attempts, reviews, lessons and games, so nothing has to report to them. The planner takes its focus from the skill quest (`quest_focus`).
+- **The month.** `month_badge` fixes a target when the month is first looked at, from the days a week you train, and counts the month's finished quests.
+- **Finds and records** (`coach/finds.rs`). `moments` looks through the games learned since the last time. A new find needs an entry in `FINDS` and a rule in `scan_finds`.
+
+In the app, `lib/ui/badges/` holds the pictures (`emblem.dart`), the news (`moments.dart`), the badge pages, the quests card, and what each quest and badge starts (`training.dart`). `lib/session/review_track.dart` decides when a review was gone through to the end.
+
+A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come, the month's badge is out of reach or a given, or cheating pays.
+
+## The plan maker
+
+A plan of two to eight weeks is a **program** in the code, because `planner::Plan` is one day's session. `program.rs` holds the rules and no state, `data/program.json` the shares of time by level, and `coach/program.rs` everything that reads or writes the store.
+
+- **Making one.** `candidates` lists what the plan could be about (habits, skills, games won and thrown away, endgames, openings, the clock), each with its cost in points a game. `choose` doubles what the player asked for and takes the best two. `preview_plan` and `start_plan` make the same draft; only the second keeps it.
+- **Weeks.** Learn, Drill, Apply, Prove. A week's tasks are made when it opens, with as many as fit the days and minutes. Their progress is counted from attempts, reviews, lessons and games, as with quests.
+- **A day.** `program_day` tells the planner what today is about (`planner::ProgramDay`): the goal's skills and share, and whether a lesson, a game, an endgame or the closing check is due. `planner::program_session` sets the goal's share aside and fills the rest from what is due. The plan never picks positions.
+- **Settling.** `settle_program` runs before anything reads the plan. It marks days off in `daily.rest`, closes weeks that are over, opens the next, and starts a week again for someone who was away for more than seven days.
+- **Adapting.** `close_week` keeps what was done, and `adapt` and `review_goals` make the changes. Every change is a sentence in `program_change`.
+- **Verdicts.** `program::verdict` compares what was counted before the goal was chosen with everything since: a beta distribution for chances, a normal one for points. "Before" is drawn towards the player's usual, because a goal is chosen when it looks its worst. A verdict goes on counting after the plan has ended.
+
+- **What it measures by.** `Evidence` is read once for each question. Its slow part, `Past` (points lost and chances, from every moment), is kept until `games_changed`, like the habits.
+
+**In the app** (`lib/ui/plan/`): `make_plan_screen.dart` (the four questions and the preview), `plan_card.dart` (Today's strip and the focus card), `plan_screen.dart`, `week_check_screen.dart` and `report_screen.dart`. They read `planProvider`, which is null when there is no plan. A finished plan stays in it until its report was read.
+
+**Reminders.** `coach/program/reminders.rs` decides when and what: at most five ahead, on training days only, none for a day already trained. `lib/reminders/reminders.dart` hands them to the phone with `flutter_local_notifications`. `ReminderKeeper.sync` runs whenever the plan was read again, and replaces all that were set. The phone sits behind `ReminderPhone`, so tests use a fake one. A new line goes into `lines()`; it has to name something true about that day, and never speaks of streaks or falling behind.
+
+After a change to any of this, run `simulate-program` and `simulate-badges`; CI runs both.
+
 ## Device memory
 
 Stockfish takes 163 to 283 MB and the coach brain 40 to 114 MB (153 while loading), so both at once can get the app killed on a small phone. `lib/memory/memory_governor.dart` decides what may be loaded:
@@ -314,7 +407,7 @@ The Mind is Maia-3 (Monroe et al., ICLR 2026), a transformer trained on human ga
 
 The app recommends a model from the phone's memory (`/proc/meminfo`), and suggests Light when Full takes over 150 ms a move on the phone (Settings › Coach brain › Measure its speed). It loads the model on first use, when the memory governor has room for it, and unloads it after three idle minutes.
 
-**Licence.** The authors have not stated a licence for the weights, so the app never bundles them. You add the file in Settings › Coach brain, either from a file on the phone or by downloading it. Downloads come from this repository's public "Important-files" release unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none). A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token (`tool/fetch_maia3.sh`).
+**Where it comes from.** The Light model is bundled with the app, used with permission (decision 2 of the upgrade plan): `tool/fetch_maia3.sh` puts it into `assets/mind/`, and `MindService.installed` unpacks it when it is first needed, unless the player removed it. The Full model is a download from this repository's public "Important-files" release, unless the build names another source (`--dart-define=MIND_MODEL_URL=…/`, empty for none), or a file on the phone. A file is accepted only when its size and SHA-256 match one of the two published files (`mind::tiers`). The check runs again at every load, so a damaged file never runs. CI fetches the files from this repository's release with its token.
 
 ### Runtime: tract, fp16 widened to fp32
 
@@ -481,6 +574,8 @@ cd rust && cargo test --workspace && cargo clippy --workspace --all-targets -- -
 cargo run -p coach_tools -- simulate-planner        # planner on synthetic learners (add --forget 1 --tire 2 --days 60 --learners 24 for the knowledge memory)
 cargo run --release -p coach_tools -- simulate-habits   # is "fixed" true, are relapses noticed
 cargo run --release -p coach_tools -- simulate-training [--pack <puzzles.sqlite>]   # the coach with habits against without
+cargo run --release -p coach_tools -- simulate-badges [--runs N]   # how long until the next badge step, and whether cheating pays
+cargo run --release -p coach_tools -- simulate-program [--learners N] [--only 3|4|5]   # a plan against no plan, missed days, and false verdicts (--show SEED prints every session)
 cargo run --release -p coach_tools -- eval-motifs <puzzles.sqlite> [--examples 8]   # habit names vs Lichess's tags
 cargo run -p coach_tools -- eval-tagger <csv.zst>   # tagger precision/recall vs Lichess's tags
 cd packages/review_core && dart test                # motifs, training moments
@@ -491,6 +586,7 @@ cargo run --release -p coach_tools -- fingerprint <maia3.onnx> <games.pgn> --pla
 cargo run --release -p coach_tools -- compare-mind <reference.onnx> <candidate.onnx> --tier maia3-23m   # one export against another
 cargo run --release -p coach_tools -- probe-codes <maia3.onnx> <puzzles.sqlite> [--node NAME]          # do close codes share a motif?
 cargo run --release -p coach_tools -- probe-concepts <maia3.onnx> <puzzles.sqlite>                    # concept and look-ahead probes
+BOT_GAMES=200 flutter test test/play/bot_levels_test.dart    # the bots against each other (see the file for what it needs; hours)
 flutter test test/memory/soak_test.dart              # memory budgets, on the real engine and brain (see the file for what it needs)
 flutter test                                         # widgets and controllers: Today, Progress, puzzles, batch pass, Play, endgames, openings
 ```

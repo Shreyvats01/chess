@@ -388,7 +388,7 @@ void main() {
       expect(find.text('Download Light'), findsOneWidget, reason: 'the public release is the default source');
       expect(find.text('10.8 MB from github.com, checked against the published file.'), findsOneWidget);
       expect(find.text('Remove the coach brain'), findsNothing);
-      expect(find.textContaining('have not stated a licence'), findsOneWidget);
+      expect(find.textContaining('comes with the app and is used with permission'), findsOneWidget);
     });
 
     testWidgets('with a model: its speed, and Light suggested when it is slow', (tester) async {

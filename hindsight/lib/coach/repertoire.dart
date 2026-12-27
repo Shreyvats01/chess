@@ -119,10 +119,10 @@ String formatLine(List<String> sans) {
 
 /// The profile key set once the history has been filled in. The number goes
 /// up when a new record is added, so older games are read again for it.
-const historyBackfilled = 'history.backfilled.2';
+const historyBackfilled = 'history.backfilled.3';
 
-/// Fills the opening repertoire, the move record and the mistake memory from
-/// games the coach learned before they existed: each stored review of a
+/// Fills the opening repertoire, the move record, the mistake memory and your
+/// ratings at the sites from games the coach learned before they existed: each stored review of a
 /// learned game is reviewed again (no engine; the stored analysis is
 /// reused), then its opening, moves and moments are recorded. Each game counts once, so running it
 /// again is harmless. Reports (done, total); returns the opening cards made.

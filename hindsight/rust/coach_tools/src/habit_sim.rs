@@ -281,32 +281,32 @@ pub fn simulate_habits(args: &Args) -> Result<(), String> {
 /// findings: they are there to compare two ways of choosing what to
 /// practise, under the same rules of learning.
 #[derive(Clone, Copy)]
-struct Learning {
+pub struct Learning {
     /// Log-odds gained by one new position with an idea, in its first few
     /// that day; later ones that day count for much less.
-    gain: f64,
+    pub gain: f64,
     /// Days for half of what was gained to fade without practice.
-    half_life: f64,
+    pub half_life: f64,
     /// Share of a position's gain carried over from another idea's.
-    spill: f64,
+    pub spill: f64,
 }
 
 const FRESH_PER_DAY: u32 = 4;
 const MASSED: f64 = 0.25;
 
-struct Learner {
-    base: Vec<f64>,
-    gained: Vec<f64>,
-    today: Vec<u32>,
-    how: Learning,
+pub struct Learner {
+    pub base: Vec<f64>,
+    pub gained: Vec<f64>,
+    pub today: Vec<u32>,
+    pub how: Learning,
 }
 
 impl Learner {
-    fn p_miss(&self, m: usize) -> f64 {
+    pub fn p_miss(&self, m: usize) -> f64 {
         1.0 / (1.0 + (-(self.base[m] - self.gained[m])).exp())
     }
 
-    fn practise(&mut self, m: usize, weight: f64) {
+    pub fn practise(&mut self, m: usize, weight: f64) {
         let fresh = if self.today[m] < FRESH_PER_DAY { 1.0 } else { MASSED };
         self.today[m] += 1;
         for i in 0..self.gained.len() {
@@ -315,7 +315,7 @@ impl Learner {
         }
     }
 
-    fn sleep(&mut self) {
+    pub fn sleep(&mut self) {
         let keep = 0.5f64.powf(1.0 / self.how.half_life);
         for g in &mut self.gained {
             *g *= keep;
@@ -333,7 +333,7 @@ struct Month {
 }
 
 /// Positions of each idea, as the coach reads them.
-type Library = Vec<(&'static str, Vec<coach_core::pack::Puzzle>)>;
+pub type Library = Vec<(&'static str, Vec<coach_core::pack::Puzzle>)>;
 
 /// Positions for a pack without real ones (the synthetic pack's themes are
 /// drawn at random): the opponent's move, then the solution.
@@ -480,7 +480,7 @@ fn template_library() -> Library {
     out
 }
 
-fn library(pack: &std::path::Path, rng: &mut Rng) -> Result<Library, String> {
+pub fn library(pack: &std::path::Path, rng: &mut Rng) -> Result<Library, String> {
     use coach_core::pack::{Pack, PuzzleFilter};
     let p = Pack::open(pack).map_err(|e| e.to_string())?;
     let mut out: Library = Vec::new();
@@ -496,11 +496,70 @@ fn library(pack: &std::path::Path, rng: &mut Rng) -> Result<Library, String> {
     Ok(if out.len() >= 5 { out } else { template_library() })
 }
 
+/// A moment of a game made from the position `z`: missed (with some other
+/// move) or found. None when there is no other move.
+pub fn moment(z: &coach_core::pack::Puzzle, missed: bool, ply: u32, class: &str, loss: f64) -> Result<Option<coach_core::coach::Moment>, String> {
+    use coach_core::chess;
+    let err = |e: coach_core::Error| e.to_string();
+    let start = chess::parse_fen(&z.fen).map_err(err)?;
+    let (positions, _) = chess::play_line(&start, &z.moves[..1]).map_err(err)?;
+    let at = &positions[positions.len() - 1];
+    // Any other legal move is the one played instead.
+    let other = chess::legal_ucis(at).into_iter().find(|u| z.moves.get(1).is_some_and(|m| m != u));
+    Ok(other.map(|other| coach_core::coach::Moment {
+        ply,
+        fen: chess::fen_of(at),
+        prev_fen: Some(z.fen.clone()),
+        prev_move: Some(z.moves[0].clone()),
+        played: if missed { other } else { z.moves[1].clone() },
+        best: z.moves[1].clone(),
+        best_line: z.moves[1..].to_vec(),
+        ep_before: 0.7,
+        ep_loss: if missed { loss } else { 0.0 },
+        only_move_gap: loss,
+        class: class.into(),
+        phase: "middlegame".into(),
+        kind: if missed { "mistake" } else { "found" }.into(),
+        ..Default::default()
+    }))
+}
+
+/// About `n` different positions of each idea, for a player of many games:
+/// the library's own with a few idle pawns put on.
+pub fn many(lib: &Library, n: usize, rng: &mut Rng) -> Library {
+    let mut out = lib.clone();
+    for (id, list) in &mut out {
+        let own = list.clone();
+        for _ in 0..20 * n {
+            if list.len() >= n {
+                break;
+            }
+            let z = &own[rng.range_i64(0, own.len() as i64 - 1) as usize];
+            let (board, rest) = z.fen.split_once(' ').unwrap_or_default();
+            let mut rows: Vec<Vec<char>> = board
+                .split('/')
+                .map(|r| r.chars().flat_map(|c| c.to_digit(10).map_or(vec![c], |k| vec!['1'; k as usize])).collect())
+                .collect();
+            for _ in 0..rng.range_i64(2, 4) {
+                let (row, file) = (rng.range_i64(1, 6) as usize, rng.range_i64(0, 7) as usize);
+                if rows[row][file] == '1' {
+                    rows[row][file] = if rng.f64() < 0.5 { 'p' } else { 'P' };
+                }
+            }
+            let board: Vec<String> = rows.iter().map(|r| r.iter().collect()).collect();
+            let fen = format!("{} {rest}", board.join("/"));
+            if !list.iter().any(|p| p.fen == fen) && idea_of(&fen, &z.moves).is_some_and(|m| m.id == *id) {
+                list.push(coach_core::pack::Puzzle { id: format!("v{}{id}", list.len()), fen, ..z.clone() });
+            }
+        }
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u32, how: Learning, on: bool) -> Result<Month, String> {
     use coach_core::{
-        chess,
-        coach::{Coach, DrillKind, DrillResult, GameDigest, Level, Moment, MoveFact},
+        coach::{Coach, DrillKind, DrillResult, GameDigest, Level, MoveFact},
         mistakes,
         util::Clock,
     };
@@ -538,28 +597,7 @@ fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u
             let m = if play.f64() < 0.3 { planted[(play.next_u64() % 2) as usize] } else { play.range_i64(0, n as i64 - 1) as usize };
             let z = &lib[m].1[play.range_i64(0, lib[m].1.len() as i64 - 1) as usize];
             let missed = play.f64() < l.p_miss(m);
-            let start = chess::parse_fen(&z.fen).map_err(err)?;
-            let (positions, _) = chess::play_line(&start, &z.moves[..1]).map_err(err)?;
-            let at = &positions[positions.len() - 1];
-            // Any other legal move is the one played instead.
-            let other = coach_core::chess::legal_ucis(at).into_iter().find(|u| *u != z.moves[1]);
-            let (Some(other), true) = (other, z.moves.len() > 1) else { continue };
-            moments.push(Moment {
-                ply: (20 + 2 * i) as u32,
-                fen: chess::fen_of(at),
-                prev_fen: Some(z.fen.clone()),
-                prev_move: Some(z.moves[0].clone()),
-                played: if missed { other } else { z.moves[1].clone() },
-                best: z.moves[1].clone(),
-                best_line: z.moves[1..].to_vec(),
-                ep_before: 0.7,
-                ep_loss: if missed { LOSS } else { 0.0 },
-                only_move_gap: LOSS,
-                class: if missed { "mistake" } else { "best" }.into(),
-                phase: "middlegame".into(),
-                kind: if missed { "mistake" } else { "found" }.into(),
-                ..Moment::default()
-            });
+            moments.extend(moment(z, missed, (20 + 2 * i) as u32, if missed { "mistake" } else { "best" }, LOSS)?);
         }
         let digest = GameDigest {
             id: format!("sim{day}"),
@@ -599,31 +637,34 @@ fn month(pack: &std::path::Path, lib: &Library, seed: u64, days: i64, minutes: u
     Ok(Month { lost: lost / f64::from(counted.max(1)), planted: planted.iter().map(|m| l.p_miss(*m)).collect(), fixed })
 }
 
-/// The daily session with habits against the same without, on learners with
-/// two planted habits.
-pub fn simulate_training(args: &Args) -> Result<(), String> {
+/// The pack named by `--pack`, or a synthetic one in a folder to delete.
+pub fn pack_or_synthetic(args: &Args, seed: u64) -> Result<(std::path::PathBuf, Option<std::path::PathBuf>), String> {
     use coach_core::{
         builder::{self, CoreOptions, Quality, SourceInfo},
         synth::{self, SynthOptions},
     };
+    if let Some(p) = args.flags.get("pack") {
+        return Ok((p.into(), None));
+    }
+    let dir = std::env::temp_dir().join(format!("coach-train-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let csv = dir.join("synth.csv");
+    std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 })).map_err(|e| e.to_string())?;
+    let pack = dir.join("core.sqlite");
+    let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
+    builder::build_core(&csv, &pack, &opts, &SourceInfo::default()).map_err(|e| e.to_string())?;
+    Ok((pack, Some(dir)))
+}
+
+/// The daily session with habits against the same without, on learners with
+/// two planted habits.
+pub fn simulate_training(args: &Args) -> Result<(), String> {
     let learners: u64 = args.num("learners", 24)?;
     let days: i64 = args.num("days", 60)?;
     let minutes: u32 = args.num("minutes", 15)?;
     let seed: u64 = args.num("seed", 5)?;
     let how = Learning { gain: args.num("gain", 0.12)?, half_life: args.num("half-life", 30.0)?, spill: args.num("spill", 0.05)? };
-    let dir = std::env::temp_dir().join(format!("coach-train-{}", std::process::id()));
-    let pack = match args.flags.get("pack") {
-        Some(p) => std::path::PathBuf::from(p),
-        None => {
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            let csv = dir.join("synth.csv");
-            std::fs::write(&csv, synth::rows(&SynthOptions { rows: 40_000, seed, invalid_share: 0.0 })).map_err(|e| e.to_string())?;
-            let pack = dir.join("core.sqlite");
-            let opts = CoreOptions { quality: Quality { min_popularity: 0, min_plays: 0, max_rd: 200 }, ..CoreOptions::default() };
-            builder::build_core(&csv, &pack, &opts, &SourceInfo::default()).map_err(|e| e.to_string())?;
-            pack
-        }
-    };
+    let (pack, dir) = pack_or_synthetic(args, seed)?;
     let lib = library(&pack, &mut Rng::new(seed))?;
     println!("{} ideas with positions: {}", lib.len(), lib.iter().map(|(id, z)| format!("{id} {}", z.len())).collect::<Vec<_>>().join(", "));
     if lib.len() < 3 {
@@ -646,7 +687,7 @@ pub fn simulate_training(args: &Args) -> Result<(), String> {
             .collect();
         handles.into_iter().flat_map(|h| h.join().unwrap_or_else(|_| vec![Err("a learner crashed".into())])).collect()
     });
-    if dir.exists() {
+    if let Some(dir) = dir {
         let _ = std::fs::remove_dir_all(&dir);
     }
     let runs: Vec<(Month, Month)> = runs.into_iter().collect::<Result<_, _>>()?;

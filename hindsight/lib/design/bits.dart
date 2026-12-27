@@ -118,6 +118,30 @@ class HSurface extends StatelessWidget {
   );
 }
 
+/// How far a few short pages are.
+class HDots extends StatelessWidget {
+  const HDots({super.key, required this.index, required this.count});
+  final int index, count;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Step ${index + 1} of $count',
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: HMotion.of(context, HMotion.coach),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: i == index ? 18 : 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: i <= index ? HColors.text : HColors.overlay,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+    ]),
+  );
+}
+
 /// Relative date for lists: "Today", "Yesterday", "3d", "Mar 4", "2024".
 String relativeDate(DateTime d, {DateTime? now}) {
   final n = now ?? DateTime.now();
@@ -130,4 +154,19 @@ String relativeDate(DateTime d, {DateTime? now}) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   if (d.year == n.year) return '${months[d.month - 1]} ${d.day}';
   return '${months[d.month - 1]} ${d.day}, ${d.year}';
+}
+
+/// Two buttons side by side, or one above the other when the text is too
+/// large for that.
+class HPair extends StatelessWidget {
+  const HPair(this.first, this.second, {super.key});
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => c.maxWidth < MediaQuery.textScalerOf(context).scale(270)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, const SizedBox(height: HSpace.x2), second])
+        : Row(children: [Expanded(child: first), const SizedBox(width: HSpace.x3), Expanded(child: second)]),
+  );
 }

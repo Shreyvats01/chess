@@ -78,9 +78,54 @@ impl Coach {
         let Some(card) = self.store.card_by_ref(&reference(side, &position_key(fen)))? else {
             return Ok(None);
         };
-        let d = self.card_drill(&card, "A move from your openings that cost you points.".into());
+        let why = if side.ends_with("-line") {
+            "A move from the lines you chose."
+        } else {
+            "A move from your openings that cost you points."
+        };
+        let d = self.card_drill(&card, why.into());
         self.pending.insert(d.id.clone(), d.clone());
         Ok(Some(d))
+    }
+
+    /// Makes a card ("opening:<side>-line:<position>") of a move missed in
+    /// a line the player chose: after `previous` at `fen`, one of `moves`,
+    /// the main one first. A card that exists comes due again.
+    pub fn line_missed(&mut self, side: &str, fen: &str, previous: &str, moves: &[String], clock: Clock) -> Result<()> {
+        let (positions, _) = chess::play_line(&chess::parse_fen(fen)?, &[previous.to_string()])?;
+        let at = &positions[1];
+        let Some((best, others)) = moves.split_first() else { return Err(Error::Move("(none)".into())) };
+        for m in moves {
+            chess::legal_move(at, m)?;
+        }
+        let reference = reference(&format!("{side}-line"), &position_key(&chess::fen_of(at)));
+        let rating = self.store.skills()?.get(OVERALL).map_or(1500.0, |r| r.glicko.rating);
+        let card = CardRow {
+            id: 0,
+            kind: CardKind::Opening,
+            reference: reference.clone(),
+            fen: fen.into(),
+            moves: vec![previous.into(), best.clone()],
+            accepted: others.to_vec(),
+            themes: Vec::new(),
+            skill: Some("opening".into()),
+            rating: rating.round() as i32,
+            note: "From the lines you chose. How does yours go on?".into(),
+            game: None,
+            memory: None,
+            due_ms: clock.now_ms,
+            last_ms: None,
+            reps: 0,
+            lapses: 0,
+            created_ms: clock.now_ms,
+        };
+        self.store.tx(|s| {
+            let (_, created) = s.add_card(&card)?;
+            if !created {
+                s.bring_due(&reference, clock.now_ms)?;
+            }
+            Ok(())
+        })
     }
 
     /// Adds a game's opening to the repertoire, once per game, and makes
@@ -169,6 +214,22 @@ mod tests {
 
     fn ply(ply: u32, fen: &str, uci: &str, san: &str, mine: bool) -> OpeningPly {
         OpeningPly { ply, fen: fen.into(), uci: uci.into(), san: san.into(), mine, ..OpeningPly::default() }
+    }
+
+    #[test]
+    fn a_move_missed_in_a_chosen_line_becomes_one_card() {
+        let mut c = Coach::in_memory(3).unwrap();
+        let now = Clock::new(1_765_000_000_000, 0);
+        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        for _ in 0..2 {
+            c.line_missed("black", start, "e2e4", &["c7c6".into(), "e7e5".into()], now).unwrap();
+        }
+        assert_eq!(c.store.count_due(now.now_ms).unwrap(), 1);
+        let e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+        assert!(c.opening_drill("black", e4).unwrap().is_none(), "not a costly move of a game");
+        let d = c.opening_drill("black-line", e4).unwrap().unwrap();
+        assert_eq!((d.why.as_str(), d.accepted.as_slice()), ("A move from the lines you chose.", &["e7e5".to_string()][..]));
+        assert!(c.line_missed("black", start, "e2e4", &["e2e4".into()], now).is_err());
     }
 
     /// 1.e4 e5 2.Nf3 Nc6 3.Bc4, with 3.Bc4 costing `loss` (Bb5 best).

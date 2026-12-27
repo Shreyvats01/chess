@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,12 +9,15 @@ import '../../audio/sounds.dart';
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../coach/puzzle_controller.dart';
+import '../../coach/refuter.dart';
 import '../../design/design.dart';
 import '../../ml/mind_service.dart';
 import '../../settings/settings_controller.dart';
+import '../badges/moments.dart';
 import '../widgets/board/chess_board.dart';
 import 'concept_view.dart';
 import 'drill_widgets.dart';
+import 'hand_over.dart';
 import 'question_view.dart';
 import 'rush.dart';
 
@@ -80,9 +84,22 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   CoachService get _coach => ref.read(coachProvider);
   bool get _sound => ref.read(settingsProvider).sound;
 
+  /// Kept alive while the drills run.
+  ProviderSubscription<Refuter>? _refuter;
+
+  /// Done when the player has seen enough of the reply to a wrong move.
+  Completer<void>? _seen;
+
+  /// The solution is being played.
+  bool _solution = false;
+
+  /// How long a reply stays on the board.
+  static const _replyShown = Duration(milliseconds: 1600);
+
   @override
   void initState() {
     super.initState();
+    if (!_rush) _refuter = ref.listenManual(refuterProvider, (_, _) {});
     if (_rush) {
       _clock = RushClock(onExpired: () {
         if (mounted && !_finished) _finishRun();
@@ -106,6 +123,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
 
   @override
   void dispose() {
+    _enough();
     _lifecycle?.dispose();
     _clock?.dispose();
     super.dispose();
@@ -135,12 +153,15 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         _finishRun();
         return;
       }
-      final pz = d.puzzle;
+      // These have a position but no moves: they are played on their own board.
+      final own = d.kind == DrillKind.endgame || d.kind == DrillKind.playout;
+      final pz = own ? null : d.puzzle;
       setState(() {
         _drill = d;
         _loading = false;
         _puzzle = pz == null ? null : PuzzleController(fen: pz.fen, moves: pz.moves, accepted: d.accepted);
       });
+      if (_puzzle != null) unawaited(_refuter?.read().warm());
       _watch
         ..reset()
         ..start();
@@ -160,6 +181,33 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
           _loading = false;
         });
       }
+    }
+  }
+
+  /// Back from the drill's or the game's own screen, which told the coach
+  /// if it was finished. If it was not, it is offered again.
+  Future<void> _handedBack() async {
+    final id = _drill?.session?.toInt();
+    if (id != null) {
+      try {
+        // What the session earned there.
+        final xp = (await _coach.session(id)).xp.toInt();
+        if (mounted) setState(() => _xp = math.max(_xp, xp));
+      } catch (e) {
+        debugPrint('No news of the session: $e');
+      }
+    }
+    if (mounted) await _next();
+  }
+
+  Future<void> _putOff() async {
+    final id = _drill?.session?.toInt();
+    if (id == null) return;
+    try {
+      await _coach.putOff(id);
+      if (mounted) await _next();
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
     }
   }
 
@@ -205,9 +253,15 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   }
 
   void _celebrate(DrillFeedback fb) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Daily goal reached. Streak: ${fb.streak.current} ${fb.streak.current == 1 ? 'day' : 'days'}.'),
-    ));
+    final n = fb.streak.current;
+    final streak = (ref.read(badgesShownProvider).value ?? false) && n > 1 ? ' $n days in a row.' : '';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Daily goal reached.$streak')));
+  }
+
+  /// Leaves the summary, by way of what was earned.
+  Future<void> _leave() async {
+    await finishMoments(context, ref);
+    if (mounted) await Navigator.maybePop(context);
   }
 
   // ------------------------------------------------------------- puzzles
@@ -215,6 +269,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   Future<void> _onMove(NormalMove move) async {
     final p = _puzzle;
     if (p == null || !p.awaitingPlayer) return;
+    final solutions = p.solutions;
     final outcome = p.play(move);
     switch (outcome) {
       case MoveOutcome.wrong:
@@ -229,6 +284,8 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
           } else {
             await _next();
           }
+        } else {
+          await _showReply(p, move, solutions);
         }
       case MoveOutcome.correct:
         if (_sound) Sounds.instance.correct();
@@ -246,6 +303,33 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     }
   }
 
+  /// Lets a wrong move happen: the reply on the board and a sentence about
+  /// it, then back to the puzzle.
+  Future<void> _showReply(PuzzleController p, NormalMove move, List<NormalMove> solutions) async {
+    setState(() => p.tryOut(move));
+    final (punishment, _) = await (
+      _refuter!.read().answer(p.position, move, solutions: solutions),
+      // The wrong move lands before it is answered.
+      Future<void>.delayed(const Duration(milliseconds: 320)),
+    ).wait;
+    if (!mounted || !identical(p, _puzzle) || !p.answering) return;
+    setState(() => p.answer(punishment));
+    if (punishment != null) {
+      if (_sound && punishment.reply != null) Sounds.instance.move();
+      final seen = _seen = Completer<void>();
+      final timer = Timer(_replyShown, _enough);
+      await seen.future;
+      timer.cancel();
+      if (!mounted || !identical(p, _puzzle)) return;
+    }
+    setState(p.takeBack);
+  }
+
+  void _enough() {
+    _seen?.complete();
+    _seen = null;
+  }
+
   void _hint() {
     final p = _puzzle;
     if (p == null || !p.awaitingPlayer) return;
@@ -254,13 +338,15 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
 
   Future<void> _showSolution() async {
     final p = _puzzle;
-    if (p == null) return;
+    if (p == null || _solution) return;
     p.hints = 3;
-    while (mounted && p.status == PuzzleStatus.playing) {
+    _solution = true;
+    while (mounted && identical(p, _puzzle) && p.status == PuzzleStatus.playing) {
       setState(p.step);
       if (_sound) Sounds.instance.move();
       await Future<void>.delayed(const Duration(milliseconds: 650));
     }
+    _solution = false;
     if (mounted && _drill?.kind != DrillKind.example) await _record(success: false, hints: 3);
   }
 
@@ -310,7 +396,8 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         done: _done,
         xp: _xp,
         best: _rush ? ref.watch(rushBestProvider).value : null,
-        onDone: () => Navigator.maybePop(context),
+        news: const MomentsLines(),
+        onDone: _leave,
       );
     }
     if (_error != null) {
@@ -325,6 +412,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         onDone: () => _feedback == null ? _record(success: true, hints: 0) : _next(),
       ),
       DrillKind.question when d.question != null => _questionView(d, d.question!),
+      DrillKind.endgame || DrillKind.playout || DrillKind.game when d.session != null => HandOver(drill: d, onBack: _handedBack, onLater: _putOff),
       _ => _puzzleView(d),
     };
   }
@@ -365,16 +453,16 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     final marks = <Square>[if (p.hints >= 2 && expected != null) expected.from];
     final arrows = <BoardArrow>[if (p.hints >= 3 && expected != null) BoardArrow(expected.from, expected.to)];
     final done = p.status == PuzzleStatus.solved;
-    final board = ChessBoard(
-      position: p.position,
+    final Widget board = ChessBoard(
+      position: p.boardPosition,
       orientation: p.solver,
       theme: settings.boardTheme,
       pieceSet: settings.pieceSet,
       coordinates: settings.coordinates,
-      lastMove: p.lastMove,
+      lastMove: p.boardMove,
       marks: marks,
       arrows: arrows,
-      onMove: !example && p.awaitingPlayer && _feedback == null ? _onMove : null,
+      onMove: !example && p.awaitingPlayer && !_solution ? _onMove : null,
       semanticLabel: 'Puzzle board, ${p.solver == Side.white ? 'White' : 'Black'} to move',
     );
     final info = PuzzleInfo(
@@ -408,7 +496,12 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         await _next();
       },
     );
-    return _BoardLayout(board: board, info: info, actions: actions);
+    return _BoardLayout(
+      // A touch on the board while a reply is shown: they have seen it.
+      board: Listener(onPointerDown: (_) => _enough(), child: board),
+      info: info,
+      actions: actions,
+    );
   }
 }
 

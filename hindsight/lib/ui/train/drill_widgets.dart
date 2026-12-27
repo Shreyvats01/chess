@@ -32,6 +32,7 @@ class PuzzleInfo extends StatelessWidget {
     final (title, color) = switch (p.status) {
       PuzzleStatus.ready => ('Watch your opponent\'s move', HColors.textSecondary),
       PuzzleStatus.playing when example => ('Worked example', HColors.text),
+      PuzzleStatus.playing when p.answering => ('Not quite.', HColors.danger),
       PuzzleStatus.playing when p.missed => ('Not quite. Try another move.', HColors.danger),
       PuzzleStatus.playing when p.index > 1 => ('Good. Keep going.', HColors.win),
       PuzzleStatus.playing => ('$side to move: find the best move', HColors.text),
@@ -46,6 +47,10 @@ class PuzzleInfo extends StatelessWidget {
         if (drill.why.isNotEmpty)
           HIconButton(HIcons.info, tooltip: 'Why this?', size: 20, color: HColors.textSecondary, onPressed: () => _why(context)),
       ]),
+      if (p.punishment case final punishment?) ...[
+        const SizedBox(height: HSpace.x1),
+        Semantics(liveRegion: true, child: Text(punishment.text, style: HType.body)),
+      ],
       if (showSkill && drill.skillName != null) ...[
         const SizedBox(height: 2),
         Text(drill.skillName!, style: HType.caption),
@@ -258,7 +263,7 @@ class DrillProblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(HSpace.x8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(HIcons.warning, size: 32, color: HColors.danger),

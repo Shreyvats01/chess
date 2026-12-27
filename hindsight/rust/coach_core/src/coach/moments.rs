@@ -69,7 +69,7 @@ impl Coach {
                 row
             })
             .collect();
-        self.habits = None;
+        self.games_changed();
         self.store.tx(|s| s.add_moments(&game, &rows, KEEP_MOMENTS))
     }
 

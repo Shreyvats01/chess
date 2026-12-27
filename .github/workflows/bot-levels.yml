@@ -1,0 +1,97 @@
+# Plays the app's bots against each other to see that their ratings hold:
+# 200 games for each pair of levels 100 points apart, and for the coach
+# brain's levels against the Coach bot. Takes up to two hours, so it runs
+# only when what decides a bot's strength changes, or by hand.
+name: Bot levels
+
+on:
+  pull_request:
+    paths:
+      - hindsight/lib/play/bot.dart
+      - hindsight/lib/play/human_bot.dart
+      - hindsight/packages/stockfish_bridge/src/**
+      - hindsight/test/play/bot_levels_test.dart
+      - hindsight/tool/fetch_nnue.sh
+      - .github/workflows/bot-levels.yml
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Games for each pair
+        default: '200'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  levels:
+    name: ${{ matrix.from }} to ${{ matrix.to }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: hindsight
+    strategy:
+      fail-fast: false
+      matrix:
+        # The stronger the level, the longer it thinks.
+        include:
+          - {from: 400, to: 2200}
+          - {from: 2200, to: 2500}
+          - {from: 2500, to: 2700}
+          - {from: 2700, to: 2800}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-hindsight
+
+      - name: Cache the Maia-3 models
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/hindsight/maia3
+          key: maia3-${{ hashFiles('hindsight/tool/fetch_maia3.sh') }}
+
+      - name: Restore the Stockfish network
+        uses: actions/cache@v5
+        with:
+          path: hindsight/assets/nnue/*.nnue
+          key: nnue-${{ hashFiles('hindsight/tool/fetch_nnue.sh') }}
+
+      - name: Fetch the networks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tool/fetch_nnue.sh
+          tool/fetch_maia3.sh
+
+      - name: Play
+        env:
+          BOT_GAMES: ${{ inputs.games || '200' }}
+          BOT_FROM: ${{ matrix.from }}
+          BOT_TO: ${{ matrix.to }}
+        run: |
+          set -o pipefail
+          cmake -S packages/stockfish_bridge/src -B "$RUNNER_TEMP/stockfish" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/stockfish" -j "$(nproc)"
+          (cd rust && cargo build --release --locked -p coach_api)
+          STOCKFISH_NNUE=$(ls "$PWD"/assets/nnue/*.nnue)
+          export STOCKFISH_NNUE
+          export STOCKFISH_BRIDGE_LIBRARY="$RUNNER_TEMP/stockfish/libstockfish_bridge.so"
+          export COACH_API_LIB="$PWD/rust/target/release/libcoach_api.so"
+          export MAIA3_DIR="$HOME/.cache/hindsight/maia3"
+          flutter test test/play/bot_levels_test.dart | tee "$RUNNER_TEMP/levels.txt"
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo '### Bot levels'
+            echo '```'
+            grep -h '^LEVELS' "$RUNNER_TEMP/levels.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

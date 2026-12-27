@@ -3,12 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
+import '../../coach/strategy.dart';
 import '../../design/design.dart';
 import '../settings/puzzle_library_screen.dart';
+import 'checks_screen.dart';
 import 'drill_screen.dart';
 import 'drill_widgets.dart';
 import 'endgame_screen.dart';
 import 'openings_screen.dart';
+import 'playouts_screen.dart';
+import 'strategy_screen.dart';
 
 /// Train: free practice by mode or theme, and the skill path.
 class TrainScreen extends ConsumerWidget {
@@ -20,6 +24,9 @@ class TrainScreen extends ConsumerWidget {
     final path = ref.watch(pathProvider);
     final best = ref.watch(rushBestProvider).value ?? 0;
     final endgames = ref.watch(endgamesProvider).value;
+    final playouts = ref.watch(playoutsProvider).value;
+    final checks = ref.watch(checkRecordProvider).value;
+    final strategy = ref.watch(strategyDoneProvider).value?.length ?? 0;
     final leaks = ref.watch(openingLeakCountProvider).value;
     final margin = HSpace.margin(context);
     final t = today.value;
@@ -56,18 +63,44 @@ class TrainScreen extends ConsumerWidget {
                 onTap: hasPuzzles ? () => openDrills(context, ref, const RushDrills()) : null,
               ),
               HRow(
+                leading: const _ModeIcon(HIcons.warning),
+                title: 'Blunder check',
+                subtitle: checks == null || checks.total == 0
+                    ? 'Is this move safe? Which of these two?'
+                    : '${checks.right} of ${checks.total} right so far',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen())),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.timer),
+                title: 'Against the clock',
+                subtitle: 'Five decisions in 90 seconds${checks == null || checks.best == 0 ? '' : '  ·  Best ${checks.best}'}',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true))),
+              ),
+              HRow(
                 leading: const _ModeIcon(HIcons.book),
                 title: 'Your openings',
                 subtitle: leaks == null || leaks == 0
-                    ? 'Line practice from your own games'
+                    ? 'Lines to learn, and your own games'
                     : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.compass),
+                title: 'Strategy',
+                subtitle: strategy == 0 ? 'Plans, weak squares, good trades' : '$strategy of 12 lessons done',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const StrategyScreen())),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.crown),
                 title: 'Endgames',
                 subtitle: _endgameLine(endgames),
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EndgamesScreen())),
+              ),
+              HRow(
+                leading: const _ModeIcon(HIcons.play),
+                title: 'Play it out',
+                subtitle: _playoutLine(playouts),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen())),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.list),
@@ -104,6 +137,13 @@ String _endgameLine(List<EndgameView>? list) {
   final stars = list.fold<int>(0, (n, e) => n + e.stars);
   final earned = '$stars of ${3 * list.length} stars';
   return due == 0 ? 'Mates, pawn and rook endings  ·  $earned' : '$due due again  ·  $earned';
+}
+
+String _playoutLine(List<PlayoutView>? list) {
+  final due = list?.where((p) => p.due).length ?? 0;
+  final fresh = list?.where((p) => p.attempts == 0).length ?? 0;
+  if (due > 0) return '$due due again  ·  From your own games';
+  return fresh == 0 ? 'Wins that got away, from your own games' : '$fresh from your own games, where they turned';
 }
 
 class _ModeIcon extends StatelessWidget {

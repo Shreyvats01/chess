@@ -187,6 +187,7 @@ impl Coach {
 
     /// Schedules a card after a review. Returns the days until the next.
     pub(super) fn review_card(&mut self, card: &mut CardRow, grade: Grade, ms: u64, clock: Clock) -> Result<f32> {
+        let due = card.due_ms <= clock.now_ms;
         let s = self.memory.review(card.memory.zip(card.last_ms), grade, clock.now_ms)?;
         if grade == Grade::Again && card.reps > 0 {
             card.lapses += 1;
@@ -196,7 +197,7 @@ impl Coach {
         card.last_ms = Some(clock.now_ms);
         card.reps += 1;
         self.store.update_card_schedule(card)?;
-        self.store.log_review(card.id, clock.now_ms, grade as u32, ms)?;
+        self.store.log_review(card.id, clock.now_ms, grade as u32, ms, due)?;
         Ok(s.interval_days)
     }
 
@@ -273,6 +274,12 @@ impl Coach {
         let mut fb = self.apply_result(drill, result, mode, clock)?;
         if let Some(sid) = drill.session {
             self.advance_session(sid, drill, result, clock, &mut fb)?;
+        } else if matches!(drill.kind, DrillKind::Endgame | DrillKind::Playout | DrillKind::Game)
+            && let Some((sid, block)) = self.open_block(drill, clock)?
+        {
+            // Done outside the session, it still counts for today's.
+            let d = Drill { block: Some(block), ..drill.clone() };
+            self.advance_session(sid, &d, result, clock, &mut fb)?;
         }
         Ok(fb)
     }
@@ -283,7 +290,8 @@ impl Coach {
         let mut fb = Feedback::default();
         let mut daily = self.store.daily(day)?;
         let was_met = daily.goal_met;
-        daily.ms += i64::from(r.ms.min(10 * 60_000));
+        let longest = if d.kind == DrillKind::Game { 60 } else { 10 };
+        daily.ms += i64::from(r.ms.min(longest * 60_000));
 
         match d.kind {
             DrillKind::Concept => {
@@ -297,6 +305,10 @@ impl Coach {
             }
             DrillKind::Endgame => {
                 self.apply_endgame(d, r, &mut fb, clock)?;
+                daily.reviews += 1;
+            }
+            DrillKind::Playout => {
+                self.apply_playout(d, r, &mut fb, clock)?;
                 daily.reviews += 1;
             }
             DrillKind::Card => {
@@ -322,6 +334,7 @@ impl Coach {
                     fb.skills = self.update_skills(&[def.id], f64::from(rating), rd, score, clock)?;
                 }
                 if let Some(p) = served {
+                    let level = self.skill_rating(card.skill.as_deref().and_then(skills::skill), clock)?.rating;
                     // Seen, so that it is not served again as new.
                     let overall = self.overall(clock)?.glicko.rating;
                     self.seen.insert(p.id.clone());
@@ -337,6 +350,7 @@ impl Coach {
                         mode: "habit".into(),
                         before: overall,
                         after: overall,
+                        level: Some(level),
                     })?;
                 }
             }
@@ -345,17 +359,20 @@ impl Coach {
                 fb.xp = habits::xp_for_review(grade);
                 daily.reviews += 1;
             }
+            // The game itself is rewarded when the coach has learned from it.
+            DrillKind::Game => {}
             DrillKind::Question => {
                 fb.xp = if r.success { habits::XP_QUESTION } else { 0 };
             }
             DrillKind::Puzzle => {
                 let p = d.puzzle.as_ref().expect("puzzle drill");
                 self.seen.insert(p.id.clone());
+                let skill = d.skill.as_deref().and_then(skills::skill);
+                let level = self.skill_rating(skill, clock)?;
                 if d.rated {
                     // The knowledge memory predicts first (judged in shadow
                     // against the ratings), then learns.
-                    let skill = d.skill.as_deref().and_then(skills::skill);
-                    let base = self.skill_rating(skill, clock)?.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
+                    let base = level.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
                     let ctx = self.knowledge_context(skill, base, clock)?;
                     let mut k = self.knowledge()?;
                     k.observe(&ctx, r.success && r.hints == 0);
@@ -372,9 +389,12 @@ impl Coach {
                         .map(|s| s.id)
                         .collect();
                     if let Some(s) = d.skill.as_deref().and_then(skills::skill)
-                        && !ids.contains(&s.id) {
-                            ids.push(s.id);
-                        }
+                        && !ids.contains(&s.id)
+                        // Winning won games says more about this than puzzles.
+                        && !(s.id == PlayoutGoal::Win.skill() && self.plays_out()?)
+                    {
+                        ids.push(s.id);
+                    }
                     fb.skills = self.update_skills(&ids, f64::from(p.rating), f64::from(p.rd.max(45)), score, clock)?;
                     fb.rating_before = Some(before);
                     fb.rating_after = Some(overall.glicko.rating);
@@ -391,6 +411,7 @@ impl Coach {
                     mode: mode.to_string(),
                     before,
                     after: overall.glicko.rating,
+                    level: Some(level.rating),
                 })?;
                 daily.puzzles += 1;
                 if r.success {
@@ -410,6 +431,7 @@ impl Coach {
             fb.goal_met_now = true;
         }
         self.store.save_daily(&daily)?;
+        self.settle_repair(day)?;
         if fb.goal_met_now {
             let s = self.streak(clock)?;
             if s.current > 0 && s.current % habits::FREEZE_EVERY == 0 {
@@ -475,7 +497,7 @@ impl Coach {
             c.last_ms = Some(clock.now_ms);
             c.reps = 1;
             self.store.update_card_schedule(&c)?;
-            self.store.log_review(id, clock.now_ms, Grade::Again as u32, 0)?;
+            self.store.log_review(id, clock.now_ms, Grade::Again as u32, 0, false)?;
             #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
             return Ok(Some((c.due_ms - clock.now_ms) as f32 / DAY_MS as f32));
         }

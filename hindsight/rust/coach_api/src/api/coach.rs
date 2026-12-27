@@ -15,19 +15,24 @@ use std::{
 
 use anyhow::{Result, anyhow};
 pub use coach_core::{
+    backup::SnapshotInfo,
     coach::{
-        BlockView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
-        GamesSummary, IngestReport, Lookalike,
-        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
+        BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult, EndgameView, Feedback as DrillFeedback, GameDigest,
+        Find, GamesSummary, IngestReport, Lookalike, Moments, MonthView, ProofItem, Quest, QuestKind, Quests, Record, Repair,
+        Level, Moment, MoveFact, OpeningPly, OpeningView, PackInfo, PlayoutGoal, PlayoutView, RepertoireMove, PathUnit, Progress, Question, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, ThemeChoice,
         Today, TrainMode, Weekly,
+        Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
     },
+    badges::{Piece, Proof, Rank},
     habits::Streak,
     mistakes::habit::{Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
     pack::Puzzle,
+    strength::Strength,
     endgames::{EndgameGoal, EndgameJudge},
     planner::BlockKind,
+    program::{Intake, Purpose, TaskKind, Verdict, Want},
     tablebase::{Ending, Outcome as TbOutcome, Probe as TbProbe, ProbeMove as TbMove},
     util::Clock,
 };
@@ -78,6 +83,17 @@ pub fn close_coach() {
     let mut guard = lock();
     GENERATION.fetch_add(1, Ordering::SeqCst);
     *guard = None;
+}
+
+/// Writes a copy of everything the coach knows to `to`, for a backup.
+pub fn snapshot_coach(to: String) -> Result<SnapshotInfo> {
+    with(|c| c.snapshot(Path::new(&to)))
+}
+
+/// Checks that the file at `path` is a coach's memory this version can use
+/// and brings it up to date. Does not touch the open coach.
+pub fn check_snapshot(path: String) -> Result<SnapshotInfo> {
+    Ok(coach_core::backup::check_snapshot(Path::new(&path))?)
 }
 
 /// Refits FSRS on its own thread when enough new reviews have come in. The
@@ -295,6 +311,19 @@ pub fn session_next(id: i64, clock: Clock) -> Result<Option<Drill>> {
     with(|c| c.session_next(id, clock))
 }
 
+/// "Not today" for the session's endgame, play-out, openings or game: what
+/// is left of that block is dropped, and comes back when its turn does.
+pub fn put_off(id: i64, clock: Clock) -> Result<SessionView> {
+    with(|c| c.put_off(id, clock))
+}
+
+/// A game against the coach has ended after `plies` moves and `ms` of play.
+/// It completes the game in today's session. None when it was too short to
+/// count.
+pub fn game_played(plies: u32, ms: u32, clock: Clock) -> Result<Option<DrillFeedback>> {
+    with(|c| c.game_played(plies, ms, clock))
+}
+
 /// A lesson from the skill path as its own short session (concept, two
 /// examples, practice); drive it with [`session_next`].
 pub fn start_lesson(skill: String, clock: Clock) -> Result<SessionView> {
@@ -327,7 +356,13 @@ pub fn opening_tree(side: String) -> Result<Vec<RepertoireMove>> {
     with(|c| c.opening_tree(&side))
 }
 
-/// The card for a costly move of yours at `fen`, if there is one.
+/// Makes a card of a move missed in a line the player chose to learn.
+pub fn line_missed(side: String, fen: String, previous: String, moves: Vec<String>, clock: Clock) -> Result<()> {
+    with(|c| c.line_missed(&side, &fen, &previous, &moves, clock))
+}
+
+/// The card for a costly move of yours at `fen`, if there is one; with
+/// "white-line" or "black-line" for a move missed in a chosen line.
 pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
     with(|c| c.opening_drill(&side, &fen))
 }
@@ -336,6 +371,163 @@ pub fn opening_drill(side: String, fen: String) -> Result<Option<Drill>> {
 /// its opening and its moves, each once. Returns the opening cards made.
 pub fn backfill_game(game: GameDigest, clock: Clock) -> Result<u32> {
     with(|c| c.backfill_game(&game, clock))
+}
+
+// --------------------------------------------------------------- badges --
+
+/// Every badge with its ladder and how far the player is.
+pub fn badges() -> Result<Vec<BadgeView>> {
+    with(Coach::badges)
+}
+
+/// What was earned and has not been seen yet, each badge once. The first
+/// time, that is what the history had already earned.
+pub fn moments(clock: Clock) -> Result<Moments> {
+    with(|c| c.moments(clock))
+}
+
+/// The player has seen all that [`moments`] told.
+pub fn see_moments(clock: Clock) -> Result<()> {
+    with(|c| c.see_moments(clock))
+}
+
+/// A game that would count once it is reviewed to the end.
+pub fn review_open(game: String) -> Result<bool> {
+    with(|c| c.review_open(&game))
+}
+
+/// Whether the app shows quests, badges and streaks at all.
+pub fn badges_shown() -> Result<bool> {
+    with(|c| c.badges_shown())
+}
+
+pub fn show_badges(shown: bool) -> Result<()> {
+    with(|c| c.show_badges(shown))
+}
+
+/// The player's own mistakes that are due, or their opening moves.
+pub fn due_drills(openings: bool, clock: Clock) -> Result<Vec<Drill>> {
+    with(|c| c.due_drills(openings, clock))
+}
+
+// ------------------------------------------------------- the plan maker --
+
+/// What a plan can be for, the coach's own pick first.
+pub fn plan_options(clock: Clock) -> Result<PlanOptions> {
+    with(|c| c.plan_options(clock))
+}
+
+/// The plan these answers make. Nothing is kept.
+pub fn preview_plan(intake: Intake, clock: Clock) -> Result<PlanPreview> {
+    with(|c| c.preview_plan(&intake, clock))
+}
+
+/// Starts a plan. One that was running stops.
+pub fn start_plan(intake: Intake, clock: Clock) -> Result<PlanView> {
+    with(|c| c.start_plan(&intake, clock))
+}
+
+/// The plan that runs, or the last one until its report has been read.
+pub fn current_plan(clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.current_plan(clock))
+}
+
+/// Ends the week with how it was. None when there is nothing to look back on.
+pub fn check_week(feel: Feel, clock: Clock) -> Result<Option<WeekCheck>> {
+    with(|c| c.check_week(feel, clock))
+}
+
+/// Training days: Monday is the lowest of seven bits.
+pub fn set_plan_days(days: u32, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::Days(days), clock))
+}
+
+pub fn set_plan_minutes(minutes: u32, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::Minutes(minutes), clock))
+}
+
+/// What the session follows, and the minute of the day to be reminded at.
+pub fn set_plan_time(cue: String, remind_at: Option<u32>, clock: Clock) -> Result<Option<PlanView>> {
+    with(|c| c.change_plan(&PlanChange::When(cue, remind_at), clock))
+}
+
+pub enum PlanStep {
+    Pause,
+    Resume,
+    /// Ends it, without a report.
+    Stop,
+    /// Takes the smaller plan that was offered, or leaves things as they are.
+    TakeOffer,
+    KeepAsIs,
+    /// The report has been read.
+    Seen,
+    /// The latest change has been read.
+    NoteSeen,
+}
+
+pub fn move_plan(step: PlanStep, clock: Clock) -> Result<Option<PlanView>> {
+    let change = match step {
+        PlanStep::Pause => PlanChange::Pause,
+        PlanStep::Resume => PlanChange::Resume,
+        PlanStep::Stop => PlanChange::Stop,
+        PlanStep::TakeOffer => PlanChange::TakeOffer,
+        PlanStep::KeepAsIs => PlanChange::KeepAsIs,
+        PlanStep::Seen => PlanChange::Seen,
+        PlanStep::NoteSeen => PlanChange::NoteSeen,
+    };
+    with(|c| c.change_plan(&change, clock))
+}
+
+/// What a plan came to.
+pub fn plan_report(id: i64, clock: Clock) -> Result<PlanReport> {
+    with(|c| c.plan_report(id, clock))
+}
+
+/// The plans that were finished, the latest first.
+pub fn finished_plans() -> Result<Vec<PastPlan>> {
+    with(|c| c.finished_plans())
+}
+
+/// The reminders the phone should hold from now on, in place of those it
+/// has. None when the player wants none, or no plan runs.
+pub fn reminders(clock: Clock) -> Result<Vec<Reminder>> {
+    with(|c| c.reminders(clock))
+}
+
+/// Today's three quests and the month's badge.
+pub fn quests(clock: Clock) -> Result<Quests> {
+    with(|c| c.quests(clock))
+}
+
+/// Swaps one of today's quests for another, once a day.
+pub fn swap_quest(slot: u32, clock: Clock) -> Result<Quests> {
+    with(|c| c.swap_quest(slot, clock))
+}
+
+/// The months whose badge was earned, oldest first.
+pub fn earned_months() -> Result<Vec<MonthView>> {
+    with(|c| c.earned_months())
+}
+
+/// The best the player has done.
+pub fn records(clock: Clock) -> Result<Vec<Record>> {
+    with(|c| c.records(clock))
+}
+
+/// Rare things found in the player's games, newest first.
+pub fn finds() -> Result<Vec<Find>> {
+    with(|c| c.finds())
+}
+
+/// The games, puzzles or positions that earned a step.
+pub fn badge_proof(id: String, step: u32) -> Result<Vec<ProofItem>> {
+    with(|c| c.badge_proof(&id, step))
+}
+
+/// The player went through a game's review to the end. False when that was
+/// known, or the coach has not learned the game.
+pub fn mark_reviewed(game: String, clock: Clock) -> Result<bool> {
+    with(|c| c.mark_reviewed(&game, clock))
 }
 
 // ------------------------------------------------------------- endgames --
@@ -349,6 +541,60 @@ pub fn endgames(clock: Clock) -> Result<Vec<EndgameView>> {
 /// to three minus the stars earned (and `success` false when it failed).
 pub fn endgame_drill(id: String, clock: Clock) -> Result<Drill> {
     with(|c| c.endgame_drill(&id, clock))
+}
+
+#[frb(mirror(CheckView))]
+pub struct _CheckView {
+    pub fen: String,
+    pub first: String,
+    pub second: Option<String>,
+    pub safe: bool,
+    pub best: Option<String>,
+    pub loss: f64,
+    pub game: Option<String>,
+    pub opponent: Option<String>,
+}
+
+#[frb(mirror(CheckRecord))]
+pub struct _CheckRecord {
+    pub right: u32,
+    pub total: u32,
+    pub best: u32,
+}
+
+/// Up to `n` questions about moves: safe or not, or which of two.
+pub fn checks(n: u32, clock: Clock) -> Result<Vec<CheckView>> {
+    with(|c| c.checks(n, clock))
+}
+
+pub fn check_record() -> Result<CheckRecord> {
+    with(|c| c.check_record())
+}
+
+/// Tells the coach how a round of them went.
+pub fn checks_done(right: u32, total: u32, ms: u32, timed: bool, clock: Clock) -> Result<DrillFeedback> {
+    with(|c| c.checks_done(right, total, ms, timed, clock))
+}
+
+/// The ids of the strategy lessons that were finished.
+pub fn strategy_finished() -> Result<Vec<String>> {
+    with(|c| c.strategy_finished())
+}
+
+/// Tells the coach that a strategy lesson is finished, and how it went.
+pub fn strategy_done(id: String, right: u32, total: u32, ms: u32, clock: Clock) -> Result<DrillFeedback> {
+    with(|c| c.strategy_done(&id, right, total, ms, clock))
+}
+
+/// Positions from the player's games to play on from: those that are due,
+/// then new ones, then the rest.
+pub fn playouts(clock: Clock) -> Result<Vec<PlayoutView>> {
+    with(|c| c.playouts(clock))
+}
+
+/// Starts play-out `id`. Record it with [`record_drill`].
+pub fn playout_drill(id: String, clock: Clock) -> Result<Drill> {
+    with(|c| c.playout_drill(&id, clock))
 }
 
 /// The tablebase verdict for a king and queen, rook or pawn against king
@@ -407,6 +653,8 @@ pub enum _DrillKind {
     Endgame,
     Moment,
     Question,
+    Game,
+    Playout,
 }
 
 #[frb(mirror(Question))]
@@ -512,6 +760,7 @@ pub struct _Habit {
     pub causes: Vec<CauseCount>,
     pub formed_ms: i64,
     pub status_ms: i64,
+    pub kept_ms: Option<i64>,
     pub last_ms: i64,
     pub curve: Vec<f64>,
     pub moments: Vec<HabitMoment>,
@@ -573,6 +822,32 @@ pub struct _EndgameView {
     pub due: bool,
 }
 
+#[frb(mirror(PlayoutGoal))]
+pub enum _PlayoutGoal {
+    Win,
+    Hold,
+}
+
+#[frb(mirror(PlayoutView))]
+pub struct _PlayoutView {
+    pub id: String,
+    pub goal: PlayoutGoal,
+    pub fen: String,
+    pub ply: u32,
+    pub played: String,
+    pub game: String,
+    pub opponent: Option<String>,
+    pub at_ms: i64,
+    pub keep: f64,
+    pub moves: u32,
+    pub slip: f64,
+    pub skill: String,
+    pub skill_name: String,
+    pub attempts: u32,
+    pub passed: bool,
+    pub due: bool,
+}
+
 #[frb(mirror(Ending))]
 pub enum _Ending {
     Kqk,
@@ -612,6 +887,11 @@ pub enum _BlockKind {
     Focus,
     Mix,
     Habit,
+    Endgame,
+    Playout,
+    Opening,
+    Game,
+    Check,
 }
 
 #[frb(mirror(Puzzle))]
@@ -651,6 +931,7 @@ pub struct _Drill {
     pub skill_name: Option<String>,
     pub idea: String,
     pub why: String,
+    pub base_min: Option<u32>,
     pub session: Option<i64>,
     pub block: Option<BlockKind>,
     pub rated: bool,
@@ -671,6 +952,14 @@ pub struct _SkillChange {
     pub name: String,
     pub before: f64,
     pub after: f64,
+}
+
+#[frb(mirror(SnapshotInfo))]
+pub struct _SnapshotInfo {
+    pub schema: u32,
+    pub games: u32,
+    pub puzzles: u32,
+    pub days: u32,
 }
 
 #[frb(mirror(Streak))]
@@ -718,6 +1007,158 @@ pub struct _Moment {
     pub extra: bool,
 }
 
+#[frb(mirror(Piece))]
+pub enum _Piece {
+    Pawn,
+    Knight,
+    Bishop,
+    Rook,
+    Queen,
+    King,
+}
+
+#[frb(mirror(Rank))]
+pub struct _Rank {
+    pub piece: Piece,
+    pub thirds: u32,
+    pub crowns: u32,
+}
+
+#[frb(mirror(Proof))]
+pub enum _Proof {
+    Game,
+    Puzzle,
+    Card,
+    Habit,
+    Endgame,
+    Lesson,
+    Day,
+    Week,
+}
+
+#[frb(mirror(BadgeStep))]
+pub struct _BadgeStep {
+    pub step: u32,
+    pub at_ms: i64,
+    pub value: u32,
+}
+
+#[frb(mirror(BadgeView))]
+pub struct _BadgeView {
+    pub id: String,
+    pub name: String,
+    pub what: String,
+    pub rule: String,
+    pub value: u32,
+    pub step: u32,
+    pub rank: Option<Rank>,
+    pub next: Option<u32>,
+    pub left: u32,
+    pub said: String,
+    pub to_next: String,
+    pub earned: Vec<BadgeStep>,
+    pub ladder: Vec<u32>,
+}
+
+#[frb(mirror(BadgeNews))]
+pub struct _BadgeNews {
+    pub id: String,
+    pub name: String,
+    pub step: u32,
+    pub rank: Rank,
+    pub new_piece: bool,
+    pub value: u32,
+    pub said: String,
+    pub to_next: String,
+}
+
+#[frb(mirror(Moments))]
+pub struct _Moments {
+    pub first: bool,
+    pub news: Vec<BadgeNews>,
+    pub months: Vec<MonthView>,
+    pub finds: Vec<Find>,
+    pub records: Vec<Record>,
+}
+
+#[frb(mirror(Find))]
+pub struct _Find {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+    pub at_ms: i64,
+    pub game: String,
+    pub ply: u32,
+}
+
+#[frb(mirror(Record))]
+pub struct _Record {
+    pub id: String,
+    pub title: String,
+    pub value: String,
+    pub detail: String,
+    pub game: Option<String>,
+}
+
+#[frb(mirror(QuestKind))]
+pub enum _QuestKind {
+    Session,
+    Skill,
+    Mistakes,
+    Review,
+    Endgame,
+    Playout,
+    Opening,
+    Lesson,
+    Game,
+}
+
+#[frb(mirror(Quest))]
+pub struct _Quest {
+    pub slot: u32,
+    pub kind: QuestKind,
+    pub key: String,
+    pub title: String,
+    pub detail: String,
+    pub target: u32,
+    pub progress: u32,
+    pub done: bool,
+}
+
+#[frb(mirror(MonthView))]
+pub struct _MonthView {
+    pub year: i32,
+    pub month: u32,
+    pub points: u32,
+    pub target: u32,
+    pub earned: bool,
+    pub open: bool,
+}
+
+#[frb(mirror(Quests))]
+pub struct _Quests {
+    pub quests: Vec<Quest>,
+    pub can_swap: bool,
+    pub month: MonthView,
+}
+
+#[frb(mirror(Repair))]
+pub struct _Repair {
+    pub days: u32,
+    pub xp_left: i64,
+}
+
+#[frb(mirror(ProofItem))]
+pub struct _ProofItem {
+    pub kind: Proof,
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    pub at_ms: Option<i64>,
+    pub fen: Option<String>,
+    pub game: Option<String>,
+}
+
 #[frb(mirror(GameDigest))]
 pub struct _GameDigest {
     pub id: String,
@@ -739,6 +1180,10 @@ pub struct _GameDigest {
     pub moments: Vec<Moment>,
     pub opening_plies: Vec<OpeningPly>,
     pub moves: Vec<MoveFact>,
+    pub mode: Option<String>,
+    pub unaided: Option<bool>,
+    pub bot_strength: Option<i32>,
+    pub own_rating: Option<i32>,
 }
 
 #[frb(mirror(MoveFact))]
@@ -858,6 +1303,9 @@ pub struct _Weekly {
 pub struct _Today {
     pub coach_line: String,
     pub streak: Streak,
+    pub repair: Option<Repair>,
+    pub days_met: u32,
+    pub badges_shown: bool,
     pub freezes: u32,
     pub xp_today: i64,
     pub goal_xp: i64,
@@ -929,6 +1377,20 @@ pub struct _Progress {
     pub slips: SlipReport,
     pub knowledge: KnowledgeReport,
     pub knowledge_off: bool,
+    pub strength: Vec<Strength>,
+    pub suggested_bot: i32,
+}
+
+#[frb(mirror(Strength))]
+pub struct _Strength {
+    pub id: String,
+    pub name: String,
+    pub rating: f64,
+    pub rd: Option<f64>,
+    pub games: u32,
+    pub needs: u32,
+    pub change: Option<f64>,
+    pub line: Vec<(i64, f64)>,
 }
 
 #[frb(mirror(KnowledgeReport))]
@@ -951,6 +1413,208 @@ pub struct _PathUnit {
     pub complete: bool,
     pub recommended: bool,
     pub rating: f64,
+}
+
+#[frb(mirror(Want))]
+pub enum _Want {
+    WonGames,
+    Blunders,
+    Tactics,
+    Endgames,
+    Openings,
+    Event,
+}
+
+#[frb(mirror(Intake))]
+pub struct _Intake {
+    pub want: Want,
+    pub days: u32,
+    pub minutes: u32,
+    pub weeks: u32,
+    pub event_day: Option<i64>,
+    pub cue: String,
+    pub remind_at: Option<u32>,
+    pub wish: Option<u32>,
+}
+
+#[frb(mirror(Purpose))]
+pub enum _Purpose {
+    Learn,
+    Drill,
+    Apply,
+    Prove,
+}
+
+#[frb(mirror(TaskKind))]
+pub enum _TaskKind {
+    Lesson,
+    Goal,
+    Mixed,
+    Endgames,
+    Playouts,
+    Games,
+    Alone,
+    Reviews,
+    Check,
+}
+
+#[frb(mirror(Verdict))]
+pub enum _Verdict {
+    Open,
+    Likely,
+    Clear,
+}
+
+#[frb(mirror(Feel))]
+pub enum _Feel {
+    TooEasy,
+    Right,
+    TooHard,
+}
+
+#[frb(mirror(PlanStatus))]
+pub enum _PlanStatus {
+    Active,
+    Paused,
+    Finished,
+    Stopped,
+}
+
+#[frb(mirror(WantView))]
+pub struct _WantView {
+    pub want: Want,
+    pub title: String,
+    pub why: String,
+}
+
+#[frb(mirror(PlanOptions))]
+pub struct _PlanOptions {
+    pub wants: Vec<WantView>,
+    pub informed: bool,
+    pub minutes: u32,
+}
+
+#[frb(mirror(GoalView))]
+pub struct _GoalView {
+    pub id: String,
+    pub title: String,
+    pub main: bool,
+    pub why: String,
+    pub before: String,
+    pub since: String,
+    pub verdict: Verdict,
+    pub over: bool,
+}
+
+#[frb(mirror(TaskView))]
+pub struct _TaskView {
+    pub kind: TaskKind,
+    pub title: String,
+    pub detail: String,
+    pub key: String,
+    pub target: u32,
+    pub progress: u32,
+    pub done: bool,
+}
+
+#[frb(mirror(WeekView))]
+pub struct _WeekView {
+    pub week: u32,
+    pub purpose: Purpose,
+    pub title: String,
+    pub about: String,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub planned: u32,
+    pub trained: u32,
+    pub tasks: Vec<TaskView>,
+    pub begun: bool,
+    pub closed: bool,
+}
+
+#[frb(mirror(PlanPreview))]
+pub struct _PlanPreview {
+    pub intake: Intake,
+    pub goals: Vec<GoalView>,
+    pub weeks: Vec<WeekView>,
+    pub instead: Option<WantView>,
+    pub check: bool,
+    pub wish: String,
+}
+
+#[frb(mirror(PlanNote))]
+pub struct _PlanNote {
+    pub at_ms: i64,
+    pub text: String,
+}
+
+#[frb(mirror(PastPlan))]
+pub struct _PastPlan {
+    pub id: i64,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub title: String,
+}
+
+#[frb(mirror(PlanView))]
+pub struct _PlanView {
+    pub id: i64,
+    pub status: PlanStatus,
+    pub intake: Intake,
+    pub goals: Vec<GoalView>,
+    pub weeks: Vec<WeekView>,
+    pub week: u32,
+    pub trains_today: bool,
+    pub next_day: Option<i64>,
+    pub check_due: bool,
+    pub offer: String,
+    pub changes: Vec<PlanNote>,
+    pub note: String,
+    pub focus: String,
+    pub news: String,
+}
+
+#[frb(mirror(Reminder))]
+pub struct _Reminder {
+    pub day: i64,
+    pub minute: u32,
+    pub title: String,
+    pub text: String,
+}
+
+#[frb(mirror(WeekCheck))]
+pub struct _WeekCheck {
+    pub week: WeekView,
+    pub moved: String,
+    pub changes: Vec<String>,
+    pub next: Option<WeekView>,
+}
+
+#[frb(mirror(ReportLine))]
+pub struct _ReportLine {
+    pub title: String,
+    pub text: String,
+    pub verdict: Verdict,
+    pub more: Option<u32>,
+    pub rating: Option<(f64, f64)>,
+}
+
+#[frb(mirror(PlanReport))]
+pub struct _PlanReport {
+    pub id: i64,
+    pub first_day: i64,
+    pub last_day: i64,
+    pub planned: u32,
+    pub trained: u32,
+    pub minutes: u32,
+    pub puzzles: u32,
+    pub games: u32,
+    pub reviews: u32,
+    pub lessons: u32,
+    pub lost: Option<ReportLine>,
+    pub goals: Vec<ReportLine>,
+    pub check: Option<(u32, u32)>,
+    pub next: Option<WantView>,
 }
 
 #[frb(mirror(PackInfo))]

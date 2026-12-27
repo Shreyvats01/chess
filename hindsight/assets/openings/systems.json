@@ -1,0 +1,140 @@
+{
+ "version": 1,
+ "systems": [
+  {
+   "id": "italian",
+   "slot": "white",
+   "name": "1.e4 with the Italian",
+   "idea": "Quick development and open lines. The bishop looks at f7 from the start.",
+   "lines": [
+    "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1",
+    "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O Re1",
+    "e4 e5 Nf3 Nc6 Bc4 Be7 d4 d6 O-O",
+    "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3",
+    "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3",
+    "e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4",
+    "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3",
+    "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O",
+    "e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4",
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3",
+    "e4 d5 exd5 Nf6 d4 Nxd5 Nf3"
+   ]
+  },
+  {
+   "id": "london",
+   "slot": "white",
+   "name": "1.d4 with the London",
+   "idea": "The same solid set-up against almost everything: Bf4, e3, c3, Bd3.",
+   "lines": [
+    "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3",
+    "d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Bd3",
+    "d4 d5 Bf4 c5 e3 Nc6 c3 Qb6 Qb3",
+    "d4 d5 Bf4 Bf5 e3 e6 Bd3 Bxd3 Qxd3",
+    "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3",
+    "d4 Nf6 Bf4 e6 e3 c5 c3 Nc6 Nd2",
+    "d4 g6 e4 Bg7 Nf3 d6 Bc4"
+   ]
+  },
+  {
+   "id": "queens_gambit",
+   "slot": "white",
+   "name": "1.d4 with the Queen's Gambit",
+   "idea": "Offer a wing pawn for the centre. More to learn, more to play for.",
+   "lines": [
+    "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3",
+    "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4",
+    "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 c5 O-O",
+    "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O",
+    "d4 Nf6 c4 e6 Nf3 d5 Nc3 Be7 Bg5",
+    "d4 Nf6 c4 e6 Nf3 Bb4+ Bd2",
+    "d4 Nf6 c4 e6 Nf3 b6 g3",
+    "d4 f5 g3 Nf6 Bg2 e6 Nf3"
+   ]
+  },
+  {
+   "id": "caro_kann",
+   "slot": "e4",
+   "name": "The Caro-Kann",
+   "idea": "Solid pawns and a good light-squared bishop outside them.",
+   "lines": [
+    "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 Nd7 O-O Ne7",
+    "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7",
+    "e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4",
+    "e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6",
+    "e4 c6 Nf3 d5 Nc3 Bg4 h3 Bxf3 Qxf3 e6",
+    "e4 c6 d4 d5 f3 e6 Nc3 Bb4"
+   ]
+  },
+  {
+   "id": "open_games",
+   "slot": "e4",
+   "name": "1...e5, the open games",
+   "idea": "Meet the centre with the centre, and develop as fast as White.",
+   "lines": [
+    "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O",
+    "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6",
+    "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6",
+    "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6",
+    "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4",
+    "e4 e5 Nc3 Nf6 f4 d5",
+    "e4 e5 f4 exf4 Nf3 d5 exd5 Nf6",
+    "e4 e5 Bc4 Nf6 d3 Nc6"
+   ]
+  },
+  {
+   "id": "french",
+   "slot": "e4",
+   "name": "The French",
+   "idea": "Let White advance, then break the chain with ...c5.",
+   "lines": [
+    "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6",
+    "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7",
+    "e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6",
+    "e4 e6 d4 d5 Nd2 c5 exd5 exd5 Ngf3 Nc6",
+    "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6",
+    "e4 e6 Nf3 d5 Nc3 Nf6 e5 Nfd7"
+   ]
+  },
+  {
+   "id": "qgd",
+   "slot": "d4",
+   "name": "The Queen's Gambit Declined",
+   "idea": "Hold the centre with ...d5 and ...e6, castle, then free yourself.",
+   "lines": [
+    "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6",
+    "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6",
+    "d4 d5 c4 e6 Nf3 Nf6 g3 Be7 Bg2 O-O O-O dxc4",
+    "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6",
+    "d4 d5 Nf3 Nf6 e3 e6 Bd3 c5",
+    "d4 d5 Nf3 Nf6 Bf4 c5 e3 Nc6"
+   ]
+  },
+  {
+   "id": "slav",
+   "slot": "d4",
+   "name": "The Slav",
+   "idea": "...d5 held by ...c6, so the light-squared bishop gets out.",
+   "lines": [
+    "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4",
+    "d4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6 Bf4 Nc6 e3 e6",
+    "d4 d5 c4 c6 Nf3 Nf6 e3 Bf5 Nc3 e6",
+    "d4 d5 c4 c6 Nc3 Nf6 e3 e6",
+    "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6",
+    "d4 d5 Nf3 Nf6 e3 Bf5 c4 e6"
+   ]
+  },
+  {
+   "id": "kings_indian",
+   "slot": "d4",
+   "name": "The King's Indian",
+   "idea": "Let White have the centre, then hit it with ...e5 and play for the king.",
+   "lines": [
+    "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6",
+    "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 c5",
+    "d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6",
+    "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6",
+    "d4 Nf6 Nf3 g6 g3 Bg7 Bg2 O-O O-O d6"
+   ]
+  }
+ ]
+}

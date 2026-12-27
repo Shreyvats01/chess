@@ -6,6 +6,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,7 @@ use crate::{
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
     mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
+    strength::{self, Strength},
     pack::{Pack, Puzzle, PuzzleFilter},
     planner::{self, Block, BlockKind, HabitStep, Plan},
     skills::{self, OVERALL, SkillDef, SkillGroup},
@@ -28,23 +30,35 @@ use crate::{
     util::{Clock, DAY_MS, Rng},
 };
 
+mod badges;
+mod checks;
 mod deja_vu;
 mod drills;
 mod endgames;
 mod facts;
+mod finds;
 mod fit;
 mod games;
 mod habit_memory;
 mod moments;
 mod openings;
+mod playouts;
+mod program;
+mod quests;
 mod sessions;
 mod views;
 
+pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
+pub use checks::{CheckRecord, CheckView};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
+pub use finds::{Find, Record};
+pub use program::{Feel, GoalView, PastPlan, PlanChange, PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView};
+pub use quests::{MonthView, Quest, QuestKind, Quests};
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
 pub use crate::mistakes::low_clock;
 pub use openings::RepertoireMove;
+pub use playouts::{PlayoutGoal, PlayoutView};
 pub use fit::{FittedParams, OptimiseJob};
 
 /// Puzzles attempted this recently are not served again.
@@ -101,6 +115,12 @@ pub enum DrillKind {
     Moment,
     /// A question about the position just solved ([`Drill::question`]).
     Question,
+    /// A game to play ([`Drill::base_min`] on each clock). Playing one is
+    /// told to [`Coach::game_played`].
+    Game,
+    /// A position from one of the player's games to play on from (see
+    /// [`Coach::playout_drill`]).
+    Playout,
 }
 
 /// A question with one right answer.
@@ -132,6 +152,9 @@ pub struct Drill {
     /// First-level hint: the idea.
     pub idea: String,
     pub why: String,
+    /// For a game: the minutes on each clock.
+    #[serde(default)]
+    pub base_min: Option<u32>,
     pub session: Option<i64>,
     pub block: Option<BlockKind>,
     pub rated: bool,
@@ -246,6 +269,19 @@ pub struct GameDigest {
     /// personal record of how they play.
     #[serde(default)]
     pub moves: Vec<MoveFact>,
+    /// "bot" for a game played in the app, else the player's own from
+    /// elsewhere.
+    #[serde(default)]
+    pub mode: Option<String>,
+    /// Against a bot: played without any help. None when that is not known.
+    #[serde(default)]
+    pub unaided: Option<bool>,
+    /// Against a bot: how strong it plays, on the bots' own scale.
+    #[serde(default)]
+    pub bot_strength: Option<i32>,
+    /// The player's own rating, as the site gave it in this game.
+    #[serde(default)]
+    pub own_rating: Option<i32>,
 }
 
 /// One of the player's own moves: the position, the move, what it cost and
@@ -345,10 +381,26 @@ pub struct Weekly {
     pub most_improved: Option<SkillChange>,
 }
 
+/// A streak that broke in the last two days. Twice the daily goal in one
+/// day brings it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Repair {
+    /// How long it was.
+    pub days: u32,
+    /// XP still to earn today for it.
+    pub xp_left: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Today {
     pub coach_line: String,
     pub streak: Streak,
+    /// The last streak can still be brought back.
+    pub repair: Option<Repair>,
+    /// Days the goal was met, in all.
+    pub days_met: u32,
+    /// Quests, badges and streaks are shown.
+    pub badges_shown: bool,
     pub freezes: u32,
     pub xp_today: i64,
     pub goal_xp: i64,
@@ -427,6 +479,10 @@ pub struct Progress {
     pub knowledge: KnowledgeReport,
     /// The player switched the knowledge memory off.
     pub knowledge_off: bool,
+    /// How strong they are in games, on each scale they have games on.
+    pub strength: Vec<Strength>,
+    /// How strong a bot to suggest.
+    pub suggested_bot: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -491,6 +547,8 @@ pub struct Coach {
     modes: HashMap<String, String>,
     /// The player's habits, until a new game changes them.
     habits: Option<mistakes::habit::Habits>,
+    /// What a plan is measured by, until then too.
+    past: Option<Arc<program::Past>>,
     /// The position of the habit step just served, for the question on it.
     last_puzzle: Option<Puzzle>,
     /// Practice puzzles for one habit, those most like the player's own
@@ -516,6 +574,14 @@ fn block_title(b: &Block) -> String {
         BlockKind::Lesson => format!("Lesson: {}", b.skill.as_deref().and_then(lessons::unit).map_or("", |u| u.title.as_str())),
         BlockKind::Focus => format!("Focus: {}", skill.unwrap_or("practice")),
         BlockKind::Mix => "Mixed practice".into(),
+        BlockKind::Endgame => match b.item.as_deref().and_then(crate::endgames::get) {
+            Some(e) => format!("Endgame · {}", e.title),
+            None => "Endgame".into(),
+        },
+        BlockKind::Playout => "Play it out".into(),
+        BlockKind::Opening => "Your openings".into(),
+        BlockKind::Game => "A game".into(),
+        BlockKind::Check => "The closing check".into(),
         BlockKind::Habit => {
             use mistakes::habit::{HabitKind, parse_key};
             match b.habit.as_deref().and_then(parse_key) {
@@ -579,6 +645,11 @@ impl Coach {
         Self::with_store(Store::open(db)?, seed)
     }
 
+    /// Writes a copy of everything the coach knows to `to`.
+    pub fn snapshot(&self, to: &Path) -> Result<crate::backup::SnapshotInfo> {
+        self.store.snapshot(to)
+    }
+
     pub fn in_memory(seed: u64) -> Result<Self> {
         Self::with_store(Store::open_in_memory()?, seed)
     }
@@ -597,6 +668,7 @@ impl Coach {
             pending: HashMap::new(),
             modes: HashMap::new(),
             habits: None,
+            past: None,
             last_puzzle: None,
             near: None,
         })

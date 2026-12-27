@@ -30,6 +30,8 @@ RepertoireMove move(
   String? best,
   List<String> accepted = const [],
   bool leak = false,
+  OpeningMistakeKind? kind,
+  List<String> reply = const [],
 }) {
   final p = after(line);
   final m = p.parseSan(san)! as NormalMove;
@@ -45,6 +47,8 @@ RepertoireMove move(
     accepted: accepted,
     leak: leak,
     lastMs: 0,
+    kind: kind?.name,
+    reply: reply,
   );
 }
 
@@ -228,6 +232,27 @@ void main() {
       }
       expect(replies['e5']! / 400, closeTo(0.9, 0.05));
       expect(replies['c5']! / 400, closeTo(0.1, 0.05));
+    });
+
+    test('practice of one opening starts after its moves', () async {
+      final asked = <Position>[];
+      final t = OpeningLineTrainer(
+        repertoire: white(),
+        start: const ['e4', 'c5'],
+        book: (_) async => const [],
+        onJudged: (p, _) async => asked.add(p),
+      );
+      await t.begin();
+      expect(t.sans, ['e4', 'c5']);
+      expect(t.yourTurn, isTrue);
+      await t.play(uci('g1f3'));
+      expect(asked.map(epdOf), [epdOf(after(['e4', 'c5']))], reason: 'the moves to it are not asked');
+
+      // When the opening ends with your move, the opponent answers first.
+      final reply = OpeningLineTrainer(repertoire: white(), start: const ['e4'], book: (_) async => const []);
+      await reply.begin();
+      expect(reply.sans, hasLength(2));
+      expect(reply.yourTurn, isTrue);
     });
 
     test('a line with no games and no book ends at once', () async {

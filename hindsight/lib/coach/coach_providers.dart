@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'coach_service.dart';
+import 'opening_advice.dart';
 import 'repertoire.dart';
 
 /// The coach, opened at startup (see main.dart).
@@ -96,6 +97,7 @@ final _coachViews = [
   endgamesProvider,
   playoutsProvider,
   repertoireProvider,
+  openingRecordsProvider,
   progressProvider,
   habitsProvider,
   pathProvider,

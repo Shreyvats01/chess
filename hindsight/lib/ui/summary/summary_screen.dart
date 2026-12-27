@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
+import '../../coach/game_learner.dart';
+import '../../coach/opening_advice.dart';
+import '../../coach/opening_lesson.dart';
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
@@ -13,6 +16,8 @@ import '../badges/moments.dart';
 import '../debug/debug_screen.dart';
 import '../format.dart';
 import '../review/review_screen.dart';
+import '../train/opening_detail_screen.dart';
+import '../train/opening_mistake_screen.dart';
 import 'learn_card.dart';
 import '../widgets/eval_widgets.dart';
 
@@ -86,6 +91,8 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       phaseMarks: [?review.split.middle, ?review.split.end],
     );
     final keyMoves = _keyMoves(review);
+    final mistakes = _openingMistakes(s, review, config);
+    final losing = s.stage == SessionStage.done ? _losingOpening(s.id, review, side) : null;
     final details = <Widget>[
       _Highlights(
         review: review,
@@ -116,6 +123,31 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           subtitle: _openingSubtitle(review.opening),
           onTap: () => _showOpening(review, game),
         ),
+        for (final m in mistakes)
+          HRow(
+            leading: ClassBadge(m.moveClass, size: 28),
+            title: m.san,
+            subtitle: '${m.kind.label}  ·  better ${m.options.take(2).map((o) => o.san).join(' or ')}',
+            value: '−${(m.loss * 100).round()}%',
+            semanticLabel: '${m.san}, ${m.kind.label}. Better ${m.options.take(2).map((o) => o.san).join(' or ')}. '
+                'It cost ${(m.loss * 100).round()}% of the expected score.',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => OpeningMistakeScreen(lesson: OpeningLesson.mistake(side, game, m, id: s.id), fromGame: true),
+              ),
+            ),
+          ),
+        if (losing != null)
+          HRow(
+            leading: const SizedBox(width: 28, child: Icon(HIcons.trendDown, size: 22, color: HColors.danger)),
+            title: losing.title,
+            subtitle: 'See what to change, or what to play instead',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => OpeningDetailScreen(side: side, name: losing.record.name)),
+            ),
+          ),
       ]),
     ];
 
@@ -216,6 +248,23 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
         ),
       ]),
     );
+  }
+
+  /// The costliest mistakes in the opening, up to five, in game order.
+  List<OpeningMistake> _openingMistakes(ReviewSession s, GameReview review, ReviewConfig config) {
+    final all = openingMistakes(s.game, review, s.analysis, s.reviewSide, winProbability: config.winProbability, book: s.book);
+    if (all.length <= 5) return all;
+    final keep = ([...all]..sort((a, b) => b.loss.compareTo(a.loss))).take(5).toSet();
+    return all.where(keep.contains).toList();
+  }
+
+  /// The advice on this game's opening, if it is the player's own game and
+  /// they keep losing with it.
+  OpeningAdvice? _losingOpening(String id, GameReview review, Side side) {
+    final name = review.opening.opening?.name;
+    if (name == null || ref.watch(learnedSideProvider(id)).value != side) return null;
+    final advice = ref.watch(openingAdviceProvider(side)).value ?? const [];
+    return advice.where((a) => a.record.name == openingFamily(name)).firstOrNull;
   }
 
   String _meta(ImportedGame game) =>

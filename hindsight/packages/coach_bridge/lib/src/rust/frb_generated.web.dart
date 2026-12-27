@@ -9,9 +9,12 @@
 import 'api/coach.dart';
 import 'api/mind.dart';
 import 'api/puzzles.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -355,7 +358,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MoveFact> dco_decode_list_move_fact(dynamic raw);
 
   @protected
+  List<OpeningGame> dco_decode_list_opening_game(dynamic raw);
+
+  @protected
   List<OpeningPly> dco_decode_list_opening_ply(dynamic raw);
+
+  @protected
+  List<OpeningRecord> dco_decode_list_opening_record(dynamic raw);
+
+  @protected
+  List<OpeningVariation> dco_decode_list_opening_variation(dynamic raw);
 
   @protected
   List<OpeningView> dco_decode_list_opening_view(dynamic raw);
@@ -493,7 +505,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MoveFact dco_decode_move_fact(dynamic raw);
 
   @protected
+  OpeningGame dco_decode_opening_game(dynamic raw);
+
+  @protected
   OpeningPly dco_decode_opening_ply(dynamic raw);
+
+  @protected
+  OpeningRecord dco_decode_opening_record(dynamic raw);
+
+  @protected
+  OpeningVariation dco_decode_opening_variation(dynamic raw);
+
+  @protected
+  OpeningVerdict dco_decode_opening_verdict(dynamic raw);
 
   @protected
   OpeningView dco_decode_opening_view(dynamic raw);
@@ -1113,7 +1137,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MoveFact> sse_decode_list_move_fact(SseDeserializer deserializer);
 
   @protected
+  List<OpeningGame> sse_decode_list_opening_game(SseDeserializer deserializer);
+
+  @protected
   List<OpeningPly> sse_decode_list_opening_ply(SseDeserializer deserializer);
+
+  @protected
+  List<OpeningRecord> sse_decode_list_opening_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<OpeningVariation> sse_decode_list_opening_variation(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<OpeningView> sse_decode_list_opening_view(SseDeserializer deserializer);
@@ -1257,7 +1294,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MoveFact sse_decode_move_fact(SseDeserializer deserializer);
 
   @protected
+  OpeningGame sse_decode_opening_game(SseDeserializer deserializer);
+
+  @protected
   OpeningPly sse_decode_opening_ply(SseDeserializer deserializer);
+
+  @protected
+  OpeningRecord sse_decode_opening_record(SseDeserializer deserializer);
+
+  @protected
+  OpeningVariation sse_decode_opening_variation(SseDeserializer deserializer);
+
+  @protected
+  OpeningVerdict sse_decode_opening_verdict(SseDeserializer deserializer);
 
   @protected
   OpeningView sse_decode_opening_view(SseDeserializer deserializer);
@@ -2019,8 +2068,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_move_fact(List<MoveFact> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_opening_game(
+    List<OpeningGame> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_opening_ply(
     List<OpeningPly> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_opening_record(
+    List<OpeningRecord> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_opening_variation(
+    List<OpeningVariation> self,
     SseSerializer serializer,
   );
 
@@ -2208,7 +2275,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_move_fact(MoveFact self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opening_game(OpeningGame self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opening_ply(OpeningPly self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opening_record(OpeningRecord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opening_variation(
+    OpeningVariation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opening_verdict(
+    OpeningVerdict self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opening_view(OpeningView self, SseSerializer serializer);

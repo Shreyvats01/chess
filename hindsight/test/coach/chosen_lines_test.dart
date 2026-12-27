@@ -18,9 +18,9 @@ void main() {
   final env = io.Platform.environment;
   final lib = env['STOCKFISH_BRIDGE_LIBRARY'], net = env['STOCKFISH_NNUE'];
 
-  test('three systems for each slot, in legal lines that end with your move', () {
+  test('at least four openings for each slot, in legal lines that end with your move', () {
     for (final slot in LineSlot.values) {
-      expect(systems.where((s) => s.slot == slot), hasLength(3));
+      expect(systems.where((s) => s.slot == slot).length, greaterThanOrEqualTo(4));
     }
     for (final s in systems) {
       for (final line in s.lines) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dartchess/dartchess.dart';
 
 import 'game.dart';
@@ -21,7 +23,7 @@ class OpeningName {
 
 /// A book continuation from a position.
 class BookMove {
-  const BookMove({required this.uci, required this.san, required this.games});
+  const BookMove({required this.uci, required this.san, required this.games, this.lines = 0});
   final String uci;
   final String san;
 
@@ -29,12 +31,32 @@ class BookMove {
   /// named line).
   final int games;
 
-  Map<String, Object?> toJson() => {'uci': uci, 'san': san, 'games': games};
+  /// Named lines that go on with it. Without game counts this tells the main
+  /// moves from the odd ones that have a name too.
+  final int lines;
+
+  /// Most played first, then by how much theory follows.
+  static int byUse(BookMove a, BookMove b) => a.games != b.games ? b.games.compareTo(a.games) : b.lines.compareTo(a.lines);
+
+  Map<String, Object?> toJson() => {'uci': uci, 'san': san, 'games': games, if (lines > 0) 'lines': lines};
   static BookMove fromJson(Map<String, Object?> j) => BookMove(
     uci: j['uci']! as String,
     san: j['san']! as String,
     games: j['games']! as int,
+    lines: j['lines'] as int? ?? 0,
   );
+}
+
+/// The moves of [book] worth recommending, the most used first: those with
+/// at least a twentieth of the use of the main one. Having a name does not
+/// make a move good: 2.Qg4 against the Sicilian has one.
+List<BookMove> mainMoves(Iterable<BookMove> book) {
+  final all = [...book]..sort(BookMove.byUse);
+  if (all.isEmpty) return all;
+  final counted = all.first.games > 0;
+  int use(BookMove m) => counted ? m.games : m.lines;
+  final least = math.max(2, use(all.first) / 20);
+  return [for (final m in all) if (use(m) >= least) m];
 }
 
 /// Opening knowledge, looked up by EPD (see [epdOf]).
@@ -80,9 +102,10 @@ class MemoryOpeningBook implements OpeningBook {
         final from = epdOf(p);
         final uci = standardUci(p, move);
         final list = book._moves.putIfAbsent(from, () => []);
-        if (!list.any((m) => m.uci == uci)) {
-          list.add(BookMove(uci: uci, san: normalized, games: 0));
-        }
+        final i = list.indexWhere((m) => m.uci == uci);
+        final known = i < 0 ? 0 : list[i].lines;
+        final entry = BookMove(uci: uci, san: normalized, games: 0, lines: known + 1);
+        i < 0 ? list.add(entry) : list[i] = entry;
         p = next;
         book._named.add(epdOf(p));
       }
@@ -117,9 +140,7 @@ class MemoryOpeningBook implements OpeningBook {
 
   @override
   List<BookMove> movesFrom(String epd) {
-    final list = [...?_moves[epd]];
-    list.sort((a, b) => b.games.compareTo(a.games));
-    return list;
+    return [...?_moves[epd]]..sort(BookMove.byUse);
   }
 
   /// Serialises the book subset (the app caches it with the review).

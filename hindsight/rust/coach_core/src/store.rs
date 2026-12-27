@@ -178,6 +178,14 @@ const MIGRATIONS: &[&str] = &[
     "
     CREATE INDEX move_fact_turn ON move_fact(game, ply) WHERE ep_loss >= 0.15;
     ",
+    // 12: why an opening move of the player's cost points: what kind of
+    // mistake it was, the engine's line after it, and a game to see it in.
+    "
+    ALTER TABLE repertoire ADD COLUMN kind TEXT;
+    ALTER TABLE repertoire ADD COLUMN reply TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE repertoire ADD COLUMN game TEXT;
+    ALTER TABLE repertoire ADD COLUMN ply INTEGER;
+    ",
 ];
 
 /// The brain's readings are made again once the player's rating is this
@@ -459,6 +467,12 @@ pub struct RepertoireEntry {
     pub book: bool,
     pub best: Option<String>,
     pub accepted: Vec<String>,
+    /// For a costly move of the player's: what kind of mistake it was, and
+    /// the engine's line after it.
+    pub kind: Option<String>,
+    pub reply: Vec<String>,
+    /// Where in its game it was played.
+    pub ply: u32,
 }
 
 /// A move of the repertoire with its totals over the player's games.
@@ -474,6 +488,29 @@ pub struct RepertoireRow {
     pub best: Option<String>,
     pub accepted: Vec<String>,
     pub last_ms: i64,
+    pub kind: Option<String>,
+    pub reply: Vec<String>,
+    /// The latest game it was played in, and where. None for moves recorded
+    /// before that was kept.
+    pub game: Option<String>,
+    pub ply: Option<u32>,
+}
+
+/// How one game's opening went for the player.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OpeningGameRow {
+    pub id: String,
+    /// When it was played, or learned when that is not known.
+    pub at_ms: i64,
+    pub opening: String,
+    pub opponent: Option<String>,
+    pub result: f64,
+    pub accuracy: Option<f64>,
+    pub bot: bool,
+    /// How strong the bot was, on the bots' own scale.
+    pub bot_level: Option<i32>,
+    /// Both players' ratings on the same scale, when the game had them.
+    pub ratings: Option<(i32, i32)>,
 }
 
 /// The parts of a move fact the slip analysis reads.
@@ -1477,13 +1514,15 @@ impl Store {
             return Ok(false);
         }
         let mut s = self.conn.prepare_cached(
-            "INSERT INTO repertoire(side, fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms)
-             VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO repertoire(side, fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms, kind, reply, game, ply)
+             VALUES(?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
              ON CONFLICT(side, fen, uci) DO UPDATE SET
                games = games + 1, loss_sum = loss_sum + excluded.loss_sum, book = max(book, excluded.book),
                best = coalesce(excluded.best, best),
                accepted = CASE WHEN excluded.accepted = '[]' THEN accepted ELSE excluded.accepted END,
-               last_ms = excluded.last_ms",
+               last_ms = excluded.last_ms, kind = coalesce(excluded.kind, kind),
+               reply = CASE WHEN excluded.reply = '[]' THEN reply ELSE excluded.reply END,
+               game = excluded.game, ply = excluded.ply",
         )?;
         for e in plies {
             s.execute(params![
@@ -1496,10 +1535,29 @@ impl Store {
                 e.book,
                 e.best,
                 to_json(&e.accepted),
-                now_ms
+                now_ms,
+                e.kind,
+                to_json(&e.reply),
+                game,
+                e.ply
             ])?;
         }
         Ok(true)
+    }
+
+    /// Adds what is known now about the moves of a game that was already in
+    /// the repertoire: what kind of mistake each was, and what followed.
+    /// Nothing is counted twice, and what is there stays.
+    pub fn explain_repertoire(&self, game: &str, side: &str, plies: &[RepertoireEntry]) -> Result<()> {
+        let mut s = self.conn.prepare_cached(
+            "UPDATE repertoire SET kind = coalesce(kind, ?4), reply = CASE WHEN reply = '[]' THEN ?5 ELSE reply END,
+               game = coalesce(game, ?6), ply = coalesce(ply, ?7)
+             WHERE side = ?1 AND fen = ?2 AND uci = ?3",
+        )?;
+        for e in plies.iter().filter(|e| e.mine) {
+            s.execute(params![side, e.fen, e.uci, e.kind, to_json(&e.reply), game, e.ply])?;
+        }
+        Ok(())
     }
 
     /// Records a game's moves once, then keeps at most the newest `keep`
@@ -1841,7 +1899,7 @@ impl Store {
     /// Every move recorded for `side` ("white" or "black").
     pub fn repertoire(&self, side: &str) -> Result<Vec<RepertoireRow>> {
         let mut s = self.conn.prepare_cached(
-            "SELECT fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms FROM repertoire
+            "SELECT fen, uci, san, mine, games, loss_sum, book, best, accepted, last_ms, kind, reply, game, ply FROM repertoire
              WHERE side = ?1 ORDER BY fen, games DESC, uci",
         )?;
         let rows = s.query_map([side], |r| {
@@ -1856,9 +1914,68 @@ impl Store {
                 best: r.get(7)?,
                 accepted: from_json(&r.get::<_, String>(8)?),
                 last_ms: r.get(9)?,
+                kind: r.get(10)?,
+                reply: from_json(&r.get::<_, String>(11)?),
+                game: r.get(12)?,
+                ply: r.get(13)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The finished games as `side` whose opening has a name, the latest
+    /// first.
+    pub fn opening_games(&self, side: &str) -> Result<Vec<OpeningGameRow>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT g.id, COALESCE(g.played_ms, g.added_ms) AS at, g.opening, g.opponent, g.result, g.accuracy,
+                    COALESCE(x.mode = 'bot', 0), x.own_rating, g.opponent_rating, x.bot_strength
+             FROM game g LEFT JOIN game_extra x ON x.game = g.id
+             WHERE g.side = ?1 AND g.opening IS NOT NULL AND g.result IS NOT NULL ORDER BY at DESC, g.id",
+        )?;
+        let rows = s.query_map([side], |r| {
+            let bot: bool = r.get(6)?;
+            let (own, opponent): (Option<i32>, Option<i32>) = (r.get(7)?, r.get(8)?);
+            Ok(OpeningGameRow {
+                id: r.get(0)?,
+                at_ms: r.get(1)?,
+                opening: r.get(2)?,
+                opponent: r.get(3)?,
+                result: r.get(4)?,
+                accuracy: r.get(5)?,
+                bot,
+                bot_level: r.get(9)?,
+                // A bot's level is not on any site's scale.
+                ratings: if bot { None } else { own.zip(opponent) },
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// What `side` could expect to score when each game left its opening,
+    /// and what their moves had cost by then, by game. Games whose moves
+    /// are no longer kept are left out.
+    pub fn after_openings(&self, side: &str) -> Result<HashMap<String, (f64, f64)>> {
+        let mut s = self.conn.prepare_cached(
+            "SELECT f.game, f.ep_before, f.ep_loss, f.phase = 'opening'
+             FROM move_fact f JOIN game g ON g.id = f.game WHERE g.side = ?1 ORDER BY f.game, f.ply",
+        )?;
+        let mut rows = s.query([side])?;
+        // (expected now, lost so far, still in the opening)
+        let mut out: HashMap<String, (f64, f64, bool)> = HashMap::new();
+        while let Some(r) = rows.next()? {
+            let (before, loss, opening): (f64, f64, bool) = (r.get(1)?, r.get(2)?, r.get(3)?);
+            let e = out.entry(r.get(0)?).or_insert((before, 0.0, true));
+            if !e.2 {
+                continue;
+            }
+            if opening {
+                // It may have been the last move of the opening.
+                *e = ((before - loss).clamp(0.0, 1.0), e.1 + loss, true);
+            } else {
+                *e = (before, e.1, false);
+            }
+        }
+        Ok(out.into_iter().map(|(game, (ep, lost, _))| (game, (ep, lost))).collect())
     }
 
     // --------------------------------------------------------- cards ---

@@ -1,8 +1,10 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
+import '../../coach/opening_advice.dart';
 import '../../coach/strategy.dart';
 import '../../design/design.dart';
 import '../settings/puzzle_library_screen.dart';
@@ -28,6 +30,9 @@ class TrainScreen extends ConsumerWidget {
     final checks = ref.watch(checkRecordProvider).value;
     final strategy = ref.watch(strategyDoneProvider).value?.length ?? 0;
     final leaks = ref.watch(openingLeakCountProvider).value;
+    final advice = [
+      for (final side in Side.values) ...?ref.watch(openingAdviceProvider(side)).value,
+    ]..sort((a, b) => (b.record.expected - b.record.points).compareTo(a.record.expected - a.record.points));
     final margin = HSpace.margin(context);
     final t = today.value;
     final hasPuzzles = t?.hasPuzzles ?? true;
@@ -41,6 +46,27 @@ class TrainScreen extends ConsumerWidget {
               const LibraryNeededCard(),
               const SizedBox(height: HSpace.x6),
             ],
+            HGroup(label: 'Openings', children: [
+              HRow(
+                leading: const _ModeIcon(HIcons.book),
+                title: 'Your openings',
+                subtitle: leaks == null || leaks == 0
+                    ? 'Lines to learn, and your own games'
+                    : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
+              ),
+              if (advice.isNotEmpty)
+                HRow(
+                  leading: const _ModeIcon(HIcons.trendDown),
+                  title: 'Try another opening',
+                  subtitle: 'As ${advice.first.side == Side.white ? 'White' : 'Black'}, you keep losing in the ${advice.first.record.name}',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => OpeningsScreen(side: advice.first.side)),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: HSpace.x8),
             HGroup(label: 'Practice', children: [
               HRow(
                 leading: const _ModeIcon(HIcons.target),
@@ -75,14 +101,6 @@ class TrainScreen extends ConsumerWidget {
                 title: 'Against the clock',
                 subtitle: 'Five decisions in 90 seconds${checks == null || checks.best == 0 ? '' : '  ·  Best ${checks.best}'}',
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true))),
-              ),
-              HRow(
-                leading: const _ModeIcon(HIcons.book),
-                title: 'Your openings',
-                subtitle: leaks == null || leaks == 0
-                    ? 'Lines to learn, and your own games'
-                    : '$leaks ${leaks == 1 ? 'move costs' : 'moves cost'} you points',
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const OpeningsScreen())),
               ),
               HRow(
                 leading: const _ModeIcon(HIcons.compass),

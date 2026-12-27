@@ -15,6 +15,7 @@ Hindsight is an on-device chess coach for Android and iOS, built with Flutter. I
 
   Reviews of your own games feed the coach.
 - **Your habits:** the mistakes you repeat, named ("You miss forks"), trained on your own positions and new ones like them, and checked in your later games until they stop.
+- **Your openings:** how each one does in your games, what your opening mistakes are (by kind, and move by move) with what to play instead, and practice for them. When an opening keeps losing, the coach says so and suggests another one, or another way to play it.
 - **Progress:** your puzzle rating, your habits, what is costing you points, a rating for each of 21 skills, accuracy by phase, and your openings.
 
 The coach's models are small and explainable:
@@ -287,7 +288,7 @@ Run `selftest` after changing either implementation.
 
 | Script | Purpose |
 | --- | --- |
-| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone |
+| `tool/build_book.py` | Builds `book.sqlite` from the named lines, plus Lichess database games (2200+, CC0) for frequency counts. The committed book has the named lines only. Run it with `--pgn` to add frequencies, so Book follows the 50-game rule rather than named lines alone. Run it with `--results` to add how players of each rating band score after each opening move, which the app shows with its suggestions. `tool/build_book_test.py` tests that part |
 | `tool/fetch_nnue.sh` | Downloads the network and checks its SHA-256 |
 | `tool/fetch_puzzles.sh` | Downloads the Lichess puzzle export and builds `assets/puzzles/core.sqlite` with `coach-tools build-core` (`PUZZLE_CSV=` uses a file you have) |
 | `coach-tools` (`rust/coach_tools`) | `build-core`, `import` (full library), `inspect`, `eval-tagger` (tagger vs Lichess's tags), `simulate-planner`, `simulate-habits`, `simulate-training`, `simulate-badges`, `simulate-program`, `synth` (test rows) |

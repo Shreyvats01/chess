@@ -1,11 +1,19 @@
 {
- "version": 1,
+ "version": 2,
  "systems": [
   {
    "id": "italian",
    "slot": "white",
    "name": "1.e4 with the Italian",
    "idea": "Quick development and open lines. The bishop looks at f7 from the start.",
+   "style": "balanced",
+   "theory": 2,
+   "start": "e4 e5 Nf3 Nc6 Bc4",
+   "plans": [
+    "Castle early, then c3 and d3 before you open the centre with d4.",
+    "The bishop on c4 and a knight on g5 or h4 aim at f7 and the king.",
+    "Against the Sicilian, 2.c3 builds the same broad centre."
+   ],
    "lines": [
     "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1",
     "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O Re1",
@@ -25,6 +33,14 @@
    "slot": "white",
    "name": "1.d4 with the London",
    "idea": "The same solid set-up against almost everything: Bf4, e3, c3, Bd3.",
+   "style": "solid",
+   "theory": 1,
+   "start": "d4 d5 Bf4",
+   "plans": [
+    "Bishop out to f4 before e3 shuts it in.",
+    "A knight on e5 and the bishop on d3 look at the king.",
+    "If Black hits d4 with ...c5, hold it with c3."
+   ],
    "lines": [
     "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3",
     "d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Bd3",
@@ -40,6 +56,14 @@
    "slot": "white",
    "name": "1.d4 with the Queen's Gambit",
    "idea": "Offer a wing pawn for the centre. More to learn, more to play for.",
+   "style": "balanced",
+   "theory": 3,
+   "start": "d4 d5 c4",
+   "plans": [
+    "Trade your c-pawn for Black's d-pawn, and own the centre.",
+    "After cxd5 exd5, push b4 and b5 against the c6 pawn.",
+    "If Black takes on c4, play e3 and win the pawn back."
+   ],
    "lines": [
     "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3",
     "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4",
@@ -52,10 +76,92 @@
    ]
   },
   {
+   "id": "vienna",
+   "slot": "white",
+   "name": "1.e4 with the Vienna",
+   "idea": "Hold f4 back for a move, then open the f-file at the king.",
+   "style": "sharp",
+   "theory": 2,
+   "start": "e4 e5 Nc3",
+   "plans": [
+    "Play f4 when Black's knight is on f6, and open the f-file.",
+    "If Black keeps it closed, Bc4 and d3, then f4 or a3.",
+    "Against the Sicilian, 2.Nc3 and g3 keep the game closed."
+   ],
+   "lines": [
+    "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O Bd3",
+    "e4 e5 Nc3 Nf6 f4 exf4 e5 Ng8 Nf3 d6 d4",
+    "e4 e5 Nc3 Nc6 Bc4 Nf6 d3 Bc5 Nf3",
+    "e4 e5 Nc3 Bc5 Nf3 d6 d4 exd4 Nxd4 Nf6 Be2",
+    "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3",
+    "e4 c5 Nc3 e6 g3 d5 exd5 exd5 Bg2",
+    "e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3",
+    "e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3",
+    "e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3",
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3"
+   ]
+  },
+  {
+   "id": "scotch",
+   "slot": "white",
+   "name": "1.e4 with the Scotch",
+   "idea": "Open the centre on move three, and get easy squares for the pieces.",
+   "style": "sharp",
+   "theory": 3,
+   "start": "e4 e5 Nf3 Nc6 d4",
+   "plans": [
+    "Open the centre with d4 while Black is still developing.",
+    "Your knight on d4 and pawn on e4 give you more room.",
+    "Against the Sicilian, 2.Nf3 and 3.d4 bring the same open game."
+   ],
+   "lines": [
+    "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4 Nxc6 bxc6 Bd3",
+    "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3",
+    "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nc3 Bb4 Be2",
+    "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3",
+    "e4 e5 Nf3 Nf6 d4 Nxe4 Bd3 d5 Nxe5",
+    "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2",
+    "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5",
+    "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3",
+    "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7",
+    "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2",
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3"
+   ]
+  },
+  {
+   "id": "kia",
+   "slot": "white",
+   "name": "1.Nf3 with the King's Indian Attack",
+   "idea": "One set-up for every game: g3, Bg2, castle, d3, then e4.",
+   "style": "solid",
+   "theory": 1,
+   "start": "Nf3 d5 g3",
+   "plans": [
+    "The same seven moves against everything, so there is little to forget.",
+    "Play e4 when you are ready, then e5 to take room near the king.",
+    "With the centre closed, h4 and Nf1-h2-g4 go for the king."
+   ],
+   "lines": [
+    "Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4",
+    "Nf3 d5 g3 c5 Bg2 Nc6 O-O e6 d3 Nf6 Nbd2 Be7 e4",
+    "Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O d3 d6 e4",
+    "Nf3 d5 g3 Bg4 Bg2 Nd7 O-O c6 d3 Ngf6 Nbd2",
+    "Nf3 c5 g3 Nc6 Bg2 g6 O-O Bg7 d3 d6 e4"
+   ]
+  },
+  {
    "id": "caro_kann",
    "slot": "e4",
    "name": "The Caro-Kann",
    "idea": "Solid pawns and a good light-squared bishop outside them.",
+   "style": "solid",
+   "theory": 2,
+   "start": "e4 c6",
+   "plans": [
+    "Get the light-squared bishop out to f5 or g4 before ...e6.",
+    "Against the advance, hit the chain with ...c5.",
+    "You are rarely mated early, and your pawns hold up in endgames."
+   ],
    "lines": [
     "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 Nd7 O-O Ne7",
     "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7",
@@ -70,6 +176,14 @@
    "slot": "e4",
    "name": "1...e5, the open games",
    "idea": "Meet the centre with the centre, and develop as fast as White.",
+   "style": "balanced",
+   "theory": 2,
+   "start": "e4 e5",
+   "plans": [
+    "Knights to f6 and c6, a bishop out, and castle.",
+    "Free yourself with ...d5 when White allows it.",
+    "Against 4.Ng5, answer with ...d5 at once."
+   ],
    "lines": [
     "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7 O-O O-O",
     "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6",
@@ -86,6 +200,14 @@
    "slot": "e4",
    "name": "The French",
    "idea": "Let White advance, then break the chain with ...c5.",
+   "style": "balanced",
+   "theory": 2,
+   "start": "e4 e6",
+   "plans": [
+    "Hit d4 with ...c5, ...Nc6 and ...Qb6.",
+    "The light-squared bishop is the problem piece: trade it, or play ...b6 and ...Ba6.",
+    "When White's centre falls, open the f-file with ...f6."
+   ],
    "lines": [
     "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6",
     "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7",
@@ -96,10 +218,64 @@
    ]
   },
   {
+   "id": "scandinavian",
+   "slot": "e4",
+   "name": "The Scandinavian",
+   "idea": "Challenge e4 at once, and get the same kind of game every time.",
+   "style": "solid",
+   "theory": 1,
+   "start": "e4 d5",
+   "plans": [
+    "The queen goes to a5, then ...Nf6, ...c6 and the bishop to f5.",
+    "...c6 gives the queen a way back to c7.",
+    "White chooses little here, so you get your position nearly every game."
+   ],
+   "lines": [
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5",
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Bd2 c6 Bc4 Bf5",
+    "e4 d5 exd5 Qxd5 Nc3 Qa5 Nf3 Nf6 Bc4 c6",
+    "e4 d5 exd5 Qxd5 Nf3 Nf6 d4 g6",
+    "e4 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6",
+    "e4 d5 e5 c5 c3 Nc6 d4 Bf5"
+   ]
+  },
+  {
+   "id": "sicilian",
+   "slot": "e4",
+   "name": "The Sicilian, with ...e6 and ...a6",
+   "idea": "Trade a side pawn for a central one, and play for more than a draw.",
+   "style": "sharp",
+   "theory": 3,
+   "start": "e4 c5 Nf3 e6",
+   "plans": [
+    "...a6 and ...Qc7 keep White's pieces out and look down the c-file.",
+    "Expand with ...b5 and put the bishop on b7.",
+    "White often attacks your king, so finish developing in time."
+   ],
+   "lines": [
+    "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Nf6 O-O Qc7",
+    "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Nc3 Qc7 Bd3 Nf6 O-O Bc5",
+    "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3 Qc7",
+    "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 e6",
+    "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6",
+    "e4 c5 Nc3 Nc6 f4 g6 Nf3 Bg7",
+    "e4 c5 Bc4 e6 Nf3 Nc6",
+    "e4 c5 d4 cxd4 c3 Nf6 e5 Nd5"
+   ]
+  },
+  {
    "id": "qgd",
    "slot": "d4",
    "name": "The Queen's Gambit Declined",
    "idea": "Hold the centre with ...d5 and ...e6, castle, then free yourself.",
+   "style": "solid",
+   "theory": 2,
+   "start": "d4 d5 c4 e6",
+   "plans": [
+    "Castle first, then free yourself with ...c5.",
+    "Trade a pair of pieces when you are short of room.",
+    "In the pawn structure after cxd5 exd5, play for the king with ...Ne4."
+   ],
    "lines": [
     "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6",
     "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6",
@@ -114,6 +290,14 @@
    "slot": "d4",
    "name": "The Slav",
    "idea": "...d5 held by ...c6, so the light-squared bishop gets out.",
+   "style": "solid",
+   "theory": 2,
+   "start": "d4 d5 c4 c6",
+   "plans": [
+    "The bishop comes out to f5 or g4 before ...e6.",
+    "If you take on c4, White spends a move on a4, and b4 is yours.",
+    "Break with ...c5 or ...e5 once your pieces are out."
+   ],
    "lines": [
     "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4",
     "d4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6 Bf4 Nc6 e3 e6",
@@ -128,12 +312,65 @@
    "slot": "d4",
    "name": "The King's Indian",
    "idea": "Let White have the centre, then hit it with ...e5 and play for the king.",
+   "style": "sharp",
+   "theory": 2,
+   "start": "d4 Nf6 c4 g6",
+   "plans": [
+    "Let White take the centre, then hit it with ...e5 or ...c5.",
+    "When the centre is locked, push ...f5 and go for the king.",
+    "White comes on the queenside, so be faster on the other."
+   ],
    "lines": [
     "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6",
     "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 c5",
     "d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6",
     "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6",
     "d4 Nf6 Nf3 g6 g3 Bg7 Bg2 O-O O-O d6"
+   ]
+  },
+  {
+   "id": "qga",
+   "slot": "d4",
+   "name": "The Queen's Gambit Accepted",
+   "idea": "Take on c4, let White have it back, and free your game with ...c5.",
+   "style": "balanced",
+   "theory": 2,
+   "start": "d4 d5 c4 dxc4",
+   "plans": [
+    "Do not hold on to the c4 pawn. Use the time to develop.",
+    "Hit the centre with ...c5, then play ...a6 and ...b5.",
+    "The bishop belongs on b7, on the long diagonal."
+   ],
+   "lines": [
+    "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6",
+    "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 c5 O-O a6",
+    "d4 d5 c4 dxc4 e4 e5 Nf3 exd4 Bxc4 Nc6",
+    "d4 d5 c4 dxc4 Nc3 e5 e3 exd4 exd4 Nf6",
+    "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6",
+    "d4 d5 Nf3 Nf6 e3 e6 Bd3 c5"
+   ]
+  },
+  {
+   "id": "nimzo",
+   "slot": "d4",
+   "name": "The Nimzo-Indian",
+   "idea": "Pin the knight with ...Bb4, and spoil White's pawns for the bishop.",
+   "style": "balanced",
+   "theory": 3,
+   "start": "d4 Nf6 c4 e6 Nc3 Bb4",
+   "plans": [
+    "Give the bishop for the knight when it doubles White's pawns.",
+    "Then block the centre, where knights beat bishops.",
+    "If White avoids it with 3.Nf3, play ...b6 and ...Bb7 and hold e4."
+   ],
+   "lines": [
+    "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5",
+    "d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+ Qxc3 b6",
+    "d4 Nf6 c4 e6 Nc3 Bb4 a3 Bxc3+ bxc3 c5",
+    "d4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7",
+    "d4 Nf6 c4 e6 Nf3 b6 e3 Bb7 Bd3 d5",
+    "d4 Nf6 Bf4 e6 e3 c5 c3 Nc6",
+    "d4 Nf6 Nf3 e6 Bg5 h6 Bh4 c5"
    ]
   }
  ]

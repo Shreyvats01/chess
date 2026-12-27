@@ -21,7 +21,7 @@ The rest of this document is the plan as approved. This section is kept up to da
 | CU11 Blunder and clock drills | Built, in a small version, and tried in the desktop build (see below) |
 | CU12 Offline start | Built, and walked through in the desktop build on a fresh install, from the first screen to a reviewed game |
 | CU13 Strategy lessons | Built: twelve lessons, every move answer checked with Stockfish 19 |
-| CU14 Openings | Built: nine openings to choose from, and your own lines from a PGN; tried in the desktop build |
+| CU14 Openings | Built: nine openings to choose from (16 since), and your own lines from a PGN; tried in the desktop build |
 | CU15 Report | Written: the table below |
 
 **What changed, and why**

@@ -1,7 +1,12 @@
 import 'dart:convert';
 
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/design/bits.dart';
+import 'package:hindsight/settings/settings_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hindsight/settings/settings.dart';
 import 'package:hindsight/design/board_theme.dart';
 
@@ -27,11 +32,54 @@ void main() {
       pieceSet: 1,
       coordinates: false,
       sound: false,
+      vibration: false,
     );
     final back = AppSettings.fromJson(jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
     expect(back.toJson(), s.toJson());
     expect(back.engineKey, s.engineKey);
     expect(back.classificationKey, s.classificationKey);
+  });
+
+  test('vibration is on unless stored off', () {
+    expect(const AppSettings().vibration, isTrue);
+    expect(AppSettings.fromJson({'sound': false}).vibration, isTrue);
+    expect(AppSettings.fromJson({'vibration': false}).vibration, isFalse);
+  });
+
+  test('no haptic reaches the platform while vibration is off', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments as String);
+        return null;
+      },
+    );
+    addTearDown(() {
+      Haptics.enabled = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+    SharedPreferences.setMockInitialValues({'settings.v1': '{"vibration": false}'});
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance())],
+    );
+    addTearDown(container.dispose);
+
+    container.read(settingsProvider);
+    Haptics.step();
+    Haptics.error();
+    Haptics.brilliant();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, isEmpty);
+
+    container.read(settingsProvider.notifier).update((s) => s.copyWith(vibration: true));
+    Haptics.step();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(1));
   });
 
   test('unknown or out-of-range stored values fall back safely', () {

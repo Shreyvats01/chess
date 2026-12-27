@@ -177,7 +177,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               subtitle: hint,
               selected: current(s) == value,
               onTap: () {
-                HapticFeedback.selectionClick();
+                Haptics.step();
                 onPick(value);
               },
             ),
@@ -336,7 +336,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             excludeSemantics: true,
             child: GestureDetector(
               onTap: () {
-                HapticFeedback.selectionClick();
+                Haptics.step();
                 _set((x) => x.copyWith(boardTheme: t));
               },
               child: Column(
@@ -445,7 +445,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: hint,
                   selected: prefs != null && current(prefs) == value,
                   onTap: () async {
-                    HapticFeedback.selectionClick();
+                    Haptics.step();
                     await onPick(value);
                     ref.invalidate(coachPrefsProvider);
                     refreshCoach(ref);
@@ -621,6 +621,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'Move sounds',
                     value: s.sound,
                     onChanged: (v) => _set((x) => x.copyWith(sound: v)),
+                  ),
+                  HSwitchRow(
+                    title: 'Vibration',
+                    value: s.vibration,
+                    onChanged: (v) => _set((x) => x.copyWith(vibration: v)),
                   ),
                 ],
               ),

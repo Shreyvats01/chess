@@ -54,6 +54,7 @@ class AppSettings {
     this.pieceSet = 0,
     this.coordinates = true,
     this.sound = true,
+    this.vibration = true,
     this.appearance = Appearance.light,
     this.focusPlay = false,
     this.reviewEngine = false,
@@ -83,6 +84,7 @@ class AppSettings {
   final int pieceSet;
   final bool coordinates;
   final bool sound;
+  final bool vibration;
   final Appearance appearance;
 
   /// Games open in focus mode: the board, the clocks and nothing else.
@@ -154,6 +156,7 @@ class AppSettings {
     int? pieceSet,
     bool? coordinates,
     bool? sound,
+    bool? vibration,
     Appearance? appearance,
     bool? focusPlay,
     bool? reviewEngine,
@@ -178,6 +181,7 @@ class AppSettings {
     pieceSet: pieceSet ?? this.pieceSet,
     coordinates: coordinates ?? this.coordinates,
     sound: sound ?? this.sound,
+    vibration: vibration ?? this.vibration,
     appearance: appearance ?? this.appearance,
     focusPlay: focusPlay ?? this.focusPlay,
     reviewEngine: reviewEngine ?? this.reviewEngine,
@@ -204,6 +208,7 @@ class AppSettings {
     'pieceSet': pieceSet,
     'coordinates': coordinates,
     'sound': sound,
+    'vibration': vibration,
     'appearance': appearance.name,
     'focusPlay': focusPlay,
     'reviewEngine': reviewEngine,
@@ -234,6 +239,7 @@ class AppSettings {
       pieceSet: (j['pieceSet'] as int? ?? d.pieceSet).clamp(0, 1),
       coordinates: j['coordinates'] as bool? ?? d.coordinates,
       sound: j['sound'] as bool? ?? d.sound,
+      vibration: j['vibration'] as bool? ?? d.vibration,
       appearance: pick(Appearance.values, j['appearance'], d.appearance),
       focusPlay: j['focusPlay'] as bool? ?? d.focusPlay,
       reviewEngine: j['reviewEngine'] as bool? ?? d.reviewEngine,

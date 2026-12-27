@@ -94,9 +94,12 @@ class ResultMark extends StatelessWidget {
 
 /// Light haptics tied to meaning.
 abstract final class Haptics {
-  static void step() => HapticFeedback.selectionClick();
-  static void error() => HapticFeedback.lightImpact();
-  static void brilliant() => HapticFeedback.mediumImpact();
+  /// Told by the settings; off means nothing in the app vibrates.
+  static bool enabled = true;
+
+  static void step() => enabled ? HapticFeedback.selectionClick() : null;
+  static void error() => enabled ? HapticFeedback.lightImpact() : null;
+  static void brilliant() => enabled ? HapticFeedback.mediumImpact() : null;
 }
 
 /// A quiet surface block (no shadow).

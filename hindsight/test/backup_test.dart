@@ -335,11 +335,16 @@ void main() {
     });
     File? saved;
     var keep = false, restarts = 0;
+    // The files are written for real, which takes as long as the machine
+    // needs: until the screen is done, or asks something.
     Future<void> settle() async {
-      for (var i = 0; i < 16; i++) {
+      bool working() =>
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty && find.byType(AlertDialog).evaluate().isEmpty;
+      for (var i = 0; i < 16 || (working() && i < 800); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
         await tester.pump(const Duration(milliseconds: 25));
       }
+      await tester.pump(const Duration(milliseconds: 300));
     }
 
     await tester.pumpWidget(

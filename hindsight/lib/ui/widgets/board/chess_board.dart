@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
 
@@ -33,10 +34,11 @@ class ChessBoard extends StatefulWidget {
     super.key,
     required this.position,
     this.orientation = Side.white,
-    this.theme = BoardTheme.stone,
+    this.theme = BoardTheme.club,
     this.pieceSet = 0,
     this.coordinates = true,
     this.lastMove,
+    this.lastMoveColor,
     this.arrows = const [],
     this.badge,
     this.marks = const [],
@@ -54,6 +56,10 @@ class ChessBoard extends StatefulWidget {
 
   /// The move that produced [position] (highlighted and animated).
   final NormalMove? lastMove;
+
+  /// Tints the last move's squares with its classification; the theme's
+  /// highlight when null.
+  final Color? lastMoveColor;
   final List<BoardArrow> arrows;
   final BoardBadge? badge;
 
@@ -212,12 +218,14 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
                   theme: widget.theme,
                   flipped: _flipped,
                   coordinates: widget.coordinates,
-                  highlights: [
-                    ?m?.from,
-                    if (m != null) _landing(m),
-                    ?_selected,
-                    ?_dragFrom,
-                  ],
+                  highlights: {
+                    if (m != null) ...{
+                      m.from: widget.lastMoveColor ?? widget.theme.highlight,
+                      _landing(m): widget.lastMoveColor ?? widget.theme.highlight,
+                    },
+                    ?_selected: widget.theme.highlight,
+                    ?_dragFrom: widget.theme.highlight,
+                  },
                   dots: {...targets.keys, ...dragTargets.keys},
                   marks: widget.marks,
                   occupied: widget.position.board.occupied,
@@ -358,7 +366,7 @@ class _SquaresPainter extends CustomPainter {
 
   final BoardTheme theme;
   final bool flipped, coordinates;
-  final List<Square> highlights;
+  final Map<Square, Color> highlights;
   final Set<Square> dots;
   final List<Square> marks;
   final SquareSet occupied;
@@ -380,10 +388,7 @@ class _SquaresPainter extends CustomPainter {
         canvas.drawRect(_rect(sq, s), (f + r).isOdd ? light : dark);
       }
     }
-    final hl = Paint()..color = theme.highlight;
-    for (final sq in highlights) {
-      canvas.drawRect(_rect(sq, s), hl);
-    }
+    highlights.forEach((sq, color) => canvas.drawRect(_rect(sq, s), Paint()..color = color));
     if (check != null) {
       final r = _rect(check!, s);
       canvas.drawCircle(
@@ -449,7 +454,7 @@ class _SquaresPainter extends CustomPainter {
       old.coordinates != coordinates ||
       old.check != check ||
       old.occupied != occupied ||
-      !_listEq(old.highlights, highlights) ||
+      !mapEquals(old.highlights, highlights) ||
       !_listEq(old.marks, marks) ||
       !_setEq(old.dots, dots);
 

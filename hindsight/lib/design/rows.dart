@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// An overline section label ("KEY MOVES").
+/// A section's heading ("Key moves").
 class HOverline extends StatelessWidget {
   const HOverline(this.text, {super.key, this.trailing});
   final String text;
@@ -13,7 +13,7 @@ class HOverline extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Row(children: [
-      Expanded(child: Text(text.toUpperCase(), style: HType.overline)),
+      Expanded(child: Text(text, style: HType.overline)),
       ?trailing,
     ]),
   );
@@ -40,12 +40,16 @@ class HGroup extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(HRadius.card),
-          child: Column(children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(height: 1, indent: HSpace.x4),
-              children[i],
-            ],
-          ]),
+          // The rows' ink is painted here, inside the rounded corners.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: HSpace.x4),
+                children[i],
+              ],
+            ]),
+          ),
         ),
       ),
       if (footer != null)
@@ -91,8 +95,8 @@ class HRow extends StatelessWidget {
       label: semanticLabel,
       child: InkWell(
         onTap: onTap,
-        highlightColor: const Color(0x0AFFFFFF),
-        splashColor: const Color(0x0FFFFFFF),
+        highlightColor: HColors.press,
+        splashColor: HColors.press,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
@@ -122,7 +126,7 @@ class HRow extends StatelessWidget {
               if (trailing != null) ...[const SizedBox(width: HSpace.x3), trailing!],
               if (showChevron) ...[
                 const SizedBox(width: HSpace.x2),
-                const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+                Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
               ],
             ]),
           ),
@@ -176,7 +180,7 @@ class HChoiceRow extends StatelessWidget {
       trailing: AnimatedOpacity(
         duration: const Duration(milliseconds: 120),
         opacity: selected ? 1 : 0,
-        child: const Icon(HIcons.check, size: 20, color: HColors.text),
+        child: Icon(HIcons.checkBold, size: 18, color: HColors.accent),
       ),
     ),
   );

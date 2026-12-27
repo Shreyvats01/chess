@@ -96,7 +96,7 @@ class _Shell extends StatelessWidget {
         padding: const EdgeInsets.all(HSpace.x4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Icon(HIcons.cap, size: 24, color: HColors.win),
+            Icon(HIcons.cap, size: 24, color: HColors.win),
             const SizedBox(width: HSpace.x3),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -118,7 +118,7 @@ class _Shell extends StatelessWidget {
   final does = h.label.replaceFirst('You ', '');
   final held = h.chances - h.misses;
   return switch (h.became) {
-    HabitStatus.new_ => (icon: HIcons.repeat, color: const Color(0xFFF08A24), text: 'A new habit: you $does.'),
+    HabitStatus.new_ => (icon: HIcons.repeat, color: HColors.warning, text: 'A new habit: you $does.'),
     HabitStatus.returned => (icon: HIcons.repeat, color: HColors.danger, text: 'An old habit is back: you $does.'),
     HabitStatus.fixed => (icon: HIcons.checkCircleFill, color: HColors.win, text: 'Fixed: you no longer $does.'),
     _ when h.misses == 0 => (icon: HIcons.checkCircle, color: HColors.win, text: 'Habit held off: you took ${h.chances == 1 ? 'your chance' : 'all ${h.chances} chances'} for ${h.noun}.'),

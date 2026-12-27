@@ -82,7 +82,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Start'));
     expect(started, 20);
-    await tester.scrollUntilVisible(find.text('THIS WEEK'), 300);
+    await tester.scrollUntilVisible(find.text('This week'), 300);
     expect(find.text('4/7'), findsOneWidget);
     expect(find.text('+35'), findsOneWidget);
   });
@@ -159,7 +159,7 @@ void main() {
       onImport: (s) => site = s,
     )));
     expect(find.byType(LibraryNeededCard), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('LEARN FROM YOUR GAMES'), 300);
+    await tester.scrollUntilVisible(find.text('Learn from your games'), 300);
     await tester.scrollUntilVisible(find.text('From Lichess'), 200);
     await tester.ensureVisible(find.text('From Lichess'));
     await tester.pump();
@@ -248,7 +248,7 @@ void main() {
     expect(find.text('Last 2 days with games, between 1172 and 1212'), findsOneWidget);
     Navigator.of(tester.element(find.textContaining('Up 40 in three months.'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('What\'s costing you points'.toUpperCase()), findsOneWidget);
+    expect(find.text('What\'s costing you points'), findsOneWidget);
     expect(find.text('Hanging pieces'), findsOneWidget);
     await tester.tap(find.text('Forks').first);
     expect(picked, 'forks');
@@ -258,6 +258,8 @@ void main() {
           'by your 20th puzzle of a day, 55%.'),
       findsOneWidget,
     );
+    await tester.ensureVisible(find.text('Pick puzzles with it'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Pick puzzles with it'));
     expect(knowledge, isFalse);
     await tester.scrollUntilVisible(find.text('When you are winning'), 300);

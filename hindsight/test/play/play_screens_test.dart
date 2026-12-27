@@ -9,6 +9,7 @@ import 'package:hindsight/play/play_setup.dart';
 import 'package:hindsight/play/time_control.dart';
 import 'package:hindsight/settings/settings_controller.dart';
 import 'package:hindsight/ui/play/game_screen.dart';
+import 'package:hindsight/ui/widgets/board/chess_board.dart';
 import 'package:hindsight/ui/play/play_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,7 +63,6 @@ void main() {
     await tester.pump();
     expect(find.text('Ease off as I improve'), findsOneWidget);
     final play = find.widgetWithText(HButton, 'Play');
-    await tester.scrollUntilVisible(play, 200);
     await tester.tap(play);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -86,12 +86,11 @@ void main() {
     );
     await tester.pumpWidget(app(c, const GameScreen()));
     await tester.pump();
-    expect(find.text('Your move. Long-press the board to flip it.'), findsOneWidget);
+    expect(find.text('Long-press the board to flip it'), findsOneWidget);
 
     await c.read(playControllerProvider.notifier).move(const NormalMove(from: Square.f2, to: Square.f3));
     await tester.pump();
     expect(find.text('e5'), findsOneWidget);
-    expect(find.widgetWithText(HButton, 'Take back'), findsOneWidget);
     await tester.tap(find.text('Take back'));
     await tester.pump();
     expect(c.read(playControllerProvider)!.moves, isEmpty);
@@ -100,15 +99,70 @@ void main() {
     // cannot come, but the quick blunder check still sees the mate.
     await c.read(playControllerProvider.notifier).move(const NormalMove(from: Square.f2, to: Square.f3));
     await tester.pump();
-    expect(find.widgetWithText(HButton, 'Get a hint'), findsOneWidget);
+    expect(find.text('Hint'), findsOneWidget);
     await c.read(playControllerProvider.notifier).move(const NormalMove(from: Square.g2, to: Square.g4));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Blunder check'), findsOneWidget);
     expect(find.text('This allows mate in one.'), findsOneWidget);
     await tester.tap(find.widgetWithText(HButton, 'Play g4'));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('You lost by checkmate'), findsOneWidget);
-    expect(find.text('Review'), findsOneWidget);
+    expect(find.text('Game review'), findsOneWidget);
+  });
+
+  testWidgets('looking back at earlier moves, then the game again', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final c = container(_Bot(['e7e5', 'b8c6']));
+    final play = c.read(playControllerProvider.notifier);
+    await play.start(const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.off));
+    await tester.pumpWidget(app(c, const GameScreen()));
+    await play.move(const NormalMove(from: Square.e2, to: Square.e4));
+    await tester.pump();
+    ChessBoard board() => tester.widget(find.byType(ChessBoard));
+    expect(board().onMove, isNotNull);
+
+    await tester.tap(find.text('Back'));
+    await tester.pump();
+    expect(board().position.board.pieceAt(Square.e5), isNull);
+    expect(board().onMove, isNull, reason: 'no moves in the past');
+    await tester.tap(find.text('Back'));
+    await tester.pump();
+    expect(board().position.board.pieceAt(Square.e2), isNotNull);
+
+    await tester.tap(find.text('Forward'));
+    await tester.pump();
+    await tester.tap(find.text('Forward'));
+    await tester.pump();
+    expect(board().position.fen, c.read(playControllerProvider)!.position.fen);
+    expect(board().onMove, isNotNull);
+  });
+
+  testWidgets('focus mode leaves the board alone, and back leaves focus mode first', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final c = container(_Bot(['e7e5', 'd8h4']));
+    final play = c.read(playControllerProvider.notifier);
+    await play.start(const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed(), guidance: Guidance.blunderCheck));
+    await tester.pumpWidget(app(c, const GameScreen()));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Focus mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test bot'), findsNothing);
+    expect(find.text('Options'), findsNothing);
+    expect(find.byType(ChessBoard), findsOneWidget);
+
+    // A question of the blunder check still gets through.
+    await play.move(const NormalMove(from: Square.f2, to: Square.f3));
+    await play.move(const NormalMove(from: Square.g2, to: Square.g4));
+    await tester.pumpAndSettle();
+    expect(find.text('This allows mate in one.'), findsOneWidget);
+    await tester.tap(find.text('Take it back'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(GameScreen), findsOneWidget);
+    expect(find.text('Test bot'), findsOneWidget);
   });
 }

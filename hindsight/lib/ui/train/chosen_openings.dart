@@ -78,7 +78,7 @@ class _ChooseSheetState extends ConsumerState<_ChooseSheet> {
   Widget build(BuildContext context) {
     final all = ref.watch(openingSystemsProvider).value ?? const [];
     final now = ref.watch(chosenOpeningsProvider).value?[widget.slot];
-    const check = Icon(HIcons.checkCircle, color: HColors.win);
+    final check = Icon(HIcons.checkCircle, color: HColors.win);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       HGroup(children: [
         for (final s in all.where((s) => s.slot == widget.slot))

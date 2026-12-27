@@ -98,16 +98,57 @@ class _ShellState extends ConsumerState<Shell> {
     }
     return Scaffold(
       body: pages,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: select,
-        backgroundColor: HColors.surface,
-        indicatorColor: HColors.overlay,
-        height: 64,
-        destinations: [
-          for (final (icon, selected, label) in _destinations)
-            NavigationDestination(icon: Icon(icon, color: HColors.textSecondary), selectedIcon: Icon(selected), label: label),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: HColors.surface,
+          border: Border(top: BorderSide(color: HColors.hairline)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(children: [
+            for (final (i, (icon, selected, label)) in _destinations.indexed)
+              Expanded(
+                child: _Tab(icon: i == index ? selected : icon, label: label, selected: i == index, onTap: () => select(i)),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.icon, required this.label, required this.selected, required this.onTap});
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? HColors.accent : HColors.textTertiary;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 40,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 9, bottom: 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                // The bar keeps its height; five labels leave little room.
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                style: HType.caption.copyWith(fontSize: 11.5, height: 1.25, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
   }

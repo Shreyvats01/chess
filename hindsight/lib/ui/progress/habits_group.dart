@@ -12,7 +12,7 @@ extension HabitStatusText on Habit {
       ? ('Not seen lately', HColors.textTertiary)
       : switch (status) {
           HabitStatus.new_ => ('New', HColors.textSecondary),
-          HabitStatus.active => ('Active', const Color(0xFFF08A24)),
+          HabitStatus.active => ('Active', HColors.warning),
           HabitStatus.improving => ('Improving', HColors.win),
           HabitStatus.fixed => ('Fixed', HColors.win),
           HabitStatus.returned => ('Came back', HColors.danger),

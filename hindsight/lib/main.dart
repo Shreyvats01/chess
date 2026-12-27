@@ -83,7 +83,7 @@ Future<void> _start() async {
     container.read(batchAnalyzerProvider.notifier).cancel();
     container.read(reviewSessionProvider.notifier).close();
     await memory.freeAll();
-    runApp(const ColoredBox(color: HColors.bg));
+    runApp(ColoredBox(color: HColors.bg));
     // Never wait long for a frame: there is none while the app is hidden.
     await WidgetsBinding.instance.endOfFrame.timeout(const Duration(seconds: 1), onTimeout: () {});
     container.dispose();

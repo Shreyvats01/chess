@@ -115,7 +115,7 @@ class StepBar extends StatelessWidget {
       child: LinearProgressIndicator(
         value: to <= from ? 1 : ((b.value - from) / (to - from)).clamp(0.0, 1.0),
         minHeight: 6,
-        color: HColors.text,
+        color: HColors.brass,
         backgroundColor: HColors.overlay,
       ),
     );

@@ -121,7 +121,7 @@ class _MonthRow extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: m.target == 0 ? 0 : (m.points / m.target).clamp(0.0, 1.0),
                       minHeight: 4,
-                      color: HColors.text,
+                      color: HColors.brass,
                       backgroundColor: HColors.overlay,
                     ),
                   ),

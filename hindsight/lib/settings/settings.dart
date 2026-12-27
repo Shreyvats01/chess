@@ -17,6 +17,16 @@ enum EngineStrength {
   final int? depth;
 }
 
+/// Light is the app's own look; dark is there for those who want it.
+enum Appearance {
+  light('Light'),
+  dark('Dark'),
+  system('Same as the phone');
+
+  const Appearance(this.label);
+  final String label;
+}
+
 enum EvalFormat { pawns, winPercent }
 
 enum BookSource { builtIn, polyglot }
@@ -40,10 +50,13 @@ class AppSettings {
     this.evalFormat = EvalFormat.pawns,
     this.autoBestArrow = true,
     this.badgesOnBoard = true,
-    this.boardTheme = BoardTheme.stone,
+    this.boardTheme = BoardTheme.club,
     this.pieceSet = 0,
     this.coordinates = true,
     this.sound = true,
+    this.appearance = Appearance.light,
+    this.focusPlay = false,
+    this.reviewEngine = false,
   });
 
   final EngineStrength strength;
@@ -69,6 +82,13 @@ class AppSettings {
   final int pieceSet;
   final bool coordinates;
   final bool sound;
+  final Appearance appearance;
+
+  /// Games open in focus mode: the board, the clocks and nothing else.
+  final bool focusPlay;
+
+  /// The engine's lines stay open under the board while reviewing.
+  final bool reviewEngine;
 
   static int get maxThreads => math.max(1, Platform.numberOfProcessors - 1);
   static int get defaultThreads => math.min(maxThreads, 4);
@@ -132,6 +152,9 @@ class AppSettings {
     int? pieceSet,
     bool? coordinates,
     bool? sound,
+    Appearance? appearance,
+    bool? focusPlay,
+    bool? reviewEngine,
   }) => AppSettings(
     strength: strength ?? this.strength,
     customUseTime: customUseTime ?? this.customUseTime,
@@ -153,6 +176,9 @@ class AppSettings {
     pieceSet: pieceSet ?? this.pieceSet,
     coordinates: coordinates ?? this.coordinates,
     sound: sound ?? this.sound,
+    appearance: appearance ?? this.appearance,
+    focusPlay: focusPlay ?? this.focusPlay,
+    reviewEngine: reviewEngine ?? this.reviewEngine,
   );
 
   Map<String, Object?> toJson() => {
@@ -176,6 +202,9 @@ class AppSettings {
     'pieceSet': pieceSet,
     'coordinates': coordinates,
     'sound': sound,
+    'appearance': appearance.name,
+    'focusPlay': focusPlay,
+    'reviewEngine': reviewEngine,
   };
 
   static AppSettings fromJson(Map<String, Object?> j) {
@@ -203,6 +232,9 @@ class AppSettings {
       pieceSet: (j['pieceSet'] as int? ?? d.pieceSet).clamp(0, 1),
       coordinates: j['coordinates'] as bool? ?? d.coordinates,
       sound: j['sound'] as bool? ?? d.sound,
+      appearance: pick(Appearance.values, j['appearance'], d.appearance),
+      focusPlay: j['focusPlay'] as bool? ?? d.focusPlay,
+      reviewEngine: j['reviewEngine'] as bool? ?? d.reviewEngine,
     );
   }
 }

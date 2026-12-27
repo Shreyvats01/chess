@@ -263,7 +263,7 @@ class _MakePlanScreenState extends ConsumerState<MakePlanScreen> {
           const SizedBox(height: HSpace.x4),
           HGroup(children: [
             HRow(
-              leading: const Icon(HIcons.calendar, color: HColors.text),
+              leading: Icon(HIcons.calendar, color: HColors.text),
               title: 'The day',
               value: _eventDay == null ? 'Choose' : shortDate(_eventDay!),
               onTap: _pickEvent,

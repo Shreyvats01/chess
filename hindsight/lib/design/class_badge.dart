@@ -41,7 +41,7 @@ class ClassBadge extends StatelessWidget {
   final MoveClass moveClass;
   final double size;
 
-  /// A graphite ring that separates the badge from the board.
+  /// A white ring that separates the badge from the board.
   final bool ring;
 
   @override
@@ -56,7 +56,7 @@ class ClassBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: HColors.ofClass(moveClass),
           shape: BoxShape.circle,
-          border: ring ? Border.all(color: const Color(0xE6121110), width: size * 0.08) : null,
+          border: ring ? Border.all(color: Colors.white, width: size * 0.08) : null,
         ),
         alignment: Alignment.center,
         child: switch (glyph) {

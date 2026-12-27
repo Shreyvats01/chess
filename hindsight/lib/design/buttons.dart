@@ -3,17 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 enum HButtonKind {
-  /// Ivory fill, graphite text: one per screen.
+  /// The green fill: one per screen.
   primary,
 
-  /// Hairline outline on a raised tone.
+  /// White, on the green panel.
+  onFelt,
+
+  /// An outline on the surface tone.
   ghost,
 
   /// Text only.
   text,
 }
 
-/// The app's button. Primary is ivory; ghost and text are neutral.
+/// The app's button. Primary is green; ghost and text are neutral.
 class HButton extends StatelessWidget {
   const HButton(
     this.label, {
@@ -39,8 +42,9 @@ class HButton extends StatelessWidget {
     final enabled = onPressed != null && !loading;
     final (bg, fg, border) = switch (kind) {
       HButtonKind.primary => (HColors.primary, HColors.onPrimary, null),
-      HButtonKind.ghost => (HColors.raised, HColors.text, HColors.hairline),
-      HButtonKind.text => (Colors.transparent, HColors.text, null),
+      HButtonKind.onFelt => (HColors.onFelt, HPalette.light.felt, null),
+      HButtonKind.ghost => (HColors.isDark ? HColors.raised : HColors.surface, HColors.text, HColors.hairlineStrong),
+      HButtonKind.text => (Colors.transparent, HColors.accent, null),
     };
     final height = compact ? 44.0 : 52.0;
     final style = HType.headline.copyWith(fontSize: compact ? 15 : 16, color: fg);
@@ -73,8 +77,8 @@ class HButton extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: enabled ? onPressed : null,
-              splashColor: kind == HButtonKind.primary ? const Color(0x22000000) : const Color(0x14FFFFFF),
-              highlightColor: kind == HButtonKind.primary ? const Color(0x14000000) : const Color(0x0AFFFFFF),
+              splashColor: fg.withValues(alpha: 0.12),
+              highlightColor: fg.withValues(alpha: 0.08),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 8 : (kind == HButtonKind.text || compact ? 12 : 14), vertical: 10),
                 child: Center(widthFactor: expand ? null : 1, child: content),

@@ -38,7 +38,7 @@ class PlanCard extends ConsumerWidget {
     if (p.status == PlanStatus.finished) {
       return HGroup(children: [
         HRow(
-          leading: const Icon(HIcons.trophy, color: HColors.text),
+          leading: Icon(HIcons.trophy, color: HColors.text),
           title: 'Your plan\'s report',
           subtitle: p.news,
           onTap: () => _open(context, ReportScreen(id: p.id.toInt())),
@@ -66,7 +66,7 @@ class PlanCard extends ConsumerWidget {
       if (!paused)
         if (p.checkDue)
           HRow(
-            leading: const Icon(HIcons.gauge, color: HColors.text),
+            leading: Icon(HIcons.gauge, color: HColors.text),
             title: 'Look back on week ${p.week}',
             subtitle: 'Under a minute, and it shapes what comes next',
             onTap: () => _open(context, const WeekCheckScreen()),
@@ -75,7 +75,7 @@ class PlanCard extends ConsumerWidget {
           SmallerPlan(offer: p.offer)
         else if (p.note.isNotEmpty)
           Row(children: [
-            Expanded(child: HRow(leading: const Icon(HIcons.info, color: HColors.textSecondary), title: p.note, chevron: false)),
+            Expanded(child: HRow(leading: Icon(HIcons.info, color: HColors.textSecondary), title: p.note, chevron: false)),
             HIconButton(HIcons.close, tooltip: 'Got it', size: 18, color: HColors.textTertiary, onPressed: () => movePlan(context, ref, PlanStep.noteSeen)),
           ]),
     ]);
@@ -110,7 +110,7 @@ class PlanOffer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HGroup(children: [
     HRow(
-      leading: const Icon(HIcons.calendar, color: HColors.text),
+      leading: Icon(HIcons.calendar, color: HColors.text),
       title: 'Make a plan',
       subtitle: 'Four questions, and your coach plans the weeks',
       onTap: () => openMakePlan(context),
@@ -133,7 +133,7 @@ class FocusCard extends ConsumerWidget {
       padding: padding,
       child: HSurface(
         child: Row(children: [
-          const Icon(HIcons.target, size: 22, color: HColors.text),
+          Icon(HIcons.target, size: 22, color: HColors.text),
           const SizedBox(width: HSpace.x3),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

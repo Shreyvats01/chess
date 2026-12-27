@@ -46,7 +46,7 @@ class GamePickerScreen extends StatelessWidget {
                       const SizedBox(width: HSpace.x3),
                       Text(g.result.replaceAll('1/2', '½'), style: HType.callout.copyWith(color: HColors.textSecondary)),
                       const SizedBox(width: HSpace.x2),
-                      const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+                      Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
                     ]),
                   ),
                 );

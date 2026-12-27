@@ -254,7 +254,7 @@ void main() {
     expect(board(tester).onMove, isNotNull, reason: 'it is your move');
   });
 
-  testWidgets('Train has the openings first, and says which one to change', (tester) async {
+  testWidgets('Train has a section for openings, and says which one to change', (tester) async {
     await open(tester, const TrainScreen());
     expect(find.text('Your openings'), findsOneWidget);
     await tester.tap(find.text('As White, you keep losing in the Sicilian Defense'));

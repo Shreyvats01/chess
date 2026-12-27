@@ -140,7 +140,7 @@ void main() {
       ]),
       const PlayoutsScreen(),
     );
-    expect([for (final l in ['DUE AGAIN', 'NEW', 'PLAYED']) find.text(l).evaluate().length], [1, 1, 1]);
+    expect([for (final l in ['Due again', 'New', 'Played']) find.text(l).evaluate().length], [1, 1, 1]);
     expect(find.text('Win it against Rival'), findsOneWidget);
     expect(find.text('Hold it'), findsOneWidget);
     expect(find.text('Move 21  ·  not yet'), findsOneWidget);

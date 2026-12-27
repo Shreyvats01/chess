@@ -99,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear', style: TextStyle(color: HColors.danger)),
+            child: Text('Clear', style: TextStyle(color: HColors.danger)),
           ),
         ],
       ),
@@ -123,7 +123,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reset', style: TextStyle(color: HColors.danger)),
+            child: Text('Reset', style: TextStyle(color: HColors.danger)),
           ),
         ],
       ),
@@ -279,7 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: s.boardTheme == t ? HColors.text : Colors.transparent, width: 2),
+                border: Border.all(color: s.boardTheme == t ? HColors.accent : Colors.transparent, width: 2),
               ),
               child: MiniBoard(board: _preview, theme: t, pieceSet: s.pieceSet, size: 128),
             ),
@@ -460,6 +460,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12),
             children: [
+              HGroup(label: 'Look', children: [
+                HRow(
+                  title: 'Appearance',
+                  value: s.appearance.label,
+                  onTap: () => _choose<Appearance>(
+                    'Appearance',
+                    [for (final a in Appearance.values) (a, a.label, null)],
+                    (x) => x.appearance,
+                    (v) => _set((x) => x.copyWith(appearance: v)),
+                  ),
+                ),
+                HRow(
+                  title: 'Board',
+                  value: s.boardTheme.label,
+                  trailing: SizedBox(width: 24, height: 24, child: MiniBoard(board: Board.empty, theme: s.boardTheme, radius: 4)),
+                  onTap: _boardSheet,
+                ),
+                HRow(title: 'Pieces', value: pieceSetNames[s.pieceSet], onTap: _piecesSheet),
+                HSwitchRow(title: 'Coordinates', value: s.coordinates, onChanged: (v) => _set((x) => x.copyWith(coordinates: v))),
+              ]),
+              const SizedBox(height: HSpace.x8),
+              HGroup(label: 'Playing', children: [
+                HSwitchRow(
+                  title: 'Start in focus mode',
+                  subtitle: 'The board and the clocks, nothing else',
+                  value: s.focusPlay,
+                  onChanged: (v) => _set((x) => x.copyWith(focusPlay: v)),
+                ),
+                HSwitchRow(title: 'Move sounds', value: s.sound, onChanged: (v) => _set((x) => x.copyWith(sound: v))),
+              ]),
+              const SizedBox(height: HSpace.x8),
               HGroup(label: 'Coach', children: _coachRows()),
               const SizedBox(height: HSpace.x8),
               HGroup(label: 'Analysis', children: [
@@ -540,15 +571,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ]),
               const SizedBox(height: HSpace.x8),
-              HGroup(label: 'Board', children: [
-                HRow(
-                  title: 'Theme',
-                  value: s.boardTheme.label,
-                  trailing: SizedBox(width: 24, height: 24, child: MiniBoard(board: Board.empty, theme: s.boardTheme, radius: 4)),
-                  onTap: _boardSheet,
-                ),
-                HRow(title: 'Pieces', value: pieceSetNames[s.pieceSet], onTap: _piecesSheet),
-                HSwitchRow(title: 'Coordinates', value: s.coordinates, onChanged: (v) => _set((x) => x.copyWith(coordinates: v))),
+              HGroup(label: 'Review board', children: [
                 HSwitchRow(title: 'Badges on board', value: s.badgesOnBoard, onChanged: (v) => _set((x) => x.copyWith(badgesOnBoard: v))),
                 HSwitchRow(title: 'Best-move arrow', value: s.autoBestArrow, onChanged: (v) => _set((x) => x.copyWith(autoBestArrow: v))),
                 HRow(
@@ -564,10 +587,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     (v) => _set((x) => x.copyWith(evalFormat: v)),
                   ),
                 ),
-              ]),
-              const SizedBox(height: HSpace.x8),
-              HGroup(label: 'Sound', children: [
-                HSwitchRow(title: 'Move sounds', value: s.sound, onChanged: (v) => _set((x) => x.copyWith(sound: v))),
               ]),
               const SizedBox(height: HSpace.x8),
               HGroup(label: 'Data', children: [

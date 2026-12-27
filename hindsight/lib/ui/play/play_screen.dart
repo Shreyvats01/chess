@@ -161,6 +161,31 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final likeYou = opponent == Opponent.shadow || opponent == Opponent.nextLevel;
     return Scaffold(
       appBar: AppBar(centerTitle: false, titleSpacing: margin, title: Text('Play', style: HType.title2)),
+      // Always in reach, whatever is chosen above it.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x3),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              HButton(
+                inProgress ? 'New game' : 'Play',
+                icon: HIcons.play,
+                expand: true,
+                loading: _starting,
+                onPressed: inProgress || (opponent == Opponent.rival && rival == null)
+                    ? null
+                    : () => unawaited(_start(rating, opponent)),
+              ),
+              if (inProgress) ...[
+                const SizedBox(height: HSpace.x2),
+                Text('Finish or resign the game in progress first.', style: HType.caption, textAlign: TextAlign.center),
+              ],
+            ]),
+          ),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -183,22 +208,44 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 onSecondary: _discard,
               ),
             if (inProgress || saved != null) const SizedBox(height: HSpace.x6),
-            Text('A game with your coach', style: HType.title1),
-            const SizedBox(height: HSpace.x2),
-            Text(
-              'Play the coach bot at any level. When the game ends it goes to your reviews, '
-              'and your mistakes become training.',
-              style: HType.body.copyWith(color: HColors.textSecondary),
+            const FocusCard(padding: EdgeInsets.only(bottom: HSpace.x5)),
+            HFelt(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('A game with your coach', style: HType.callout.copyWith(color: HColors.onFeltSoft)),
+                Text(
+                  switch (opponent) {
+                    Opponent.shadow => '${_shadowRating() ?? ''}',
+                    Opponent.nextLevel => '${(_shadowRating() ?? rating) + nextLevelBoost}',
+                    Opponent.rival => '${_rivalRating() ?? '—'}',
+                    _ => '$rating',
+                  },
+                  style: HType.display.copyWith(color: HColors.onFelt),
+                ),
+                if (!likeYou && opponent != Opponent.rival) ...[
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      activeTrackColor: HColors.onFelt,
+                      inactiveTrackColor: HColors.onFeltFaint,
+                      thumbColor: HColors.onFelt,
+                      overlayColor: HColors.onFeltFaint,
+                      padding: const EdgeInsets.symmetric(vertical: HSpace.x4, horizontal: 10),
+                    ),
+                    child: Slider(
+                      value: rating.toDouble(),
+                      min: PlaySetup.minRating.toDouble(),
+                      max: PlaySetup.maxRating.toDouble(),
+                      divisions: (PlaySetup.maxRating - PlaySetup.minRating) ~/ 50,
+                      semanticFormatterCallback: (v) => 'Bot rating ${v.round()}',
+                      onChanged: (v) => setState(() => _rating = v.round()),
+                    ),
+                  ),
+                  Text(_ratingNote(rating, opponent, _suggested()), style: HType.caption.copyWith(color: HColors.onFeltSoft)),
+                ],
+              ]),
             ),
-            const SizedBox(height: HSpace.x6),
-            const FocusCard(padding: EdgeInsets.only(bottom: HSpace.x6)),
-            HOverline('Opponent', trailing: Text(switch (opponent) {
-              Opponent.shadow => '${_shadowRating() ?? ''}',
-              Opponent.nextLevel => '${(_shadowRating() ?? rating) + nextLevelBoost}',
-              Opponent.rival => '${_rivalRating() ?? ''}',
-              _ => '$rating',
-            }, style: HType.headline)),
             if (brain) ...[
+              const SizedBox(height: HSpace.x6),
+              const HOverline('Opponent'),
               const SizedBox(height: HSpace.x2),
               Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
                 for (final o in Opponent.values)
@@ -225,18 +272,6 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             if (opponent == Opponent.rival) ...[
               const SizedBox(height: HSpace.x4),
               RivalStudyCard(rival: rival),
-            ],
-            if (!likeYou && opponent != Opponent.rival) ...[
-              Slider(
-                value: rating.toDouble(),
-                min: PlaySetup.minRating.toDouble(),
-                max: PlaySetup.maxRating.toDouble(),
-                divisions: (PlaySetup.maxRating - PlaySetup.minRating) ~/ 50,
-                label: '$rating',
-                semanticFormatterCallback: (v) => 'Bot rating ${v.round()}',
-                onChanged: (v) => setState(() => _rating = v.round()),
-              ),
-              Text(_ratingNote(rating, opponent, _suggested()), style: HType.caption),
             ],
             const SizedBox(height: HSpace.x6),
             const HOverline('You play'),
@@ -290,20 +325,6 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 ),
               ]),
             ],
-            const SizedBox(height: HSpace.x6),
-            HButton(
-              inProgress ? 'New game' : 'Play',
-              icon: HIcons.play,
-              expand: true,
-              loading: _starting,
-              onPressed: inProgress || (opponent == Opponent.rival && rival == null)
-                  ? null
-                  : () => unawaited(_start(rating, opponent)),
-            ),
-            if (inProgress) ...[
-              const SizedBox(height: HSpace.x2),
-              Text('Finish or resign the game in progress first.', style: HType.caption, textAlign: TextAlign.center),
-            ],
           ]),
         ),
       ),
@@ -347,7 +368,7 @@ class _GameCard extends StatelessWidget {
   Widget build(BuildContext context) => HSurface(
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Icon(HIcons.swordFill, size: 20, color: HColors.win),
+        Icon(HIcons.swordFill, size: 20, color: HColors.accent),
         const SizedBox(width: HSpace.x3),
         Expanded(child: Text(title, style: HType.headline)),
       ]),

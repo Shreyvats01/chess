@@ -250,7 +250,7 @@ class Stars extends StatelessWidget {
     excludeSemantics: true,
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < 3; i++)
-        Icon(i < n ? HIcons.starFill : HIcons.star, size: size, color: i < n ? const Color(0xFFF2C230) : HColors.textTertiary),
+        Icon(i < n ? HIcons.starFill : HIcons.star, size: size, color: i < n ? HColors.brass : HColors.textTertiary),
     ]),
   );
 }
@@ -266,7 +266,7 @@ class DrillProblem extends StatelessWidget {
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(HSpace.x8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(HIcons.warning, size: 32, color: HColors.danger),
+        Icon(HIcons.warning, size: 32, color: HColors.danger),
         const SizedBox(height: HSpace.x3),
         Text(message, style: HType.body, textAlign: TextAlign.center),
         const SizedBox(height: HSpace.x4),

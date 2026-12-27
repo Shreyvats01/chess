@@ -93,6 +93,60 @@ void main() {
     expect(board().position.fen, before.fen);
   });
 
+  testWidgets('Follow-up walks through what a move leads to, a move at a time', (tester) async {
+    final game = importPgn(File('$_fixtures/beginner_500.pgn').readAsStringSync());
+    final analysis = GameAnalysis.fromJson(
+      (jsonDecode(File('$_fixtures/beginner_500.analysis.json').readAsStringSync()) as Map).cast(),
+    );
+    final review = ReviewJob(_config, MemoryOpeningBook(), game, analysis, const ReviewSettings()).run();
+    final ply = [
+      for (var i = 1; i < game.plies.length; i++)
+        if ((analysis.at(i)?.lines.firstOrNull?.pv.length ?? 0) >= 3) i,
+    ].first;
+    final pv = analysis.at(ply)!.lines.first.pv;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'settings.sound': false});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        reviewConfigProvider.overrideWithValue(_config),
+        engineHostProvider.overrideWith((ref) => throw StateError('the engine is not needed')),
+        reviewSessionProvider.overrideWith(() => _Session(ReviewSession(
+          id: 'follow',
+          game: game,
+          reviewSide: Side.white,
+          analysis: analysis,
+          stage: SessionStage.done,
+          engineKey: '',
+          review: review,
+        ))),
+      ],
+      child: MaterialApp(theme: buildTheme(), home: ReviewScreen(initialPly: ply)),
+    ));
+    await tester.pumpAndSettle();
+    ChessBoard board() => tester.widget(find.byType(ChessBoard));
+    var p = game.positions[ply];
+    final steps = [for (final uci in pv.take(3)) p = p.play(parseUciMove(p, uci)!)];
+
+    await tester.tap(find.text('Follow-up'));
+    await tester.pumpAndSettle();
+    expect(board().position.fen, steps[0].fen, reason: 'the first move is played at once');
+    await tester.tap(find.text('Forward'));
+    await tester.pumpAndSettle();
+    expect(board().position.fen, steps[1].fen);
+    expect(find.text('2 of ${pv.length > 10 ? 10 : pv.length}'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(board().position.fen, steps[0].fen);
+    await tester.tap(find.text('To game'));
+    await tester.pumpAndSettle();
+    expect(board().position.fen, game.positions[ply].fen);
+  });
+
   testWidgets('a review gone through to the end counts, once its mistakes were tried again', (tester) async {
     final game = importPgn(File('$_fixtures/beginner_500.pgn').readAsStringSync());
     final analysis = GameAnalysis.fromJson(

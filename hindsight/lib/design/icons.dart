@@ -53,6 +53,13 @@ abstract final class HIcons {
   static const IconData crown = IconData(0xe616, fontFamily: _r);
   static const IconData user = IconData(0xe4c2, fontFamily: _r);
 
+  static const IconData menu = IconData(0xe2f0, fontFamily: _r);
+  static const IconData handshake = IconData(0xe582, fontFamily: _r);
+  static const IconData robot = IconData(0xe762, fontFamily: _r);
+  static const IconData focus = IconData(0xe1d0, fontFamily: _r);
+  static const IconData unfocus = IconData(0xe1ce, fontFamily: _r);
+  static const IconData followUp = IconData(0xe5a6, fontFamily: _r);
+
   // Coach: tabs and training.
   static const IconData house = IconData(0xe2c2, fontFamily: _r);
   static const IconData houseFill = IconData(0xe2c2, fontFamily: _f);

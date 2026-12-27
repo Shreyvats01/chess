@@ -198,7 +198,7 @@ The Play tab sets up a game: the bot's rating (the coach suggests your own), you
 - from 1320 up, two neighbouring `Skill Level`s of Stockfish: "2.3" is level 3 in three moves of ten;
 - below it, level 0 and careless moves: any legal move, the better ones more often (`pickCareless`).
 
-The scale is measured. It starts at Stockfish's own figure for level 0, 1320, and 100 points more score 64% against the level below. `test/play/bot_levels_test.dart` plays the matches, and the workflow `bot-levels.yml` runs them when a bot or Stockfish changes. Stockfish's `UCI_Elo` limit is not used: its steps are uneven, and 100 points of it are worth about 70.
+The scale is measured. It starts at Stockfish's own figure for level 0, 1320, and 100 points more score 64% against the level below. `test/play/bot_levels_test.dart` plays the matches, and the workflow `weekly.yml` runs them when a bot or Stockfish changes. Stockfish's `UCI_Elo` limit is not used: its steps are uneven, and 100 points of it are worth about 70.
 
 The coach brain's bots carry the rating of the *people* they imitate. `HumanBot.strengthOf` says which Coach bot plays as strongly, and that figure counts for the player's strength and for badges.
 

@@ -10,7 +10,7 @@ class MiniBoard extends StatelessWidget {
     super.key,
     required this.board,
     this.orientation = Side.white,
-    this.theme = BoardTheme.stone,
+    this.theme = BoardTheme.club,
     this.pieceSet = 0,
     this.lastMove,
     this.size,
@@ -18,7 +18,7 @@ class MiniBoard extends StatelessWidget {
   });
 
   /// Builds from a FEN; an unreadable FEN shows the start position.
-  factory MiniBoard.fen(String fen, {Key? key, Side orientation = Side.white, BoardTheme theme = BoardTheme.stone, int pieceSet = 0, double? size}) {
+  factory MiniBoard.fen(String fen, {Key? key, Side orientation = Side.white, BoardTheme theme = BoardTheme.club, int pieceSet = 0, double? size}) {
     Board board;
     try {
       board = Board.parseFen(fen.split(' ').first);

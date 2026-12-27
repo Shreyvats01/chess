@@ -124,9 +124,9 @@ class TodayView extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x12), children: [
           Text(t.coachLine, style: HType.title1),
-          const SizedBox(height: HSpace.x6),
-          _HabitRow(today: t),
-          const SizedBox(height: HSpace.x6),
+          const SizedBox(height: HSpace.x5),
+          _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
+          const SizedBox(height: HSpace.x4),
           ?news,
           const BatchCard(),
           if (!t.hasPuzzles) ...[
@@ -137,23 +137,22 @@ class TodayView extends StatelessWidget {
             plan!,
             const SizedBox(height: HSpace.x4),
           ],
-          _SessionCard(today: t, onStart: onStart, onContinue: onContinue),
           if (t.dueCards > 0 && (t.session?.done ?? true)) ...[
-            const SizedBox(height: HSpace.x4),
             HGroup(children: [
               HRow(
-                leading: const Icon(HIcons.retry, color: HColors.text),
+                leading: Icon(HIcons.retry, color: HColors.text),
                 title: '${t.dueCards} ${t.dueCards == 1 ? 'position is' : 'positions are'} due for review',
                 subtitle: 'Spaced repetition: each comes back just before you would forget it',
                 onTap: onReview,
               ),
             ]),
+            const SizedBox(height: HSpace.x4),
           ],
           if (offer != null) ...[
-            const SizedBox(height: HSpace.x4),
             offer!,
+            const SizedBox(height: HSpace.x4),
           ],
-          const SizedBox(height: HSpace.x8),
+          const SizedBox(height: HSpace.x4),
           if (quests != null && t.badgesShown) ...[
             quests!,
             const SizedBox(height: HSpace.x8),
@@ -181,7 +180,7 @@ class _StreakChip extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: HSpace.x2),
       child: Row(children: [
-        Icon(met ? HIcons.flameFill : HIcons.flame, size: 20, color: met ? const Color(0xFFF08A24) : HColors.textSecondary),
+        Icon(met ? HIcons.flameFill : HIcons.flame, size: 20, color: met ? HColors.brass : HColors.textSecondary),
         const SizedBox(width: 4),
         Text('$streak', style: HType.headline),
       ]),
@@ -208,8 +207,9 @@ String _streakLine(Today t) {
   ].join('  ·  ');
 }
 
-class _HabitRow extends StatelessWidget {
-  const _HabitRow({required this.today});
+/// The day's goal: the ring, what is left of it and the streak.
+class _Goal extends StatelessWidget {
+  const _Goal({required this.today});
   final Today today;
 
   @override
@@ -217,32 +217,31 @@ class _HabitRow extends StatelessWidget {
     final t = today;
     final goal = t.goalXp.toInt();
     final xp = t.xpToday.toInt();
-    return HSurface(
-      child: Row(children: [
-        GoalRing(xp: xp, goal: goal, size: 72),
-        const SizedBox(width: HSpace.x4),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal', style: HType.headline),
-            const SizedBox(height: HSpace.x1),
-            Text(
-              _streakLine(t),
-              style: HType.caption,
-            ),
-            const SizedBox(height: HSpace.x1),
-            Text('Puzzle rating ${t.rating.round()}${t.ratingRd > 150 ? ' (provisional)' : ''}', style: HType.caption),
-          ]),
-        ),
-      ]),
-    );
+    return Row(children: [
+      GoalRing(xp: xp, goal: goal, size: 64, onFelt: true),
+      const SizedBox(width: HSpace.x4),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            t.goalMet ? 'Daily goal reached' : '${math.max(0, goal - xp)} XP to your daily goal',
+            style: HType.headline.copyWith(color: HColors.onFelt),
+          ),
+          const SizedBox(height: 2),
+          Text(_streakLine(t), style: HType.caption.copyWith(color: HColors.onFeltSoft)),
+        ]),
+      ),
+    ]);
   }
 }
 
 /// XP toward the daily goal as a ring.
 class GoalRing extends StatelessWidget {
-  const GoalRing({super.key, required this.xp, required this.goal, this.size = 64});
+  const GoalRing({super.key, required this.xp, required this.goal, this.size = 64, this.onFelt = false});
   final int xp, goal;
   final double size;
+
+  /// Drawn on the green panel.
+  final bool onFelt;
 
   @override
   Widget build(BuildContext context) {
@@ -261,16 +260,16 @@ class GoalRing extends StatelessWidget {
               curve: Curves.easeOutCubic,
               builder: (context, v, _) => CircularProgressIndicator(
                 value: v,
-                strokeWidth: 7,
+                strokeWidth: 6,
                 strokeCap: StrokeCap.round,
-                color: f >= 1 ? HColors.win : const Color(0xFFF2C230),
-                backgroundColor: HColors.overlay,
+                color: onFelt ? const Color(0xFFE9BE6B) : HColors.brass,
+                backgroundColor: onFelt ? HColors.onFeltFaint : HColors.overlay,
               ),
             ),
           ),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('$xp', style: HType.headline),
-            Text('/ $goal', style: HType.caption.copyWith(fontSize: 10)),
+            Text('$xp', style: HType.headline.copyWith(height: 1.1, color: onFelt ? HColors.onFelt : null)),
+            Text('/ $goal', style: HType.caption.copyWith(fontSize: 10, height: 1.2, color: onFelt ? HColors.onFeltSoft : null)),
           ]),
         ]),
       ),
@@ -305,38 +304,40 @@ class _SessionCardState extends State<_SessionCard> {
   Widget build(BuildContext context) {
     final t = widget.today;
     final s = t.session;
+    final soft = HType.body.copyWith(color: HColors.onFeltSoft);
     if (s != null && !s.done) {
-      return HSurface(
+      return HFelt(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _Goal(today: t),
+          const SizedBox(height: HSpace.x5),
           Row(children: [
-            Expanded(child: Text('Today\'s session', style: HType.headline)),
-            Text('${s.step} of ${s.steps}', style: HType.caption),
+            Expanded(child: Text('Today\'s session', style: HType.headline.copyWith(color: HColors.onFelt))),
+            Text('${s.step} of ${s.steps}', style: HType.caption.copyWith(color: HColors.onFeltSoft)),
           ]),
           const SizedBox(height: HSpace.x3),
           LinearProgressIndicator(
             value: s.steps == 0 ? 0 : s.step / s.steps,
             minHeight: 4,
-            color: HColors.win,
-            backgroundColor: HColors.overlay,
+            borderRadius: BorderRadius.circular(2),
+            color: HColors.onFelt,
+            backgroundColor: HColors.onFeltFaint,
           ),
           const SizedBox(height: HSpace.x3),
           // One put off for today is gone from the list.
           for (final b in s.blocks)
-            if (b.count > 0) BlockRow(block: b),
-          const SizedBox(height: HSpace.x3),
-          HButton('Continue', icon: HIcons.play, expand: true, onPressed: () => widget.onContinue(s.id.toInt())),
+            if (b.count > 0) BlockRow(block: b, onFelt: true),
+          const SizedBox(height: HSpace.x4),
+          HButton('Continue', icon: HIcons.play, kind: HButtonKind.onFelt, expand: true, onPressed: () => widget.onContinue(s.id.toInt())),
         ]),
       );
     }
     final done = s != null && s.done;
-    return HSurface(
+    return HFelt(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(done ? HIcons.checkCircleFill : HIcons.sun, size: 22, color: done ? HColors.win : HColors.text),
-          const SizedBox(width: HSpace.x2),
-          Expanded(child: Text(done ? 'Session done  ·  +${s.xp} XP' : 'Today\'s session', style: HType.headline)),
-        ]),
-        const SizedBox(height: HSpace.x2),
+        _Goal(today: t),
+        const SizedBox(height: HSpace.x5),
+        Text(done ? 'Session done  ·  +${s.xp} XP' : 'Today\'s session', style: HType.title2.copyWith(color: HColors.onFelt)),
+        const SizedBox(height: HSpace.x1),
         Text(
           done
               ? 'Want more? Your coach can build another one.'
@@ -346,25 +347,20 @@ class _SessionCardState extends State<_SessionCard> {
                   _ when _minutes >= 20 => 'Reviews, one skill, endgames and openings. Every other day, a game.',
                   _ => 'Built for you: reviews, one skill to focus on, endgames and openings.',
                 },
-          style: HType.body.copyWith(color: HColors.textSecondary),
+          style: soft,
         ),
         const SizedBox(height: HSpace.x4),
         Row(children: [
           for (final (i, m) in _lengths.indexed) ...[
             if (i > 0) const SizedBox(width: HSpace.x2),
-            Expanded(
-              child: ChoiceChip(
-                label: Center(child: Text('$m min')),
-                selected: _minutes == m,
-                onSelected: (_) => setState(() => _minutes = m),
-              ),
-            ),
+            Expanded(child: _Length(minutes: m, selected: _minutes == m, onTap: () => setState(() => _minutes = m))),
           ],
         ]),
-        const SizedBox(height: HSpace.x4),
+        const SizedBox(height: HSpace.x3),
         HButton(
           done ? 'Another session' : 'Start',
           icon: HIcons.play,
+          kind: HButtonKind.onFelt,
           expand: true,
           onPressed: t.hasPuzzles || t.dueCards > 0 ? () => widget.onStart(_minutes) : null,
         ),
@@ -373,15 +369,51 @@ class _SessionCardState extends State<_SessionCard> {
   }
 }
 
+/// A session length on the green panel.
+class _Length extends StatelessWidget {
+  const _Length({required this.minutes, required this.selected, required this.onTap});
+  final int minutes;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    inMutuallyExclusiveGroup: true,
+    child: Material(
+      color: selected ? HColors.onFeltFaint : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HRadius.chip),
+        side: BorderSide(color: selected ? HColors.onFelt : HColors.onFeltFaint, width: selected ? 1.5 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            child: Text('$minutes min', style: HType.callout.copyWith(color: selected ? HColors.onFelt : HColors.onFeltSoft)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// One block of a session plan, with its "why".
 class BlockRow extends StatelessWidget {
-  const BlockRow({super.key, required this.block});
+  const BlockRow({super.key, required this.block, this.onFelt = false});
   final BlockView block;
+
+  /// Drawn on the green panel.
+  final bool onFelt;
 
   @override
   Widget build(BuildContext context) {
     final b = block;
     final finished = b.done >= b.count;
+    final soft = onFelt ? HColors.onFeltSoft : HColors.textSecondary;
     return InkWell(
       onTap: b.why.isEmpty
           ? null
@@ -390,13 +422,13 @@ class BlockRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
-          Icon(finished ? HIcons.checkCircleFill : _icon(b.kind), size: 18, color: finished ? HColors.win : HColors.textSecondary),
+          Icon(finished ? HIcons.checkCircleFill : _icon(b.kind), size: 18, color: onFelt ? HColors.onFeltSoft : (finished ? HColors.win : HColors.textSecondary)),
           const SizedBox(width: HSpace.x3),
-          Expanded(child: Text(b.title, style: HType.body.copyWith(color: finished ? HColors.textSecondary : HColors.text))),
-          Text('${b.done.clamp(0, b.count)}/${b.count}', style: HType.caption),
+          Expanded(child: Text(b.title, style: HType.body.copyWith(color: finished ? soft : (onFelt ? HColors.onFelt : HColors.text)))),
+          Text('${b.done.clamp(0, b.count)}/${b.count}', style: HType.caption.copyWith(color: soft)),
           if (b.why.isNotEmpty) ...[
             const SizedBox(width: HSpace.x2),
-            const Icon(HIcons.info, size: 14, color: HColors.textTertiary),
+            Icon(HIcons.info, size: 14, color: onFelt ? HColors.onFeltSoft : HColors.textTertiary),
           ],
         ]),
       ),
@@ -431,10 +463,10 @@ class _GamesCard extends StatelessWidget {
     footer: 'Review a game you played and your coach turns your mistakes into training. '
         'Games you fetch by username count as yours. Only Chess.com and Lichess need a connection.',
     children: [
-      if (onPlay != null) HRow(leading: const Icon(HIcons.sword, color: HColors.text), title: 'Play a first game here', onTap: onPlay),
-      HRow(leading: const Icon(HIcons.horse, color: HColors.text), title: 'Enter one on the board', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen()))),
-      HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => onImport(GameSite.chessCom)),
-      HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => onImport(GameSite.lichess)),
+      if (onPlay != null) HRow(leading: Icon(HIcons.sword, color: HColors.text), title: 'Play a first game here', onTap: onPlay),
+      HRow(leading: Icon(HIcons.horse, color: HColors.text), title: 'Enter one on the board', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EnterGameScreen()))),
+      HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => onImport(GameSite.chessCom)),
+      HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => onImport(GameSite.lichess)),
     ],
   );
 }
@@ -474,7 +506,7 @@ class _WeeklyCard extends StatelessWidget {
           if (improved != null && improved.after > improved.before) ...[
             const SizedBox(height: HSpace.x4),
             Row(children: [
-              const Icon(HIcons.trendUp, size: 18, color: HColors.win),
+              Icon(HIcons.trendUp, size: 18, color: HColors.win),
               const SizedBox(width: HSpace.x2),
               Expanded(
                 child: Text(

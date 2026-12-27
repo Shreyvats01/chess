@@ -118,14 +118,14 @@ class BadgeEmblem extends ConsumerWidget {
               bottom: 0,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: size * 0.07, vertical: size * 0.02),
-                decoration: BoxDecoration(color: HColors.text, borderRadius: BorderRadius.circular(size)),
+                decoration: BoxDecoration(color: HColors.brass, borderRadius: BorderRadius.circular(size)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(HIcons.crown, size: size * 0.2, color: HColors.bg),
+                  Icon(HIcons.crown, size: size * 0.2, color: Colors.white),
                   if (crowns > 1)
                     Text(
                       '$crowns',
                       textScaler: TextScaler.noScaling,
-                      style: HType.caption.copyWith(color: HColors.bg, fontSize: size * 0.18, height: 1.1),
+                      style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.18, height: 1.1),
                     ),
                 ]),
               ),
@@ -137,14 +137,15 @@ class BadgeEmblem extends ConsumerWidget {
 }
 
 class _Rim extends CustomPainter {
-  const _Rim(this.thirds, this.width);
+  _Rim(this.thirds, this.width);
   final double thirds, width;
+  final HPalette palette = HColors.palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final radius = size.shortestSide / 2 - width / 2;
-    canvas.drawCircle(c, radius - width, Paint()..color = HColors.raised);
+    canvas.drawCircle(c, radius - width, Paint()..color = HColors.felt);
     const gap = 0.16;
     const sweep = 2 * math.pi / 3 - gap;
     final rect = Rect.fromCircle(center: c, radius: radius);
@@ -156,12 +157,12 @@ class _Rim extends CustomPainter {
       final from = -math.pi / 2 + gap / 2 + i * 2 * math.pi / 3;
       canvas.drawArc(rect, from, sweep, false, line..color = HColors.overlay);
       final part = (thirds - i).clamp(0.0, 1.0);
-      if (part > 0) canvas.drawArc(rect, from, sweep * part, false, line..color = HColors.text);
+      if (part > 0) canvas.drawArc(rect, from, sweep * part, false, line..color = HColors.brass);
     }
   }
 
   @override
-  bool shouldRepaint(_Rim old) => old.thirds != thirds || old.width != width;
+  bool shouldRepaint(_Rim old) => old.thirds != thirds || old.width != width || old.palette != palette;
 }
 
 /// The badge of a month: a piece on a pattern of squares, both made from
@@ -199,13 +200,13 @@ class MonthEmblem extends ConsumerWidget {
                 ),
                 Container(
                   width: double.infinity,
-                  color: HColors.bg.withValues(alpha: 0.72),
+                  color: const Color(0xB80C1F18),
                   alignment: Alignment.center,
                   height: size * 0.24,
                   child: Text(
                     '${m.year}',
                     textScaler: TextScaler.noScaling,
-                    style: HType.caption.copyWith(color: HColors.text, fontSize: size * 0.15, height: 1.1),
+                    style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.15, height: 1.1),
                   ),
                 ),
               ]),
@@ -218,15 +219,16 @@ class MonthEmblem extends ConsumerWidget {
 }
 
 class _Pattern extends CustomPainter {
-  const _Pattern(this.seed, this.theme);
+  _Pattern(this.seed, this.theme);
   final int seed;
+  final HPalette palette = HColors.palette;
   final BoardTheme theme;
 
   static const _n = 6;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final dark = Color.lerp(theme.dark, HColors.bg, 0.35)!;
+    final dark = Color.lerp(theme.dark, HPalette.light.felt, 0.35)!;
     canvas.drawRect(Offset.zero & size, Paint()..color = dark);
     final cell = size.width / _n;
     final light = Paint()..color = Color.lerp(theme.light, theme.dark, 0.45)!;
@@ -243,5 +245,5 @@ class _Pattern extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Pattern old) => old.seed != seed || old.theme != theme;
+  bool shouldRepaint(_Pattern old) => old.seed != seed || old.theme != theme || old.palette != palette;
 }

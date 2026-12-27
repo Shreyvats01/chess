@@ -55,9 +55,9 @@ class _QuestionViewState extends State<QuestionView> {
             trailing: picked == null
                 ? null
                 : i == q.answer
-                ? const Icon(HIcons.checkCircleFill, size: 20, color: HColors.win)
+                ? Icon(HIcons.checkCircleFill, size: 20, color: HColors.win)
                 : i == picked
-                ? const Icon(HIcons.close, size: 20, color: HColors.danger)
+                ? Icon(HIcons.close, size: 20, color: HColors.danger)
                 : null,
           ),
       ]),

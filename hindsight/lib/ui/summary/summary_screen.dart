@@ -23,8 +23,9 @@ import '../widgets/eval_widgets.dart';
 
 export '../format.dart' show displayDate;
 
-/// The game report: who played better, where the game turned, and the
-/// way into the move-by-move review. Details live in sheets.
+/// The game report: the coach's word on the game, where it turned, both
+/// players' accuracy and moves side by side, and the way into the
+/// move-by-move review.
 class SummaryScreen extends ConsumerStatefulWidget {
   const SummaryScreen({super.key});
 
@@ -70,11 +71,13 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     final margin = HSpace.margin(context);
     final wide = MediaQuery.sizeOf(context).width >= 840;
 
-    final hero = _AccuracyHero(
+    final table = _ScoreTable(
       game: game,
       review: review,
-      reviewSide: side,
+      side: side,
       onPick: (p) => ref.read(reviewSessionProvider.notifier).setReviewSide(p),
+      onClass: (side, cls) => _openClass(review, side, cls),
+      onPhase: (phase) => _showPhase(review, game, phase),
     );
     final (lead, rest) = firstSentence(review.overview);
     final coach = _CoachLine(
@@ -87,33 +90,23 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       evals: review.evals,
       classes: [for (final m in review.moves) m.moveClass],
       onSelect: _openReview,
-      height: 112,
+      height: 96,
+      radius: HRadius.button,
       phaseMarks: [?review.split.middle, ?review.split.end],
     );
     final keyMoves = _keyMoves(review);
     final mistakes = _openingMistakes(s, review, config);
     final losing = s.stage == SessionStage.done ? _losingOpening(s.id, review, side) : null;
     final details = <Widget>[
-      _Highlights(
-        review: review,
-        side: side,
-        onTap: (cls) => _openClass(review, side, cls),
-        onAll: () => _showAllMoves(review, game),
-      ),
       if (keyMoves.isNotEmpty) ...[
-        const SizedBox(height: HSpace.x8),
         const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Key moves')),
         const SizedBox(height: HSpace.x2),
         HGroup(children: [
           for (final m in keyMoves)
             _KeyMoveRow(move: m, settings: settings, config: config, onTap: () => _openReview(m.ply)),
         ]),
+        const SizedBox(height: HSpace.x8),
       ],
-      const SizedBox(height: HSpace.x8),
-      const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Phases')),
-      const SizedBox(height: HSpace.x2),
-      _PhaseStrip(review: review, side: side, onTap: (phase) => _showPhase(review, game, phase)),
-      const SizedBox(height: HSpace.x8),
       const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Opening')),
       const SizedBox(height: HSpace.x2),
       HGroup(children: [
@@ -140,7 +133,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           ),
         if (losing != null)
           HRow(
-            leading: const SizedBox(width: 28, child: Icon(HIcons.trendDown, size: 22, color: HColors.danger)),
+            leading: SizedBox(width: 28, child: Icon(HIcons.trendDown, size: 22, color: HColors.danger)),
             title: losing.title,
             subtitle: 'See what to change, or what to play instead',
             onTap: () => Navigator.push(
@@ -156,11 +149,11 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
         _StaleNote(onRerun: () => ref.read(reviewSessionProvider.notifier).rerun()),
         const SizedBox(height: HSpace.x4),
       ],
-      hero,
-      const SizedBox(height: HSpace.x6),
       coach,
-      const SizedBox(height: HSpace.x6),
+      const SizedBox(height: HSpace.x4),
       graph,
+      const SizedBox(height: HSpace.x4),
+      table,
       if (s.stage == SessionStage.done && !s.stale) ...[
         const SizedBox(height: HSpace.x6),
         LearnCard(session: s),
@@ -208,7 +201,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           ),
           PopupMenuButton<String>(
             tooltip: 'More',
-            icon: const Icon(HIcons.more, color: HColors.text),
+            icon: Icon(HIcons.more, color: HColors.text),
             onSelected: (v) {
               if (v == 'debug') Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const DebugScreen()));
               if (v == 'rerun') ref.read(reviewSessionProvider.notifier).rerun();
@@ -288,17 +281,6 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     return parts.isEmpty ? 'No book moves' : parts.join(' · ');
   }
 
-  void _showAllMoves(GameReview review, ImportedGame game) {
-    showHSheet<void>(context, title: 'All moves', builder: (sheet) => _AllMovesSheet(
-      review: review,
-      game: game,
-      onTap: (side, cls) {
-        Navigator.pop(sheet);
-        _openClass(review, side, cls);
-      },
-    ));
-  }
-
   void _showPhase(GameReview review, ImportedGame game, GamePhase phase) {
     final start = switch (phase) {
       GamePhase.opening => 0,
@@ -334,48 +316,157 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// Hero
+// Both players, side by side
 
-class _AccuracyHero extends StatelessWidget {
-  const _AccuracyHero({required this.game, required this.review, required this.reviewSide, required this.onPick});
+/// Accuracy, the moves by class, the rating the game was worth and the
+/// phases: White on the left, Black on the right. A number opens the first
+/// of those moves, and again the next one.
+class _ScoreTable extends StatefulWidget {
+  const _ScoreTable({
+    required this.game,
+    required this.review,
+    required this.side,
+    required this.onPick,
+    required this.onClass,
+    required this.onPhase,
+  });
 
   final ImportedGame game;
   final GameReview review;
-  final Side reviewSide;
+
+  /// The player under review.
+  final Side side;
   final ValueChanged<Side> onPick;
+  final void Function(Side side, MoveClass cls) onClass;
+  final ValueChanged<GamePhase> onPhase;
+
+  @override
+  State<_ScoreTable> createState() => _ScoreTableState();
+}
+
+class _ScoreTableState extends State<_ScoreTable> {
+  bool _all = false;
+
+  static const _main = [
+    MoveClass.brilliant,
+    MoveClass.great,
+    MoveClass.best,
+    MoveClass.inaccuracy,
+    MoveClass.mistake,
+    MoveClass.miss,
+    MoveClass.blunder,
+  ];
+  static const _every = [
+    MoveClass.brilliant, MoveClass.great, MoveClass.best, MoveClass.excellent, MoveClass.good,
+    MoveClass.book, MoveClass.inaccuracy, MoveClass.mistake, MoveClass.miss, MoveClass.blunder,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final result = game.result.replaceAll('1/2', '½');
-    return Column(children: [
-      const HOverline('Accuracy'),
-      const SizedBox(height: HSpace.x3),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: _PlayerColumn(game: game, review: review, side: Side.white, selected: reviewSide == Side.white, onTap: () => onPick(Side.white)),
+    final review = widget.review;
+    // Wide enough for a rating; the names in the middle need the rest.
+    const width = 92.0;
+
+    Widget row(Widget white, Widget middle, Widget black) => Row(children: [
+      SizedBox(width: width, child: white),
+      Expanded(child: middle),
+      SizedBox(width: width, child: black),
+    ]);
+
+    Widget count(Side side, MoveClass cls) {
+      final n = review.side(side).counts[cls] ?? 0;
+      return Semantics(
+        button: n > 0,
+        label: '${sideName(side)}: $n ${cls.label}',
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(HRadius.chip),
+          onTap: n > 0 ? () => widget.onClass(side, cls) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              '$n',
+              textAlign: TextAlign.center,
+              style: HType.headline.copyWith(color: n > 0 ? HColors.ofClassText(cls) : HColors.textTertiary.withValues(alpha: 0.6)),
+            ),
           ),
-          SizedBox(
-            width: 40,
-            child: Center(
-              child: Semantics(
-                label: 'Result $result',
-                excludeSemantics: true,
-                child: Text(result == '*' ? '–' : result, style: HType.callout.copyWith(color: HColors.textTertiary)),
+        ),
+      );
+    }
+
+    Widget phase(Side side, GamePhase p) {
+      final g = review.side(side).phases[p] ?? const PhaseGrade.none();
+      return Center(child: g.icon == null ? _EmptyMark(size: 24, accuracy: g.accuracy) : ClassBadge(g.icon!, size: 24));
+    }
+
+    Widget rating(Side side) {
+      final r = review.side(side).gameRating;
+      return Semantics(
+        label: r == null
+            ? '${sideName(side)}: too few moves to rate'
+            : '${sideName(side)} played like ${r.rating}, 80% range ${r.lowRounded} to ${r.highRounded}',
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(children: [
+            Text(r == null ? '—' : '${r.rating}', style: HType.headline),
+            if (r != null) Text('${r.lowRounded}–${r.highRounded}', style: HType.caption.copyWith(color: HColors.textTertiary)),
+          ]),
+        ),
+      );
+    }
+
+    final middle = HType.callout.copyWith(color: HColors.textSecondary);
+    return HSurface(
+      padding: const EdgeInsets.symmetric(horizontal: HSpace.x2, vertical: HSpace.x4),
+      child: Column(children: [
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final side in const [Side.white, Side.black]) ...[
+              if (side == Side.black) const SizedBox(width: HSpace.x2),
+              Expanded(
+                child: _Player(game: widget.game, review: review, side: side, selected: widget.side == side, onTap: () => widget.onPick(side)),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: HSpace.x3),
+        for (final cls in _all ? _every : _main)
+          row(
+            count(Side.white, cls),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              ClassBadge(cls, size: 22),
+              const SizedBox(width: HSpace.x2),
+              Flexible(child: Text(cls.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout)),
+            ]),
+            count(Side.black, cls),
+          ),
+        HButton(_all ? 'Fewer' : 'All moves', kind: HButtonKind.text, compact: true, onPressed: () => setState(() => _all = !_all)),
+        const Divider(indent: HSpace.x3, endIndent: HSpace.x3),
+        const SizedBox(height: HSpace.x3),
+        row(rating(Side.white), Text('Played like', textAlign: TextAlign.center, style: middle), rating(Side.black)),
+        const SizedBox(height: HSpace.x2),
+        for (final p in GamePhase.values)
+          Semantics(
+            button: true,
+            label: '${p.label}. Opens the details.',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(HRadius.chip),
+              onTap: () => widget.onPhase(p),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: row(phase(Side.white, p), Text(p.label, textAlign: TextAlign.center, style: middle), phase(Side.black, p)),
               ),
             ),
           ),
-          Expanded(
-            child: _PlayerColumn(game: game, review: review, side: Side.black, selected: reviewSide == Side.black, onTap: () => onPick(Side.black)),
-          ),
-        ]),
-      ),
-    ]);
+      ]),
+    );
   }
 }
 
-class _PlayerColumn extends StatelessWidget {
-  const _PlayerColumn({required this.game, required this.review, required this.side, required this.selected, required this.onTap});
+/// A player and their accuracy; the one under review stands on green.
+class _Player extends StatelessWidget {
+  const _Player({required this.game, required this.review, required this.side, required this.selected, required this.onTap});
 
   final ImportedGame game;
   final GameReview review;
@@ -386,71 +477,48 @@ class _PlayerColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = game.player(side);
-    final summary = review.side(side);
-    final acc = summary.accuracy;
-    final r = summary.gameRating;
+    final acc = review.side(side).accuracy;
     final outcome = outcomeFor(game.result, side);
+    final ink = selected ? HColors.onFelt : HColors.text;
+    final soft = selected ? HColors.onFeltSoft : HColors.textSecondary;
     return Semantics(
       button: !selected,
       selected: selected,
       label: '${sideName(side)}, ${playerName(p)}${p.rating == null ? '' : ', rated ${p.rating}'}. '
           'Accuracy ${acc == null ? 'not available' : acc.toStringAsFixed(1)}. '
-          '${r == null ? '' : 'Played like ${r.rating}. '}${selected ? 'Reviewing these moves.' : 'Tap to review these moves.'}',
+          '${selected ? 'Reviewing these moves.' : 'Tap to review these moves.'}',
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: HMotion.of(context, const Duration(milliseconds: 200)),
-        decoration: BoxDecoration(
-          color: selected ? HColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(HRadius.card),
-          border: Border.all(color: selected ? HColors.hairlineStrong : Colors.transparent),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(HRadius.card),
-            onTap: selected ? null : onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x4, HSpace.x3, HSpace.x4),
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  SideSwatch(side),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      playerName(p),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: selected ? HColors.text : HColors.textSecondary),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 2),
-                Text(
-                  [if (p.rating != null) '${p.rating}', if (outcome != GameOutcome.unknown) outcome.label].join(' · '),
-                  style: HType.caption.copyWith(color: HColors.textTertiary),
+      child: Material(
+        color: selected ? HColors.felt : HColors.raised,
+        borderRadius: BorderRadius.circular(HRadius.button),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: selected ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(HSpace.x3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                SideSwatch(side),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(playerName(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout.copyWith(fontWeight: FontWeight.w600, color: ink)),
                 ),
-                const SizedBox(height: HSpace.x3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: acc == null
-                      ? Text('—', style: HType.display.copyWith(color: HColors.textTertiary))
-                      : CountUp(
-                          value: acc,
-                          format: (v) => v.toStringAsFixed(1),
-                          style: HType.display.copyWith(color: selected ? HColors.text : HColors.textSecondary),
-                        ),
-                ),
-                const SizedBox(height: HSpace.x1),
-                if (r != null)
-                  Tooltip(
-                    triggerMode: TooltipTriggerMode.tap,
-                    message: 'Game Rating ${r.rating}. 80% range ${r.lowRounded}–${r.highRounded}, from ${r.scoringMoves} moves.',
-                    child: Text('Played like ${r.rating}', textAlign: TextAlign.center, style: HType.caption),
-                  )
-                else
-                  Text('Too few moves to rate', textAlign: TextAlign.center, style: HType.caption.copyWith(color: HColors.textTertiary)),
               ]),
-            ),
+              const SizedBox(height: HSpace.x2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: acc == null
+                    ? Text('—', style: HType.display.copyWith(fontSize: 40, height: 1.1, color: soft))
+                    : CountUp(value: acc, format: (v) => v.toStringAsFixed(1), style: HType.display.copyWith(fontSize: 40, height: 1.1, color: ink)),
+              ),
+              Text('accuracy', style: HType.caption.copyWith(color: soft)),
+              const SizedBox(height: HSpace.x1),
+              Text(
+                [if (p.rating != null) '${p.rating}', if (outcome != GameOutcome.unknown) outcome.label].join(' · '),
+                style: HType.caption.copyWith(color: soft),
+              ),
+            ]),
           ),
         ),
       ),
@@ -470,7 +538,7 @@ class _CoachLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const HindsightMark(size: 32),
+    const HindsightMark(size: 40),
     const SizedBox(width: HSpace.x3),
     Expanded(
       child: AnimatedSize(
@@ -478,8 +546,8 @@ class _CoachLine extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(open && rest.isNotEmpty ? '$lead $rest' : lead, style: HType.body),
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(open && rest.isNotEmpty ? '$lead $rest' : lead, style: HType.headline.copyWith(fontWeight: FontWeight.w500)),
           ),
           if (rest.isNotEmpty)
             Semantics(
@@ -489,7 +557,7 @@ class _CoachLine extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(open ? 'Show less' : 'Read more', style: HType.callout.copyWith(color: HColors.textSecondary)),
+                  child: Text(open ? 'Show less' : 'Read more', style: HType.callout.copyWith(color: HColors.accent)),
                 ),
               ),
             ),
@@ -507,89 +575,11 @@ class _StaleNote extends StatelessWidget {
   Widget build(BuildContext context) => HSurface(
     padding: const EdgeInsets.fromLTRB(HSpace.x4, HSpace.x1, HSpace.x1, HSpace.x1),
     child: Row(children: [
-      const Icon(HIcons.info, size: 18, color: HColors.textSecondary),
+      Icon(HIcons.info, size: 18, color: HColors.textSecondary),
       const SizedBox(width: HSpace.x3),
       Expanded(child: Text('Reviewed with older engine settings.', style: HType.callout.copyWith(color: HColors.textSecondary))),
       HButton('Re-run', kind: HButtonKind.text, compact: true, onPressed: onRerun),
     ]),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Highlights
-
-class _Highlights extends StatelessWidget {
-  const _Highlights({required this.review, required this.side, required this.onTap, required this.onAll});
-
-  final GameReview review;
-  final Side side;
-  final ValueChanged<MoveClass> onTap;
-  final VoidCallback onAll;
-
-  static const shown = [
-    MoveClass.brilliant,
-    MoveClass.great,
-    MoveClass.best,
-    MoveClass.inaccuracy,
-    MoveClass.mistake,
-    MoveClass.miss,
-    MoveClass.blunder,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final counts = review.side(side).counts;
-    final chips = [for (final c in shown) if ((counts[c] ?? 0) > 0) (c, counts[c]!)];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: HOverline(
-          '${sideName(side)}\'s moves',
-          trailing: HButton('All moves', kind: HButtonKind.text, compact: true, onPressed: onAll),
-        ),
-      ),
-      if (chips.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text('No standout moves.', style: HType.callout.copyWith(color: HColors.textSecondary)),
-        )
-      else
-        Wrap(spacing: HSpace.x2, runSpacing: HSpace.x2, children: [
-          for (final (cls, n) in chips) _ClassChip(cls: cls, count: n, onTap: () => onTap(cls)),
-        ]),
-    ]);
-  }
-}
-
-class _ClassChip extends StatelessWidget {
-  const _ClassChip({required this.cls, required this.count, required this.onTap});
-  final MoveClass cls;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: '$count ${cls.label}. Open the first one.',
-    excludeSemantics: true,
-    child: Material(
-      color: HColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.button), side: const BorderSide(color: HColors.hairline)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(HSpace.x2, HSpace.x2, HSpace.x3, HSpace.x2),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            ClassBadge(cls, size: 22),
-            const SizedBox(width: HSpace.x2),
-            Text('$count', style: HType.headline.copyWith(fontSize: 15)),
-            const SizedBox(width: 5),
-            Text(cls.label, style: HType.callout.copyWith(color: HColors.textSecondary)),
-          ]),
-        ),
-      ),
-    ),
   );
 }
 
@@ -621,23 +611,6 @@ class _KeyMoveRow extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Phases
 
-class _PhaseStrip extends StatelessWidget {
-  const _PhaseStrip({required this.review, required this.side, required this.onTap});
-  final GameReview review;
-  final Side side;
-  final ValueChanged<GamePhase> onTap;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-    for (final phase in GamePhase.values) ...[
-      if (phase != GamePhase.opening) const SizedBox(width: HSpace.x2),
-      Expanded(
-        child: _PhaseCell(grade: review.side(side).phases[phase] ?? const PhaseGrade.none(), phase: phase, onTap: () => onTap(phase)),
-      ),
-    ],
-  ]);
-}
-
 /// Shown when a phase has no grade: its accuracy in a ring, or an empty
 /// ring when the game never reached it.
 class _EmptyMark extends StatelessWidget {
@@ -661,32 +634,6 @@ class _EmptyMark extends StatelessWidget {
   );
 }
 
-class _PhaseCell extends StatelessWidget {
-  const _PhaseCell({required this.grade, required this.phase, required this.onTap});
-  final PhaseGrade grade;
-  final GamePhase phase;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = grade.icon;
-    return Semantics(
-      button: true,
-      label: '${phase.label}: ${icon?.label ?? (grade.accuracy == null ? 'not reached' : 'accuracy ${grade.accuracy!.round()}')}',
-      excludeSemantics: true,
-      child: HSurface(
-        onTap: onTap,
-        padding: const EdgeInsets.symmetric(vertical: HSpace.x4, horizontal: HSpace.x2),
-        child: Column(children: [
-          if (icon == null) _EmptyMark(accuracy: grade.accuracy) else ClassBadge(icon, size: 28),
-          const SizedBox(height: HSpace.x2),
-          Text(phase.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.caption),
-        ]),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Pinned actions
 
@@ -699,11 +646,11 @@ class _BottomActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final margin = HSpace.margin(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x00121110), HColors.bg],
+          colors: [HColors.bg.withValues(alpha: 0), HColors.bg],
           stops: [0, 0.4],
         ),
       ),
@@ -731,122 +678,6 @@ class _BottomActions extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 // Sheets
-
-class _AllMovesSheet extends StatelessWidget {
-  const _AllMovesSheet({required this.review, required this.game, required this.onTap});
-  final GameReview review;
-  final ImportedGame game;
-  final void Function(Side side, MoveClass cls) onTap;
-
-  static const rows = [
-    MoveClass.brilliant, MoveClass.great, MoveClass.best, MoveClass.excellent, MoveClass.good,
-    MoveClass.book, MoveClass.inaccuracy, MoveClass.mistake, MoveClass.miss, MoveClass.blunder,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final colWidth = MediaQuery.textScalerOf(context).scale(64).clamp(64.0, 110.0);
-    Widget count(Side side, MoveClass cls) {
-      final n = review.side(side).counts[cls] ?? 0;
-      return SizedBox(
-        width: colWidth,
-        child: Semantics(
-          button: n > 0,
-          label: '${sideName(side)}: $n ${cls.label}',
-          excludeSemantics: true,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(HRadius.chip),
-            onTap: n > 0 ? () => onTap(side, cls) : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                '$n',
-                textAlign: TextAlign.center,
-                style: HType.headline.copyWith(color: n > 0 ? HColors.text : HColors.textTertiary.withValues(alpha: 0.6)),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    Widget header(Side side) => SizedBox(
-      width: colWidth,
-      child: Column(children: [
-        SideSwatch(side),
-        const SizedBox(height: 4),
-        Text(game.player(side).name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: HType.caption),
-      ]),
-    );
-
-    return Column(children: [
-      Row(children: [header(Side.white), const Spacer(), header(Side.black)]),
-      const SizedBox(height: HSpace.x2),
-      const Divider(),
-      for (final cls in rows)
-        Row(children: [
-          count(Side.white, cls),
-          Expanded(
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              ClassBadge(cls, size: 20),
-              const SizedBox(width: HSpace.x2),
-              Flexible(child: Text(cls.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.callout)),
-            ]),
-          ),
-          count(Side.black, cls),
-        ]),
-      const Divider(),
-      const SizedBox(height: HSpace.x2),
-      _StatLine(
-        label: 'Accuracy',
-        white: review.white.accuracy?.toStringAsFixed(1) ?? '—',
-        black: review.black.accuracy?.toStringAsFixed(1) ?? '—',
-      ),
-      _StatLine(
-        label: 'Game Rating',
-        hint: '80% range',
-        white: _rating(review.white.gameRating),
-        black: _rating(review.black.gameRating),
-        whiteHint: _range(review.white.gameRating),
-        blackHint: _range(review.black.gameRating),
-      ),
-    ]);
-  }
-
-  static String _rating(RatingEstimate? r) => r == null ? '—' : '${r.rating}';
-  static String _range(RatingEstimate? r) => r == null ? '' : '${r.lowRounded}–${r.highRounded}';
-}
-
-class _StatLine extends StatelessWidget {
-  const _StatLine({required this.label, required this.white, required this.black, this.hint, this.whiteHint = '', this.blackHint = ''});
-  final String label, white, black;
-  final String? hint;
-  final String whiteHint, blackHint;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget value(String v, String h) => SizedBox(
-      width: 96,
-      child: Column(children: [
-        Text(v, style: HType.headline),
-        if (h.isNotEmpty) Text(h, style: HType.caption.copyWith(color: HColors.textTertiary)),
-      ]),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: HSpace.x2),
-      child: Row(children: [
-        value(white, whiteHint),
-        Expanded(
-          child: Column(children: [
-            Text(label, textAlign: TextAlign.center, style: HType.callout.copyWith(color: HColors.textSecondary)),
-            if (hint != null) Text(hint!, textAlign: TextAlign.center, style: HType.caption.copyWith(color: HColors.textTertiary)),
-          ]),
-        ),
-        value(black, blackHint),
-      ]),
-    );
-  }
-}
 
 class _PhaseSheet extends StatelessWidget {
   const _PhaseSheet({required this.review, required this.game, required this.phase, required this.onOpen});

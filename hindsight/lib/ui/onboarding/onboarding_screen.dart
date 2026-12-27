@@ -178,13 +178,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     body: 'Your coach learns from the games you play. Here, over the board or online: any of them will do.',
     children: [
       HGroup(children: [
-        HRow(leading: const Icon(HIcons.sword, color: HColors.text), title: 'Play a bot now', onTap: () => _finish(tab: Tabs.play)),
-        HRow(leading: const Icon(HIcons.horse, color: HColors.text), title: 'Enter a game on the board', onTap: () => _finish(screen: const EnterGameScreen())),
+        HRow(leading: Icon(HIcons.sword, color: HColors.text), title: 'Play a bot now', onTap: () => _finish(tab: Tabs.play)),
+        HRow(leading: Icon(HIcons.horse, color: HColors.text), title: 'Enter a game on the board', onTap: () => _finish(screen: const EnterGameScreen())),
       ]),
       const SizedBox(height: HSpace.x4),
       HGroup(label: 'With a connection', footer: 'Your username is only used to fetch your public games.', children: [
-        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.chessCom))),
-        HRow(leading: const Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.lichess))),
+        HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Chess.com', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.chessCom))),
+        HRow(leading: Icon(HIcons.globe, color: HColors.text), title: 'From Lichess', onTap: () => _finish(screen: const FetchGamesScreen(site: GameSite.lichess))),
       ]),
     ],
     action: HButton('Start with puzzles', kind: HButtonKind.ghost, expand: true, onPressed: _finish),

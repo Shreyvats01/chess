@@ -22,7 +22,7 @@ class OpeningAdviceCard extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     HSurface(
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(HIcons.trendDown, size: 22, color: HColors.danger),
+        Icon(HIcons.trendDown, size: 22, color: HColors.danger),
         const SizedBox(width: HSpace.x3),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,7 +174,7 @@ class _OpeningSuggestionScreenState extends ConsumerState<OpeningSuggestionScree
                       HRow(
                         title: formatLine(l),
                         chevron: false,
-                        trailing: identical(l, _line) ? const Icon(HIcons.check, size: 18, color: HColors.text) : null,
+                        trailing: identical(l, _line) ? Icon(HIcons.checkBold, size: 18, color: HColors.accent) : null,
                         onTap: () => setState(() {
                           _line = l;
                           _step = 0;
@@ -220,7 +220,7 @@ class _Points extends StatelessWidget {
         for (final (i, p) in points.indexed) ...[
           if (i > 0) const SizedBox(height: HSpace.x3),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(padding: EdgeInsets.only(top: 3), child: Icon(HIcons.check, size: 16, color: HColors.win)),
+            Padding(padding: const EdgeInsets.only(top: 3), child: Icon(HIcons.check, size: 16, color: HColors.win)),
             const SizedBox(width: HSpace.x3),
             Expanded(child: Text(p, style: HType.callout)),
           ]),

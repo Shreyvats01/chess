@@ -51,11 +51,11 @@ class HomeScreen extends ConsumerWidget {
           right: 0,
           bottom: 0,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x00121110), HColors.bg],
+                colors: [HColors.bg.withValues(alpha: 0), HColors.bg],
                 stops: [0, 0.4],
               ),
             ),
@@ -84,8 +84,8 @@ Future<void> showNewReviewSheet(BuildContext context, WidgetRef ref) {
   Widget icon(IconData i) => Container(
     width: 40,
     height: 40,
-    decoration: BoxDecoration(color: HColors.overlay, borderRadius: BorderRadius.circular(HRadius.button)),
-    child: Icon(i, size: 20, color: HColors.text),
+    decoration: BoxDecoration(color: HColors.accentSoft, borderRadius: BorderRadius.circular(HRadius.button)),
+    child: Icon(i, size: 20, color: HColors.accent),
   );
   return showHSheet<void>(context, title: 'New review', subtitle: 'Bring in a finished game.', builder: (sheet) => HGroup(children: [
     HRow(
@@ -269,7 +269,7 @@ class _LatestCard extends ConsumerWidget {
               Row(children: [
                 Text(row.complete ? 'Open report' : 'Continue analysis', style: HType.callout.copyWith(color: HColors.textSecondary)),
                 const SizedBox(width: 4),
-                const Icon(HIcons.chevron, size: 14, color: HColors.textSecondary),
+                Icon(HIcons.chevron, size: 14, color: HColors.textSecondary),
               ]),
             ]),
           ),
@@ -298,8 +298,8 @@ class _RecentRow extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: HSpace.x6),
-        decoration: BoxDecoration(color: const Color(0x33D93838), borderRadius: BorderRadius.circular(HRadius.button)),
-        child: const Icon(HIcons.trash, color: HColors.danger),
+        decoration: BoxDecoration(color: HColors.danger.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(HRadius.button)),
+        child: Icon(HIcons.trash, color: HColors.danger),
       ),
       onDismissed: (_) async {
         await ref.read(reviewStoreProvider).delete(row.id);

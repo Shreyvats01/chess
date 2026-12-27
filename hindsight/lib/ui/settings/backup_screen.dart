@@ -115,7 +115,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Restore', style: TextStyle(color: HColors.danger)),
+              child: Text('Restore', style: TextStyle(color: HColors.danger)),
             ),
           ],
         ),

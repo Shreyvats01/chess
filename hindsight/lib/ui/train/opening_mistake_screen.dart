@@ -146,7 +146,7 @@ class _OpeningMistakeScreenState extends ConsumerState<OpeningMistakeScreen> {
                   const SizedBox(height: HSpace.x6),
                   HSurface(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Icon(HIcons.lightbulb, size: 20, color: HColors.text),
+                      Icon(HIcons.lightbulb, size: 20, color: HColors.accent),
                       const SizedBox(width: HSpace.x3),
                       Expanded(child: Text(_l.kind.advice, style: HType.callout)),
                     ]),

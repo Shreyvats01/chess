@@ -109,7 +109,7 @@ class _AnalyzingScreenState extends ConsumerState<AnalyzingScreen> {
                     ),
                     const SizedBox(height: HSpace.x8),
                     if (failed) ...[
-                      const Icon(HIcons.warning, color: HColors.danger),
+                      Icon(HIcons.warning, color: HColors.danger),
                       const SizedBox(height: HSpace.x3),
                       Text(s!.error ?? 'Analysis failed.', textAlign: TextAlign.center, style: HType.body),
                       const SizedBox(height: HSpace.x6),

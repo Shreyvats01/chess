@@ -32,7 +32,7 @@ class StrategyScreen extends ConsumerWidget {
                   title: l.title,
                   subtitle: l.summary,
                   semanticLabel: '${l.title}. ${l.summary}${done.contains(l.id) ? ' Done.' : ''}',
-                  trailing: done.contains(l.id) ? const Icon(HIcons.checkCircle, color: HColors.win) : null,
+                  trailing: done.contains(l.id) ? Icon(HIcons.checkCircle, color: HColors.win) : null,
                   onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => StrategyLessonScreen(lesson: l))),
                 ),
             ],
@@ -132,7 +132,7 @@ class _StrategyLessonScreenState extends ConsumerState<StrategyLessonScreen> {
     padding: EdgeInsets.all(HSpace.margin(context)),
     child: Column(children: [
       const Spacer(),
-      const Icon(HIcons.checkCircle, size: 56, color: HColors.win),
+      Icon(HIcons.checkCircle, size: 56, color: HColors.win),
       const SizedBox(height: HSpace.x4),
       Text('Lesson done', style: HType.title1, textAlign: TextAlign.center),
       const SizedBox(height: HSpace.x2),

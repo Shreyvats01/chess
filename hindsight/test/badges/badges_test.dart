@@ -180,11 +180,11 @@ void main() {
       onOpen: (_) {},
     );
     await show(tester, view(none));
-    expect(find.text('CLOSEST TO A NEW PIECE'), findsOneWidget);
-    expect(find.text('MONTHS'), findsNothing);
+    expect(find.text('Closest to a new piece'), findsOneWidget);
+    expect(find.text('Months'), findsNothing);
 
     await show(tester, view([for (var i = 0; i < 12; i++) _badge('b$i', 'Badge $i', value: 70, step: 18, rank: const Rank(piece: BadgePiece.king, thirds: 3, crowns: 0))], full: true));
-    expect(find.text('CLOSEST TO A NEW PIECE'), findsNothing);
+    expect(find.text('Closest to a new piece'), findsNothing);
     await tester.scrollUntilVisible(find.text('A smothered mate'), 400);
     expect(find.text('97.1%'), findsOneWidget);
   });
@@ -232,6 +232,7 @@ void main() {
     );
     await show(tester, MomentsScreen(m), still: true);
     for (final text in ['New for you', 'Closer: Knight', 'Ladder: Knight', 'March 2026', 'An underpromotion', 'Best game']) {
+      await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.text('What earned it'), findsNothing);

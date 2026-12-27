@@ -186,22 +186,23 @@ class _RatingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = progress;
     final history = [for (final (_, r) in p.ratingHistory) r];
-    return HSurface(
+    final soft = HType.caption.copyWith(color: HColors.onFeltSoft);
+    return HFelt(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Puzzle rating', style: HType.caption),
+        Text('Puzzle rating', style: soft),
         const SizedBox(height: HSpace.x1),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text('${p.rating.round()}', style: HType.display),
+          Text('${p.rating.round()}', style: HType.display.copyWith(color: HColors.onFelt)),
           const SizedBox(width: HSpace.x2),
-          Text('± ${p.ratingRd.round()}', style: HType.callout.copyWith(color: HColors.textSecondary)),
+          Text('± ${p.ratingRd.round()}', style: HType.callout.copyWith(color: HColors.onFeltSoft)),
         ]),
         if (p.ratingRd > 150)
-          Text('Provisional: a few more puzzles will settle it.', style: HType.caption),
+          Text('Provisional: a few more puzzles will settle it.', style: soft),
         if (history.length >= 2) ...[
           const SizedBox(height: HSpace.x4),
-          Sparkline(values: history, height: 64),
+          Sparkline(values: history, height: 64, color: HColors.onFelt),
           const SizedBox(height: HSpace.x1),
-          Text('Last ${history.length} days with training', style: HType.caption.copyWith(color: HColors.textTertiary)),
+          Text('Last ${history.length} days with training', style: soft),
         ],
       ]),
     );
@@ -225,7 +226,7 @@ class _CostRow extends StatelessWidget {
         child: LinearProgressIndicator(
           value: max <= 0 ? 0 : cost.points / max,
           minHeight: 6,
-          color: const Color(0xFFF08A24),
+          color: HColors.warning,
           backgroundColor: HColors.overlay,
         ),
       ),
@@ -382,7 +383,7 @@ class _GamesCard extends StatelessWidget {
         if (g.timeTroubleMistakes > 0) ...[
           const SizedBox(height: HSpace.x4),
           Row(children: [
-            const Icon(HIcons.clock, size: 18, color: HColors.textSecondary),
+            Icon(HIcons.clock, size: 18, color: HColors.textSecondary),
             const SizedBox(width: HSpace.x2),
             Expanded(
               child: Text(
@@ -400,8 +401,11 @@ class _GamesCard extends StatelessWidget {
 
 /// A small line chart of [values], oldest first.
 class Sparkline extends StatelessWidget {
-  const Sparkline({super.key, required this.values, this.height = 56, this.range, this.target});
+  const Sparkline({super.key, required this.values, this.height = 56, this.range, this.target, this.color});
   final List<double> values;
+
+  /// The accent when null.
+  final Color? color;
   final double height;
 
   /// The values at the bottom and the top; the line's own when null.
@@ -414,12 +418,13 @@ class Sparkline extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: height,
     width: double.infinity,
-    child: CustomPaint(painter: _SparkPainter(values, range, target)),
+    child: CustomPaint(painter: _SparkPainter(values, range, target, color ?? HColors.accent)),
   );
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.values, this.range, this.target);
+  _SparkPainter(this.values, this.range, this.target, this.color);
+  final Color color;
   final List<double> values;
   final (double, double)? range;
   final double? target;
@@ -447,18 +452,18 @@ class _SparkPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(fill, Paint()..color = const Color(0x146DBE45));
+    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: 0.12));
     canvas.drawPath(
       path,
       Paint()
-        ..color = HColors.win
+        ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawCircle(at(values.length - 1), 3.5, Paint()..color = HColors.win);
+    canvas.drawCircle(at(values.length - 1), 3.5, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_SparkPainter old) => old.values != values || old.range != range || old.target != target;
+  bool shouldRepaint(_SparkPainter old) => old.values != values || old.range != range || old.target != target || old.color != color;
 }

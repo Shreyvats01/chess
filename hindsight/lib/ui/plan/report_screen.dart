@@ -119,7 +119,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       const SizedBox(height: HSpace.x8),
                       HGroup(label: 'Where to go from here', children: [
                         HRow(
-                          leading: const Icon(HIcons.calendar, color: HColors.text),
+                          leading: Icon(HIcons.calendar, color: HColors.text),
                           title: next.title,
                           subtitle: next.why.isEmpty ? 'Make the next plan' : next.why,
                           onTap: () => _nextPlan(next.want),

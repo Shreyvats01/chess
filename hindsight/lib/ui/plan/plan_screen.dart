@@ -124,7 +124,7 @@ class _PlanBody extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep it')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('End it', style: TextStyle(color: HColors.danger)),
+            child: Text('End it', style: TextStyle(color: HColors.danger)),
           ),
         ],
       ),

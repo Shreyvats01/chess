@@ -18,6 +18,8 @@ fail() {
   adb logcat -d > "$out/background-logcat.txt" || true
   grep -E "FATAL|AndroidRuntime|flutter|ForegroundService" "$out/background-logcat.txt" | tail -40 || true
   cat "$out/window.xml" 2> /dev/null | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  echo "Notices: $(notices | paste -sd'|')"
+  adb shell dumpsys activity services "$package" | grep -E "ServiceRecord|isForeground" || true
   exit 1
 }
 
@@ -29,10 +31,11 @@ at() {
 import re, sys, xml.etree.ElementTree as tree
 found = None
 for n in tree.parse(sys.argv[1]).iter("node"):
-    said = [n.get("text", ""), n.get("content-desc", ""), n.get("hint", "")]
+    # Android writes some of its buttons in capitals.
+    said = [n.get(k, "").lower() for k in ("text", "content-desc", "hint")]
     # What says exactly this comes before what begins with it.
-    exact = any(s == sys.argv[2] for s in said)
-    if exact or (found is None and any(s.startswith(sys.argv[2]) for s in said)):
+    exact = sys.argv[2].lower() in said
+    if exact or (found is None and any(s.startswith(sys.argv[2].lower()) for s in said)):
         found = [int(x) for x in re.findall(r"\d+", n.get("bounds"))]
         if exact:
             break
@@ -111,7 +114,11 @@ echo "To:   $(notices | paste -sd'|' | sed 's/|/ | /g')"
 panel panel-downloads
 
 echo "== The notice's button"
-tap "Stop" 20 || fail "the notice has no button"
+if ! tap "Stop" 10; then
+  # Folded, a notice shows no buttons.
+  tap "Expand" 5 || true
+  tap "Stop" 10 || fail "the notice has no button"
+fi
 end=$((SECONDS + 20))
 while grep -qE "^(Downloading|Building)" <<< "$(notices)"; do
   [ "$SECONDS" -lt "$end" ] || fail "the button did not stop the download"

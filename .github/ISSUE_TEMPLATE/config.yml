@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Shreyvats01/chess/security/advisories/new
+    about: Report it privately, not in an issue.
+  - name: Building the app
+    url: https://github.com/Shreyvats01/chess/blob/main/hindsight/docs/building.md
+    about: Requirements, setup and what to do when something goes wrong.

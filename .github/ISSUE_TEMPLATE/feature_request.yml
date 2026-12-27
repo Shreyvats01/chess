@@ -1,0 +1,32 @@
+name: An idea
+description: Something Hindsight should do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Hindsight stays on the phone: no server, accounts, online play, ads or
+        tracking. [What fits](https://github.com/Shreyvats01/chess/blob/main/CONTRIBUTING.md#what-fits-and-what-doesnt)
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard or missing today?
+      description: The situation you were in, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: others
+    attributes:
+      label: Have you seen it done well somewhere?
+  - type: checkboxes
+    id: work
+    attributes:
+      label: Would you work on it?
+      options:
+        - label: I would like to build this myself.

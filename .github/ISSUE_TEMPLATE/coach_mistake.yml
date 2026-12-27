@@ -1,0 +1,47 @@
+name: The coach was wrong
+description: A grade, an explanation, a hint or a puzzle that a good player would disagree with.
+labels: [coach]
+body:
+  - type: input
+    id: fen
+    attributes:
+      label: The position before the move (FEN), or the PGN and the move number
+      placeholder: r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3
+    validations:
+      required: true
+  - type: input
+    id: move
+    attributes:
+      label: The move it is about
+      placeholder: 3...Nd4
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options:
+        - Game review
+        - A game against a bot (blunder check, hint, comment)
+        - Puzzle or training
+        - Openings, endgames or strategy lessons
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What did the coach say?
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What should it have said, and why?
+      description: A line or an engine evaluation helps, but isn't needed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Hindsight, and the rating it knows of you
+      placeholder: 1.0.0, about 1400

@@ -1812,7 +1812,7 @@ mod tests {
 
     #[test]
     fn whoever_trains_on_their_days_does_what_the_weeks_ask_for() {
-        let mut c = misses_forks("month", 24);
+        let mut c = misses_forks("plan-month", 24);
         c.start_plan(&intake(Want::Tactics, WORKDAYS, 20, 4), at(MONDAY)).unwrap();
         for day in MONDAY..MONDAY + 28 {
             let clock = at(day);

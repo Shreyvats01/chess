@@ -102,6 +102,7 @@ void main() {
 
   testWidgets('without a coach, Settings opens and Backup can be reached', (tester) async {
     await open(tester, const SettingsScreen());
+    await tester.scrollUntilVisible(find.text('The coach could not start on this device.'), 300);
     expect(find.text('The coach could not start on this device.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Backup'), 300);
   });

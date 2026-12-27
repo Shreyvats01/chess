@@ -11,7 +11,7 @@ runs:
   steps:
     - shell: bash
       run: echo passed > "$GITHUB_WORKSPACE/.passed"
-    - uses: actions/cache/save@v5
+    - uses: actions/cache/save@v6
       with:
         path: .passed
         key: ${{ inputs.key }}

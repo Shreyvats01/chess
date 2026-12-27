@@ -226,7 +226,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the files
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: hindsight-*
           merge-multiple: true
@@ -281,7 +281,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - name: Download the files
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: hindsight-${{ needs.plan.outputs.version }}
           path: dist

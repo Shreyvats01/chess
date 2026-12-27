@@ -43,13 +43,13 @@ void main() {
   group('the notice', () {
     test('counts the games', () {
       final n = describeWork(_games(7), const {})!;
-      expect((n.title, n.text, n.progress), ('Analysing your games', '7 of 20 analysed', 35));
+      expect((n.title, n.text, n.progress), ('7 of 20 games analysed', 'Your coach learns from your games', 35));
       expect([for (final a in n.actions) a.label], ['Stop']);
     });
 
     test('has the downloads beside the games', () {
       final n = describeWork(_games(7), const {Extra.puzzles: _loading})!;
-      expect(n.text, '7 of 20 analysed · Puzzle library 43%');
+      expect(n.text, 'Your coach learns from your games · Puzzle library 43%');
       expect([for (final a in n.actions) a.label], ['Stop analysis', 'Stop download']);
     });
 
@@ -58,10 +58,10 @@ void main() {
         Extra.brain: ExtraState(ExtraStage.downloading, received: 4000000, total: 45800000),
         Extra.puzzles: ExtraState(ExtraStage.waiting),
       })!;
-      expect((n.title, n.text), ('Downloading the coach brain', '4.0 of 46 MB · Puzzle library is next'));
+      expect((n.title, n.text), ('Downloading the coach brain · 8%', '4.0 of 46 MB · Puzzle library is next'));
       expect(n.target, NoticeTarget.brain);
       final b = describeWork(null, const {Extra.puzzles: ExtraState(ExtraStage.building, kept: 412000, built: 0.5)})!;
-      expect((b.title, b.text, b.progress), ('Building the puzzle library', '412k puzzles so far', 50));
+      expect((b.title, b.text, b.progress), ('Building the puzzle library · 50%', '412k puzzles so far', 50));
     });
 
     test('is gone when nothing is at work', () {
@@ -125,13 +125,13 @@ void main() {
       await start(tester);
       batch.to(_games(0));
       await tester.pump();
-      expect(panel.log, ['start 0 of 20 analysed']);
+      expect(panel.log, ['start 0 of 20 games analysed']);
       batch.to(_games(1));
       batch.to(_games(2));
       await tester.pump(const Duration(milliseconds: 500));
       expect(panel.log, hasLength(1));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(panel.log.last, 'update 2 of 20 analysed');
+      expect(panel.log.last, 'update 2 of 20 games analysed');
       hide();
       expect(memory.resting, isFalse, reason: 'it goes on out of sight');
       batch.to(_games(20, learned: 20, running: false));
@@ -181,7 +181,7 @@ void main() {
       panel.refuses = false;
       show();
       await tester.pump();
-      expect(panel.log, contains('start 4 of 20 analysed'));
+      expect(panel.log, contains('start 4 of 20 games analysed'));
     });
 
     testWidgets('it stops by itself before Android stops the app', (tester) async {
@@ -195,7 +195,7 @@ void main() {
       expect(batch.aside, 1);
       show();
       await tester.pump();
-      expect(panel.log.last, 'start 3 of 20 analysed');
+      expect(panel.log.last, 'start 3 of 20 games analysed');
     });
   });
 

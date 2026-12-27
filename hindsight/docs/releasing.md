@@ -38,7 +38,7 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-A suffix (`1.3.0-beta.1`) makes a pre-release. With *publish* off, or from another branch than `main`, everything runs but nothing is published; the files are under *Artifacts*.
+A suffix (`1.3.0-beta.1`) makes a pre-release. With *publish* off, or from another branch than `main`, everything runs but nothing is published; the files are under *Artifacts*. *only-try* takes the number in an earlier run's address and only tries that run's files on the emulator, in a few minutes: for work on the two scripts that do it.
 
 The newest release is always at the same address, for a website or a message:
 

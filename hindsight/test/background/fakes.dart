@@ -28,11 +28,11 @@ class FakePanel implements NoticePanel {
   @override
   Future<void> startWork(Notice n) async {
     if (refuses) throw StateError('not from the background');
-    log.add('start ${n.text}');
+    log.add('start ${n.title}');
   }
 
   @override
-  Future<void> updateWork(Notice n) async => log.add('update ${n.text}');
+  Future<void> updateWork(Notice n) async => log.add('update ${n.title}');
   @override
   Future<void> endWork() async => log.add('end');
   @override

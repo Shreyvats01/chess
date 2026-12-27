@@ -407,7 +407,7 @@ Downloads (`lib/downloads/downloads.dart`) and the analysis of fetched games (`l
 
 `lib/notifications/background_work.dart` watches the two and keeps the notification panel in step:
 
-- **One notice for all of it.** `describeWork` turns the state into a title, a line, a percentage and buttons. It changes at most once a second, because Android drops faster ones.
+- **One notice for all of it.** `describeWork` turns the state into a title, a line, a percentage and buttons. The title carries the count: folded, Android shows the bar in place of the line. It changes at most once a second, because Android drops faster ones.
 - **Android** keeps the app running with a foreground service of the type `dataSync`. It can only begin with the app in sight. After six hours out of sight Android ends such a service, so the app stops half an hour earlier by itself and says that it paused.
 - **Memory.** `MemoryGovernor.working` is the leave to go on: without it everything heavy is let go when the app is hidden, and the batch waits (`resting`). With it, only what the work does not use goes, and the engine takes half the threads.
 - **iOS** has no such service. There the work waits until the app is opened again.

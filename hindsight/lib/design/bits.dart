@@ -40,7 +40,7 @@ class SideSwatch extends StatelessWidget {
     decoration: BoxDecoration(
       color: side == Side.white ? HColors.whiteSide : HColors.blackSide,
       borderRadius: BorderRadius.circular(size * 0.28),
-      border: Border.all(color: side == Side.white ? Colors.transparent : HColors.hairlineStrong),
+      border: Border.all(color: HColors.isDark && side == Side.white ? Colors.transparent : HColors.hairlineStrong),
     ),
   );
 }
@@ -106,16 +106,66 @@ class HSurface extends StatelessWidget {
     color: color ?? HColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(HRadius.card),
-      side: const BorderSide(color: HColors.hairline),
+      side: BorderSide(color: HColors.hairline),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      highlightColor: const Color(0x0AFFFFFF),
-      splashColor: const Color(0x0FFFFFFF),
+      highlightColor: HColors.press,
+      splashColor: HColors.press,
       child: Padding(padding: padding, child: child),
     ),
   );
+}
+
+/// The green panel: the one thing a screen is about. Squares of a board
+/// fade in from its corner.
+class HFelt extends StatelessWidget {
+  const HFelt({super.key, required this.child, this.padding = const EdgeInsets.all(HSpace.x5), this.onTap});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: HColors.felt,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.panel)),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      splashColor: HColors.onFeltFaint,
+      highlightColor: HColors.onFeltFaint,
+      child: CustomPaint(
+        painter: const _FeltSquares(),
+        child: Padding(padding: padding, child: child),
+      ),
+    ),
+  );
+}
+
+class _FeltSquares extends CustomPainter {
+  const _FeltSquares();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const cell = 34.0;
+    const reach = 7;
+    for (var x = 0; x < reach; x++) {
+      for (var y = 0; y * cell < size.height; y++) {
+        if ((x + y).isEven) continue;
+        final fade = 1 - (x + y * 0.8) / reach;
+        if (fade <= 0) continue;
+        canvas.drawRect(
+          Rect.fromLTWH(size.width - (x + 1) * cell, y * cell, cell, cell),
+          Paint()..color = Colors.white.withValues(alpha: 0.055 * fade),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FeltSquares old) => false;
 }
 
 /// How far a few short pages are.
@@ -134,7 +184,7 @@ class HDots extends StatelessWidget {
           width: i == index ? 18 : 6,
           height: 6,
           decoration: BoxDecoration(
-            color: i <= index ? HColors.text : HColors.overlay,
+            color: i <= index ? HColors.accent : HColors.overlay,
             borderRadius: BorderRadius.circular(3),
           ),
         ),

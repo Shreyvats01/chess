@@ -67,7 +67,7 @@ class _ClockViewState extends State<ClockView> {
       label: '${widget.side == Side.white ? 'White' : 'Black'} clock, ${left.inSeconds} seconds',
       child: AnimatedContainer(
         duration: HMotion.of(context, const Duration(milliseconds: 150)),
-        padding: const EdgeInsets.symmetric(horizontal: HSpace.x3, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: HSpace.x3, vertical: 5),
         decoration: BoxDecoration(
           color: running ? (low ? HColors.danger.withValues(alpha: 0.18) : HColors.primary) : HColors.raised,
           borderRadius: BorderRadius.circular(HRadius.chip),
@@ -75,7 +75,7 @@ class _ClockViewState extends State<ClockView> {
         ),
         child: Text(
           formatClock(left),
-          style: HType.headline.copyWith(color: fg, fontFeatures: const [FontFeature.tabularFigures()]),
+          style: HType.title2.copyWith(color: fg, fontFeatures: const [FontFeature.tabularFigures()]),
         ),
       ),
     );

@@ -302,7 +302,7 @@ void main() {
       final phone = _Phone();
       await show(tester, door(), coach: coach, phone: phone);
       await tap(tester, 'open');
-      expect(find.text('YOUR COACH WOULD START HERE'), findsOneWidget);
+      expect(find.text('Your coach would start here'), findsOneWidget);
       expect(find.text('You miss forks. You missed 8 of your last 10 chances.'), findsOneWidget);
       await tap(tester, 'Continue');
 
@@ -487,7 +487,7 @@ void main() {
       await show(tester, const PlanScreen(), coach: coach);
       expect(find.text('Week 2 of 4'), findsOneWidget);
       expect(find.text('5/12'), findsOneWidget);
-      for (final text in ['Before: missed 19 of 24\nSince: missed 1 of 6', 'Likely', 'Now', 'A little easier this week.', 'Plans you finished'.toUpperCase()]) {
+      for (final text in ['Before: missed 19 of 24\nSince: missed 1 of 6', 'Likely', 'Now', 'A little easier this week.', 'Plans you finished']) {
         await look(tester, find.text(text));
       }
       // A goal says how sure it is.

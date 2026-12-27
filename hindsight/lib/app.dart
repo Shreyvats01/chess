@@ -14,6 +14,9 @@ import 'reminders/reminders.dart';
 import 'session/batch_analyzer.dart';
 import 'session/review_session.dart';
 import 'design/theme.dart';
+import 'design/tokens.dart';
+import 'settings/settings.dart';
+import 'settings/settings_controller.dart';
 import 'ui/onboarding/onboarding_screen.dart';
 import 'ui/import/import_flow.dart';
 
@@ -87,6 +90,31 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
     unawaited(openPgnText(context, ref, pgn));
   }
 
+  /// The phone changed between light and dark.
+  @override
+  void didChangePlatformBrightness() => setState(() {});
+
+  /// Puts the colours of [appearance] in place. The palette is read while
+  /// widgets build, so everything on screen builds again when it changes.
+  void _applyAppearance(Appearance appearance) {
+    final dark = switch (appearance) {
+      Appearance.light => false,
+      Appearance.dark => true,
+      Appearance.system => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+    };
+    final palette = dark ? HPalette.dark : HPalette.light;
+    if (identical(palette, HColors.palette)) return;
+    HColors.palette = palette;
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (context as Element).visitChildren(rebuild);
+    });
+  }
+
   /// The system is short of memory. A backstop only: Android 14 and later
   /// no longer say so to an app in front.
   @override
@@ -102,21 +130,25 @@ class _HindsightAppState extends ConsumerState<HindsightApp> with WidgetsBinding
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    _applyAppearance(ref.watch(settingsProvider.select((s) => s.appearance)));
+    return MaterialApp(
     title: 'Hindsight',
     debugShowCheckedModeBanner: false,
     navigatorKey: navigatorKey,
     theme: buildTheme(),
-    darkTheme: buildTheme(),
-    themeMode: ThemeMode.dark,
-    builder: _devTextScale == null
-        ? null
-        : (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
-            child: child!,
-          ),
+    builder: (context, child) => AnnotatedRegion(
+      value: systemBars(),
+      child: _devTextScale == null
+          ? child!
+          : MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_devTextScale!)),
+              child: child!,
+            ),
+    ),
     home: const AppHome(),
-  );
+    );
+  }
 }
 
 /// Desktop development builds: HINDSIGHT_TEXT_SCALE=1.6 stands in for a

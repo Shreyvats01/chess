@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Draws the Hindsight launcher icons: an ivory ring that runs backwards
-around a pawn ("looking back"), on warm graphite. The same geometry as
+"""Draws the Hindsight launcher icons: a white ring that runs backwards
+around a pawn ("looking back"), on tournament green. The same geometry as
 paintHindsightGlyph in lib/ui/widgets/eval_widgets.dart. Original artwork.
 
     python3 tool/make_icons.py        # needs Pillow
@@ -19,8 +19,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-GRAPHITE = (0x1A, 0x19, 0x17, 255)
-IVORY = (0xF4, 0xF1, 0xEA, 255)
+GREEN = (0x0F, 0x4C, 0x3A, 255)
+WHITE = (0xF4, 0xFA, 0xF7, 255)
 SUPER = 4  # supersampling factor
 
 
@@ -36,7 +36,7 @@ def _quad(p0, c, p1, steps=24):
     return out
 
 
-def draw_mark(draw, s, cx, cy, color=IVORY):
+def draw_mark(draw, s, cx, cy, color=WHITE):
     """The glyph for a mark of side s centred at (cx, cy)."""
     r = s * 0.29
     w = s * 0.06
@@ -66,9 +66,9 @@ def draw_mark(draw, s, cx, cy, color=IVORY):
 
 
 def full_icon(size, rounded):
-    """Graphite square with the mark; rounded corners for Android legacy."""
+    """Green square with the mark; rounded corners for Android legacy."""
     big = size * SUPER
-    img = Image.new("RGBA", (big, big), GRAPHITE)
+    img = Image.new("RGBA", (big, big), GREEN)
     draw_mark(ImageDraw.Draw(img), big * 1.12, big / 2, big / 2)
     if rounded:
         mask = Image.new("L", (big, big), 0)
@@ -104,7 +104,7 @@ def main():
     (res / "drawable" / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-        '    <solid android:color="#1A1917"/>\n'
+        '    <solid android:color="#0F4C3A"/>\n'
         '</shape>\n'
     )
 

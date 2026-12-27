@@ -43,7 +43,7 @@ class EvalBar extends StatelessWidget {
           builder: (context, v, _) => ClipRRect(
             borderRadius: BorderRadius.circular(width / 2),
             child: Stack(children: [
-              const Positioned.fill(child: ColoredBox(color: HColors.blackSide)),
+              Positioned.fill(child: ColoredBox(color: HColors.blackSide)),
               Align(
                 alignment: orientation == Side.white ? Alignment.bottomCenter : Alignment.topCenter,
                 child: FractionallySizedBox(heightFactor: v, widthFactor: 1, child: const ColoredBox(color: HColors.whiteSide)),
@@ -51,6 +51,54 @@ class EvalBar extends StatelessWidget {
               // A hairline at the midpoint so small edges are readable.
               const Align(child: SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: Color(0x40000000)))),
             ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The evaluation along the top of a full-width board: White's share from
+/// the left, with the number on the side that is better.
+class EvalStrip extends StatelessWidget {
+  const EvalStrip({super.key, required this.eval, required this.config, required this.text, this.height = 18});
+
+  final Eval eval;
+  final ReviewConfig config;
+  final String text;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = whiteShare(eval, config).clamp(0.04, 0.96);
+    final white = share >= 0.5;
+    return Semantics(
+      label: 'Evaluation ${describeEval(eval)}',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: height,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: share),
+          duration: HMotion.of(context, HMotion.evalBar),
+          curve: Curves.easeOutCubic,
+          builder: (context, v, child) => Stack(children: [
+            Positioned.fill(child: ColoredBox(color: HColors.graphBlack)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(widthFactor: v, heightFactor: 1, child: const ColoredBox(color: HColors.whiteSide)),
+            ),
+            child!,
+          ]),
+          child: Align(
+            alignment: white ? Alignment.centerLeft : Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: HSpace.x2),
+              child: Text(
+                text,
+                textScaler: TextScaler.noScaling,
+                style: HType.caption.copyWith(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w700, color: white ? HPalette.light.text : Colors.white),
+              ),
+            ),
           ),
         ),
       ),
@@ -103,9 +151,16 @@ class EvalGraph extends StatelessWidget {
         onHorizontalDragUpdate: onSelect == null ? null : (d) => onSelect!(_plyAt(d.localPosition.dx, c.maxWidth)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: CustomPaint(
-            size: Size(c.maxWidth, height),
-            painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: HColors.hairlineStrong),
+            ),
+            child: CustomPaint(
+              size: Size(c.maxWidth, height),
+              painter: _GraphPainter(evals, classes, selectedPly, showDots, phaseMarks),
+            ),
           ),
         ),
       )),
@@ -120,6 +175,8 @@ class _GraphPainter extends CustomPainter {
   final int? selected;
   final bool showDots;
   final List<int> phaseMarks;
+
+  final HPalette palette = HColors.palette;
 
   static const _dotClasses = {MoveClass.brilliant, MoveClass.great, MoveClass.miss, MoveClass.mistake, MoveClass.blunder};
 
@@ -146,16 +203,16 @@ class _GraphPainter extends CustomPainter {
       ..close();
     canvas.drawPath(area, Paint()..color = HColors.graphWhite);
     canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2), Paint()
-      ..color = const Color(0x33807A70)
+      ..color = const Color(0x55808C86)
       ..strokeWidth = 1);
     for (final m in phaseMarks) {
       final px = x(m);
-      _dashed(canvas, Offset(px, 0), Offset(px, h), const Color(0x59807A70));
+      _dashed(canvas, Offset(px, 0), Offset(px, h), const Color(0x73808C86));
     }
     if (selected != null) {
       final px = x(selected!.clamp(0, n));
       canvas.drawLine(Offset(px, 0), Offset(px, h), Paint()
-        ..color = const Color(0xFFB8B1A6)
+        ..color = HColors.brass
         ..strokeWidth = 1.5);
     }
     if (!showDots) return;
@@ -182,16 +239,16 @@ class _GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GraphPainter old) =>
-      old.evals != evals || old.classes != classes || old.selected != selected || old.showDots != showDots;
+      old.evals != evals || old.classes != classes || old.selected != selected || old.showDots != showDots || old.palette != palette;
 }
 
-/// Hindsight's mark: an ivory ring that runs backwards around a pawn, on
-/// graphite.
+/// Hindsight's mark: a white ring that runs backwards around a pawn, on
+/// green.
 class HindsightMark extends StatelessWidget {
   const HindsightMark({super.key, this.size = 36, this.tile = true});
   final double size;
 
-  /// Draw the graphite tile behind the mark.
+  /// Draw the green tile behind the mark.
   final bool tile;
 
   @override
@@ -205,13 +262,14 @@ class HindsightMark extends StatelessWidget {
 class _MarkPainter extends CustomPainter {
   _MarkPainter(this.tile);
   final bool tile;
+  final HPalette palette = HColors.palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     if (tile) {
       final rect = Offset.zero & size;
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(s * 0.28)), Paint()..color = HColors.raised);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(s * 0.28)), Paint()..color = HColors.felt);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(s * 0.28)),
         Paint()
@@ -219,11 +277,11 @@ class _MarkPainter extends CustomPainter {
           ..style = PaintingStyle.stroke,
       );
     }
-    paintHindsightGlyph(canvas, Offset(s / 2, s / 2), s * (tile ? 1 : 1.25), HColors.text);
+    paintHindsightGlyph(canvas, Offset(s / 2, s / 2), s * (tile ? 1 : 1.25), tile ? HColors.onFelt : HColors.text);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.tile != tile;
+  bool shouldRepaint(_MarkPainter old) => old.tile != tile || old.palette != palette;
 }
 
 /// The glyph alone (shared with the icon generator's geometry).

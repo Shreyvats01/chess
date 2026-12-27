@@ -156,7 +156,7 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
     padding: EdgeInsets.all(HSpace.margin(context)),
     child: Column(children: [
       const Spacer(),
-      const Icon(HIcons.checkCircle, size: 56, color: HColors.win),
+      Icon(HIcons.checkCircle, size: 56, color: HColors.win),
       const SizedBox(height: HSpace.x4),
       Text('$_right of ${all.length} right', style: HType.title1, textAlign: TextAlign.center),
       const SizedBox(height: HSpace.x2),

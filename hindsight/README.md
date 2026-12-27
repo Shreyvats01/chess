@@ -116,24 +116,32 @@ python3 packages/review_core/tool/fetch_lichess_divisions.py --user <lichess-use
 
 ## Releases and CI
 
-Two GitHub Actions workflows build the app, and a third watches for new Rust lints:
+Three GitHub Actions workflows:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [Android CI](../.github/workflows/android-ci.yml) | Pull requests and pushes to `main` that change `hindsight/`, or *Run workflow* in the Actions tab | `flutter analyze`, the app, `review_core`, Rust and bridge tests, a planner simulation, then a release-mode arm64 APK with the puzzle pack. The APK is under *Artifacts* on the run's page for 14 days. It is signed with a throwaway debug key, for testing only |
-| [Android release](../.github/workflows/android-release.yml) | Pushing a tag like `v1.0.0` | The same checks, then signed APKs (universal and one per ABI), an app bundle for Google Play and `SHA256SUMS.txt`, published on the repository's Releases page with install notes |
-| [Rust canary](../.github/workflows/rust-canary.yml) | Mondays, or *Run workflow* | Clippy and the Rust tests on the newest stable Rust. A failed run means a new release added a lint: fix it, then raise `rust-version` |
+| [Checks](../.github/workflows/android-ci.yml) | Pull requests and pushes to `main` that change `hindsight/`, or *Run workflow* | Side by side: the app's analysis and tests; the Rust coach's lints and tests, with the bridge; the engine with its memory and speed budgets; the simulated learners; and an arm64 test APK, under *Artifacts* on the run's page for 14 days (signed with a throwaway key, for testing only). *All checks passed* sums them up, for a branch rule |
+| [Release](../.github/workflows/android-release.yml) | *Run workflow*, or a pushed tag like `v1.2.0` | All the checks, then signed APKs (universal and one per ABI) and an app bundle for Google Play, whose contents are checked and which are opened on an Android emulator before they are published with notes and checksums |
+| [Weekly deep check](../.github/workflows/weekly.yml) | Mondays, or *Run workflow*. The bots also in pull requests that change their strength | The Rust coach on the newest stable Rust; this month's puzzle pack and the coach's experiments on it; the bots against each other, when they changed (up to two hours) |
 
-Both share their setup (Java 21, Flutter, Rust, Gradle and Cargo caches, the Stockfish network, and the puzzle pack, rebuilt monthly and cached) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter and `rust-version` pins the Rust used for linting and tests; change them there when moving to a new release. The app's own Rust build goes through Cargokit, which uses `stable`.
+They share their setup (Java 21, Flutter, Rust, the networks, the puzzle pack and all caches) in [`.github/actions/setup-hindsight`](../.github/actions/setup-hindsight/action.yml). Its `flutter-version` input pins Flutter and `rust-version` pins the Rust used for linting and tests; change them there when moving to a new release. The app's own Rust build goes through Cargokit, which uses `stable`.
 
 ### Publishing a release
 
+*Actions → Release → Run workflow*. Leave the version empty for the next one: `pubspec.yaml`'s version if it is not published yet, else the newest release with its last number raised. A pushed tag does the same:
+
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
-The version name comes from the tag; `pubspec.yaml`'s version is only for local builds. A suffix (`v1.1.0-beta.1`) makes a pre-release. The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. To rebuild an existing tag, run *Android release* from the Actions tab and enter the tag.
+A suffix (`1.3.0-beta.1`) makes a pre-release. With *publish* off, or from another branch than `main`, everything runs but nothing is published; the files are under *Artifacts*.
+
+The newest release is always at the same address, for a website or a message:
+
+    https://github.com/Shreyvats01/chess/releases/latest/download/hindsight.apk
+
+The version code is the workflow's run number, so it always increases, and every file in a release shares it, so a phone can switch between the universal and per-ABI APKs. `tool/smoke_test.sh` is the test on the emulator; it also works with a phone on USB.
 
 ### Signing key (once, before the first public release)
 
@@ -153,7 +161,7 @@ gh secret set ANDROID_KEY_ALIAS --body upload
 gh secret set ANDROID_KEY_PASSWORD        # optional: PKCS12 keys share the store password
 ```
 
-Without these secrets a release is still published, signed with a temporary key; the workflow and the release notes both warn about it.
+Without these secrets *Release* publishes a preview (`1.0.0-preview.7`), signed with a temporary key: a pre-release with a warning, never the latest one that the address above leads to.
 
 To sign local release builds with the same key, create `android/key.properties` (ignored by git):
 

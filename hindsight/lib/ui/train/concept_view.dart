@@ -21,7 +21,7 @@ class ConceptView extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(padding: EdgeInsets.fromLTRB(margin, HSpace.x4, margin, HSpace.x4), children: [
-              const Icon(HIcons.cap, size: 32, color: HColors.textSecondary),
+              Icon(HIcons.cap, size: 32, color: HColors.textSecondary),
               const SizedBox(height: HSpace.x3),
               Text(u?.title ?? drill.skillName ?? 'Lesson', style: HType.title1),
               if (u != null) ...[
@@ -40,7 +40,7 @@ class ConceptView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: HSpace.x2),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 2),
                           child: Icon(HIcons.check, size: 16, color: HColors.win),
                         ),

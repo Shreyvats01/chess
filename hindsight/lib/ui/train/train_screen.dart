@@ -41,13 +41,26 @@ class TrainScreen extends ConsumerWidget {
               const LibraryNeededCard(),
               const SizedBox(height: HSpace.x6),
             ],
+            HFelt(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Puzzles at your level', style: HType.title2.copyWith(color: HColors.onFelt)),
+                const SizedBox(height: 2),
+                Text(
+                  t == null ? 'Picked for you, one after another' : 'Puzzle rating ${t.rating.round()}',
+                  style: HType.body.copyWith(color: HColors.onFeltSoft),
+                ),
+                const SizedBox(height: HSpace.x4),
+                HButton(
+                  'Solve puzzles',
+                  icon: HIcons.puzzle,
+                  kind: HButtonKind.onFelt,
+                  expand: true,
+                  onPressed: hasPuzzles ? () => openDrills(context, ref, const TrainDrills(TrainKind.adaptive, 'Puzzles')) : null,
+                ),
+              ]),
+            ),
+            const SizedBox(height: HSpace.x8),
             HGroup(label: 'Practice', children: [
-              HRow(
-                leading: const _ModeIcon(HIcons.target),
-                title: 'Puzzles at your level',
-                subtitle: t == null ? null : 'Puzzle rating ${t.rating.round()}',
-                onTap: hasPuzzles ? () => openDrills(context, ref, const TrainDrills(TrainKind.adaptive, 'Puzzles')) : null,
-              ),
               HRow(
                 leading: const _ModeIcon(HIcons.retry),
                 title: 'Review',
@@ -77,6 +90,17 @@ class TrainScreen extends ConsumerWidget {
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChecksScreen(timed: true))),
               ),
               HRow(
+                leading: const _ModeIcon(HIcons.list),
+                title: 'By theme',
+                subtitle: 'Forks, pins, mates, endgames …',
+                onTap: hasPuzzles
+                    ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ThemePickerScreen()))
+                    : null,
+              ),
+            ]),
+            const SizedBox(height: HSpace.x8),
+            HGroup(label: 'Study', children: [
+              HRow(
                 leading: const _ModeIcon(HIcons.book),
                 title: 'Your openings',
                 subtitle: leaks == null || leaks == 0
@@ -101,14 +125,6 @@ class TrainScreen extends ConsumerWidget {
                 title: 'Play it out',
                 subtitle: _playoutLine(playouts),
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PlayoutsScreen())),
-              ),
-              HRow(
-                leading: const _ModeIcon(HIcons.list),
-                title: 'By theme',
-                subtitle: 'Forks, pins, mates, endgames …',
-                onTap: hasPuzzles
-                    ? () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ThemePickerScreen()))
-                    : null,
               ),
             ]),
             const SizedBox(height: HSpace.x8),
@@ -154,8 +170,8 @@ class _ModeIcon extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 40,
     height: 40,
-    decoration: BoxDecoration(color: HColors.overlay, borderRadius: BorderRadius.circular(HRadius.button)),
-    child: Icon(icon, size: 20, color: HColors.text),
+    decoration: BoxDecoration(color: HColors.accentSoft, borderRadius: BorderRadius.circular(HRadius.button)),
+    child: Icon(icon, size: 20, color: HColors.accent),
   );
 }
 
@@ -202,14 +218,14 @@ class _UnitBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = unit.complete ? HColors.win : (unit.recommended ? HColors.text : HColors.textTertiary);
+    final color = unit.complete ? HColors.win : (unit.recommended ? HColors.accent : HColors.textTertiary);
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: unit.complete ? const Color(0x226DBE45) : HColors.overlay,
-        border: Border.all(color: unit.recommended && !unit.complete ? HColors.text : HColors.hairline, width: 1.5),
+        color: unit.complete ? HColors.win.withValues(alpha: 0.14) : HColors.overlay,
+        border: Border.all(color: unit.recommended && !unit.complete ? HColors.accent : HColors.hairline, width: 1.5),
       ),
       child: Icon(unit.complete ? HIcons.check : HIcons.cap, size: 18, color: color),
     );
@@ -263,7 +279,7 @@ class LibraryNeededCard extends StatelessWidget {
   Widget build(BuildContext context) => HSurface(
     onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PuzzleLibraryScreen())),
     child: Row(children: [
-      const Icon(HIcons.database, size: 24, color: HColors.text),
+      Icon(HIcons.database, size: 24, color: HColors.text),
       const SizedBox(width: HSpace.x3),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -272,7 +288,7 @@ class LibraryNeededCard extends StatelessWidget {
           Text('Millions of rated puzzles from Lichess, free. Downloaded once, then everything runs offline.', style: HType.caption),
         ]),
       ),
-      const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+      Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
     ]),
   );
 }

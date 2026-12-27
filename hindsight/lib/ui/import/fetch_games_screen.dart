@@ -125,7 +125,7 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _fetch(),
                         style: HType.body,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           hintText: 'Username',
                           prefixIcon: Icon(HIcons.user, size: 20, color: HColors.textTertiary),
                         ),
@@ -144,7 +144,7 @@ class _FetchGamesScreenState extends ConsumerState<FetchGamesScreen> {
                     child: Semantics(
                       liveRegion: true,
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Icon(HIcons.warning, size: 18, color: HColors.danger),
+                        Icon(HIcons.warning, size: 18, color: HColors.danger),
                         const SizedBox(width: HSpace.x2),
                         Expanded(child: Text(_error!, style: HType.callout)),
                       ]),
@@ -251,7 +251,7 @@ class _GameRow extends StatelessWidget {
             const SizedBox(width: HSpace.x3),
             SideSwatch(me),
             const SizedBox(width: HSpace.x2),
-            const Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
+            Icon(HIcons.chevron, size: 16, color: HColors.textTertiary),
           ]),
         ),
       ),

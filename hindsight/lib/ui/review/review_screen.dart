@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:review_core/review_core.dart';
 import '../../audio/sounds.dart';
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart' show HabitKind, Habits, Lookalike;
+import '../../coach/line_words.dart';
 import '../../design/design.dart';
 import '../../providers.dart';
 import '../../session/review_session.dart';
@@ -21,16 +23,28 @@ import '../widgets/board/mini_board.dart';
 import 'open_saved.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/board/chess_board.dart';
-import '../widgets/board/pieces.dart';
+import '../widgets/board_frame.dart';
 import '../widgets/eval_widgets.dart';
 import 'at_your_level.dart';
+import 'engine_lines.dart';
 import 'explore_engine.dart';
 
-enum _Mode { game, explore, best, retry }
+enum _Mode {
+  game,
 
-/// Move-by-move review: the board first, a two-line coach strip above it,
-/// player strips with clocks and material, the move strip and Best /
-/// Retry / Next. Dragging a piece explores with the engine.
+  /// The player's own moves, with the engine watching.
+  explore,
+
+  /// A line of the engine's, a move at a time.
+  line,
+  retry,
+}
+
+/// Move-by-move review. The coach stays on top and says what each move did;
+/// the board takes the full width, its squares tinted by the verdict; the
+/// moves and the graph (or the engine's lines) are below it, and a bar with
+/// Best, Retry, Follow-up and Next at the bottom. Dragging a piece explores
+/// with the engine.
 class ReviewScreen extends ConsumerStatefulWidget {
   const ReviewScreen({super.key, this.gameId, this.initialPly = 0, this.keyMovesOnly = false});
 
@@ -55,7 +69,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   LiveAnalysis? _live;
   String? _retryMessage;
   bool? _retryCorrect;
-  Timer? _bestTimer;
+
+  /// The engine's line being walked through, what it shows and its worth.
+  List<NormalMove> _full = [];
+  String _lineTitle = '';
+  Eval? _lineEval;
+
+  /// Retry: the piece to move is marked.
+  bool _hinted = false;
   late final ExploreEngine _engine = ExploreEngine(ref)..onUpdate = (a) {
     if (mounted) setState(() => _live = a);
   };
@@ -121,7 +142,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   @override
   void dispose() {
-    _bestTimer?.cancel();
     _lifecycle.dispose();
     _engine.stop();
     _moveList.dispose();
@@ -171,7 +191,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   void _leaveLine() {
-    _bestTimer?.cancel();
+    _full = [];
+    _hinted = false;
     if (_mode != _Mode.game) _engine.stop();
     _mode = _Mode.game;
     _line = [];
@@ -211,9 +232,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       return;
     }
     if (_mode != _Mode.explore) {
-      _bestTimer?.cancel();
-      // From Best, keep exploring from what is on the board.
-      if (_mode != _Mode.best) {
+      // From a line of the engine's, go on from what is on the board.
+      if (_mode != _Mode.line) {
         _base = _ply;
         _line = [];
       }
@@ -243,42 +263,46 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (_mode == _Mode.explore) _analyseLine();
   }
 
-  // ---- Best ---------------------------------------------------------------
+  // ---- The engine's lines -------------------------------------------------
 
   bool _canBest(ReviewSession s) => _ply > 0 && (s.analysis.at(_ply - 1)?.lines.isNotEmpty ?? false);
+  bool _canFollow(ReviewSession s) => _ply > 0 && (s.analysis.at(_ply)?.lines.isNotEmpty ?? false);
 
-  void _showBest() {
-    final s = _session;
-    if (_ply == 0) return;
-    final before = s.analysis.at(_ply - 1);
-    final pv = before?.lines.isNotEmpty == true ? before!.lines.first.pv : const <String>[];
-    if (pv.isEmpty) return;
-    _leaveLine();
+  /// The best move instead of the one played, and what comes of it.
+  void _showBest() => _walk(_ply - 1, 'Best', _session.analysis.at(_ply - 1)?.lines.firstOrNull);
+
+  /// What the move played leads to.
+  void _showFollowUp() => _walk(_ply, 'What follows', _session.analysis.at(_ply)?.lines.firstOrNull);
+
+  /// Puts a line on the board to step through, its first move played.
+  void _walk(int base, String title, EngineLine? line) {
+    if (base < 0 || line == null) return;
     final moves = <NormalMove>[];
-    var p = s.game.positions[_ply - 1];
-    for (final uci in pv) {
+    var p = _session.game.positions[base];
+    for (final uci in line.pv.take(10)) {
       final m = parseUciMove(p, uci);
       if (m == null) break;
       moves.add(m);
       p = p.play(m);
     }
-    setState(() {
-      _mode = _Mode.best;
-      _base = _ply - 1;
-      _line = [];
-    });
-    var i = 0;
-    void step() {
-      if (!mounted || _mode != _Mode.best || i >= moves.length) {
-        _bestTimer?.cancel();
-        return;
-      }
-      if (_settings.sound) Sounds.instance.move();
-      setState(() => _line = [..._line, moves[i++]]);
-    }
+    if (moves.isEmpty) return;
+    _leaveLine();
+    _mode = _Mode.line;
+    _base = base;
+    _full = moves;
+    _lineTitle = title;
+    _lineEval = line.eval;
+    _lineForward();
+  }
 
-    step();
-    _bestTimer = Timer.periodic(const Duration(milliseconds: 750), (_) => step());
+  void _lineForward() {
+    if (_line.length >= _full.length) return;
+    final move = _full[_line.length];
+    if (_settings.sound) {
+      _linePosition().board.pieceAt(move.to) != null ? Sounds.instance.capture() : Sounds.instance.move();
+    }
+    Haptics.step();
+    setState(() => _line = [..._line, move]);
   }
 
   // ---- Retry --------------------------------------------------------------
@@ -301,6 +325,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final after = before.play(move);
     setState(() {
       _line = [move];
+      _hinted = false;
       _retryMessage = 'Checking…';
       _retryCorrect = null;
     });
@@ -399,6 +424,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   void _openCoachSheet(GameReview review, ImportedGame game, AppSettings settings, ReviewConfig config) {
     final m = _ply > 0 ? review.moves[_ply - 1] : null;
     if (_mode == _Mode.game && m == null) return;
+    if (_mode == _Mode.line) return;
     final session = _session;
     showHSheet<void>(context, builder: (sheet) => _CoachSheet(
       mode: _mode,
@@ -496,42 +522,43 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       final bm = parseUciMove(game.positions[_ply - 1], move.bestUci!);
       if (bm != null) arrows.add(BoardArrow(bm.from, _displayTo(game.positions[_ply - 1], bm)));
     }
+    if (_mode == _Mode.line && _line.length < _full.length) {
+      final next = _full[_line.length];
+      arrows.add(BoardArrow(next.from, _displayTo(position, next), color: HColors.exploreArrow));
+    }
     if (_mode == _Mode.explore && _live != null && _live!.lines.isNotEmpty) {
       final bm = parseUciMove(position, _live!.lines.first.uci);
       if (bm != null) arrows.add(BoardArrow(bm.from, _displayTo(position, bm), color: HColors.exploreArrow));
     }
 
-    final evalNow = inLine
-        ? (_live?.eval ?? (_line.isEmpty ? review.evals[_base] : null) ?? review.evals[_ply])
-        : review.evals[_ply];
+    final evalNow = switch (_mode) {
+      _Mode.game => review.evals[_ply],
+      _Mode.line => _lineEval ?? review.evals[_base],
+      _ => _live?.eval ?? review.evals[_base],
+    };
+    final hint = _mode == _Mode.retry && _hinted && _line.isEmpty && move?.bestUci != null ? parseUciMove(position, move!.bestUci!) : null;
 
-    final board = ClipRRect(
-      borderRadius: BorderRadius.circular(HRadius.board),
-      child: ChessBoard(
-        position: position,
-        orientation: orientation,
-        theme: settings.boardTheme,
-        pieceSet: settings.pieceSet,
-        coordinates: settings.coordinates,
-        lastMove: lastMove,
-        arrows: arrows,
-        animate: !HMotion.reduced(context),
-        badge: !inLine && settings.badgesOnBoard && move != null
-            ? BoardBadge(_displayTo(game.positions[_ply - 1], game.plies[_ply - 1].move), move.moveClass, key: _ply)
-            : null,
-        onMove: (_mode == _Mode.retry && _line.isNotEmpty) || _mode == _Mode.best ? null : _onBoardMove,
-        onLongPress: () => setState(() => _orientation = orientation.opposite),
-        semanticLabel: _ply == 0
-            ? 'Starting position'
-            : 'Position after ${game.plies[_ply - 1].numberedSan}, ${sideName(position.turn)} to move',
-      ),
+    final board = ChessBoard(
+      position: position,
+      orientation: orientation,
+      theme: settings.boardTheme,
+      pieceSet: settings.pieceSet,
+      coordinates: settings.coordinates,
+      lastMove: lastMove,
+      // The verdict on the squares themselves, as well as on the badge.
+      lastMoveColor: !inLine && move != null && settings.badgesOnBoard ? HColors.ofClass(move.moveClass).withValues(alpha: 0.55) : null,
+      marks: [?hint?.from],
+      arrows: arrows,
+      animate: !HMotion.reduced(context),
+      badge: !inLine && settings.badgesOnBoard && move != null
+          ? BoardBadge(_displayTo(game.positions[_ply - 1], game.plies[_ply - 1].move), move.moveClass, key: _ply)
+          : null,
+      onMove: _mode == _Mode.retry && _line.isNotEmpty ? null : _onBoardMove,
+      onLongPress: () => setState(() => _orientation = orientation.opposite),
+      semanticLabel: _ply == 0
+          ? 'Starting position'
+          : 'Position after ${game.plies[_ply - 1].numberedSan}, ${sideName(position.turn)} to move',
     );
-    final boardWithBar = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EvalBar(eval: evalNow, config: config, orientation: orientation),
-      const SizedBox(width: 6),
-      Expanded(child: board),
-    ]);
-
     PlayerStrip strip(Side side) => PlayerStrip(
       player: game.player(side),
       side: side,
@@ -541,15 +568,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       pieceSet: settings.pieceSet,
     );
 
-    Widget coachFor({int lines = 2}) => _CoachStrip(
+    Widget coachFor({bool fill = true}) => _CoachStrip(
       key: ValueKey(('coach', _mode, _ply)),
-      detailLines: lines,
+      fill: fill,
       mode: _mode,
       move: move,
       openingTitle: review.opening.opening == null ? null : review.opening.title,
       live: _live,
       line: _line,
       linePosition: inLine ? game.positions[_base] : null,
+      full: _full,
+      lineTitle: _lineTitle,
+      lineEval: _lineEval,
+      hinted: _hinted,
       livePosition: position,
       retryMessage: _retryMessage,
       retryCorrect: _retryCorrect,
@@ -562,18 +593,57 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final nextKey = keys.where((k) => k > _ply).firstOrNull;
     final atEnd = widget.keyMovesOnly ? nextKey == null : _ply >= game.plies.length;
 
-    final actions = _ActionRow(
-      mode: _mode,
-      canBack: inLine || _ply > 0,
-      canBest: _canBest(s),
-      canRetry: move != null && move.moveClass.canRetry,
-      nextLabel: atEnd ? 'Done' : 'Next',
-      onBack: inLine ? _lineBack : () => _go(widget.keyMovesOnly ? (prevKey ?? 0) : _ply - 1, sound: false),
-      onBest: _showBest,
-      onRetry: _startRetry,
-      onNext: () => _next(review, game),
-      onBackToGame: _backToGame,
+    final toGame = ToolItem(HIcons.undo, 'To game', _backToGame);
+    final next = ToolItem(HIcons.forward, atEnd ? 'Done' : 'Next', () => _next(review, game), strong: true);
+    final actions = BoardToolbar(switch (_mode) {
+      _Mode.game => [
+        ToolItem(HIcons.back, 'Back', _ply > 0 ? () => _go(widget.keyMovesOnly ? (prevKey ?? 0) : _ply - 1, sound: false) : null),
+        ToolItem(HIcons.star, 'Best', _canBest(s) ? _showBest : null),
+        ToolItem(HIcons.retry, 'Retry', move != null && move.moveClass.canRetry ? _startRetry : null),
+        ToolItem(HIcons.followUp, 'Follow-up', _canFollow(s) ? _showFollowUp : null),
+        next,
+      ],
+      _Mode.line => [
+        toGame,
+        ToolItem(HIcons.back, 'Back', _lineBack),
+        _line.length < _full.length
+            ? ToolItem(HIcons.forward, 'Forward', _lineForward, strong: true)
+            : ToolItem(HIcons.check, 'Got it', _backToGame, strong: true),
+      ],
+      _Mode.explore => [toGame, ToolItem(HIcons.back, 'Back', _lineBack)],
+      _Mode.retry when _retryCorrect == true => [toGame, next],
+      _Mode.retry => [
+        toGame,
+        ToolItem(HIcons.lightbulb, 'Hint', _hinted || _line.isNotEmpty || move?.bestUci == null ? null : () => setState(() => _hinted = true)),
+        ToolItem(HIcons.eye, 'Answer', _canBest(s) ? _showBest : null),
+      ],
+    });
+
+    // The engine's best lines from what is on the board.
+    final lines = switch (_mode) {
+      _Mode.explore => _live?.lines ?? const <EngineLine>[],
+      _Mode.game => s.analysis.at(_ply)?.lines ?? const <EngineLine>[],
+      _ => const <EngineLine>[],
+    };
+    final showLines = _mode == _Mode.explore || (_mode == _Mode.game && settings.reviewEngine);
+    final graph = EvalGraph(
+      evals: review.evals,
+      classes: [for (final m in review.moves) m.moveClass],
+      selectedPly: inLine ? _base : _ply,
+      height: double.infinity,
+      radius: 10,
+      onSelect: (p) => _go(p, sound: false),
     );
+    final under = showLines
+        ? EngineLines(
+            lines: lines,
+            position: position,
+            evalText: evalText,
+            error: _mode == _Mode.explore ? _live?.error : null,
+            depth: _mode == _Mode.explore ? _live?.depth : s.analysis.at(_ply)?.depth,
+            onTap: _mode == _Mode.game ? (l) => _walk(_ply, 'The engine\'s line', l) : null,
+          )
+        : graph;
 
     final moveList = _MoveStrip(
       review: review,
@@ -585,9 +655,24 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       onTap: (p) => _go(p, sound: false),
     );
 
+    final movesRow = Row(children: [
+      Expanded(child: moveList),
+      HIconButton(
+        HIcons.cpu,
+        tooltip: settings.reviewEngine ? 'Show the graph' : 'Show the engine\'s lines',
+        color: settings.reviewEngine ? HColors.accent : HColors.textTertiary,
+        onPressed: () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(reviewEngine: !x.reviewEngine)),
+      ),
+      const SizedBox(width: HSpace.x1),
+    ]);
+
     final keyIndex = keys.indexOf(_ply);
     final title = _mode == _Mode.explore
         ? 'Exploring'
+        : _mode == _Mode.line
+        ? _lineTitle
+        : _mode == _Mode.retry
+        ? 'Try again'
         : widget.keyMovesOnly && keyIndex >= 0
         ? 'Key move ${keyIndex + 1} of ${keys.length}'
         : _ply == 0
@@ -600,7 +685,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       onKeyEvent: (node, e) {
         if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
         if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
-          _go(_ply + 1);
+          _mode == _Mode.line ? _lineForward() : _go(_ply + 1);
           return KeyEventResult.handled;
         }
         if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
@@ -620,7 +705,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             ),
             PopupMenuButton<String>(
               tooltip: 'More',
-              icon: const Icon(HIcons.more, color: HColors.text),
+              icon: Icon(HIcons.more, color: HColors.text),
               onSelected: (v) {
                 if (v == 'flip') setState(() => _orientation = orientation.opposite);
                 if (v == 'first') _go(0, sound: false);
@@ -643,85 +728,91 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 : const SizedBox(height: 2),
           ),
         ),
-        body: SafeArea(
-          top: false,
-          child: LayoutBuilder(builder: (context, c) {
-            final margin = HSpace.margin(context);
-            final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 640;
-            if (landscape) {
-              final boardSize = (c.maxHeight - 2 * PlayerStrip.heightFor(context) - HSpace.x2 - HSpace.x3).clamp(200.0, c.maxWidth * 0.56);
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(margin, HSpace.x2, HSpace.x4, HSpace.x3),
-                  child: SizedBox(
-                    width: boardSize + 14,
-                    child: Column(children: [
-                      strip(orientation.opposite),
-                      SizedBox(height: boardSize, child: boardWithBar),
-                      strip(orientation),
-                    ]),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(0, HSpace.x2, margin, HSpace.x3),
-                    child: Column(children: [
-                      Expanded(child: SingleChildScrollView(child: _coachSwitcher(coachFor(lines: 8)))),
-                      const SizedBox(height: HSpace.x2),
-                      SizedBox(height: _listHeight, child: moveList),
-                      const SizedBox(height: HSpace.x3),
-                      EvalGraph(
-                        evals: review.evals,
-                        classes: [for (final m in review.moves) m.moveClass],
-                        selectedPly: _ply,
-                        height: 44,
-                        radius: 8,
-                        onSelect: (p) => _go(p, sound: false),
-                      ),
-                      const SizedBox(height: HSpace.x3),
-                      actions,
-                    ]),
-                  ),
-                ),
-              ]);
-            }
-            return Column(children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x2),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragEnd: (d) {
-                    final v = d.primaryVelocity ?? 0;
-                    if (v < -200) _next(review, game);
-                    if (v > 200) inLine ? _lineBack() : _go(_ply - 1, sound: false);
-                  },
-                  child: _coachSwitcher(coachFor()),
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(builder: (context, bc) {
-                  final stripHeight = PlayerStrip.heightFor(context);
-                  // The board takes what is left after the strips and the move list.
-                  final side = (bc.maxWidth - 2 * HSpace.x3 - 14)
-                      .clamp(120.0, (bc.maxHeight - 2 * stripHeight - HSpace.x2 - _listHeight).clamp(120.0, double.infinity));
-                  return Column(children: [
+        body: LayoutBuilder(builder: (context, c) {
+          final stripHeight = PlayerStrip.heightFor(context);
+          final landscape = c.maxWidth > c.maxHeight && c.maxWidth >= 640;
+          if (landscape) {
+            final side = (c.maxHeight - 2 * stripHeight).clamp(200.0, c.maxWidth * 0.56);
+            return SafeArea(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SizedBox(width: HSpace.x4),
+                SizedBox(
+                  width: side + 14,
+                  child: Column(children: [
+                    strip(orientation.opposite),
                     SizedBox(
-                      width: side + 14,
-                      child: Column(children: [
-                        Padding(padding: const EdgeInsets.only(left: 14), child: strip(orientation.opposite)),
-                        SizedBox(height: side, child: boardWithBar),
-                        Padding(padding: const EdgeInsets.only(left: 14), child: strip(orientation)),
+                      height: side,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        EvalBar(eval: evalNow, config: config, orientation: orientation),
+                        const SizedBox(width: 6),
+                        Expanded(child: board),
                       ]),
                     ),
+                    strip(orientation),
+                  ]),
+                ),
+                const SizedBox(width: HSpace.x4),
+                Expanded(
+                  child: Column(children: [
                     const SizedBox(height: HSpace.x2),
-                    SizedBox(height: _listHeight, child: moveList),
-                  ]);
-                }),
-              ),
-              Padding(padding: EdgeInsets.fromLTRB(margin, HSpace.x2, margin, HSpace.x3), child: actions),
-            ]);
-          }),
-        ),
+                    Expanded(child: SingleChildScrollView(child: _coachSwitcher(coachFor(fill: false)))),
+                    SizedBox(height: _listHeight, child: movesRow),
+                    SizedBox(height: 84, child: under),
+                    const SizedBox(height: HSpace.x2),
+                    actions,
+                  ]),
+                ),
+                const SizedBox(width: HSpace.x4),
+              ]),
+            );
+          }
+          return Column(children: [
+            Expanded(
+              child: LayoutBuilder(builder: (context, b) {
+                const evalHeight = 18.0;
+                final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
+                final coachMin = 104 * scale.clamp(1.0, 1.5);
+                final fixed = 2 * stripHeight + evalHeight + _listHeight + HSpace.x2;
+                // The full width where the screen is tall enough for the coach too.
+                final side = math.min(b.maxWidth, b.maxHeight - fixed - coachMin).clamp(120.0, 720.0);
+                final rest = b.maxHeight - fixed - side;
+                // What is left goes to the coach first, then to the graph.
+                final underHeight = rest < coachMin + 52 ? 0.0 : (rest - coachMin * 1.25).clamp(48.0, 96.0);
+                final coachHeight = math.max(0.0, rest - underHeight);
+                return Column(children: [
+                  SizedBox(
+                    height: coachHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onHorizontalDragEnd: (d) {
+                          final v = d.primaryVelocity ?? 0;
+                          if (v < -200) _mode == _Mode.line ? _lineForward() : _next(review, game);
+                          if (v > 200) inLine ? _lineBack() : _go(_ply - 1, sound: false);
+                        },
+                        child: _coachSwitcher(coachFor()),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: side, child: strip(orientation.opposite)),
+                  SizedBox(width: side, height: evalHeight, child: EvalStrip(eval: evalNow, config: config, text: evalText(evalNow), height: evalHeight)),
+                  SizedBox.square(dimension: side, child: board),
+                  SizedBox(width: side, child: strip(orientation)),
+                  SizedBox(height: _listHeight, child: movesRow),
+                  if (underHeight > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x1, HSpace.x3, HSpace.x1),
+                      child: SizedBox(height: underHeight, child: under),
+                    )
+                  else
+                    const SizedBox(height: HSpace.x2),
+                ]);
+              }),
+            ),
+            actions,
+          ]);
+        }),
       ),
     );
   }
@@ -733,7 +824,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       opacity: a,
       child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: child),
     ),
-    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, fit: StackFit.passthrough, children: [...previous, ?current]),
     child: coach,
   );
 }
@@ -755,15 +846,25 @@ class _CoachStrip extends StatelessWidget {
     required this.retryCorrect,
     required this.evalText,
     required this.onTap,
-    this.detailLines = 2,
+    required this.full,
+    required this.lineTitle,
+    required this.lineEval,
+    required this.hinted,
+    this.fill = true,
   });
+
+  /// The engine's line being walked through ([line] is how far).
+  final List<NormalMove> full;
+  final String lineTitle;
+  final Eval? lineEval;
+  final bool hinted;
 
   final _Mode mode;
   final MoveReview? move;
   final String? openingTitle;
 
-  /// Lines of explanation shown before the text is cut (more in landscape).
-  final int detailLines;
+  /// Takes the height it is given and scrolls inside it.
+  final bool fill;
   final LiveAnalysis? live;
   final List<NormalMove> line;
   final Position? linePosition;
@@ -784,20 +885,31 @@ class _CoachStrip extends StatelessWidget {
       case _Mode.explore:
         final l = live;
         leading = const _IconDisc(HIcons.compass);
-        headline = l?.eval == null ? 'Exploring' : 'Exploring · ${evalText(l!.eval!)}';
+        headline = l?.eval == null ? 'Your own line' : standingInWords(l!.eval!);
         detail = l?.error ??
             (l == null || l.lines.isEmpty
                 ? 'Thinking…'
-                : 'Engine: ${numberedLine(livePosition, sanLine(livePosition, l.lines.first.pv, max: 5))}');
-        trailing = l == null || l.depth == 0 ? null : 'depth ${l.depth}';
-      case _Mode.best:
-        leading = const ClassBadge(MoveClass.best, size: 32);
-        headline = m?.bestSan == null ? 'Best line' : 'Best was ${m!.bestSan}';
-        detail = m?.bestLine;
+                : 'Best now: ${numberedLine(livePosition, sanLine(livePosition, l.lines.first.pv, max: 5))}');
+      case _Mode.line:
+        leading = lineTitle == 'Best' ? const ClassBadge(MoveClass.best, size: 32) : const _IconDisc(HIcons.followUp);
+        var before = linePosition!;
+        for (final x in line.take(math.max(0, line.length - 1))) {
+          before = before.play(x);
+        }
+        headline = line.isEmpty ? lineTitle : numberedLine(before, [before.makeSan(line.last).$2]);
+        final last = line.length == full.length;
+        detail = [
+          if (line.isEmpty) 'Forward plays the line, a move at a time.' else moveInWords(before, line.last),
+          if (last && lineEval != null) standingInWords(lineEval!),
+        ].join(' ');
+        trailing = '${line.length} of ${full.length}';
       case _Mode.retry:
         leading = retryCorrect == true ? const ClassBadge(MoveClass.best, size: 32) : const _IconDisc(HIcons.retry);
-        headline = retryCorrect == true ? 'Correct' : 'Find a better move for ${sideName(m!.side)}';
-        detail = retryMessage ?? 'Play a move on the board.';
+        headline = retryCorrect == true ? 'That is the move' : 'Find a better move for ${sideName(m!.side)}';
+        detail = retryMessage ??
+            (hinted && m?.bestUci != null
+                ? 'Move the ${roleName(livePosition.board.pieceAt(Square.fromName(m!.bestUci!.substring(0, 2)))?.role ?? Role.pawn)} that is marked.'
+                : 'Play it on the board. Instead of ${m!.san}, what would you do?');
       case _Mode.game:
         if (m == null) {
           leading = const HindsightMark(size: 32);
@@ -813,36 +925,53 @@ class _CoachStrip extends StatelessWidget {
           trailing = '${evalText(m.evalBefore)} → ${evalText(m.evalAfter)}';
         }
     }
-    final tappable = !(mode == _Mode.game && m == null);
+    final tappable = mode != _Mode.line && !(mode == _Mode.game && m == null);
+    final text = detail == null
+        ? const SizedBox.shrink()
+        : Text(detail, style: HType.body.copyWith(color: HColors.textSecondary));
     return Semantics(
       liveRegion: true,
       button: tappable,
       hint: tappable ? 'Opens the full explanation' : null,
       child: Material(
         color: HColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.card), side: const BorderSide(color: HColors.hairline)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HRadius.card), side: BorderSide(color: HColors.hairline)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: tappable ? onTap : null,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x3, HSpace.x3, HSpace.x3),
-            child: Row(children: [
+            padding: const EdgeInsets.fromLTRB(HSpace.x3, HSpace.x3, HSpace.x3, 0),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               leading,
               const SizedBox(width: HSpace.x3),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    Expanded(child: Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: HType.headline)),
-                    if (trailing != null) ...[
-                      const SizedBox(width: HSpace.x2),
-                      Text(trailing, style: HType.caption.copyWith(color: HColors.textTertiary)),
-                    ],
-                  ]),
-                  if (detail != null) ...[
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+                  children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Text(headline, maxLines: 2, overflow: TextOverflow.ellipsis, style: HType.headline)),
+                      if (trailing != null) ...[
+                        const SizedBox(width: HSpace.x2),
+                        Padding(padding: const EdgeInsets.only(top: 4), child: Text(trailing, style: HType.caption.copyWith(color: HColors.textTertiary))),
+                      ],
+                      if (tappable && mode == _Mode.game) ...[
+                        const SizedBox(width: HSpace.x1),
+                        Padding(padding: const EdgeInsets.only(top: 4), child: Icon(HIcons.info, size: 16, color: HColors.textTertiary)),
+                      ],
+                    ]),
                     const SizedBox(height: 2),
-                    Text(detail, maxLines: detailLines, overflow: TextOverflow.ellipsis, style: HType.callout.copyWith(color: HColors.textSecondary, fontWeight: FontWeight.w400)),
+                    if (fill)
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(bottom: HSpace.x3),
+                          child: SizedBox(width: double.infinity, child: text),
+                        ),
+                      )
+                    else
+                      Padding(padding: const EdgeInsets.only(bottom: HSpace.x3), child: text),
                   ],
-                ]),
+                ),
               ),
             ]),
           ),
@@ -860,8 +989,8 @@ class _IconDisc extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 32,
     height: 32,
-    decoration: const BoxDecoration(color: HColors.overlay, shape: BoxShape.circle),
-    child: Icon(icon, size: 18, color: HColors.text),
+    decoration: BoxDecoration(color: HColors.accentSoft, shape: BoxShape.circle),
+    child: Icon(icon, size: 18, color: HColors.accent),
   );
 }
 
@@ -1002,14 +1131,14 @@ class _HabitNotes extends ConsumerWidget {
       child: HGroup(label: 'One of your habits', children: [
         if (held != null)
           HRow(
-            leading: const Icon(HIcons.check, size: 20, color: HColors.textSecondary),
+            leading: Icon(HIcons.check, size: 20, color: HColors.textSecondary),
             title: held.title,
             subtitle: held.subtitle,
             onTap: () => onHabit(held.key),
           ),
         for (final n in notes) ...[
           HRow(
-            leading: const Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
+            leading: Icon(HIcons.repeat, size: 20, color: HColors.textSecondary),
             title: n.label,
             subtitle: switch (n.before) {
               0 => 'This was the first time.',
@@ -1063,56 +1192,33 @@ class PlayerStrip extends StatelessWidget {
   final int pieceSet;
 
   /// Grows with the system text size.
-  static double heightFor(BuildContext context) => MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 60.0);
-
-  static const _start = {Role.pawn: 8, Role.knight: 2, Role.bishop: 2, Role.rook: 2, Role.queen: 1};
-  static const _value = {Role.pawn: 1, Role.knight: 3, Role.bishop: 3, Role.rook: 5, Role.queen: 9};
+  static double heightFor(BuildContext context) => MediaQuery.textScalerOf(context).scale(42).clamp(42.0, 62.0);
 
   @override
   Widget build(BuildContext context) {
-    final counts = {for (final s in Side.values) s: <Role, int>{}};
-    for (final (_, p) in board.pieces) {
-      counts[p.color]![p.role] = (counts[p.color]![p.role] ?? 0) + 1;
-    }
-    int material(Side s) => [for (final e in _value.entries) e.value * (counts[s]![e.key] ?? 0)].fold(0, (a, b) => a + b);
-    final diff = material(side) - material(side.opposite);
-    // Opponent pieces this side has taken.
-    final taken = [
-      for (final role in const [Role.queen, Role.rook, Role.bishop, Role.knight, Role.pawn])
-        for (var i = 0; i < (_start[role]! - (counts[side.opposite]![role] ?? 0)).clamp(0, 8); i++) role,
-    ];
     return SizedBox(
       height: heightFor(context),
-      child: Row(children: [
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: HSpace.x3), child: Row(children: [
         SideSwatch(side, size: 14),
         const SizedBox(width: HSpace.x2),
-        Flexible(
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: playerName(player), style: HType.callout.copyWith(fontWeight: FontWeight.w600)),
-              if (player.rating != null) TextSpan(text: '  ${player.rating}', style: HType.caption.copyWith(color: HColors.textTertiary)),
-            ]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: HSpace.x2),
-        if (taken.isNotEmpty)
-          ExcludeSemantics(
-            child: SizedBox(
-              height: 16,
-              width: 10.0 * taken.length + 6,
-              child: Stack(children: [
-                for (var i = 0; i < taken.length; i++)
-                  Positioned(
-                    left: i * 10.0,
-                    child: PieceView(Piece(color: side.opposite, role: taken[i]), set: pieceSet, size: 16),
-                  ),
-              ]),
+        Expanded(
+          child: Row(children: [
+            Flexible(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: playerName(player), style: HType.callout.copyWith(fontWeight: FontWeight.w600)),
+                  // The app's own bots carry their rating in the name.
+                  if (player.rating != null && !player.name.endsWith('${player.rating}'))
+                    TextSpan(text: '  ${player.rating}', style: HType.caption.copyWith(color: HColors.textTertiary)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        if (diff > 0) Text(' +$diff', style: HType.caption.copyWith(color: HColors.textSecondary)),
-        const Spacer(),
+            const SizedBox(width: HSpace.x2),
+            CapturedPieces(board: board, side: side, pieceSet: pieceSet),
+          ]),
+        ),
         if (clock != null)
           Semantics(
             label: '${sideName(side)} clock ${formatClock(clock!)}',
@@ -1121,9 +1227,9 @@ class PlayerStrip extends StatelessWidget {
               duration: HMotion.of(context, const Duration(milliseconds: 160)),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: toMove ? HColors.text : HColors.surface,
+                color: toMove ? HColors.primary : HColors.raised,
                 borderRadius: BorderRadius.circular(HRadius.chip),
-                border: Border.all(color: toMove ? HColors.text : HColors.hairline),
+                border: Border.all(color: toMove ? HColors.primary : HColors.hairline),
               ),
               child: Text(
                 formatClock(clock!),
@@ -1131,7 +1237,7 @@ class PlayerStrip extends StatelessWidget {
               ),
             ),
           ),
-      ]),
+      ])),
     );
   }
 }
@@ -1153,7 +1259,7 @@ class _KeyStepper extends StatelessWidget {
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       _stepButton(HIcons.back, 'Previous key move', onPrev),
-      const Icon(HIcons.starFill, size: 14, color: HColors.textSecondary),
+      Icon(HIcons.starFill, size: 14, color: HColors.textSecondary),
       _stepButton(HIcons.forward, 'Next key move', onNext),
     ]),
   );
@@ -1176,63 +1282,6 @@ class _KeyStepper extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.mode,
-    required this.canBack,
-    required this.canBest,
-    required this.canRetry,
-    required this.nextLabel,
-    required this.onBack,
-    required this.onBest,
-    required this.onRetry,
-    required this.onNext,
-    required this.onBackToGame,
-  });
-
-  final _Mode mode;
-  final bool canBack, canBest, canRetry;
-  final String nextLabel;
-  final VoidCallback onBack, onBest, onRetry, onNext, onBackToGame;
-
-  @override
-  Widget build(BuildContext context) {
-    final back = SizedBox(
-      width: 52,
-      child: HButton('', icon: HIcons.back, kind: HButtonKind.ghost, semanticLabel: 'Previous move', onPressed: canBack ? onBack : null),
-    );
-    if (mode != _Mode.game) {
-      return LayoutBuilder(builder: (context, c) {
-        final icons = c.maxWidth >= MediaQuery.textScalerOf(context).scale(440);
-        return Row(children: [
-          back,
-          const SizedBox(width: HSpace.x2),
-          if (mode == _Mode.retry && canBest) ...[
-            Expanded(child: HButton('Show answer', icon: icons ? HIcons.eye : null, kind: HButtonKind.ghost, onPressed: onBest)),
-            const SizedBox(width: HSpace.x2),
-          ],
-          Expanded(child: HButton('Back to game', icon: icons ? HIcons.undo : null, onPressed: onBackToGame)),
-        ]);
-      });
-    }
-    return LayoutBuilder(builder: (context, c) {
-      // Icons only when the ghost buttons have room for them.
-      final icons = c.maxWidth >= MediaQuery.textScalerOf(context).scale(420);
-      // With large text the three buttons share the row equally.
-      final large = MediaQuery.textScalerOf(context).scale(10) > 12;
-      return Row(children: [
-        back,
-        const SizedBox(width: HSpace.x2),
-        Expanded(flex: 4, child: HButton('Best', icon: icons ? HIcons.star : null, kind: HButtonKind.ghost, onPressed: canBest ? onBest : null)),
-        const SizedBox(width: HSpace.x2),
-        Expanded(flex: 4, child: HButton('Retry', icon: icons ? HIcons.retry : null, kind: HButtonKind.ghost, onPressed: canRetry ? onRetry : null)),
-        const SizedBox(width: HSpace.x2),
-        Expanded(flex: large ? 4 : 5, child: HButton(nextLabel, expand: true, onPressed: onNext)),
-      ]);
-    });
-  }
 }
 
 class _MoveStrip extends StatelessWidget {
@@ -1284,7 +1333,7 @@ class _MoveStrip extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Material(
-            color: active ? HColors.overlay : Colors.transparent,
+            color: active ? HColors.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(HRadius.chip),
             child: InkWell(
               borderRadius: BorderRadius.circular(HRadius.chip),
@@ -1298,7 +1347,7 @@ class _MoveStrip extends StatelessWidget {
                       TextSpan(
                         text: gp.san,
                         style: HType.callout.copyWith(
-                          color: active ? HColors.text : HColors.textSecondary,
+                          color: active ? HColors.accent : HColors.textSecondary,
                           fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
@@ -1307,7 +1356,7 @@ class _MoveStrip extends StatelessWidget {
                     softWrap: false,
                   ),
                 ),
-                if (key) ...[const SizedBox(width: 3), const Icon(HIcons.starFill, size: 9, color: HColors.textTertiary)],
+                if (key) ...[const SizedBox(width: 3), Icon(HIcons.starFill, size: 9, color: HColors.textTertiary)],
               ]),
             ),
           ),

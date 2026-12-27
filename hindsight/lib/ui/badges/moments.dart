@@ -73,7 +73,7 @@ class _Disc extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 44,
     height: 44,
-    decoration: const BoxDecoration(color: HColors.raised, shape: BoxShape.circle),
+    decoration: BoxDecoration(color: HColors.raised, shape: BoxShape.circle),
     child: Icon(icon, size: 22, color: HColors.text),
   );
 }

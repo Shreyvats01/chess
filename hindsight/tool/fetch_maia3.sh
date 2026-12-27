@@ -3,11 +3,11 @@
 # ~/.cache/hindsight/maia3) for the Mind's golden tests and benchmark, and
 # checks their SHA-256 (the same values rust/mind/src/tiers.rs accepts).
 #
-# The files are attached to this repository's "Important-files" release. The
-# repository is private, so this uses the GitHub CLI and its token (GH_TOKEN
-# in CI). The Light one is also put into assets/mind/, where the app bundles
-# it; Settings › Coach brain downloads or imports the Full one. With
-# MAIA3_LIGHT_ONLY=1 only the Light one is fetched, for an app build.
+# The files are attached to this repository's "Important-files" release, and
+# fetched with the GitHub CLI and its token (GH_TOKEN in CI). The Light one is
+# also put into assets/mind/, where the app bundles it; Settings › Coach brain
+# downloads or imports the Full one. With MAIA3_LIGHT_ONLY=1 only the Light
+# one is fetched, for an app build.
 set -euo pipefail
 DIR="${MAIA3_DIR:-$HOME/.cache/hindsight/maia3}"
 TAG="${MAIA3_RELEASE:-Important-files}"

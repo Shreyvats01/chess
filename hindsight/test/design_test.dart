@@ -1,7 +1,9 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/coach/line_words.dart';
 import 'package:hindsight/design/design.dart';
 import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/settings/settings.dart';
 import 'package:hindsight/ui/format.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
@@ -103,5 +105,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Table'), findsNothing);
     });
+  });
+
+  group('appearance', () {
+    tearDown(() => HColors.palette = HPalette.light);
+
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance(), y = b.computeLuminance();
+      return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+    }
+
+    test('the app is light unless the player asks for dark', () {
+      expect(const AppSettings().appearance, Appearance.light);
+      expect(AppSettings.fromJson(const {}).appearance, Appearance.light);
+      expect(AppSettings.fromJson(const AppSettings(appearance: Appearance.dark).toJson()).appearance, Appearance.dark);
+    });
+
+    for (final (name, p) in [('light', HPalette.light), ('dark', HPalette.dark)]) {
+      test('text reads on every surface ($name)', () {
+        for (final (what, ink, ground) in [
+          for (final ground in [p.bg, p.surface, p.raised]) ...[
+            ('text', p.text, ground),
+            ('secondary', p.textSecondary, ground),
+            ('danger', p.danger, ground),
+          ],
+          ('tertiary', p.textTertiary, p.bg),
+          ('tertiary', p.textTertiary, p.surface),
+          ('accent', p.accent, p.surface),
+          ('accent on its tint', p.accent, p.accentSoft),
+          ('button', p.onPrimary, p.primary),
+          ('panel', HColors.onFelt, p.felt),
+          ('panel, soft', HColors.onFeltSoft, p.felt),
+        ]) {
+          expect(contrast(ink, ground), greaterThanOrEqualTo(4.5), reason: '$what on $ground');
+        }
+      });
+    }
+
+    test('the theme follows the palette', () {
+      expect(buildTheme().brightness, Brightness.light);
+      HColors.palette = HPalette.dark;
+      expect(buildTheme().brightness, Brightness.dark);
+      expect(HType.body.color, HPalette.dark.text);
+    });
+  });
+
+  test('a line in words', () {
+    String say(String fen, String uci) {
+      final p = Chess.fromSetup(Setup.parseFen(fen));
+      return moveInWords(p, parseUciMove(p, uci)!);
+    }
+
+    expect(say(kInitialFEN, 'g1f3'), 'White\'s knight goes to f3.');
+    expect(say('4k3/8/8/4n3/8/8/4R3/4K3 w - - 0 1', 'e2e5'), 'White\'s rook takes the knight on e5, with check.');
+    expect(say('4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'e1g1'), 'White castles kingside.');
+    expect(say('8/P6k/8/8/8/8/8/K7 w - - 0 1', 'a7a8q'), 'White\'s pawn goes to a8 and becomes a queen.');
+    expect(say('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'e5d6'), 'White\'s pawn takes the pawn in passing.');
+    expect(standingInWords(const Eval.cp(20)), 'The game stays level.');
+    expect(standingInWords(const Eval.cp(-450)), 'Black is winning.');
+    expect(standingInWords(const Eval.mate(-3)), 'Black mates by force.');
   });
 }

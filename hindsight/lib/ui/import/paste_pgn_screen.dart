@@ -162,7 +162,7 @@ class _PastePgnScreenState extends ConsumerState<PastePgnScreen> {
                   ? Semantics(
                       liveRegion: true,
                       child: Row(children: [
-                        const Icon(HIcons.check, size: 18, color: HColors.win),
+                        Icon(HIcons.check, size: 18, color: HColors.win),
                         const SizedBox(width: HSpace.x2),
                         Expanded(
                           child: Text(
@@ -201,7 +201,7 @@ class _ErrorText extends StatelessWidget {
     final lines = source.split('\n');
     final text = line != null && line >= 1 && line <= lines.length ? lines[line - 1].trim() : null;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Padding(padding: EdgeInsets.only(top: 1), child: Icon(HIcons.warning, size: 18, color: HColors.danger)),
+      Padding(padding: EdgeInsets.only(top: 1), child: Icon(HIcons.warning, size: 18, color: HColors.danger)),
       const SizedBox(width: HSpace.x2),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

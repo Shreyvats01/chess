@@ -8,8 +8,10 @@ import '../../coach/coach_service.dart';
 import '../../data/online_games.dart';
 import '../../design/design.dart';
 import '../../downloads/downloads.dart';
+import '../badges/level.dart';
 import '../badges/moments.dart';
 import '../badges/quests_card.dart';
+import '../badges/week.dart';
 import '../import/enter_game_screen.dart';
 import '../downloads/extra_status.dart';
 import '../import/fetch_games_screen.dart';
@@ -56,7 +58,7 @@ class TodayScreen extends ConsumerWidget {
         ),
         actions: [
           if (today.value case final t? when t.badgesShown && t.streak.current > 0)
-            _StreakChip(streak: t.streak.current, met: t.goalMet),
+            _StreakChip(streak: t.streak.current, kept: t.trained, onTap: () => showStreak(context, t)),
           HIconButton(
             HIcons.settings,
             tooltip: 'Settings',
@@ -161,7 +163,13 @@ class TodayView extends StatelessWidget {
             const SizedBox(height: HSpace.x4),
             if (quests != null && t.badgesShown) ...[quests!, const SizedBox(height: HSpace.x8)],
             if (t.games == 0) ...[_GamesCard(onImport: onImport, onPlay: onPlay), const SizedBox(height: HSpace.x8)],
-            _WeeklyCard(weekly: t.weekly, games: t.games),
+            _WeeklyCard(weekly: t.weekly, race: t.badgesShown ? t.race : null),
+            if (t.badgesShown) ...[
+              const SizedBox(height: HSpace.x8),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: HOverline('Your level')),
+              const SizedBox(height: HSpace.x2),
+              HSurface(child: LevelView(t.level)),
+            ],
           ],
         ),
       ),
@@ -170,22 +178,40 @@ class TodayView extends StatelessWidget {
 }
 
 class _StreakChip extends StatelessWidget {
-  const _StreakChip({required this.streak, required this.met});
+  const _StreakChip({required this.streak, required this.kept, required this.onTap});
   final int streak;
-  final bool met;
+
+  /// Today counts already.
+  final bool kept;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$streak day streak',
+    button: true,
+    label: '$streak day streak${kept ? '' : ', today still open'}',
     excludeSemantics: true,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: HSpace.x2),
-      child: Row(
-        children: [
-          Icon(met ? HIcons.flameFill : HIcons.flame, size: 20, color: met ? HColors.brass : HColors.textSecondary),
-          const SizedBox(width: 4),
-          Text('$streak', style: HType.headline),
-        ],
+    onTap: onTap,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(HRadius.chip),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: HSpace.x2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                kept ? HIcons.flameFill : HIcons.flame,
+                size: 20,
+                color: kept ? HColors.brass : HColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text('$streak', style: HType.headline),
+            ],
+          ),
+        ),
       ),
     ),
   );
@@ -201,16 +227,22 @@ String _streakLine(Today t) {
     return 'Your ${r.days}-day streak ended. ${r.xpLeft} XP today brings it back.';
   }
   if (t.streak.current == 0) {
-    return t.daysMet == 0 ? 'Reach it to start a streak' : 'Best streak ${days(t.streak.best)}  ·  $trained';
+    return t.daysMet == 0 ? 'A finished session starts a streak' : 'Best streak ${days(t.streak.best)}  ·  $trained';
   }
+  final left = t.milestone - t.streak.current;
   return [
     '${t.streak.current}-day streak',
-    'best ${t.streak.best}',
-    if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
+    // One thing beside it, the one that says most. Its page has them all.
+    if (left <= 3)
+      '$left more to ${t.milestone}'
+    else if (t.freezes > 0)
+      '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved'
+    else
+      'best ${t.streak.best}',
   ].join('  ·  ');
 }
 
-/// The day's goal: the ring, what is left of it and the streak.
+/// The day's goal: the ring, what is left of it, the streak and its week.
 class _Goal extends StatelessWidget {
   const _Goal({required this.today});
   final Today today;
@@ -220,7 +252,7 @@ class _Goal extends StatelessWidget {
     final t = today;
     final goal = t.goalXp.toInt();
     final xp = t.xpToday.toInt();
-    return Row(
+    final row = Row(
       children: [
         GoalRing(xp: xp, goal: goal, size: 64, onFelt: true),
         const SizedBox(width: HSpace.x4),
@@ -237,6 +269,14 @@ class _Goal extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+    if (!t.badgesShown) return row;
+    return Column(
+      children: [
+        row,
+        const SizedBox(height: HSpace.x4),
+        WeekStrip(t.week, onFelt: true),
       ],
     );
   }
@@ -272,7 +312,7 @@ class GoalRing extends StatelessWidget {
                   value: v,
                   strokeWidth: 6,
                   strokeCap: StrokeCap.round,
-                  color: onFelt ? const Color(0xFFE9BE6B) : HColors.brass,
+                  color: onFelt ? HColors.onFeltBrass : HColors.brass,
                   backgroundColor: onFelt ? HColors.onFeltFaint : HColors.overlay,
                 ),
               ),
@@ -548,9 +588,12 @@ class _GamesCard extends StatelessWidget {
 }
 
 class _WeeklyCard extends StatelessWidget {
-  const _WeeklyCard({required this.weekly, required this.games});
+  const _WeeklyCard({required this.weekly, this.race});
   final Weekly weekly;
-  final int games;
+
+  /// This week against the player's own. It has the XP, so the numbers below
+  /// it do not.
+  final Race? race;
 
   @override
   Widget build(BuildContext context) {
@@ -575,19 +618,22 @@ class _WeeklyCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (race case final race?) ...[RaceView(race), const SizedBox(height: HSpace.x5)],
               Row(
                 children: [
                   stat('${w.activeDays}/7', 'days trained'),
-                  stat('${w.xp}', 'XP'),
+                  if (race == null) stat('${w.xp}', 'XP') else stat('${w.minutes.round()}', 'minutes'),
                   stat('${w.solved}/${w.puzzles}', 'puzzles solved'),
                 ],
               ),
               const SizedBox(height: HSpace.x4),
               Row(
                 children: [
-                  stat('${w.minutes.round()}', 'minutes'),
+                  if (race == null) stat('${w.minutes.round()}', 'minutes'),
                   stat('${w.reviews}', 'reviews'),
                   stat('${change >= 0 ? '+' : ''}$change', 'puzzle rating'),
+                  // As wide as the row above.
+                  if (race != null) const Spacer(),
                 ],
               ),
               if (improved != null && improved.after > improved.before) ...[

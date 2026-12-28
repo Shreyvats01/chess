@@ -23,10 +23,9 @@ List<Reminder> dailyReminders({
   required bool streak,
 }) {
   final day0 = _dayOf(now), minuteNow = now.hour * 60 + now.minute;
-  final trained = today.goalMet || (today.session?.done ?? false);
   final out = [...plan];
   if (minute != null && !planRuns) {
-    final first = trained || minute <= minuteNow ? 1 : 0;
+    final first = today.trained || minute <= minuteNow ? 1 : 0;
     for (var i = 0; i < dailyAhead; i++) {
       out.add(
         Reminder(
@@ -41,7 +40,7 @@ List<Reminder> dailyReminders({
     }
   }
   if (streak && today.streak.current >= 3) {
-    final day = today.goalMet || minuteNow >= streakMinute ? day0 + 1 : day0;
+    final day = today.trained || minuteNow >= streakMinute ? day0 + 1 : day0;
     if (!out.any((r) => r.day.toInt() == day)) {
       out.add(
         Reminder(

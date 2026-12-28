@@ -68,6 +68,10 @@ pub struct Moments {
     pub finds: Vec<Find>,
     /// Records that were beaten.
     pub records: Vec<Record>,
+    /// The level reached since the last time.
+    pub level: Option<LevelNews>,
+    /// The length of the streak, when it has just become one worth marking.
+    pub streak: Option<u32>,
 }
 
 /// One of the games, puzzles or positions that earned a step.
@@ -85,7 +89,12 @@ pub struct ProofItem {
 
 impl Moments {
     pub fn is_empty(&self) -> bool {
-        self.news.is_empty() && self.months.is_empty() && self.finds.is_empty() && self.records.is_empty()
+        self.news.is_empty()
+            && self.months.is_empty()
+            && self.finds.is_empty()
+            && self.records.is_empty()
+            && self.level.is_none()
+            && self.streak.is_none()
     }
 }
 
@@ -194,6 +203,8 @@ impl Coach {
             months: months.iter().filter(|m| m.earned_ms.is_some_and(|at| at > seen)).map(month_view).collect(),
             finds: self.finds()?.into_iter().filter(|f| f.at_ms > seen).collect(),
             records: self.fresh_records(clock)?,
+            level: self.level_news(clock)?,
+            streak: self.milestone_news(clock)?,
         };
         if first && out.is_empty() {
             // A new player: the first step will be news like any other.
@@ -225,6 +236,7 @@ impl Coach {
             s.set_json(SEEN_KEY, &clock.now_ms)?;
             s.set(STARTED_KEY, "1")
         })?;
+        self.see_days(clock)?;
         self.see_records()
     }
 
@@ -332,10 +344,16 @@ impl Coach {
         }))
     }
 
-    /// The player went through a game's review to the end. False when that
+    /// The player went through a game's review to the end. None when that
     /// was known, or the coach has not learned the game.
-    pub fn mark_reviewed(&mut self, game: &str, clock: Clock) -> Result<bool> {
-        self.store.mark_reviewed(game, clock.now_ms)
+    pub fn mark_reviewed(&mut self, game: &str, clock: Clock) -> Result<Option<Feedback>> {
+        if !self.store.mark_reviewed(game, clock.now_ms)? {
+            return Ok(None);
+        }
+        let long = self.store.game_extra_moves(game)?.is_some_and(|n| n >= badges::GAME_MOVES);
+        let mut fb = Feedback { xp: if long { habits::XP_GAME_REVIEWED } else { 0 }, ..Feedback::default() };
+        self.earn(fb.xp, None, clock, &mut fb)?;
+        Ok(Some(fb))
     }
 
     /// What a new game was, for the badges, as far as it can be told now.
@@ -506,10 +524,10 @@ mod tests {
     #[test]
     fn reviews_count_once_and_only_for_known_games() {
         let mut c = Coach::in_memory(1).unwrap();
-        assert!(!c.mark_reviewed("a", at(0)).unwrap());
+        assert_eq!(c.mark_reviewed("a", at(0)).unwrap(), None);
         c.ingest_game(&game("a", 0.0, [0.5, 0.4]), at(0)).unwrap();
-        assert!(c.mark_reviewed("a", at(0)).unwrap());
-        assert!(!c.mark_reviewed("a", at(1)).unwrap());
+        assert_eq!(c.mark_reviewed("a", at(0)).unwrap().unwrap().xp, habits::XP_GAME_REVIEWED);
+        assert_eq!(c.mark_reviewed("a", at(1)).unwrap(), None);
         let v = view(&mut c, "reviewer");
         assert_eq!((v.value, v.said.as_str()), (1, "You reviewed a game to the end."));
     }

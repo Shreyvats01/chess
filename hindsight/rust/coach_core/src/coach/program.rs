@@ -2088,8 +2088,8 @@ mod tests {
             assert_eq!(v.week, 1 + ((day - MONDAY) / 7) as u32);
             assert_eq!(v.check_due, (day - MONDAY) % 7 >= 4, "day {day}");
         }
-        // The day the games were brought in counts too.
-        assert_eq!(c.streak(at(MONDAY + 27)).unwrap().current, 21, "days off neither add nor break");
+        // The day the games were brought in was no training.
+        assert_eq!(c.streak(at(MONDAY + 27)).unwrap().current, 20, "days off neither add nor break");
         let v = plan(&mut c, MONDAY + 28);
         assert_eq!(v.status, PlanStatus::Finished);
         assert!(v.weeks.iter().all(|w| w.closed && w.trained == 5));

@@ -1,66 +1,8 @@
-//! Streaks and the Today, Progress and path views.
+//! The Today, Progress and path views.
 
 use super::*;
 
-/// The day a streak was last brought back.
-const REPAIRED_KEY: &str = "streak.repaired";
-
 impl Coach {
-    pub(super) fn settle_days(&self, clock: Clock) -> Result<()> {
-        let today = clock.local_day();
-        let Some(last) = self.store.get_json::<i64>("settled_day")? else {
-            return self.store.set_json("settled_day", &(today - 1));
-        };
-        if last >= today - 1 {
-            return Ok(());
-        }
-        let days = self.store.daily_range(last - 400, today)?;
-        let freezes: u32 = self.store.get_json("freezes")?.unwrap_or(0);
-        let (frozen, left) = habits::settle(&days, last, today, freezes);
-        for d in frozen {
-            let mut row = self.store.daily(d)?;
-            row.freeze_used = true;
-            self.store.save_daily(&row)?;
-        }
-        self.store.set_json("freezes", &left)?;
-        self.store.set_json("settled_day", &(today - 1))?;
-        Ok(())
-    }
-
-    /// A streak that broke in the last days, and what brings it back.
-    fn repair(&self, day: i64) -> Result<Option<(Vec<i64>, Repair)>> {
-        let last: Option<i64> = self.store.get_json(REPAIRED_KEY)?;
-        if last.is_some_and(|d| day - d < habits::REPAIR_EVERY) {
-            return Ok(None);
-        }
-        let need = 2 * self.goal_xp()?;
-        let left = (need - self.store.daily(day)?.xp).max(0);
-        let broken = habits::broken(&self.store.daily_range(day - 1000, day)?, day);
-        Ok(broken.map(|(missed, days)| (missed, Repair { days, xp_left: left })))
-    }
-
-    /// Brings a broken streak back after a day of twice the goal.
-    pub(super) fn settle_repair(&self, day: i64) -> Result<()> {
-        if self.store.daily(day)?.xp < 2 * self.goal_xp()? {
-            return Ok(());
-        }
-        if let Some((missed, r)) = self.repair(day)?
-            && r.xp_left == 0
-        {
-            for d in missed {
-                let row = DailyRow { freeze_used: true, ..self.store.daily(d)? };
-                self.store.save_daily(&row)?;
-            }
-            self.store.set_json(REPAIRED_KEY, &day)?;
-        }
-        Ok(())
-    }
-
-    pub fn streak(&self, clock: Clock) -> Result<Streak> {
-        let today = clock.local_day();
-        Ok(habits::streak(&self.store.daily_range(today - 1000, today)?, today))
-    }
-
     pub(super) fn weekly(&self, clock: Clock) -> Result<Weekly> {
         let today = clock.local_day();
         let days: Vec<DailyRow> = self.store.daily_range(today - 6, today)?;
@@ -100,6 +42,9 @@ impl Coach {
         if t.goal_met {
             return Ok("Goal done for today. Anything more is a bonus.".into());
         }
+        if t.trained {
+            return Ok("Session done for today. Anything more is a bonus.".into());
+        }
         if let Some(line) = self.program_line(clock)? {
             return Ok(line);
         }
@@ -121,8 +66,7 @@ impl Coach {
             ));
         }
         if t.streak.current > 0 && t.badges_shown {
-            let left = (t.goal_xp - t.xp_today).max(0);
-            return Ok(format!("Keep your {}-day streak going: {left} XP to go today.", t.streak.current));
+            return Ok(format!("Today's session makes it {} days in a row.", t.streak.current + 1));
         }
         if t.due_cards > 0 {
             return Ok(format!("{} positions are ready for review.", t.due_cards));
@@ -145,16 +89,23 @@ impl Coach {
         // Yesterday's double day counts, even when the app was not opened since.
         self.settle_repair(day - 1)?;
         self.settle_repair(day)?;
+        let streak = self.streak(clock)?;
         let mut t = Today {
             coach_line: String::new(),
+            level: self.xp_level(clock)?,
+            race: self.race(clock)?,
+            week: self.week_marks(clock)?,
+            milestone: habits::next_milestone(streak.current),
+            freeze_in: self.freeze_in(streak.current)?,
             repair: self.repair(day)?.map(|(_, r)| r),
             days_met: self.store.days_met()?,
             badges_shown: self.badges_shown()?,
-            streak: self.streak(clock)?,
+            streak,
             freezes: self.store.get_json("freezes")?.unwrap_or(0),
             xp_today: daily.xp,
             goal_xp: self.goal_xp()?,
             goal_met: daily.goal_met,
+            trained: daily.trained(),
             due_cards: self.store.count_due(clock.now_ms)?,
             new_mistakes: self.store.new_mistake_cards(100)?.len() as u32,
             budget_min: self.budget_min()?,

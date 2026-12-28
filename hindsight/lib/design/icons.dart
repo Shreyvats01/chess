@@ -17,6 +17,7 @@ abstract final class HIcons {
   static const IconData down = IconData(0xe136, fontFamily: _r);
   static const IconData close = IconData(0xe4f6, fontFamily: _r);
   static const IconData plus = IconData(0xe3d4, fontFamily: _r);
+  static const IconData minus = IconData(0xe32a, fontFamily: _r);
   static const IconData paste = IconData(0xe198, fontFamily: _r);
   static const IconData file = IconData(0xe61e, fontFamily: _r);
   static const IconData globe = IconData(0xe288, fontFamily: _r);

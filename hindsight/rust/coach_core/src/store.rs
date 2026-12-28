@@ -186,6 +186,19 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE repertoire ADD COLUMN game TEXT;
     ALTER TABLE repertoire ADD COLUMN ply INTEGER;
     ",
+    // 13: a finished session keeps the day, not only the goal, and is kept
+    // with the day. XP that came from games learned in the background, which
+    // no longer earn any: levels leave it out (see `Coach::settle_passive`).
+    // And the sealed moves, one a day at most.
+    "
+    ALTER TABLE daily ADD COLUMN session_done INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE daily ADD COLUMN passive INTEGER NOT NULL DEFAULT 0;
+    INSERT OR IGNORE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used)
+        SELECT DISTINCT day, 0, 0, 0, 0, 0, 0, 0 FROM session WHERE kind = 'daily' AND done = 1;
+    UPDATE daily SET session_done = 1 WHERE day IN (SELECT day FROM session WHERE kind = 'daily' AND done = 1);
+    CREATE TABLE sealed(
+        day INTEGER PRIMARY KEY, kind TEXT, ref TEXT, opened_ms INTEGER, found INTEGER);
+    ",
 ];
 
 /// The brain's readings are made again once the player's rating is this
@@ -665,6 +678,39 @@ pub struct DailyRow {
     /// breaks it.
     #[serde(default)]
     pub rest: bool,
+    /// The day's session was finished.
+    #[serde(default)]
+    pub session_done: bool,
+    /// The part of `xp` that came from games learned in the background, from
+    /// before those stopped earning.
+    #[serde(default)]
+    pub passive: i64,
+}
+
+impl DailyRow {
+    /// Whether the day counts as one of training: its session was finished,
+    /// or its goal met.
+    pub fn trained(&self) -> bool {
+        self.goal_met || self.session_done
+    }
+
+    /// XP the player worked for.
+    pub fn earned(&self) -> i64 {
+        (self.xp - self.passive).max(0)
+    }
+}
+
+/// An envelope with a sealed move. What is in it is decided when it is
+/// opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SealedRow {
+    pub day: i64,
+    /// "classic" or "own".
+    pub kind: Option<String>,
+    /// The famous move's name, or the game and ply of the player's.
+    pub key: Option<String>,
+    pub opened_ms: Option<i64>,
+    pub found: Option<bool>,
 }
 
 /// A plan of some weeks (see `program`). What it holds beyond this is the
@@ -822,6 +868,8 @@ fn daily_from_row(r: &Row<'_>) -> rusqlite::Result<DailyRow> {
         goal_met: r.get("goal_met")?,
         freeze_used: r.get("freeze_used")?,
         rest: r.get("rest")?,
+        session_done: r.get("session_done")?,
+        passive: r.get("passive")?,
     })
 }
 
@@ -1249,6 +1297,11 @@ impl Store {
         Ok(n > 0)
     }
 
+    /// Moves the player made in a game. None when it is not known.
+    pub fn game_extra_moves(&self, game: &str) -> Result<Option<u32>> {
+        Ok(self.conn.query_row("SELECT own_moves FROM game_extra WHERE game = ?1", [game], |r| r.get(0)).optional()?)
+    }
+
     pub fn reviewed_ms(&self, game: &str) -> Result<Option<i64>> {
         let row = self
             .conn
@@ -1305,6 +1358,29 @@ impl Store {
         self.conn
             .prepare_cached("INSERT OR REPLACE INTO quest(day, slot, kind, params, target, progress, done_ms) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)")?
             .execute(params![q.day, q.slot, q.kind, q.key, q.target, q.progress, q.done_ms])?;
+        Ok(())
+    }
+
+    /// Keeps an envelope for a day, once.
+    pub fn seal(&self, day: i64) -> Result<()> {
+        self.conn.prepare_cached("INSERT OR IGNORE INTO sealed(day) VALUES(?1)")?.execute([day])?;
+        Ok(())
+    }
+
+    /// Every envelope, the oldest first.
+    pub fn sealed(&self) -> Result<Vec<SealedRow>> {
+        let mut s = self.conn.prepare_cached("SELECT day, kind, ref, opened_ms, found FROM sealed ORDER BY day")?;
+        let rows = s.query_map([], |r| {
+            Ok(SealedRow { day: r.get(0)?, kind: r.get(1)?, key: r.get(2)?, opened_ms: r.get(3)?, found: r.get(4)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_sealed(&self, e: &SealedRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO sealed(day, kind, ref, opened_ms, found) VALUES(?1, ?2, ?3, ?4, ?5)",
+            params![e.day, e.kind, e.key, e.opened_ms, e.found],
+        )?;
         Ok(())
     }
 
@@ -2331,11 +2407,27 @@ impl Store {
     pub fn save_daily(&self, d: &DailyRow) -> Result<()> {
         self.conn
             .prepare_cached(
-                "INSERT OR REPLACE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used, rest)
-                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT OR REPLACE INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used, rest, session_done, passive)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             )?
-            .execute(params![d.day, d.xp, d.ms, d.puzzles, d.solved, d.reviews, d.goal_met, d.freeze_used, d.rest])?;
+            .execute(params![
+                d.day, d.xp, d.ms, d.puzzles, d.solved, d.reviews, d.goal_met, d.freeze_used, d.rest, d.session_done, d.passive
+            ])?;
         Ok(())
+    }
+
+    /// All the XP the player worked for.
+    pub fn xp_earned(&self) -> Result<i64> {
+        Ok(self.conn.query_row("SELECT COALESCE(SUM(MAX(xp - passive, 0)), 0) FROM daily", [], |r| r.get(0))?)
+    }
+
+    /// When each game from elsewhere was learned.
+    pub fn own_games_added(&self) -> Result<Vec<i64>> {
+        let mut s = self
+            .conn
+            .prepare_cached("SELECT g.added_ms FROM game g JOIN game_extra x ON x.game = g.id WHERE x.mode = 'own'")?;
+        let rows = s.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Days in [from, to], ascending; days without activity are absent.
@@ -2345,27 +2437,28 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Days with a finished session or the goal met. A game learned in the
-    /// background is no training.
+    /// Days with a finished session or the goal met (see
+    /// [`DailyRow::trained`]).
     pub fn days_trained(&self, first: i64, last: i64) -> Result<u32> {
-        let n = self.conn.query_row(
-            "SELECT COUNT(*) FROM (SELECT day FROM session WHERE kind = 'daily' AND done = 1 UNION SELECT day FROM daily WHERE goal_met = 1)
-             WHERE day BETWEEN ?1 AND ?2",
+        Ok(self.conn.query_row(
+            "SELECT COUNT(*) FROM daily WHERE (goal_met = 1 OR session_done = 1) AND day BETWEEN ?1 AND ?2",
             params![first, last],
             |r| r.get(0),
-        )?;
-        Ok(n)
+        )?)
     }
 
-    /// The last day before `day` that was trained on (see
-    /// [`Store::days_trained`]).
+    /// The last day before `day` that was trained on.
     pub fn last_trained(&self, day: i64) -> Result<Option<i64>> {
         Ok(self.conn.query_row(
-            "SELECT MAX(day) FROM (SELECT day FROM session WHERE kind = 'daily' AND done = 1 UNION SELECT day FROM daily WHERE goal_met = 1)
-             WHERE day < ?1",
+            "SELECT MAX(day) FROM daily WHERE (goal_met = 1 OR session_done = 1) AND day < ?1",
             [day],
             |r| r.get(0),
         )?)
+    }
+
+    /// The first day with any XP.
+    pub fn first_day(&self) -> Result<Option<i64>> {
+        Ok(self.conn.query_row("SELECT MIN(day) FROM daily WHERE xp > 0", [], |r| r.get(0))?)
     }
 
     pub fn days_met(&self) -> Result<u32> {
@@ -2542,6 +2635,14 @@ impl Store {
         self.conn
             .execute("UPDATE session SET plan = ?2, done = ?3, xp = ?4 WHERE id = ?1", params![id, plan, done, xp])?;
         Ok(())
+    }
+
+    /// The day a session is the plan of. None for a lesson from the path.
+    pub fn plan_day(&self, id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row("SELECT day FROM session WHERE id = ?1 AND kind = 'daily'", [id], |r| r.get(0))
+            .optional()?)
     }
 
     /// Whether a daily session of this day was finished.
@@ -2778,6 +2879,34 @@ mod tests {
             ("own", 19, false, None)
         );
         assert_eq!(s.reviews().unwrap()[0].due, None);
+    }
+
+    #[test]
+    fn days_with_a_finished_session_are_kept_after_the_upgrade() {
+        let conn = Connection::open_in_memory().unwrap();
+        for (i, sql) in MIGRATIONS.iter().take(12).enumerate() {
+            conn.execute_batch(sql).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {}", i + 1)).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO daily(day, xp, ms, puzzles, solved, reviews, goal_met, freeze_used, rest)
+                VALUES(10, 60, 0, 6, 6, 0, 1, 0, 0), (11, 30, 0, 3, 3, 0, 0, 0, 0), (12, 30, 0, 3, 3, 0, 0, 0, 1);
+             INSERT INTO session(day, created_ms, plan, done, xp, kind)
+                VALUES(11, 0, '{}', 1, 30, 'daily'), (12, 0, '{}', 1, 30, 'lesson'), (13, 0, '{}', 1, 0, 'daily'),
+                      (14, 0, '{}', 0, 0, 'daily');",
+        )
+        .unwrap();
+        let s = Store::init(conn).unwrap();
+        let days: Vec<(i64, i64, bool)> =
+            s.daily_range(0, 99).unwrap().iter().map(|d| (d.day, d.xp, d.trained())).collect();
+        assert_eq!(days, [(10, 60, true), (11, 30, true), (12, 30, false), (13, 0, true)]);
+        assert!(s.daily(12).unwrap().rest);
+        assert_eq!((s.days_trained(0, 99).unwrap(), s.last_trained(13).unwrap()), (3, Some(11)));
+        assert!(s.sealed().unwrap().is_empty());
+        let mut d = s.daily(11).unwrap();
+        d.passive = 15;
+        s.save_daily(&d).unwrap();
+        assert_eq!((s.daily(11).unwrap(), s.xp_earned().unwrap()), (d, 60 + 15 + 30));
     }
 
     #[test]

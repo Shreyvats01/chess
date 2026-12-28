@@ -77,6 +77,8 @@ pub struct Quests {
     /// One may still be swapped for another today.
     pub can_swap: bool,
     pub month: MonthView,
+    /// The sealed move two of them earn.
+    pub envelope: Option<Envelope>,
 }
 
 /// Months since year 0, the key of `month_badge`.
@@ -137,7 +139,8 @@ impl Coach {
             }
         }
         let swapped = self.store.get_json::<i64>(SWAPPED_KEY)? == Some(today);
-        Ok(Quests { can_swap: !swapped && out.iter().any(|q| q.slot > 0 && !q.done), quests: out, month })
+        let envelope = self.envelope(clock)?;
+        Ok(Quests { can_swap: !swapped && out.iter().any(|q| q.slot > 0 && !q.done), quests: out, month, envelope })
     }
 
     /// Swaps one of today's quests for another, once a day. Finishing the

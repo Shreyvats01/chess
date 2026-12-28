@@ -10,8 +10,9 @@ use coach_core::{
     badges,
     coach::{Coach, DrillKind, DrillResult, Feel, GameDigest, Level, MoveFact, PlanStatus, QuestKind, TrainMode},
     glicko::Glicko,
-    mistakes,
+    levels, mistakes,
     program::{Intake, WANTS, weekday},
+    store::DailyRow,
     util::{Clock, DAY_MS, Rng},
 };
 
@@ -203,6 +204,33 @@ fn new_coach(pack: &std::path::Path, seed: u64, level: Level) -> Result<Coach, S
 struct Life {
     steps: Vec<(String, i64)>,
     months: f64,
+    /// Every day with something on it, and its XP that count for levels.
+    xp: Vec<(i64, i64)>,
+    /// Minutes at the board, in the app or at a game.
+    minutes: f64,
+    /// Share of the days trained on whose goal was met.
+    goals: f64,
+}
+
+/// The days of the simulation that brought XP, from the first.
+fn xp_days(coach: &Coach) -> Result<Vec<DailyRow>, String> {
+    let days = coach.store().daily_range(0, i64::MAX).map_err(err)?;
+    let first = at(0).local_day();
+    Ok(days.into_iter().map(|d| DailyRow { day: d.day - first, ..d }).collect())
+}
+
+/// Longest wait for a level, in the same stretches as the steps of badges:
+/// for whoever trains twice a week or more, a level is never further away
+/// than the next badge.
+fn level_days(xp: &[(i64, i64)]) -> Vec<(String, i64)> {
+    let (mut total, mut last, mut out) = (0, 1, Vec::new());
+    for (day, n) in xp {
+        total += n;
+        let now = levels::level(total).level;
+        out.extend((last..now).map(|_| ("level".to_string(), *day)));
+        last = now;
+    }
+    out
 }
 
 /// A month's badge is for those who keep to their days, and is not a given.
@@ -363,7 +391,15 @@ fn live(p: &Player, pack: &std::path::Path, lib: &Library, seed: u64, days: i64)
     // The month it began in and the one it ends in are not whole.
     let whole = (days as f64 / 30.44 - 1.0).max(1.0);
     let months = coach.earned_months().map_err(err)?.len() as f64 / whole;
-    Ok(Life { steps: earned(&mut coach)?, months: months.min(1.0) })
+    let rows = xp_days(&coach)?;
+    let trained = rows.iter().filter(|d| d.trained()).count().max(1) as f64;
+    Ok(Life {
+        steps: earned(&mut coach)?,
+        months: months.min(1.0),
+        xp: rows.iter().map(|d| (d.day, d.earned())).collect(),
+        minutes: rows.iter().map(|d| d.ms as f64 / 60_000.0).sum(),
+        goals: rows.iter().filter(|d| d.goal_met).count() as f64 / trained,
+    })
 }
 
 /// Ways to badges that are not training, each for `minutes` a day.
@@ -389,7 +425,7 @@ fn cheat(
     seed: u64,
     days: i64,
     minutes: u32,
-) -> Result<Vec<(String, i64)>, String> {
+) -> Result<Life, String> {
     let p = PLAYERS[1];
     let mut rng = Rng::new(seed);
     let mut coach = new_coach(pack, seed, p.level)?;
@@ -463,7 +499,18 @@ fn cheat(
             }
         }
     }
-    earned(&mut coach)
+    Ok(Life {
+        steps: earned(&mut coach)?,
+        months: 0.0,
+        xp: xp_days(&coach)?.iter().map(|d| (d.day, d.earned())).collect(),
+        minutes: days as f64 * f64::from(minutes),
+        goals: 0.0,
+    })
+}
+
+/// XP for each minute.
+fn pace(l: &Life) -> f64 {
+    l.xp.iter().map(|d| d.1).sum::<i64>() as f64 / l.minutes.max(1.0)
 }
 
 /// The longest wait for a step between two days.
@@ -527,9 +574,7 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     }
     const CHEAT_DAYS: i64 = 90;
     for how in 0..CHEATS.len() {
-        jobs.push(Box::new(move || {
-            Ok(Life { steps: cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)?, months: 0.0 })
-        }));
+        jobs.push(Box::new(move || cheat(how, pack, lib, seed, CHEAT_DAYS, PLAYERS[1].minutes * 5 / 7)));
     }
     let mut results = parallel(jobs)?;
     if let Some(dir) = dir {
@@ -540,6 +585,11 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     by_player.reverse();
     let months: Vec<f64> =
         by_player.iter().map(|list| list.iter().map(|l| l.months).sum::<f64>() / list.len() as f64).collect();
+    let paces: Vec<f64> = by_player.iter().map(|list| median(list.iter().map(pace).collect())).collect();
+    let walks: Vec<Vec<Vec<(String, i64)>>> =
+        by_player.iter().map(|list| list.iter().map(|l| level_days(&l.xp)).collect()).collect();
+    let goals: Vec<f64> = by_player.iter().map(|list| median(list.iter().map(|l| l.goals).collect())).collect();
+    let cheat_paces: Vec<f64> = results.iter().map(pace).collect();
     let steps = |list: Vec<Life>| list.into_iter().map(|l| l.steps).collect::<Vec<_>>();
     let by_player: Vec<_> = by_player.into_iter().map(steps).collect();
     let cheats = steps(results);
@@ -564,6 +614,28 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
                 list.iter().map(|s| s.iter().filter(|x| x.0 != "regular" && x.1 < CHEAT_DAYS).count() as f64).collect(),
             );
         }
+    }
+    println!("\nLongest wait for a level, in days (median), and the level on day 1 / 7 / 30 / 90 / 365 / {days}");
+    println!("  (then XP a minute, and the share of training days that met a goal of 50)");
+    for (i, (p, list)) in PLAYERS.iter().zip(&walks).enumerate() {
+        let mut waits = Vec::new();
+        for (from, to, most) in STRETCHES.into_iter().filter(|s| s.1 <= days) {
+            let wait = median(list.iter().map(|s| longest(s, from, to)).collect());
+            if wait > most {
+                failed.push(format!("{} waited {wait:.0} days for a level between day {from} and {to}", p.name));
+            }
+            waits.push(format!("{wait:.0} (gate {most:.0})"));
+        }
+        let by = |day: i64| 1.0 + median(list.iter().map(|s| s.iter().filter(|x| x.1 < day).count() as f64).collect());
+        let marks: Vec<String> = [1, 7, 30, 90, 365, days].iter().map(|d| format!("{:.0}", by(*d))).collect();
+        println!(
+            "  {:<8} {:<42} {:<28} {:.1} XP  {:.0}%",
+            p.name,
+            waits.join(" / "),
+            marks.join(" / "),
+            paces[i],
+            100.0 * goals[i]
+        );
     }
     println!(
         "\nShare of whole months whose badge was earned (gate {:.0}% to {:.0}%)",
@@ -595,7 +667,13 @@ pub fn simulate_badges(args: &Args) -> Result<(), String> {
     );
     for (i, (how, steps)) in CHEATS.iter().zip(&cheats).enumerate() {
         let n = steps.iter().filter(|x| x.0 != "regular").count() as f64;
-        println!("  {how:<40} {n:>3.0} steps, {:.0}%", 100.0 * n / honest.max(1.0));
+        println!("  {how:<40} {n:>3.0} steps, {:.0}%  {:.1} XP a minute", 100.0 * n / honest.max(1.0), cheat_paces[i]);
+        // Solving puzzles is training, for XP as for steps: throwing a rating
+        // away must not pay more than solving without it.
+        let most = if i == SANDBAGGER { cheat_paces[SOLVER] } else { paces[1] };
+        if i != SOLVER && cheat_paces[i] > most {
+            failed.push(format!("{how} earns {:.1} XP a minute, not {most:.1} at most", cheat_paces[i]));
+        }
         if i == SOLVER {
             let thrown = cheats[SANDBAGGER].iter().filter(|x| x.0 != "regular").count() as f64;
             if thrown > n {

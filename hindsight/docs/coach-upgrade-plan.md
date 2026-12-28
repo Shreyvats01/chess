@@ -2,6 +2,8 @@
 
 Status: approved, being built (December 2026). Written 2026-12-26 against `main` at dd23bb1.
 
+The rules for XP, streaks and freezes, and the badge pictures, have changed since: see [A coach you come back to](engagement-plan.md).
+
 ## What is built, and where it differs from this plan
 
 The rest of this document is the plan as approved. This section is kept up to date with what the code does. Where the two disagree, this section is right.

@@ -71,13 +71,18 @@ final badgesProvider = FutureProvider<List<BadgeView>>((ref) => ref.watch(coachP
 /// What was earned and has not been seen yet.
 final momentsProvider = FutureProvider<Moments>((ref) => ref.watch(coachProvider).moments());
 
-/// Everything else on the badges screen: months, records and finds.
-final trophiesProvider = FutureProvider<({List<MonthView> months, List<Record> records, List<Find> finds})>((
-  ref,
-) async {
-  final coach = ref.watch(coachProvider);
-  return (months: await coach.earnedMonths(), records: await coach.records(), finds: await coach.finds());
-});
+/// Everything else on the badges screen: months, records, finds and the
+/// sealed moves.
+final trophiesProvider =
+    FutureProvider<({List<MonthView> months, List<Record> records, List<Find> finds, Album album})>((ref) async {
+      final coach = ref.watch(coachProvider);
+      return (
+        months: await coach.earnedMonths(),
+        records: await coach.records(),
+        finds: await coach.finds(),
+        album: await coach.album(),
+      );
+    });
 
 /// The plan that runs or is paused, or a finished one that has news.
 final planProvider = FutureProvider<PlanView?>((ref) => ref.watch(coachProvider).plan());

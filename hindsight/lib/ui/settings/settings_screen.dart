@@ -475,7 +475,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? null
             : () => _coachChoice(
                 'Daily goal',
-                'XP to earn each day to keep your streak.',
+                'XP to aim for each day. Reaching it, or finishing the day\'s session, keeps your streak.',
                 const [
                   (20, 'Casual', '20 XP · about 5 minutes'),
                   (50, 'Regular', '50 XP · about 10 minutes'),

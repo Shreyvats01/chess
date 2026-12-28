@@ -18,18 +18,20 @@ pub use coach_core::{
     backup::SnapshotInfo,
     badges::{Piece, Proof, Rank},
     coach::{
-        BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind, DrillResult,
-        EndgameView, Feedback as DrillFeedback, Feel, Find, GameDigest, GamesSummary, GoalView, IngestReport, Level,
-        Lookalike, Moment, Moments, MonthView, MoveFact, OpeningGame, OpeningPly, OpeningRecord, OpeningVariation,
-        OpeningVerdict, OpeningView, PackInfo, PastPlan, PathUnit, PlanChange, PlanNote, PlanOptions, PlanPreview,
-        PlanReport, PlanStatus, PlanView, PlayoutGoal, PlayoutView, Progress, ProofItem, Quest, QuestKind, Question,
-        Quests, Record, Reminder, Repair, RepertoireMove, ReportLine, SessionView, SkillChange, SkillView, SlipPattern,
-        SlipReport, TaskView, ThemeChoice, Today, TrainMode, WantView, WeekCheck, WeekView, Weekly,
+        Album, BadgeNews, BadgeStep, BadgeView, BlockView, CheckRecord, CheckView, Coach, Cost, Drill, DrillKind,
+        DrillResult, EndgameView, Envelope, Feedback as DrillFeedback, Feel, Find, GameDigest, GamesSummary, GoalView,
+        IngestReport, Level, LevelNews, Lookalike, Moment, Moments, MonthView, MoveFact, OpeningGame, OpeningPly,
+        OpeningRecord, OpeningVariation, OpeningVerdict, OpeningView, PackInfo, PastPlan, PathUnit, PlanChange,
+        PlanNote, PlanOptions, PlanPreview, PlanReport, PlanStatus, PlanView, PlayoutGoal, PlayoutView, Progress,
+        ProofItem, Quest, QuestKind, Question, Quests, Race, Record, Reminder, Repair, RepertoireMove, ReportLine,
+        SealedKind, SealedMove, SessionView, SkillChange, SkillView, SlipPattern, SlipReport, TaskView, ThemeChoice,
+        Today, TrainMode, WantView, WeekCheck, WeekView, Weekly,
     },
     endgames::{EndgameGoal, EndgameJudge},
-    habits::Streak,
+    habits::{DayMark, Streak},
     knowledge::KnowledgeReport,
     lessons::Unit as LessonUnit,
+    levels::XpLevel,
     mistakes::habit::{
         Cause, CauseCount, GameHabit, Habit, HabitCheck, HabitKind, HabitMoment, HabitStatus, HabitTaken, Habits,
     },
@@ -514,6 +516,21 @@ pub fn swap_quest(slot: u32, clock: Clock) -> Result<Quests> {
     with(|c| c.swap_quest(slot, clock))
 }
 
+/// Opens the envelope that has waited longest. None when none waits.
+pub fn open_envelope(clock: Clock) -> Result<Option<SealedMove>> {
+    with(|c| c.open_envelope(clock))
+}
+
+/// The first try at the sealed move of `day`.
+pub fn answer_envelope(day: i64, found: bool) -> Result<()> {
+    with(|c| c.answer_envelope(day, found))
+}
+
+/// The sealed moves that were opened, the newest first.
+pub fn album() -> Result<Album> {
+    with(|c| c.album())
+}
+
 /// The months whose badge was earned, oldest first.
 pub fn earned_months() -> Result<Vec<MonthView>> {
     with(|c| c.earned_months())
@@ -534,9 +551,9 @@ pub fn badge_proof(id: String, step: u32) -> Result<Vec<ProofItem>> {
     with(|c| c.badge_proof(&id, step))
 }
 
-/// The player went through a game's review to the end. False when that was
+/// The player went through a game's review to the end. None when that was
 /// known, or the coach has not learned the game.
-pub fn mark_reviewed(game: String, clock: Clock) -> Result<bool> {
+pub fn mark_reviewed(game: String, clock: Clock) -> Result<Option<DrillFeedback>> {
     with(|c| c.mark_reviewed(&game, clock))
 }
 
@@ -1089,6 +1106,80 @@ pub struct _Moments {
     pub months: Vec<MonthView>,
     pub finds: Vec<Find>,
     pub records: Vec<Record>,
+    pub level: Option<LevelNews>,
+    pub streak: Option<u32>,
+}
+
+#[frb(mirror(LevelNews))]
+pub struct _LevelNews {
+    pub from: u32,
+    pub to: XpLevel,
+    pub promoted: bool,
+}
+
+#[frb(mirror(XpLevel))]
+pub struct _XpLevel {
+    pub level: u32,
+    pub xp: i64,
+    pub need: i64,
+    pub file: u32,
+    pub rank: u32,
+    pub queens: u32,
+    pub boards: u32,
+}
+
+#[frb(mirror(Race))]
+pub struct _Race {
+    pub xp: i64,
+    pub usual: Option<i64>,
+    pub best: Option<i64>,
+    pub days_left: u32,
+}
+
+#[frb(mirror(DayMark))]
+pub enum _DayMark {
+    Kept,
+    Frozen,
+    Off,
+    Missed,
+    Open,
+    Blank,
+}
+
+#[frb(mirror(Envelope))]
+pub struct _Envelope {
+    pub done: u32,
+    pub need: u32,
+    pub waiting: u32,
+    pub opened: bool,
+}
+
+#[frb(mirror(SealedKind))]
+pub enum _SealedKind {
+    Classic,
+    Own,
+}
+
+#[frb(mirror(SealedMove))]
+pub struct _SealedMove {
+    pub day: i64,
+    pub kind: SealedKind,
+    pub title: String,
+    pub detail: String,
+    pub story: String,
+    pub fen: String,
+    pub last_move: Option<String>,
+    pub best: String,
+    pub game: Option<String>,
+    pub ply: Option<u32>,
+    pub found: Option<bool>,
+}
+
+#[frb(mirror(Album))]
+pub struct _Album {
+    pub moves: Vec<SealedMove>,
+    pub classics: u32,
+    pub total: u32,
 }
 
 #[frb(mirror(Find))]
@@ -1150,6 +1241,7 @@ pub struct _Quests {
     pub quests: Vec<Quest>,
     pub can_swap: bool,
     pub month: MonthView,
+    pub envelope: Option<Envelope>,
 }
 
 #[frb(mirror(Repair))]
@@ -1372,6 +1464,12 @@ pub struct _Today {
     pub xp_today: i64,
     pub goal_xp: i64,
     pub goal_met: bool,
+    pub trained: bool,
+    pub week: Vec<DayMark>,
+    pub milestone: u32,
+    pub freeze_in: Option<u32>,
+    pub level: XpLevel,
+    pub race: Race,
     pub due_cards: u32,
     pub new_mistakes: u32,
     pub budget_min: u32,

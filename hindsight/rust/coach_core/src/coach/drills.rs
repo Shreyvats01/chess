@@ -321,7 +321,6 @@ impl Coach {
         let day = clock.local_day();
         let mut fb = Feedback::default();
         let mut daily = self.store.daily(day)?;
-        let was_met = daily.goal_met;
         let longest = if d.kind == DrillKind::Game { 60 } else { 10 };
         daily.ms += i64::from(r.ms.min(longest * 60_000));
 
@@ -349,13 +348,14 @@ impl Coach {
                 let moves = d.puzzle.as_ref().map_or(card.moves.len(), |p| p.moves.len());
                 let target = 30_000 + 15_000 * (moves as u64 / 2).saturating_sub(1);
                 let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), target);
+                let due = card.due_ms <= now;
                 fb.next_review_days = Some(self.review_card(&mut card, grade, u64::from(r.ms), clock)?);
                 if card.lapses >= LEECH_LAPSES && matches!(card.kind, CardKind::Mistake | CardKind::Puzzle) {
                     self.store.suspend_card(id)?;
                     fb.next_review_days = None;
                     fb.retired = true;
                 }
-                fb.xp = habits::xp_for_review(grade);
+                fb.xp = habits::xp_for_review(grade, due, r.ms);
                 daily.reviews += 1;
                 // A habit's card has no position of its own: the one served counts.
                 let served = d.puzzle.as_ref().filter(|p| card.kind == CardKind::Habit && p.rating > 0);
@@ -388,7 +388,7 @@ impl Coach {
             }
             DrillKind::Moment => {
                 let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), 30_000);
-                fb.xp = habits::xp_for_review(grade);
+                fb.xp = habits::xp_for_review(grade, true, r.ms);
                 daily.reviews += 1;
             }
             // The game itself is rewarded when the coach has learned from it.
@@ -401,10 +401,10 @@ impl Coach {
                 self.seen.insert(p.id.clone());
                 let skill = d.skill.as_deref().and_then(skills::skill);
                 let level = self.skill_rating(skill, clock)?;
+                let base = level.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
                 if d.rated {
                     // The knowledge memory predicts first (judged in shadow
                     // against the ratings), then learns.
-                    let base = level.expected(f64::from(p.rating), f64::from(p.rd.max(45)));
                     let ctx = self.knowledge_context(skill, base, clock)?;
                     let mut k = self.knowledge()?;
                     k.observe(&ctx, r.success && r.hints == 0);
@@ -447,29 +447,19 @@ impl Coach {
                 if r.success {
                     daily.solved += 1;
                 }
-                fb.xp = habits::xp_for_puzzle(r.success, r.hints);
+                fb.xp = match mode {
+                    "rush" if r.success => habits::XP_RUSH,
+                    "rush" => 0,
+                    _ => habits::xp_for_puzzle(r.success, r.hints, base, r.ms),
+                };
                 if !r.success || r.hints >= 3 {
                     fb.next_review_days = self.add_failed_puzzle_card(p, d.skill.as_deref(), clock)?;
                 }
             }
         }
 
-        daily.xp += fb.xp;
-        let goal = self.goal_xp()?;
-        if !was_met && daily.xp >= goal {
-            daily.goal_met = true;
-            fb.goal_met_now = true;
-        }
         self.store.save_daily(&daily)?;
-        self.settle_repair(day)?;
-        if fb.goal_met_now {
-            let s = self.streak(clock)?;
-            if s.current > 0 && s.current % habits::FREEZE_EVERY == 0 {
-                let f: u32 = self.store.get_json("freezes")?.unwrap_or(0);
-                self.store.set_json("freezes", &(f + 1).min(habits::MAX_FREEZES))?;
-            }
-        }
-        fb.streak = self.streak(clock)?;
+        self.earn(fb.xp, None, clock, &mut fb)?;
         Ok(fb)
     }
 

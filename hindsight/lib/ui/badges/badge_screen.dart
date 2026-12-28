@@ -55,7 +55,7 @@ class BadgePage extends StatelessWidget {
             MergeSemantics(
               child: Column(
                 children: [
-                  BadgeEmblem(b.rank, size: 128),
+                  BadgeEmblem.of(b, size: 148),
                   const SizedBox(height: HSpace.x4),
                   Semantics(
                     header: true,
@@ -154,8 +154,8 @@ class _LadderRow extends StatelessWidget {
     final rank = Rank(piece: piece, thirds: done, crowns: 0);
     return HRow(
       leading: done == 0
-          ? Opacity(opacity: 0.35, child: BadgeEmblem(Rank(piece: piece, thirds: 0, crowns: 0), size: 40))
-          : BadgeEmblem(rank, size: 40),
+          ? Opacity(opacity: 0.4, child: BadgeEmblem(b.id, Rank(piece: piece, thirds: 0, crowns: 0), size: 44))
+          : BadgeEmblem(b.id, rank, size: 44),
       title: piece.label,
       subtitle: 'at ${needs.join(', ')}',
       value: switch (last) {
@@ -179,8 +179,12 @@ class _CrownRow extends StatelessWidget {
     final crowns = badge.step - _kingSteps;
     return HRow(
       leading: Opacity(
-        opacity: crowns > 0 ? 1 : 0.35,
-        child: BadgeEmblem(Rank(piece: BadgePiece.king, thirds: 3, crowns: crowns < 1 ? 1 : crowns), size: 40),
+        opacity: crowns > 0 ? 1 : 0.4,
+        child: BadgeEmblem(
+          badge.id,
+          Rank(piece: BadgePiece.king, thirds: 3, crowns: crowns < 1 ? 1 : crowns),
+          size: 44,
+        ),
       ),
       title: 'Crowns',
       subtitle: crowns > 0

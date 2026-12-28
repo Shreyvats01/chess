@@ -15,9 +15,10 @@ use shakmaty::Position;
 use crate::{
     Error, Result, chess,
     glicko::Glicko,
-    habits::{self, Streak},
+    habits::{self, DayMark, Streak},
     knowledge::{Context, Knowledge, KnowledgeReport},
     lessons::{self, Unit},
+    levels::XpLevel,
     memory::{self, CardMemory, Grade, LoggedReview, Memory},
     mistakes,
     model::{self, MOMENT_RD, MomentFeatures, PUZZLE_RD},
@@ -32,6 +33,7 @@ use crate::{
 
 mod badges;
 mod checks;
+mod days;
 mod deja_vu;
 mod drills;
 mod endgames;
@@ -45,12 +47,14 @@ mod openings;
 mod playouts;
 mod program;
 mod quests;
+mod sealed;
 mod sessions;
 mod views;
 
 pub use crate::mistakes::low_clock;
 pub use badges::{BadgeNews, BadgeStep, BadgeView, Moments, ProofItem};
 pub use checks::{CheckRecord, CheckView};
+pub use days::{LevelNews, Race};
 pub use deja_vu::Lookalike;
 pub use endgames::EndgameView;
 pub use facts::{MIN_FACTS, SlipPattern, SlipReport};
@@ -63,6 +67,7 @@ pub use program::{
     Reminder, ReportLine, TaskView, WantView, WeekCheck, WeekView,
 };
 pub use quests::{MonthView, Quest, QuestKind, Quests};
+pub use sealed::{Album, Envelope, SealedKind, SealedMove};
 
 /// Puzzles attempted this recently are not served again.
 const SEEN_DAYS: i64 = 90;
@@ -414,6 +419,16 @@ pub struct Today {
     pub xp_today: i64,
     pub goal_xp: i64,
     pub goal_met: bool,
+    /// Today counts for the streak: its session is finished, or its goal met.
+    pub trained: bool,
+    /// What became of each day of this week, Monday first.
+    pub week: Vec<DayMark>,
+    /// The next length of the streak worth marking.
+    pub milestone: u32,
+    /// Days of training to the next freeze. None with all there can be.
+    pub freeze_in: Option<u32>,
+    pub level: XpLevel,
+    pub race: Race,
     pub due_cards: u32,
     pub new_mistakes: u32,
     pub budget_min: u32,

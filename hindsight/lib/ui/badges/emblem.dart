@@ -8,6 +8,7 @@ import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../../settings/settings_controller.dart';
 import '../widgets/board/pieces.dart';
+import 'badge_art.dart';
 
 const monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June', //
@@ -78,11 +79,14 @@ extension BadgeText on BadgeView {
   }
 }
 
-/// The picture of a badge: one of the app's own pieces on a plain disc. The
-/// rim fills in thirds, one for each step within a piece; after the king
-/// there are crowns to count.
-class BadgeEmblem extends ConsumerWidget {
-  const BadgeEmblem(this.rank, {super.key, this.size = 48, this.filled = 1});
+/// The picture of a badge. It shows what the badge is about, in a frame that
+/// gets a new shape with every piece; the rim fills in thirds, one for each
+/// step within a piece, and after the king the crowns are counted. Faint
+/// until the first step is earned.
+class BadgeEmblem extends StatelessWidget {
+  const BadgeEmblem(this.id, this.rank, {super.key, this.size = 48, this.filled = 1});
+  BadgeEmblem.of(BadgeView badge, {super.key, this.size = 48, this.filled = 1}) : id = badge.id, rank = badge.rank;
+  final String id;
   final Rank? rank;
   final double size;
 
@@ -90,85 +94,61 @@ class BadgeEmblem extends ConsumerWidget {
   final double filled;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final r = rank;
-    final set = ref.watch(settingsProvider.select((s) => s.pieceSet));
     final crowns = r?.crowns ?? 0;
     // Whatever shows a badge says in words what the picture does.
     return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: Size.square(size),
-              painter: _Rim(r == null ? 0 : (crowns > 0 ? 3 : r.thirds - 1 + filled), math.max(2, size / 18)),
-            ),
-            Padding(
-              // Room for the crowns below it.
-              padding: EdgeInsets.only(bottom: crowns > 0 ? size * 0.16 : 0),
-              child: PieceView(
-                Piece(color: Side.white, role: r?.piece.role ?? Role.pawn),
-                set: set,
-                size: size * (crowns > 0 ? 0.54 : 0.62),
-                opacity: r == null ? 0.3 : 1,
-              ),
-            ),
-            if (crowns > 0)
-              Positioned(
-                bottom: 0,
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: size * 0.07, vertical: size * 0.02),
-                  decoration: BoxDecoration(color: HColors.brass, borderRadius: BorderRadius.circular(size)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(HIcons.crown, size: size * 0.2, color: Colors.white),
-                      if (crowns > 1)
-                        Text(
-                          '$crowns',
-                          textScaler: TextScaler.noScaling,
-                          style: HType.caption.copyWith(color: Colors.white, fontSize: size * 0.18, height: 1.1),
-                        ),
-                    ],
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: BadgePainter(
+          id,
+          piece: r?.piece,
+          thirds: r == null ? 0 : (crowns > 0 ? 3 : r.thirds - 1 + filled),
+          crowns: crowns,
+        ),
+        child: SizedBox.square(
+          dimension: size,
+          child: crowns == 0
+              ? null
+              // In the middle of the chip that [BadgePainter] draws. More than
+              // one are a number alone: beside a crown it would be too small.
+              : Align(
+                  alignment: const Alignment(0, 0.973),
+                  child: SizedBox.square(
+                    dimension: size * 0.26,
+                    child: Center(
+                      child: crowns == 1
+                          ? Icon(HIcons.crown, size: size * 0.18, color: HColors.onBrass)
+                          : Text(
+                              '$crowns',
+                              textScaler: TextScaler.noScaling,
+                              style: HType.caption.copyWith(
+                                color: HColors.onBrass,
+                                fontSize: size * (crowns > 9 ? 0.15 : 0.19),
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                              ),
+                            ),
+                    ),
                   ),
                 ),
-              ),
-          ],
         ),
       ),
     );
   }
 }
 
-class _Rim extends CustomPainter {
-  _Rim(this.thirds, this.width);
-  final double thirds, width;
-  final HPalette palette = HColors.palette;
+/// The picture of something rare found in the player's games.
+class FindEmblem extends StatelessWidget {
+  const FindEmblem(this.id, {super.key, this.size = 48});
+  final String id;
+  final double size;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - width / 2;
-    canvas.drawCircle(c, radius - width, Paint()..color = HColors.felt);
-    const gap = 0.16;
-    const sweep = 2 * math.pi / 3 - gap;
-    final rect = Rect.fromCircle(center: c, radius: radius);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 3; i++) {
-      final from = -math.pi / 2 + gap / 2 + i * 2 * math.pi / 3;
-      canvas.drawArc(rect, from, sweep, false, line..color = HColors.overlay);
-      final part = (thirds - i).clamp(0.0, 1.0);
-      if (part > 0) canvas.drawArc(rect, from, sweep * part, false, line..color = HColors.brass);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rim old) => old.thirds != thirds || old.width != width || old.palette != palette;
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(size: Size.square(size), painter: FindPainter(id)),
+  );
 }
 
 /// The badge of a month: a piece on a pattern of squares, both made from

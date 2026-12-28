@@ -198,8 +198,9 @@ fn streaks_and_freezes_over_days() {
     coach.set_packs(Some(&core), None).unwrap();
     coach.set_goal_xp(20).unwrap();
     let start = Clock::new(1_765_000_000_000, -300);
-    let solve = |coach: &mut Coach, clock: Clock, n: usize| {
-        for _ in 0..n {
+    // What a puzzle is worth depends on how hard it is, so: until it is met.
+    let meet_goal = |coach: &mut Coach, clock: Clock| {
+        while !coach.today(clock).unwrap().goal_met {
             let d = coach.next(&TrainMode::Adaptive, clock).unwrap().unwrap();
             coach.record(&d.id, DrillResult { success: true, ms: 5_000, hints: 0 }, clock).unwrap();
         }
@@ -207,7 +208,7 @@ fn streaks_and_freezes_over_days() {
     for day in 0..7 {
         let c = start.plus_days(day);
         coach.today(c).unwrap();
-        solve(&mut coach, c, 2);
+        meet_goal(&mut coach, c);
     }
     let t = coach.today(start.plus_days(6)).unwrap();
     assert_eq!(t.streak.current, 7);
@@ -219,7 +220,7 @@ fn streaks_and_freezes_over_days() {
     let t = coach.today(c).unwrap();
     assert_eq!(t.freezes, 0);
     assert_eq!(t.streak.current, 8);
-    solve(&mut coach, c, 2);
+    meet_goal(&mut coach, c);
     assert_eq!(coach.today(c).unwrap().streak.current, 9);
 
     // Skip two more: it breaks.
@@ -471,4 +472,17 @@ fn something_allowed_is_drilled_from_the_other_side() {
     coach.set_habits_enabled(false).unwrap();
     assert!(!titles(&mut coach).iter().any(|t| t.starts_with("Fix a habit")));
     assert!(!coach.today(day(5)).unwrap().coach_line.contains("hanging"));
+}
+
+#[test]
+fn a_rush_pays_little_and_a_strike_nothing() {
+    let mut c = Coach::in_memory(1).unwrap();
+    c.set_packs(Some(&pack("rush")), None).unwrap();
+    let clock = Clock::new(20_000 * DAY_MS, 0);
+    let mut rush = |i: u32, success: bool| {
+        let d = c.next(&TrainMode::Rush(i), clock).unwrap().unwrap();
+        c.record(&d.id, DrillResult { success, ms: 5_000, hints: 0 }, clock).unwrap().xp
+    };
+    // The same for the first and for one far above the player.
+    assert_eq!((rush(0, true), rush(12, true), rush(13, false)), (2, 2, 0));
 }

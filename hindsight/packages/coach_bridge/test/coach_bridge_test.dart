@@ -488,7 +488,12 @@ void main() {
       ),
       clock: now,
     );
-    expect(await markReviewed(game: 'won', clock: now), isTrue);
+    expect((await markReviewed(game: 'won', clock: now))?.xp, 15);
+    expect(
+      await markReviewed(game: 'won', clock: now),
+      isNull,
+      reason: 'one review of a game pays',
+    );
     final all = await badges();
     expect(all, hasLength(13));
     expect(all.every((b) => b.ladder.length == 18), isTrue);
@@ -500,6 +505,12 @@ void main() {
     final day = await quests(clock: now);
     expect(day.quests.first.kind, QuestKind.session);
     expect((day.month.year, day.month.month, day.month.earned), (2026, 7, false));
+    expect((day.envelope?.need, day.envelope?.opened), (1, false), reason: 'a day of one quest');
+    expect(await openEnvelope(clock: now), isNull, reason: 'its quest comes first');
+    expect((await album()).moves, isEmpty);
+    final home = await today(clock: now);
+    expect((home.level.xp, home.race.xp, home.week.length), (15, 15, 7));
+    expect((home.trained, home.milestone, home.freezeIn), (false, 3, 7));
     await seeMoments(clock: now);
     expect((await moments(clock: now)).news, isEmpty);
     expect(await records(clock: now), isEmpty);

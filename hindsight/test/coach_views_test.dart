@@ -5,12 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/data/online_games.dart';
 import 'package:hindsight/design/theme.dart';
+import 'package:hindsight/settings/settings_controller.dart';
 import 'package:hindsight/ui/progress/progress_screen.dart';
+import 'package:hindsight/ui/badges/week.dart';
 import 'package:hindsight/ui/today/today_screen.dart';
 import 'package:hindsight/ui/train/train_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+late SharedPreferences _prefs;
 
 Widget _app(Widget child) => ProviderScope(
+  overrides: [sharedPreferencesProvider.overrideWithValue(_prefs)],
   child: MaterialApp(
     theme: buildTheme(),
     home: Scaffold(body: child),
@@ -28,6 +34,7 @@ Today _today({
   Repair? repair,
   int daysMet = 40,
   bool badgesShown = true,
+  bool trained = false,
 }) => Today(
   coachLine: 'Forks cost you most this week. Let\'s fix that.',
   streak: streak,
@@ -38,6 +45,12 @@ Today _today({
   xpToday: 15,
   goalXp: 50,
   goalMet: false,
+  trained: trained,
+  week: const [DayMark.kept, DayMark.frozen, DayMark.off, DayMark.missed, DayMark.kept, DayMark.open, DayMark.blank],
+  milestone: 7,
+  freezeIn: 3,
+  level: const XpLevel(level: 12, xp: 90, need: 250, file: 2, rank: 4, queens: 2, boards: 0),
+  race: Race(xp: 120, usual: 200, best: 310, daysLeft: 2),
   dueCards: dueCards,
   newMistakes: 2,
   budgetMin: 10,
@@ -67,7 +80,11 @@ SkillView _skill(String id, String name, String group, double rating) => SkillVi
 );
 
 void main() {
-  setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
+  setUp(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
 
   testWidgets('Today offers a session with a choice of length', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -94,6 +111,33 @@ void main() {
     await tester.scrollUntilVisible(find.text('This week'), 300);
     expect(find.text('4/7'), findsOneWidget);
     expect(find.text('+35'), findsOneWidget);
+    expect(find.text('80 XP to your usual week'), findsOneWidget);
+    expect(find.text('120 XP  ·  usual 200  ·  best 310  ·  2 days left'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Level 12'), 300);
+    expect(find.text('160 XP to level 13'), findsOneWidget);
+  });
+
+  testWidgets('the week is told in words, not only in marks', (tester) async {
+    await tester.pumpWidget(
+      _app(TodayView(today: _today(), onStart: (_) {}, onContinue: (_) {}, onReview: () {}, onImport: (_) {})),
+    );
+    expect(
+      find.bySemanticsLabel(
+        'This week: Monday trained, Tuesday kept by a freeze, Wednesday a day off, Thursday no training, '
+        'Friday trained, Saturday today, still open',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('6-day streak  ·  1 more to 7'), findsOneWidget);
+  });
+
+  test('the race is against your own weeks only', () {
+    Race race(int xp, {int? usual, int? best}) => Race(xp: xp, usual: usual, best: best, daysLeft: 3);
+    expect(RaceView.title(race(80)), 'Your first full week');
+    expect(RaceView.title(race(150, usual: 200, best: 310)), '50 XP to your usual week');
+    expect(RaceView.title(race(200, usual: 200, best: 310)), '110 XP to your best week');
+    expect(RaceView.title(race(310, usual: 200, best: 310)), 'Level with your best week');
+    expect(RaceView.title(race(311, usual: 200, best: 310)), 'Your best week yet');
   });
 
   testWidgets('Today shows the plan of an unfinished session', (tester) async {
@@ -169,6 +213,8 @@ void main() {
     await show(_today(badgesShown: false));
     expect(find.text('the quests', skipOffstage: false), findsNothing);
     expect(find.textContaining('streak'), findsNothing);
+    expect(find.textContaining('Level', skipOffstage: false), findsNothing);
+    expect(find.textContaining('usual week', skipOffstage: false), findsNothing);
   });
 
   testWidgets('Today asks for games and a puzzle library when it has neither', (tester) async {

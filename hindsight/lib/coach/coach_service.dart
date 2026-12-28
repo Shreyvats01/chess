@@ -11,6 +11,7 @@ import '../downloads/fetch_file.dart';
 
 export 'package:coach_bridge/coach_bridge.dart'
     show
+        Album,
         BadgeNews,
         BadgeStep,
         BadgeView,
@@ -20,6 +21,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         CauseCount,
         Clock,
         Cost,
+        DayMark,
         Drill,
         DrillFeedback,
         DrillKind,
@@ -28,6 +30,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         EndgameGoal,
         EndgameJudge,
         EndgameView,
+        Envelope,
         PlayoutGoal,
         PlayoutView,
         CheckView,
@@ -51,6 +54,7 @@ export 'package:coach_bridge/coach_bridge.dart'
         KnowledgeReport,
         LessonUnit,
         Level,
+        LevelNews,
         LibrarySize,
         Lookalike,
         Moment,
@@ -84,11 +88,14 @@ export 'package:coach_bridge/coach_bridge.dart'
         QuestKind,
         Quests,
         Question,
+        Race,
         Rank,
         Record,
         Reminder,
         Repair,
         ReportLine,
+        SealedKind,
+        SealedMove,
         SessionView,
         SkillChange,
         SkillView,
@@ -108,7 +115,8 @@ export 'package:coach_bridge/coach_bridge.dart'
         WantView,
         WeekCheck,
         WeekView,
-        Weekly;
+        Weekly,
+        XpLevel;
 
 /// The piece a badge has reached (dartchess has a `Piece` of its own).
 typedef BadgePiece = cb.Piece;
@@ -286,8 +294,19 @@ class CoachService {
   /// The games, puzzles or positions that earned a step.
   Future<List<cb.ProofItem>> badgeProof(String id, int step) => cb.badgeProof(id: id, step: step);
 
-  /// The player went through a game's review to the end.
-  Future<bool> markReviewed(String game) => cb.markReviewed(game: game, clock: clock);
+  /// Opens the envelope that has waited longest. Null when none waits.
+  Future<cb.SealedMove?> openEnvelope() => cb.openEnvelope(clock: clock);
+
+  /// The first try at a sealed move.
+  Future<void> answerEnvelope(cb.SealedMove move, {required bool found}) =>
+      cb.answerEnvelope(day: move.day, found: found);
+
+  /// The sealed moves that were opened, the newest first.
+  Future<cb.Album> album() => cb.album();
+
+  /// The player went through a game's review to the end. Null when that was
+  /// known, or the game does not count.
+  Future<cb.DrillFeedback?> markReviewed(String game) => cb.markReviewed(game: game, clock: clock);
 
   /// A game that would count once it is reviewed to the end.
   Future<bool> reviewOpen(String game) => cb.reviewOpen(game: game);

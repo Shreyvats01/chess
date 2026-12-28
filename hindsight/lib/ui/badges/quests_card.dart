@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../coach/coach_providers.dart';
 import '../../coach/coach_service.dart';
 import '../../design/design.dart';
+import 'badge_art.dart';
 import 'emblem.dart';
+import 'sealed_screen.dart';
 import 'training.dart';
 
 /// Today's three quests and the month they count for.
@@ -28,14 +30,22 @@ class QuestsCard extends ConsumerWidget {
     final q = ref.watch(questsProvider).value;
     // Kept in place while it loads, so the page does not jump.
     if (q == null) return ref.watch(questsProvider).hasError ? const SizedBox.shrink() : const SizedBox(height: 280);
-    return QuestsView(quests: q, onStart: (x) => startQuest(context, ref, x), onSwap: (x) => _swap(context, ref, x));
+    return QuestsView(
+      quests: q,
+      onStart: (x) => startQuest(context, ref, x),
+      onSwap: (x) => _swap(context, ref, x),
+      onOpen: () => openSealed(context, ref),
+    );
   }
 }
 
 class QuestsView extends StatelessWidget {
-  const QuestsView({super.key, required this.quests, required this.onStart, required this.onSwap});
+  const QuestsView({super.key, required this.quests, required this.onStart, required this.onSwap, this.onOpen});
   final Quests quests;
   final void Function(Quest) onStart, onSwap;
+
+  /// Opens the envelope that waits.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) => HGroup(
@@ -47,6 +57,7 @@ class QuestsView extends StatelessWidget {
           onTap: q.done ? null : () => onStart(q),
           onSwap: quests.canSwap && q.slot > 0 && !q.done ? () => onSwap(q) : null,
         ),
+      if (quests.envelope case final e?) EnvelopeRow(e, onOpen: onOpen),
       _MonthRow(quests.month),
     ],
   );
@@ -110,6 +121,45 @@ class _QuestRow extends StatelessWidget {
     QuestKind.lesson => HIcons.cap,
     QuestKind.game => HIcons.sword,
   };
+}
+
+/// The day's envelope: what it still takes, or that it can be opened.
+class EnvelopeRow extends StatelessWidget {
+  const EnvelopeRow(this.envelope, {super.key, required this.onOpen});
+  final Envelope envelope;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = envelope;
+    final waits = e.waiting > 0;
+    final left = e.need - e.done;
+    final (String title, String subtitle) = switch (e) {
+      // How many is not said: they are no work that piles up.
+      _ when e.waiting > 1 => ('Sealed moves wait for you', 'Tap to open one'),
+      _ when waits => ('A sealed move waits for you', 'Tap to open it'),
+      Envelope(opened: true) => (
+        'Today\'s sealed move is open',
+        'It is in your album. The next one can come tomorrow.',
+      ),
+      _ => (
+        'A sealed move',
+        left == 1 ? 'One more quest and it is yours to open' : '$left quests and it is yours to open',
+      ),
+    };
+    return HRow(
+      leading: ExcludeSemantics(
+        child: CustomPaint(
+          size: const Size.square(44),
+          painter: EnvelopePainter(open: e.opened && !waits ? 1 : 0, faint: !waits && !e.opened),
+        ),
+      ),
+      title: title,
+      subtitle: subtitle,
+      trailing: waits || e.opened ? null : Text('${e.done}/${e.need}', style: HType.caption),
+      onTap: waits ? onOpen : null,
+    );
+  }
 }
 
 /// How far the month's badge is.

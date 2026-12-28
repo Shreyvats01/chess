@@ -43,5 +43,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version of Hindsight, and the rating it knows of you
+      label: Version of Mistook, and the rating it knows of you
       placeholder: 1.0.0, about 1400

@@ -1,6 +1,6 @@
 # Checks what a change touches, and nothing else: a new colour runs the app's
 # tests, not the engine's. "What to check" decides it, from the list in
-# hindsight/tool/areas.sh. "All checks passed" is the one result to look at,
+# mistook/tool/areas.sh. "All checks passed" is the one result to look at,
 # or to require in a branch rule.
 #
 # Everything runs before a release (android-release.yml), once a week
@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
     paths:
-      - hindsight/**
+      - mistook/**
       - '!**.md'
       - .github/actions/**
       - .github/workflows/android-ci.yml
@@ -50,7 +50,7 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: hindsight
+    working-directory: mistook
 
 jobs:
   changes:
@@ -130,7 +130,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
 
       - name: Formatting
         run: tool/format.sh --check dart
@@ -142,7 +142,7 @@ jobs:
         run: flutter test
 
       - name: Test review_core
-        working-directory: hindsight/packages/review_core
+        working-directory: mistook/packages/review_core
         run: dart test
 
       - uses: ./.github/actions/remember
@@ -164,7 +164,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           networks: 'true'
 
@@ -172,17 +172,17 @@ jobs:
         run: tool/format.sh --check rust
 
       - name: Lint
-        working-directory: hindsight/rust
+        working-directory: mistook/rust
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        working-directory: hindsight/rust
+        working-directory: mistook/rust
         # MAIA3_DIR turns on the golden tests: the runtime must reproduce
         # ONNX Runtime's outputs for both models.
         run: cargo test --workspace --locked
 
       - name: Test the bridge to the app
-        working-directory: hindsight/packages/coach_bridge
+        working-directory: mistook/packages/coach_bridge
         # The test loads the host build of the library through the bindings.
         run: |
           cargo build --locked --manifest-path ../../rust/Cargo.toml -p coach_api
@@ -208,7 +208,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           networks: 'true'
 
@@ -278,7 +278,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           flutter: 'false'
 
@@ -322,7 +322,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           android: 'true'
 
@@ -333,7 +333,7 @@ jobs:
         run: |
           flutter build apk --release --target-platform android-arm64 --build-number "$GITHUB_RUN_NUMBER"
           version=$(sed -nE 's/^version: *([^+ ]+).*/\1/p' pubspec.yaml)
-          name="hindsight-${version}-ci.${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
+          name="mistook-${version}-ci.${GITHUB_RUN_NUMBER}-arm64-v8a.apk"
           mv build/app/outputs/flutter-apk/app-release.apk "$name"
           tool/check_apk.sh "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -350,7 +350,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.apk.outputs.name }}
-          path: hindsight/${{ steps.apk.outputs.name }}
+          path: mistook/${{ steps.apk.outputs.name }}
           if-no-files-found: error
           retention-days: 14
           # APKs are already compressed.

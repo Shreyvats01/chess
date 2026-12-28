@@ -1,4 +1,4 @@
-# The app lives in hindsight/, which has its own .gitignore.
+# The app lives in mistook/, which has its own .gitignore.
 .DS_Store
 .idea
 .vscode/*
@@ -6,5 +6,5 @@
 *.log
 .env
 
-# Rust build output (hindsight/rust)
+# Rust build output (mistook/rust)
 target/

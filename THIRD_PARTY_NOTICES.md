@@ -1,6 +1,6 @@
-# What Hindsight contains from others
+# What Mistook contains from others
 
-Hindsight itself is [GPL-3.0-or-later](LICENSE). It has to be: Stockfish, shakmaty and dartchess are under the GPL and are part of the app. If you pass on a build, also a changed one, you have to offer its complete source under the same licence. A closed-source app can't be made from this code.
+Mistook itself is [GPL-3.0-or-later](LICENSE). It has to be: Stockfish, shakmaty and dartchess are under the GPL and are part of the app. If you pass on a build, also a changed one, you have to offer its complete source under the same licence. A closed-source app can't be made from this code.
 
 | What | Where | Licence |
 | --- | --- | --- |
@@ -18,10 +18,10 @@ Hindsight itself is [GPL-3.0-or-later](LICENSE). It has to be: Stockfish, shakma
 | [Geist and Geist Mono](https://github.com/vercel/geist-font), the typefaces | `assets/fonts` | OFL-1.1, see `OFL.txt` |
 | [Phosphor](https://phosphoricons.com), the icons | `assets/fonts` | MIT, see `Phosphor-LICENSE.txt` |
 
-Paths are inside [`hindsight/`](hindsight). The other packages are listed with their versions in `pubspec.lock` and `rust/Cargo.lock`; all of them have licences that go with the GPL.
+Paths are inside [`mistook/`](mistook). The other packages are listed with their versions in `pubspec.lock` and `rust/Cargo.lock`; all of them have licences that go with the GPL.
 
-The name, the logo, the piece sets, the palette and the sounds are Hindsight's own work.
+The name, the logo, the piece sets, the palette and the sounds are Mistook's own work.
 
-**Maia-3.** The models are not in this repository. The maintainer has permission to use them in Hindsight. If you publish your own version of the app, read the terms of the [Maia project](https://github.com/CSSLab/maia3) first, or leave the models out: the app works without them, except for human-like opponents and the "at your level" notes.
+**Maia-3.** The models are not in this repository. The maintainer has permission to use them in Mistook. If you publish your own version of the app, read the terms of the [Maia project](https://github.com/CSSLab/maia3) first, or leave the models out: the app works without them, except for human-like opponents and the "at your level" notes.
 
-Chess.com and Lichess are names of their owners. Hindsight reads their public game archives and is not affiliated with either.
+Chess.com and Lichess are names of their owners. Mistook reads their public game archives and is not affiliated with either.

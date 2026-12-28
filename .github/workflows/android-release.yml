@@ -3,10 +3,10 @@
 #
 # It runs all the checks, builds and signs the APKs, tries the app and its
 # work in the background on an Android emulator, and only then publishes. The newest version is always at
-#   https://github.com/<owner>/<repo>/releases/latest/download/hindsight.apk
+#   https://github.com/<owner>/<repo>/releases/latest/download/mistook.apk
 #
 # Run from another branch, or with "publish" off, it does everything but
-# publish. See "Signing key" in hindsight/docs/releasing.md.
+# publish. See "Signing key" in mistook/docs/releasing.md.
 name: Release
 run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '(next version)' }}
 
@@ -70,7 +70,7 @@ jobs:
             version="${ASKED#v}"
           else
             # pubspec.yaml's version, or the one after the newest release.
-            version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' hindsight/pubspec.yaml)
+            version=$(sed -nE 's/^version: *([0-9.]+).*/\1/p' mistook/pubspec.yaml)
             newest=$(printf '%s\n' "$tags" | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
             if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$version" "$newest" | sort -V | tail -1)" = "$newest" ]; then
               version="${newest%.*}.$((${newest##*.} + 1))"
@@ -81,7 +81,7 @@ jobs:
           # version. Such a build is a preview: it never becomes the latest
           # release, and leaves the version free for the real one.
           if [ "$HAS_KEY" != true ]; then
-            echo "::warning title=No signing key yet::This build is a preview, signed with a temporary key. Add the ANDROID_KEYSTORE_* secrets to publish for everyone; see Signing key in hindsight/docs/releasing.md."
+            echo "::warning title=No signing key yet::This build is a preview, signed with a temporary key. Add the ANDROID_KEYSTORE_* secrets to publish for everyone; see Signing key in mistook/docs/releasing.md."
             if [ "$GITHUB_REF_TYPE" != tag ] && [[ "$version" != *-* ]]; then version="$version-preview.$GITHUB_RUN_NUMBER"; fi
           fi
 
@@ -121,7 +121,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: hindsight
+        working-directory: mistook
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     outputs:
@@ -132,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           android: 'true'
 
@@ -172,16 +172,16 @@ jobs:
 
           flutter build apk "${args[@]}" --split-per-abi
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            mv "$apks/app-$abi-release.apk" "$dist/hindsight-$abi.apk"
+            mv "$apks/app-$abi-release.apk" "$dist/mistook-$abi.apk"
           done
 
           # The names stay the same from version to version: they are part of
           # the permanent download links.
           flutter build apk "${args[@]}"
-          mv "$apks/app-release.apk" "$dist/hindsight.apk"
+          mv "$apks/app-release.apk" "$dist/mistook.apk"
 
           flutter build appbundle "${args[@]}"
-          mv build/app/outputs/bundle/release/app-release.aab "$dist/hindsight.aab"
+          mv build/app/outputs/bundle/release/app-release.aab "$dist/mistook.aab"
 
       - name: Remove the signing key
         if: always()
@@ -196,7 +196,7 @@ jobs:
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -1)
           for apk in *.apk; do "$apksigner" verify "$apk"; done
-          certificate=$("$apksigner" verify --print-certs hindsight.apk |
+          certificate=$("$apksigner" verify --print-certs mistook.apk |
             sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p')
           echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
           sha256sum -- * > SHA256SUMS.txt
@@ -205,7 +205,7 @@ jobs:
       - name: Upload the files
         uses: actions/upload-artifact@v7
         with:
-          name: hindsight-${{ needs.plan.outputs.version }}
+          name: mistook-${{ needs.plan.outputs.version }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -228,7 +228,7 @@ jobs:
       - name: Download the files
         uses: actions/download-artifact@v7
         with:
-          pattern: hindsight-*
+          pattern: mistook-*
           merge-multiple: true
           path: dist
           run-id: ${{ inputs.only-try || github.run_id }}
@@ -251,8 +251,8 @@ jobs:
           disk-size: 6000M
           disable-animations: true
           script: |
-            hindsight/tool/smoke_test.sh dist/hindsight-x86_64.apk smoke
-            hindsight/tool/background_test.sh smoke
+            mistook/tool/smoke_test.sh dist/mistook-x86_64.apk smoke
+            mistook/tool/background_test.sh smoke
 
       - name: Keep the screenshot and the log
         if: always()
@@ -283,7 +283,7 @@ jobs:
       - name: Download the files
         uses: actions/download-artifact@v7
         with:
-          name: hindsight-${{ needs.plan.outputs.version }}
+          name: mistook-${{ needs.plan.outputs.version }}
           path: dist
 
       - name: Write the notes
@@ -305,14 +305,14 @@ jobs:
 
           | File | Size | For |
           | --- | --- | --- |
-          | **hindsight.apk** | $(size hindsight.apk) | Any Android phone. Pick this if unsure |
-          | hindsight-arm64-v8a.apk | $(size hindsight-arm64-v8a.apk) | Most phones from the last ten years |
-          | hindsight-armeabi-v7a.apk | $(size hindsight-armeabi-v7a.apk) | Older 32-bit phones |
-          | hindsight-x86_64.apk | $(size hindsight-x86_64.apk) | Emulators and Chromebooks |
-          | hindsight.aab | $(size hindsight.aab) | Uploading to Google Play; it cannot be installed directly |
+          | **mistook.apk** | $(size mistook.apk) | Any Android phone. Pick this if unsure |
+          | mistook-arm64-v8a.apk | $(size mistook-arm64-v8a.apk) | Most phones from the last ten years |
+          | mistook-armeabi-v7a.apk | $(size mistook-armeabi-v7a.apk) | Older 32-bit phones |
+          | mistook-x86_64.apk | $(size mistook-x86_64.apk) | Emulators and Chromebooks |
+          | mistook.aab | $(size mistook.aab) | Uploading to Google Play; it cannot be installed directly |
 
           Open the APK on the phone and allow installs from your browser or file manager
-          when Android asks. Hindsight needs Android 7.0 or newer and works offline.
+          when Android asks. Mistook needs Android 7.0 or newer and works offline.
 
           <details><summary>Check the download</summary>
 
@@ -321,7 +321,7 @@ jobs:
 
           </details>
 
-          Hindsight includes Stockfish, which is licensed under the GPLv3. The complete
+          Mistook includes Stockfish, which is licensed under the GPLv3. The complete
           source for this build is the source code archive attached to this release.
 
           END
@@ -339,7 +339,7 @@ jobs:
             # A re-run replaces the files and leaves the notes alone.
             gh release upload "$tag" dist/* --clobber
           else
-            flags=(--title "Hindsight $VERSION" --notes-file notes.md --generate-notes --target "$GITHUB_SHA")
+            flags=(--title "Mistook $VERSION" --notes-file notes.md --generate-notes --target "$GITHUB_SHA")
             if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
             gh release create "$tag" dist/* "${flags[@]}"
           fi

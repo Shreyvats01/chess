@@ -1,0 +1,175 @@
+name: Set up the Mistook build
+description: >
+  Installs Flutter and Rust and fetches Dart packages. On request it fetches
+  the networks that tests of the engine and the coach brain need, or prepares
+  an Android build: Java, Gradle, the networks and the puzzle pack that the
+  app bundles.
+
+inputs:
+  flutter-version:
+    description: Flutter SDK version. Keep it in step with the version the app is developed on.
+    default: 3.50.3
+  rust-version:
+    description: >
+      Rust toolchain for linting and testing the coach. It is pinned so that
+      lints added in a new Rust release cannot turn a build red on their own;
+      weekly.yml tries the latest stable every week. Raise it together with
+      fixing what that reports.
+    default: 1.100.0
+  flutter:
+    description: Install Flutter and the Dart packages; 'false' for jobs that only need Rust.
+    default: 'true'
+  networks:
+    description: >
+      'true' fetches the Stockfish network and both Maia-3 models, and points
+      MAIA3_DIR at the models.
+    default: 'false'
+  android:
+    description: "'true' prepares an Android build."
+    default: 'false'
+  fresh-puzzles:
+    description: >
+      'true' builds the puzzle pack from this month's Lichess export. Other
+      Android builds take the newest pack there is, which saves 20 minutes on
+      the first build of a month; weekly.yml keeps it fresh.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      if: inputs.android == 'true'
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+        cache: gradle
+        cache-dependency-path: |
+          mistook/android/*.gradle.kts
+          mistook/android/app/*.gradle.kts
+          mistook/android/gradle/wrapper/gradle-wrapper.properties
+
+    - name: Fit Gradle's heap to the runner
+      if: inputs.android == 'true'
+      shell: bash
+      # The project asks for an 8 GB heap, more than a hosted runner can spare.
+      # Properties in the Gradle user home take precedence over the project's.
+      run: |
+        mkdir -p ~/.gradle
+        echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' >> ~/.gradle/gradle.properties
+
+    - name: Set up Flutter
+      if: inputs.flutter == 'true'
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+
+    # Clippy and the tests use the pinned toolchain. The app's own build goes
+    # through Cargokit, which always builds with 'stable' and adds the Android
+    # targets itself, so stable is installed too.
+    - name: Set up Rust
+      shell: bash
+      env:
+        RUST_VERSION: ${{ inputs.rust-version }}
+        ANDROID: ${{ inputs.android }}
+      run: |
+        rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+        if [ "$ANDROID" = true ]; then rustup toolchain install stable --profile minimal; fi
+        rustup default "$RUST_VERSION"
+        rustc --version
+
+    - name: Cache Rust builds
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: mistook/rust
+
+    - name: Restore the Stockfish network
+      if: inputs.android == 'true' || inputs.networks == 'true'
+      uses: actions/cache@v5
+      with:
+        path: mistook/assets/nnue/*.nnue
+        # fetch_nnue.sh pins the network's name and SHA-256.
+        key: nnue-${{ hashFiles('mistook/tool/fetch_nnue.sh') }}
+
+    - name: Fetch the Stockfish network
+      if: inputs.android == 'true' || inputs.networks == 'true'
+      shell: bash
+      run: mistook/tool/fetch_nnue.sh
+
+    - name: Restore the Maia-3 models
+      if: inputs.networks == 'true'
+      uses: actions/cache@v5
+      with:
+        path: ~/.cache/mistook/maia3
+        # fetch_maia3.sh pins each file's name and SHA-256.
+        key: maia3-${{ hashFiles('mistook/tool/fetch_maia3.sh') }}
+
+    - name: Fetch the Maia-3 models
+      if: inputs.networks == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        mistook/tool/fetch_maia3.sh
+        echo "MAIA3_DIR=$HOME/.cache/mistook/maia3" >> "$GITHUB_ENV"
+
+    # The coach brain's Light model, bundled with the app.
+    - name: Fetch the coach brain
+      if: inputs.android == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MAIA3_LIGHT_ONLY: '1'
+      run: mistook/tool/fetch_maia3.sh
+
+    # The pack comes from Lichess's monthly export. The first part of the key
+    # changes with the code that builds the pack, the second with the month.
+    - name: Name the puzzle pack
+      if: inputs.android == 'true' || inputs.fresh-puzzles == 'true'
+      id: pack
+      shell: bash
+      env:
+        CODE: ${{ hashFiles('mistook/tool/fetch_puzzles.sh', 'mistook/rust/Cargo.lock', 'mistook/rust/coach_core/src/builder.rs', 'mistook/rust/coach_core/src/pack.rs', 'mistook/rust/coach_core/src/lichess.rs', 'mistook/rust/coach_core/src/themes.rs') }}
+        FRESH: ${{ inputs.fresh-puzzles }}
+      run: |
+        echo "key=puzzle-pack-$CODE-$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        if [ "$FRESH" != true ]; then echo "any=puzzle-pack-$CODE-" >> "$GITHUB_OUTPUT"; fi
+
+    - name: Restore the puzzle pack
+      if: steps.pack.outputs.key != ''
+      id: puzzles
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          mistook/assets/puzzles/core.sqlite
+          mistook/assets/puzzles/core.json
+        key: ${{ steps.pack.outputs.key }}
+        restore-keys: ${{ steps.pack.outputs.any }}
+
+    - name: Build the puzzle pack
+      if: steps.pack.outputs.key != ''
+      shell: bash
+      run: mistook/tool/fetch_puzzles.sh
+
+    # An older pack is not stored under the new month's name.
+    - name: Keep the puzzle pack
+      if: steps.pack.outputs.key != '' && steps.puzzles.outputs.cache-matched-key == ''
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          mistook/assets/puzzles/core.sqlite
+          mistook/assets/puzzles/core.json
+        key: ${{ steps.pack.outputs.key }}
+
+    - name: Get Dart packages
+      if: inputs.flutter == 'true'
+      shell: bash
+      working-directory: mistook
+      # review_core and coach_bridge have their own dev dependencies, which
+      # flutter analyze needs to resolve when it checks those packages.
+      run: |
+        flutter pub get --enforce-lockfile
+        (cd packages/review_core && dart pub get)
+        (cd packages/coach_bridge && flutter pub get)

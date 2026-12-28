@@ -9,7 +9,7 @@ updates:
       actions: {patterns: ['*']}
 
   - package-ecosystem: cargo
-    directory: /hindsight/rust
+    directory: /mistook/rust
     schedule: {interval: monthly}
     groups:
       rust: {patterns: ['*'], update-types: [minor, patch]}
@@ -18,7 +18,7 @@ updates:
       - dependency-name: flutter_rust_bridge
 
   - package-ecosystem: pub
-    directory: /hindsight
+    directory: /mistook
     schedule: {interval: monthly}
     groups:
       dart: {patterns: ['*'], update-types: [minor, patch]}

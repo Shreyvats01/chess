@@ -22,7 +22,7 @@ trim_trailing_whitespace = false
 end_of_line = crlf
 
 # Copies of other projects keep their own style.
-[hindsight/packages/stockfish_bridge/src/stockfish/**]
+[mistook/packages/stockfish_bridge/src/stockfish/**]
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset

@@ -14,7 +14,9 @@ A chess coach that remembers your mistakes and trains you until they stop. It li
 
 [Download](https://github.com/Shreyvats01/chess/releases) · [Documents](mistook/docs/README.md) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/Shreyvats01/chess/issues/new/choose)
 
-<img src=".github/images/screens.webp" alt="Five screens: today's session, a game against the coach bot, the review of Morphy's queen sacrifice in the Opera Game, its report, and today's session in dark mode">
+<a href=".github/images/hindsight-film-1080p.mp4?raw=true"><img src=".github/images/film.webp" alt="Watch the film about Mistook, made when it was called Hindsight, 1 minute: the chess coach that learns from your games"></a>
+
+<a href=".github/images/google-play"><img src=".github/images/screens.webp" alt="Eight screens: today's session, the review of Morphy's queen sacrifice in the Opera Game, a habit the coach has named, a blunder check in a game against the coach bot, the report of a game, a weekly plan, how each opening scores, and a puzzle in dark mode"></a>
 
 </div>
 

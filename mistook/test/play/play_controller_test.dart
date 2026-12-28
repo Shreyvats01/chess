@@ -18,6 +18,7 @@ import 'package:mistook/play/play_setup.dart';
 import 'package:mistook/play/position_judge.dart';
 import 'package:mistook/play/time_control.dart';
 import 'package:mistook/providers.dart';
+import 'package:mistook/session/review_session.dart';
 import 'package:mistook/settings/settings_controller.dart';
 import 'package:review_core/review_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -102,6 +103,18 @@ List<(String, int)>? _hangingBishop(List<String> ucis) {
   return null;
 }
 
+/// The reviews, and what makes them wait.
+class _Reviews extends ReviewSessionController {
+  final waitingFor = <String>{};
+
+  @override
+  ReviewSession? build() => null;
+  @override
+  void pause(String reason) => waitingFor.add(reason);
+  @override
+  void resume(String reason) => waitingFor.remove(reason);
+}
+
 NormalMove _m(String uci) => Move.parse(uci)! as NormalMove;
 
 Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 20));
@@ -131,13 +144,14 @@ void main() {
 
   final config = ReviewConfig.parse(io.File('assets/config/review_config.json').readAsStringSync());
 
-  ProviderContainer container(Bot bot, {PositionJudge? judge, Recall? recall}) {
+  ProviderContainer container(Bot bot, {PositionJudge? judge, Recall? recall, _Reviews? reviews}) {
     final c = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         reviewStoreProvider.overrideWithValue(store),
         reviewConfigProvider.overrideWithValue(config),
         botFactoryProvider.overrideWithValue((_) => bot),
+        reviewSessionProvider.overrideWith(() => reviews ?? _Reviews()),
         positionJudgeProvider.overrideWithValue(() => judge ?? _FakeJudge()),
         recallProvider.overrideWithValue(recall ?? (_, _, _) async => null),
         trainingWheelsProvider.overrideWith((ref) async => const TrainingWheels()),
@@ -342,6 +356,44 @@ void main() {
     expect(clock.running, isNull);
     play.resumeClock();
     expect(clock.running, Side.white);
+  });
+
+  test('a game out of sight leaves the engine to the reviews until you are back', () async {
+    final bot = _ScriptBot(['e7e5', 'b8c6']);
+    final reviews = _Reviews();
+    final c = container(bot, reviews: reviews);
+    final play = c.read(playControllerProvider.notifier);
+    void expectHeld(bool held, String reason) {
+      expect(c.read(engineLeasesProvider), held ? {'play'} : isEmpty, reason: reason);
+      expect(reviews.waitingFor, held ? {'play'} : isEmpty, reason: reason);
+    }
+
+    await play.start(untimed);
+    await play.move(_m('e2e4'));
+    expectHeld(true, 'you are playing');
+    play.pauseClock();
+    await _settle();
+    expectHeld(false, 'the game waits, unfinished');
+    play.resumeClock();
+    await _settle();
+    expectHeld(true, 'you are back');
+
+    bot.hold = Completer<void>();
+    final moving = play.move(_m('g1f3'));
+    await _settle();
+    play.pauseClock();
+    await _settle();
+    expectHeld(true, 'the bot is still thinking');
+    bot.hold!.complete();
+    await moving;
+    await _settle();
+    expectHeld(false, 'the bot has moved');
+
+    play.resumeClock();
+    play.resign();
+    play.resumeClock();
+    await _settle();
+    expectHeld(false, 'the game is over');
   });
 
   group('coach help', () {

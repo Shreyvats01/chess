@@ -55,10 +55,10 @@ def draw_mark(draw, s, cx, cy, color=WHITE):
     draw.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=color)
     def pt(dx, dy):
         return (cx + s * dx, cy + s * dy)
-    body = [pt(-0.04, -0.03), pt(0.04, -0.03)]
-    body += _quad(pt(0.04, -0.03), pt(0.045, 0.06), pt(0.095, 0.115))
+    # The body starts where it meets the head, or a step shows at the neck.
+    body = _quad(pt(0.04, -0.0382), pt(0.045, 0.06), pt(0.095, 0.115))
     body += [pt(-0.095, 0.115)]
-    body += _quad(pt(-0.095, 0.115), pt(-0.045, 0.06), pt(-0.04, -0.03))
+    body += _quad(pt(-0.095, 0.115), pt(-0.045, 0.06), pt(-0.04, -0.0382))
     draw.polygon(body, fill=color)
     bw, bh = s * 0.22, s * 0.035
     by = cy + s * 0.13

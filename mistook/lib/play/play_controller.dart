@@ -149,6 +149,9 @@ class PlayState {
   Side get you => setup.side;
   bool get over => outcome != null;
   bool get checking => pending != null && pending!.verdict == null;
+
+  /// The engine is at work on a move, the bot's or yours.
+  bool get thinking => botThinking || checking || hintLoading;
   bool get yourTurn => !over && position.turn == you && !botThinking && pending == null;
   NormalMove? get lastMove => pending?.move ?? (moves.isEmpty ? null : moves.last.move);
 
@@ -290,6 +293,9 @@ class PlayController extends Notifier<PlayState?> {
       _bot?.cancel();
       _judge?.cancel();
     });
+    listenSelf((before, now) {
+      if (_hidden && before?.thinking != now?.thinking) _shareEngine();
+    });
     return null;
   }
 
@@ -348,8 +354,7 @@ class PlayController extends Notifier<PlayState?> {
     _wheels = const TrainingWheels();
     _lastBotMove = null;
     _startedAt = saved?.startedAt ?? DateTime.now();
-    ref.read(engineLeasesProvider.notifier).acquire(_lease);
-    ref.read(reviewSessionProvider.notifier).pause(_lease);
+    _reserveEngine();
     state = PlayState(
       setup: setup,
       botName: _bot!.name,
@@ -537,9 +542,11 @@ class PlayController extends Notifier<PlayState?> {
   }
 
   /// Stops the clock while the game is out of sight. A move the bot makes
-  /// meanwhile does not start yours.
+  /// meanwhile does not start yours. Reviews in the background have the
+  /// engine until you are back.
   void pauseClock() {
     _hidden = true;
+    _shareEngine();
     _clock?.pause();
     _flagTimer?.cancel();
     unawaited(_persist());
@@ -547,6 +554,7 @@ class PlayController extends Notifier<PlayState?> {
 
   void resumeClock() {
     _hidden = false;
+    _shareEngine();
     final s = state;
     if (s == null || s.over || s.checking) return;
     _startClock();
@@ -926,6 +934,22 @@ class PlayController extends Notifier<PlayState?> {
   }
 
   Future<void> _clearSaved() => ref.read(sharedPreferencesProvider).remove(savedKey);
+
+  void _reserveEngine() {
+    ref.read(engineLeasesProvider.notifier).acquire(_lease);
+    ref.read(reviewSessionProvider.notifier).pause(_lease);
+  }
+
+  /// Keeps the engine for the game while you are at it, and after you left
+  /// for as long as it thinks about a move. Then the reviews have it, however
+  /// long the game waits. Screens call this while they open and close, when
+  /// providers cannot change, so it is done right after.
+  void _shareEngine() => scheduleMicrotask(() {
+    if (!ref.mounted) return;
+    final s = state;
+    if (s == null || s.over) return; // Given back already.
+    _hidden && !s.thinking ? _releaseEngine() : _reserveEngine();
+  });
 
   void _releaseEngine() {
     ref.read(engineLeasesProvider.notifier).release(_lease);

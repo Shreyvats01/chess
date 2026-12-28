@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mistook/design/design.dart';
 import 'package:mistook/design/theme.dart';
+import 'package:mistook/engine/engine_leases.dart';
 import 'package:mistook/play/bot.dart';
 import 'package:mistook/play/play_controller.dart';
 import 'package:mistook/play/play_setup.dart';
@@ -111,6 +112,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You lost by checkmate'), findsOneWidget);
     expect(find.text('Game review'), findsOneWidget);
+  });
+
+  testWidgets('leaving an unfinished game gives the engine back; coming back takes it again', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final c = container(_Bot(['e7e5', 'b8c6']));
+    final play = c.read(playControllerProvider.notifier);
+    await play.start(const PlaySetup(botRating: 1500, side: Side.white, control: TimeControl.untimed()));
+    await tester.pumpWidget(app(c, const Scaffold()));
+    Future<void> open() async {
+      final context = tester.element(find.byType(Scaffold).first);
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen())).ignore();
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await play.move(const NormalMove(from: Square.e2, to: Square.e4));
+    await tester.pumpAndSettle();
+    expect(c.read(engineLeasesProvider), {'play'});
+    await tester.tap(find.byTooltip('Leave'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GameScreen), findsNothing);
+    expect(c.read(engineLeasesProvider), isEmpty);
+    expect(c.read(playControllerProvider)!.over, isFalse);
+
+    await open();
+    expect(c.read(engineLeasesProvider), {'play'});
   });
 
   testWidgets('looking back at earlier moves, then the game again', (tester) async {

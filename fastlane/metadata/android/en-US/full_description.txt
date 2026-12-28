@@ -1,0 +1,5 @@
+Every chess player has a mistake they keep making. Mistook finds yours.
+
+It reviews your games with Stockfish, explains in plain words where they turned, and gives your repeated mistakes a name: "You miss forks." Then it builds a few minutes of practice a day from your own positions, and watches your later games until the habit is gone.
+
+No account. No ads. No server. Your games stay on your phone.

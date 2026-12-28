@@ -1,0 +1,1 @@
+A chess coach that remembers your mistakes and trains you until they stop.

@@ -12,7 +12,7 @@ The newest release, and `main`. Older versions don't get updates: install the ne
 
 ## What to look at
 
-Hindsight has no server and no accounts, so what matters is what comes into the phone:
+Mistook has no server and no accounts, so what matters is what comes into the phone:
 
 - files the player opens: PGN games, backups, puzzle exports, models;
 - answers from Chess.com and Lichess when games are fetched;

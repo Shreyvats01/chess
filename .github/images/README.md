@@ -1,6 +1,6 @@
 # Pictures and film
 
-For stores, articles and posts about Hindsight.
+For stores, articles and posts about Mistook. The film and some of the pictures still show its old name, Hindsight.
 
 | Where | What |
 | --- | --- |

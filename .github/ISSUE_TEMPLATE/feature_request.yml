@@ -1,11 +1,11 @@
 name: An idea
-description: Something Hindsight should do, or do better.
+description: Something Mistook should do, or do better.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: >
-        Hindsight stays on the phone: no server, accounts, online play, ads or
+        Mistook stays on the phone: no server, accounts, online play, ads or
         tracking. [What fits](https://github.com/Shreyvats01/chess/blob/main/CONTRIBUTING.md#what-fits-and-what-doesnt)
   - type: textarea
     id: problem

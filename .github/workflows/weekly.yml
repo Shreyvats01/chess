@@ -1,10 +1,10 @@
 # What takes too long for every pull request, once a week:
 #
 # - every check at once. Pull requests only run what they touch, so this
-#   catches what the list in hindsight/tool/areas.sh might miss.
+#   catches what the list in mistook/tool/areas.sh might miss.
 # - the Rust coach on the newest stable Rust. The checks pin the toolchain, so
 #   a lint added in a new release shows up here first. Fix what it reports,
-#   then raise the pin in setup-hindsight.
+#   then raise the pin in setup-mistook.
 # - this month's puzzle pack, which the other workflows then use, and the
 #   coach's experiments on it.
 # - the bots against each other, to see that their ratings hold: 200 games for
@@ -17,11 +17,11 @@ on:
     - cron: '17 4 * * 1'
   pull_request:
     paths:
-      - hindsight/lib/play/bot.dart
-      - hindsight/lib/play/human_bot.dart
-      - hindsight/packages/stockfish_bridge/src/**
-      - hindsight/test/play/bot_levels_test.dart
-      - hindsight/tool/fetch_nnue.sh
+      - mistook/lib/play/bot.dart
+      - mistook/lib/play/human_bot.dart
+      - mistook/packages/stockfish_bridge/src/**
+      - mistook/test/play/bot_levels_test.dart
+      - mistook/tool/fetch_nnue.sh
   workflow_dispatch:
     inputs:
       games:
@@ -38,7 +38,7 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: hindsight
+    working-directory: mistook
 
 jobs:
   everything:
@@ -58,17 +58,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           flutter: 'false'
           rust-version: stable
 
       - name: Lint
-        working-directory: hindsight/rust
+        working-directory: mistook/rust
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Test
-        working-directory: hindsight/rust
+        working-directory: mistook/rust
         run: cargo test --workspace --locked
 
   real-puzzles:
@@ -81,7 +81,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           flutter: 'false'
           networks: 'true'
@@ -103,7 +103,7 @@ jobs:
             echo "::notice title=$title::${out//$'\n'/'%0A'}"
           }
           # Only when this run downloaded the export: it has every theme.
-          csv="$HOME/.cache/hindsight/lichess_db_puzzle.csv.zst"
+          csv="$HOME/.cache/mistook/lichess_db_puzzle.csv.zst"
           if [ -f "$csv" ]; then report "Tagger against Lichess themes" $tools eval-tagger "$csv" --limit 20000; fi
           report "Habits' names against Lichess tags" $tools eval-motifs "$pack" --examples 8
           report "Training on real puzzles" $tools simulate-training --pack "$pack"
@@ -159,7 +159,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-hindsight
+      - uses: ./.github/actions/setup-mistook
         with:
           networks: 'true'
 

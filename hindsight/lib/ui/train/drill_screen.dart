@@ -19,6 +19,7 @@ import 'concept_view.dart';
 import 'drill_widgets.dart';
 import 'hand_over.dart';
 import 'question_view.dart';
+import 'recap.dart';
 import 'rush.dart';
 
 /// Where a run of drills comes from.
@@ -72,8 +73,10 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   int _listIndex = 0;
   final _watch = Stopwatch();
 
-  // Totals for the run.
-  int _xp = 0, _done = 0, _solved = 0;
+  final _run = RunTally();
+
+  /// How things stood when the run began.
+  Standing _before = (today: null, quests: null);
 
   // Rush.
   int _lives = rushLives;
@@ -99,6 +102,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   @override
   void initState() {
     super.initState();
+    _before = (today: ref.read(todayProvider).value, quests: ref.read(questsProvider).value);
     if (!_rush) _refuter = ref.listenManual(refuterProvider, (_, _) {});
     if (_rush) {
       _clock = RushClock(
@@ -137,7 +141,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       SessionDrills(:final id) => c.sessionNext(id),
       TrainDrills(:final kind, :final key) => c.next(kind, key: key),
       ListDrills(:final drills) => _listIndex < drills.length ? drills[_listIndex++] : null,
-      RushDrills() => c.next(TrainKind.rush, rushIndex: _solved),
+      RushDrills() => c.next(TrainKind.rush, rushIndex: _run.solved),
     };
   }
 
@@ -194,7 +198,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       try {
         // What the session earned there.
         final xp = (await _coach.session(id)).xp.toInt();
-        if (mounted) setState(() => _xp = math.max(_xp, xp));
+        if (mounted) setState(() => _run.xp = math.max(_run.xp, xp));
       } catch (e) {
         debugPrint('No news of the session: $e');
       }
@@ -228,7 +232,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
 
   Future<void> _saveRushBest() async {
     final best = await ref.read(rushBestProvider.future);
-    if (_solved > best) await _coach.setProfile('rush_best', '$_solved');
+    if (_run.solved > best) await _coach.setProfile('rush_best', '${_run.solved}');
     ref.invalidate(rushBestProvider);
   }
 
@@ -247,9 +251,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
       if (!mounted) return;
       setState(() {
         _feedback = fb;
-        _xp += fb.xp.toInt();
-        _done++;
-        if (success) _solved++;
+        _run.add(fb, success: success);
       });
       if (fb.goalMetNow) _celebrate(fb);
     } catch (e) {
@@ -295,7 +297,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
           await _showReply(p, move, solutions);
         }
       case MoveOutcome.correct:
-        if (_sound) Sounds.instance.correct();
+        if (_sound) Sounds.instance.correct(_run.row);
         setState(() {});
         await Future<void>.delayed(const Duration(milliseconds: 380));
         if (!mounted) return;
@@ -303,7 +305,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         if (_sound) Sounds.instance.move();
       case MoveOutcome.solved:
         Haptics.step();
-        if (_sound) Sounds.instance.correct();
+        if (_sound) Sounds.instance.correct(p.clean ? _run.row : 0);
         setState(() {});
         await _record(success: p.clean);
         if (_rush && mounted) await _next();
@@ -377,12 +379,12 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
         title: Text(widget.source.title, style: HType.headline),
         actions: [
-          if (_clock case final clock?) RushStatus(left: clock.left, lives: _lives, score: _solved),
-          if (!_rush && _xp > 0)
+          if (_clock case final clock?) RushStatus(left: clock.left, lives: _lives, score: _run.solved),
+          if (!_rush && _run.xp > 0 && !_finished)
             Padding(
               padding: const EdgeInsets.only(right: HSpace.x4),
               child: Center(
-                child: Text('+$_xp XP', style: HType.callout.copyWith(color: HColors.win)),
+                child: Text('+${_run.xp} XP', style: HType.callout.copyWith(color: HColors.win)),
               ),
             ),
         ],
@@ -406,11 +408,9 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
     if (_finished) {
       return RunSummary(
         rush: _rush,
-        solved: _solved,
-        done: _done,
-        xp: _xp,
+        run: _run,
         best: _rush ? ref.watch(rushBestProvider).value : null,
-        news: const MomentsLines(),
+        news: _run.done == 0 && _run.xp == 0 ? null : RunNews(_before),
         onDone: _leave,
       );
     }
@@ -453,7 +453,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
         question: q,
         onAnswer: (right) {
           right ? Haptics.step() : Haptics.error();
-          if (_sound) right ? Sounds.instance.correct() : Sounds.instance.wrong();
+          if (_sound) right ? Sounds.instance.correct(_run.row) : Sounds.instance.wrong();
           unawaited(_record(success: right, hints: 0));
         },
       ),

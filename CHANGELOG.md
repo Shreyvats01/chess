@@ -15,7 +15,13 @@ The first public version.
 - Puzzles at your level and by theme, Puzzle Rush, endgames, openings, strategy lessons, blunder checks, and positions from your own games to play out.
 - Your openings: how each one does, your mistakes in them by kind with what to play instead, and another opening to try when you keep losing with one.
 - The memory of the mistakes you repeat, and whether they stop.
-- Badges, quests and streaks, which one switch hides.
+- Badges, quests, levels and streaks, which one switch hides.
+- A picture of its own for every badge and every find. The frame shows the piece you reached, and its rim how far the next one is.
+- Levels: all your XP moves a pawn up its file. It is a queen every five levels, and eight queens fill a board.
+- The sealed move: two of the day's quests earn an envelope with a famous move, or one of your own, to find. It waits until you open it, and an album keeps it.
+- Your week at a glance, a race against your own usual week, and a page for the streak with its freezes and next mark.
+- An end to every session that shows what it moved: your XP, level, day, quests and the badge that is nearest.
+- XP follows how hard a puzzle was for you. A finished session keeps the streak, however short, and reviewing a game to the end earns XP.
 - Light and dark design.
 - Import by PGN, or by username from Chess.com and Lichess. Backup to a file.
 - The setup offers the coach brain and the puzzle library. They download in the background, one after the other, and go on from where they stopped after a lost connection.

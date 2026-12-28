@@ -146,7 +146,7 @@ impl Coach {
         self.store.update_card_schedule(&card)?;
         self.store.log_review(id, clock.now_ms, grade as u32, u64::from(r.ms), due)?;
         fb.next_review_days = Some(s.interval_days);
-        fb.xp = habits::xp_for_review(grade);
+        fb.xp = habits::xp_for_playing(grade, due, r.ms);
         if let Some(def) = card.skill.as_deref().and_then(skills::skill) {
             let score = model::puzzle_score(r.success, r.hints);
             fb.skills = self.update_skills(&[def.id], f64::from(card.rating), PUZZLE_RD, score, clock)?;

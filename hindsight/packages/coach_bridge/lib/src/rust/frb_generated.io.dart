@@ -6,13 +6,10 @@
 import 'api/coach.dart';
 import 'api/mind.dart';
 import 'api/puzzles.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-
 import 'frb_generated.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -33,6 +30,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String dco_decode_String(dynamic raw);
+
+  @protected
+  Album dco_decode_album(dynamic raw);
 
   @protected
   BadgeNews dco_decode_badge_news(dynamic raw);
@@ -71,6 +71,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DrillResult dco_decode_box_autoadd_drill_result(dynamic raw);
 
   @protected
+  Envelope dco_decode_box_autoadd_envelope(dynamic raw);
+
+  @protected
   double dco_decode_box_autoadd_f_32(dynamic raw);
 
   @protected
@@ -93,6 +96,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit dco_decode_box_autoadd_lesson_unit(dynamic raw);
+
+  @protected
+  LevelNews dco_decode_box_autoadd_level_news(dynamic raw);
 
   @protected
   Lookalike dco_decode_box_autoadd_lookalike(dynamic raw);
@@ -137,6 +143,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReportLine dco_decode_box_autoadd_report_line(dynamic raw);
 
   @protected
+  SealedMove dco_decode_box_autoadd_sealed_move(dynamic raw);
+
+  @protected
   SessionView dco_decode_box_autoadd_session_view(dynamic raw);
 
   @protected
@@ -176,6 +185,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Cost dco_decode_cost(dynamic raw);
 
   @protected
+  DayMark dco_decode_day_mark(dynamic raw);
+
+  @protected
   Drill dco_decode_drill(dynamic raw);
 
   @protected
@@ -198,6 +210,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Ending dco_decode_ending(dynamic raw);
+
+  @protected
+  Envelope dco_decode_envelope(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
@@ -269,6 +284,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Level dco_decode_level(dynamic raw);
 
   @protected
+  LevelNews dco_decode_level_news(dynamic raw);
+
+  @protected
   LibrarySize dco_decode_library_size(dynamic raw);
 
   @protected
@@ -294,6 +312,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Cost> dco_decode_list_cost(dynamic raw);
+
+  @protected
+  List<DayMark> dco_decode_list_day_mark(dynamic raw);
 
   @protected
   List<Drill> dco_decode_list_drill(dynamic raw);
@@ -419,6 +440,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ReportLine> dco_decode_list_report_line(dynamic raw);
 
   @protected
+  List<SealedMove> dco_decode_list_sealed_move(dynamic raw);
+
+  @protected
   List<SkillChange> dco_decode_list_skill_change(dynamic raw);
 
   @protected
@@ -536,6 +560,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DrillFeedback? dco_decode_opt_box_autoadd_drill_feedback(dynamic raw);
 
   @protected
+  Envelope? dco_decode_opt_box_autoadd_envelope(dynamic raw);
+
+  @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
 
   @protected
@@ -552,6 +579,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit? dco_decode_opt_box_autoadd_lesson_unit(dynamic raw);
+
+  @protected
+  LevelNews? dco_decode_opt_box_autoadd_level_news(dynamic raw);
 
   @protected
   Lookalike? dco_decode_opt_box_autoadd_lookalike(dynamic raw);
@@ -594,6 +624,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReportLine? dco_decode_opt_box_autoadd_report_line(dynamic raw);
+
+  @protected
+  SealedMove? dco_decode_opt_box_autoadd_sealed_move(dynamic raw);
 
   @protected
   SessionView? dco_decode_opt_box_autoadd_session_view(dynamic raw);
@@ -686,6 +719,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Quests dco_decode_quests(dynamic raw);
 
   @protected
+  Race dco_decode_race(dynamic raw);
+
+  @protected
   Rank dco_decode_rank(dynamic raw);
 
   @protected
@@ -711,6 +747,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReportLine dco_decode_report_line(dynamic raw);
+
+  @protected
+  SealedKind dco_decode_sealed_kind(dynamic raw);
+
+  @protected
+  SealedMove dco_decode_sealed_move(dynamic raw);
 
   @protected
   SessionView dco_decode_session_view(dynamic raw);
@@ -791,6 +833,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Weekly dco_decode_weekly(dynamic raw);
 
   @protected
+  XpLevel dco_decode_xp_level(dynamic raw);
+
+  @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
@@ -800,6 +845,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  Album sse_decode_album(SseDeserializer deserializer);
 
   @protected
   BadgeNews sse_decode_badge_news(SseDeserializer deserializer);
@@ -840,6 +888,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DrillResult sse_decode_box_autoadd_drill_result(SseDeserializer deserializer);
 
   @protected
+  Envelope sse_decode_box_autoadd_envelope(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
@@ -862,6 +913,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit sse_decode_box_autoadd_lesson_unit(SseDeserializer deserializer);
+
+  @protected
+  LevelNews sse_decode_box_autoadd_level_news(SseDeserializer deserializer);
 
   @protected
   Lookalike sse_decode_box_autoadd_lookalike(SseDeserializer deserializer);
@@ -912,6 +966,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReportLine sse_decode_box_autoadd_report_line(SseDeserializer deserializer);
 
   @protected
+  SealedMove sse_decode_box_autoadd_sealed_move(SseDeserializer deserializer);
+
+  @protected
   SessionView sse_decode_box_autoadd_session_view(SseDeserializer deserializer);
 
   @protected
@@ -951,6 +1008,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Cost sse_decode_cost(SseDeserializer deserializer);
 
   @protected
+  DayMark sse_decode_day_mark(SseDeserializer deserializer);
+
+  @protected
   Drill sse_decode_drill(SseDeserializer deserializer);
 
   @protected
@@ -973,6 +1033,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Ending sse_decode_ending(SseDeserializer deserializer);
+
+  @protected
+  Envelope sse_decode_envelope(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -1044,6 +1107,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Level sse_decode_level(SseDeserializer deserializer);
 
   @protected
+  LevelNews sse_decode_level_news(SseDeserializer deserializer);
+
+  @protected
   LibrarySize sse_decode_library_size(SseDeserializer deserializer);
 
   @protected
@@ -1069,6 +1135,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Cost> sse_decode_list_cost(SseDeserializer deserializer);
+
+  @protected
+  List<DayMark> sse_decode_list_day_mark(SseDeserializer deserializer);
 
   @protected
   List<Drill> sse_decode_list_drill(SseDeserializer deserializer);
@@ -1208,6 +1277,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ReportLine> sse_decode_list_report_line(SseDeserializer deserializer);
 
   @protected
+  List<SealedMove> sse_decode_list_sealed_move(SseDeserializer deserializer);
+
+  @protected
   List<SkillChange> sse_decode_list_skill_change(SseDeserializer deserializer);
 
   @protected
@@ -1329,6 +1401,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Envelope? sse_decode_opt_box_autoadd_envelope(SseDeserializer deserializer);
+
+  @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
@@ -1347,6 +1422,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LessonUnit? sse_decode_opt_box_autoadd_lesson_unit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LevelNews? sse_decode_opt_box_autoadd_level_news(
     SseDeserializer deserializer,
   );
 
@@ -1403,6 +1483,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReportLine? sse_decode_opt_box_autoadd_report_line(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SealedMove? sse_decode_opt_box_autoadd_sealed_move(
     SseDeserializer deserializer,
   );
 
@@ -1503,6 +1588,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Quests sse_decode_quests(SseDeserializer deserializer);
 
   @protected
+  Race sse_decode_race(SseDeserializer deserializer);
+
+  @protected
   Rank sse_decode_rank(SseDeserializer deserializer);
 
   @protected
@@ -1530,6 +1618,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReportLine sse_decode_report_line(SseDeserializer deserializer);
+
+  @protected
+  SealedKind sse_decode_sealed_kind(SseDeserializer deserializer);
+
+  @protected
+  SealedMove sse_decode_sealed_move(SseDeserializer deserializer);
 
   @protected
   SessionView sse_decode_session_view(SseDeserializer deserializer);
@@ -1610,6 +1704,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Weekly sse_decode_weekly(SseDeserializer deserializer);
 
   @protected
+  XpLevel sse_decode_xp_level(SseDeserializer deserializer);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -1623,6 +1720,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_album(Album self, SseSerializer serializer);
 
   @protected
   void sse_encode_badge_news(BadgeNews self, SseSerializer serializer);
@@ -1670,6 +1770,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_envelope(Envelope self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
 
   @protected
@@ -1702,6 +1805,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_lesson_unit(
     LessonUnit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_level_news(
+    LevelNews self,
     SseSerializer serializer,
   );
 
@@ -1778,6 +1887,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_sealed_move(
+    SealedMove self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_session_view(
     SessionView self,
     SseSerializer serializer,
@@ -1832,6 +1947,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_cost(Cost self, SseSerializer serializer);
 
   @protected
+  void sse_encode_day_mark(DayMark self, SseSerializer serializer);
+
+  @protected
   void sse_encode_drill(Drill self, SseSerializer serializer);
 
   @protected
@@ -1854,6 +1972,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ending(Ending self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_envelope(Envelope self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
@@ -1928,6 +2049,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_level(Level self, SseSerializer serializer);
 
   @protected
+  void sse_encode_level_news(LevelNews self, SseSerializer serializer);
+
+  @protected
   void sse_encode_library_size(LibrarySize self, SseSerializer serializer);
 
   @protected
@@ -1971,6 +2095,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_cost(List<Cost> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_day_mark(List<DayMark> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_drill(List<Drill> self, SseSerializer serializer);
@@ -2171,6 +2298,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_sealed_move(
+    List<SealedMove> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_skill_change(
     List<SkillChange> self,
     SseSerializer serializer,
@@ -2318,6 +2451,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_envelope(
+    Envelope? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
 
   @protected
@@ -2341,6 +2480,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lesson_unit(
     LessonUnit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_level_news(
+    LevelNews? self,
     SseSerializer serializer,
   );
 
@@ -2422,6 +2567,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_report_line(
     ReportLine? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sealed_move(
+    SealedMove? self,
     SseSerializer serializer,
   );
 
@@ -2537,6 +2688,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_quests(Quests self, SseSerializer serializer);
 
   @protected
+  void sse_encode_race(Race self, SseSerializer serializer);
+
+  @protected
   void sse_encode_rank(Rank self, SseSerializer serializer);
 
   @protected
@@ -2571,6 +2725,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_report_line(ReportLine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sealed_kind(SealedKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sealed_move(SealedMove self, SseSerializer serializer);
 
   @protected
   void sse_encode_session_view(SessionView self, SseSerializer serializer);
@@ -2649,6 +2809,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_weekly(Weekly self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_xp_level(XpLevel self, SseSerializer serializer);
 }
 
 // Section: wire_class

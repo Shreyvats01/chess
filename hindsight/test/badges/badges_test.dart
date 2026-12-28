@@ -1,5 +1,7 @@
 // The badge screens in every state they can be in: nothing yet, what the
 // history had earned, one new piece, many things at once, and all of it.
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/semantics.dart';
@@ -9,11 +11,14 @@ import 'package:hindsight/coach/coach_providers.dart';
 import 'package:hindsight/coach/coach_service.dart';
 import 'package:hindsight/design/theme.dart';
 import 'package:hindsight/settings/settings_controller.dart';
+import 'package:hindsight/ui/badges/badge_art.dart';
 import 'package:hindsight/ui/badges/badge_screen.dart';
 import 'package:hindsight/ui/badges/badges_screen.dart';
 import 'package:hindsight/ui/badges/emblem.dart';
 import 'package:hindsight/ui/badges/moments.dart';
 import 'package:hindsight/ui/badges/quests_card.dart';
+import 'package:hindsight/ui/badges/sealed_screen.dart';
+import 'package:hindsight/ui/widgets/board/chess_board.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +28,13 @@ class _Coach implements CoachService {
   bool shown = true;
   int seen = 0;
   final swapped = <int>[];
+  SealedMove? sealed;
+  final answered = <bool>[];
+
+  @override
+  Future<SealedMove?> openEnvelope() async => sealed;
+  @override
+  Future<void> answerEnvelope(SealedMove move, {required bool found}) async => answered.add(found);
 
   @override
   Future<Moments> moments() async => news;
@@ -329,6 +341,73 @@ void main() {
     expect(find.text('Closer: Bishop'), findsNothing, reason: 'it was seen');
   });
 
+  testWidgets('a new queen, and a streak worth marking, have the screen to themselves', (tester) async {
+    Moments news({LevelNews? level, int? streak}) => Moments(
+      first: false,
+      news: const [],
+      months: const [],
+      finds: const [],
+      records: const [],
+      level: level,
+      streak: streak,
+    );
+    const at16 = XpLevel(level: 16, xp: 0, need: 250, file: 3, rank: 2, queens: 3, boards: 0);
+    const queen = LevelNews(from: 15, to: at16, promoted: true);
+
+    final coach = _Coach(news: news(level: queen));
+    await show(tester, const MomentsCard(), coach: coach);
+    await tester.tap(find.text('Level 16'));
+    await tester.pumpAndSettle();
+    expect(find.text('A new queen'), findsOneWidget);
+    expect(find.text('Your pawn reached the eighth rank. That makes 3 queens.'), findsOneWidget);
+    expect(find.text('The next one sets off on the d-file.'), findsOneWidget);
+    expect(find.text('What earned it'), findsNothing);
+    expect(coach.seen, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, MomentsScreen(news(streak: 14)), still: true);
+    expect(find.text('14 days in a row'), findsOneWidget);
+
+    // Both at once: one list.
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, MomentsScreen(news(level: queen, streak: 14)), still: true);
+    expect(find.text('New for you'), findsOneWidget);
+    expect(find.text('3 queens so far'), findsOneWidget);
+  });
+
+  testWidgets('a level without a queen is no news of its own', (tester) async {
+    final coach = _Coach(
+      news: const Moments(
+        first: false,
+        news: [],
+        months: [],
+        finds: [],
+        records: [],
+        level: LevelNews(
+          from: 11,
+          to: XpLevel(level: 12, xp: 10, need: 250, file: 2, rank: 4, queens: 2, boards: 0),
+          promoted: false,
+        ),
+      ),
+    );
+    await show(
+      tester,
+      Consumer(
+        builder: (context, ref, _) => Column(
+          children: [
+            const MomentsCard(),
+            TextButton(onPressed: () => finishMoments(context, ref), child: const Text('Leave')),
+          ],
+        ),
+      ),
+      coach: coach,
+    );
+    expect(find.textContaining('Level'), findsNothing);
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect((find.byType(MomentsScreen).evaluate().length, coach.seen), (0, 1), reason: 'the session told it');
+  });
+
   testWidgets('many things at once are one list', (tester) async {
     final m = Moments(
       first: false,
@@ -433,6 +512,99 @@ void main() {
           .hasAction(SemanticsAction.tap),
       isTrue,
     );
+  });
+
+  testWidgets('the envelope says what it takes, and opens when it waits', (tester) async {
+    var opened = 0;
+    Future<void> row(Envelope e) => show(tester, EnvelopeRow(e, onOpen: () => opened++));
+    await row(const Envelope(done: 1, need: 2, waiting: 0, opened: false));
+    expect(find.text('One more quest and it is yours to open'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    await tester.tap(find.text('A sealed move'));
+    expect(opened, 0, reason: 'not earned yet');
+    await row(const Envelope(done: 2, need: 2, waiting: 1, opened: false));
+    await tester.tap(find.text('A sealed move waits for you'));
+    expect(opened, 1);
+    await row(const Envelope(done: 2, need: 2, waiting: 0, opened: true));
+    expect(find.text('Today\'s sealed move is open'), findsOneWidget);
+  });
+
+  group('a sealed move', () {
+    // Morphy's queen sacrifice: 16. Qb8+.
+    const opera = SealedMove(
+      day: 20800,
+      kind: SealedKind.classic,
+      title: 'The Opera Game',
+      detail: 'Paul Morphy against two, Paris 1858',
+      story: 'Morphy gave his queen on b8.',
+      fen: '4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16',
+      lastMove: 'f6d7',
+      best: 'b3b8',
+    );
+
+    Future<void> play(WidgetTester tester, String from, String to) async {
+      final board = tester.getRect(find.byType(ChessBoard));
+      Offset at(String s) => Offset(
+        board.left + (s.codeUnitAt(0) - 97 + 0.5) * board.width / 8,
+        board.top + (8 - int.parse(s[1]) + 0.5) * board.width / 8,
+      );
+      await tester.tapAt(at(from));
+      await tester.pump();
+      await tester.tapAt(at(to));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is opened, tried and told, and the first try counts once', (tester) async {
+      final coach = _Coach()..sealed = opera;
+      await show(tester, const SealedScreen(), coach: coach);
+      expect(find.byType(ChessBoard), findsNothing, reason: 'still sealed');
+      await tester.tap(find.text('Open it'));
+      await tester.pumpAndSettle();
+      expect(find.text('White to move'), findsOneWidget);
+      expect(find.textContaining('gave his queen'), findsNothing, reason: 'the story comes after');
+      await play(tester, 'b3', 'b7');
+      expect(find.text('Not that one'), findsOneWidget);
+      await play(tester, 'b3', 'b8');
+      expect(find.text('Qb8+, in the end'), findsOneWidget);
+      expect(find.text('Morphy gave his queen on b8.'), findsOneWidget);
+      expect(coach.answered, [false]);
+    });
+
+    testWidgets('that is looked at again changes nothing', (tester) async {
+      final coach = _Coach();
+      await show(tester, const SealedScreen(move: opera), coach: coach);
+      await play(tester, 'b3', 'b8');
+      expect(find.text('Qb8+, at first sight'), findsOneWidget);
+      expect(coach.answered, isEmpty);
+    });
+
+    testWidgets('can be given up', (tester) async {
+      final coach = _Coach()..sealed = opera;
+      await show(tester, const SealedScreen(), coach: coach);
+      await tester.tap(find.text('Open it'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show the move'));
+      await tester.pumpAndSettle();
+      expect(find.text('It was Qb8+'), findsOneWidget);
+      expect(coach.answered, [false]);
+    });
+  });
+
+  test('every badge and every find has a picture of its own', () {
+    final badges = (jsonDecode(File('rust/coach_core/data/badges.json').readAsStringSync()) as List)
+        .cast<Map<String, Object?>>();
+    expect(badges, isNotEmpty);
+    for (final b in badges) {
+      expect(hasBadgeArt(b['id']! as String), isTrue, reason: '${b['id']}');
+    }
+    // The coach's own list of them, so that a new one cannot be forgotten.
+    final source = File('rust/coach_core/src/coach/finds.rs').readAsStringSync();
+    final list = source.substring(source.indexOf('FINDS:'));
+    final finds = RegExp(r'^\s+\("([a-z_]+)", "', multiLine: true).allMatches(list.substring(0, list.indexOf('];')));
+    expect(finds.length, findKinds);
+    for (final f in finds) {
+      expect(hasBadgeArt('find:${f[1]}'), isTrue, reason: f[1]);
+    }
   });
 
   testWidgets('a month that is earned, and one out of reach', (tester) async {

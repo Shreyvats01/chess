@@ -273,7 +273,13 @@ impl Coach {
         }
         loop {
             let Some(bi) = plan.current() else {
-                self.finish_session(id, &mut plan, clock)?;
+                // What was left was put off or had nothing to offer. What was
+                // done before that is a session like any other.
+                let done = plan.done() > 0;
+                let xp = self.finish_session(id, &mut plan)?;
+                if done {
+                    self.earn(xp, self.store.plan_day(id)?, clock, &mut Feedback::default())?;
+                }
                 return Ok(None);
             };
             match self.drill_for_block(&mut plan, bi, clock)? {
@@ -490,6 +496,7 @@ impl Coach {
             plan.adapt(r.success, r.success && r.hints == 0 && u64::from(r.ms) < QUICK_MS);
         }
         plan.xp += fb.xp;
+        let mut more = 0;
         let b = plan.blocks[bi].clone();
         if b.kind == BlockKind::Lesson
             && let Some(skill) = &b.skill
@@ -499,7 +506,7 @@ impl Coach {
             let practice_solved = b.solved;
             if practice_done {
                 self.finish_lesson(skill, practice_solved, clock)?;
-                fb.xp += habits::XP_LESSON_STEP;
+                more = habits::XP_LESSON_STEP;
             } else if examples_done {
                 self.lesson_step(skill, lessons::STEP_EXAMPLES, 0, clock.now_ms)?;
             }
@@ -510,21 +517,17 @@ impl Coach {
         if b.kind == BlockKind::Placement && b.finished() {
             self.store.set_json("placement_done", &true)?;
         }
+        plan.xp += more;
         if plan.is_finished() {
-            self.finish_session(id, &mut plan, clock)?;
+            more += self.finish_session(id, &mut plan)?;
             fb.session_done = true;
-            fb.xp += habits::XP_SESSION_DONE;
-            let mut daily = self.store.daily(clock.local_day())?;
-            daily.xp += habits::XP_SESSION_DONE;
-            if !daily.goal_met && daily.xp >= self.goal_xp()? {
-                daily.goal_met = true;
-                fb.goal_met_now = true;
-            }
-            self.store.save_daily(&daily)?;
-            self.settle_repair(daily.day)?;
-            fb.streak = self.streak(clock)?;
         } else {
             self.store.save_session(id, &serde_json::to_string(&plan)?, false, plan.xp)?;
+        }
+        if more > 0 || fb.session_done {
+            fb.xp += more;
+            let day = if fb.session_done { self.store.plan_day(id)? } else { None };
+            self.earn(more, day, clock, fb)?;
         }
         fb.session_xp = plan.xp;
         Ok(())
@@ -535,7 +538,8 @@ impl Coach {
         self.store.set_json(&lesson_key(skill), &clock.now_ms)
     }
 
-    pub(super) fn finish_session(&mut self, id: i64, plan: &mut Plan, clock: Clock) -> Result<()> {
+    /// Closes a session, and returns the XP for it.
+    fn finish_session(&mut self, id: i64, plan: &mut Plan) -> Result<i64> {
         // Bandit reward: rating gained per minute in the focus blocks.
         if let (Some(focus), Some(activity)) = (plan.focus.clone(), plan.activity.clone()) {
             let rows = self.store.skills()?;
@@ -558,10 +562,11 @@ impl Coach {
                 self.store.save_arm(&activity, arm)?;
             }
         }
-        plan.xp += habits::XP_SESSION_DONE;
+        // One where nothing was done is closed, not finished.
+        let xp = if plan.done() > 0 { habits::XP_SESSION_DONE } else { 0 };
+        plan.xp += xp;
         self.store.save_session(id, &serde_json::to_string(plan)?, true, plan.xp)?;
-        let _ = clock;
-        Ok(())
+        Ok(xp)
     }
 }
 

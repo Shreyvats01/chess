@@ -126,11 +126,15 @@ abstract final class HColors {
   /// Streaks, goals and stars.
   static Color get brass => palette.brass;
 
+  /// What stands on brass: white on the dark one, ink on the light one.
+  static Color get onBrass => isDark ? const Color(0xFF26262A) : const Color(0xFFFFFFFF);
+
   /// The green panel, one on a screen, and the ink on it.
   static Color get felt => palette.felt;
   static const onFelt = Color(0xFFF4FAF7);
   static const onFeltSoft = Color(0xFFB9D6CA);
   static const onFeltFaint = Color(0x24FFFFFF);
+  static const onFeltBrass = Color(0xFFE9BE6B);
 
   static Color get win => palette.win;
   static Color get loss => palette.loss;
@@ -171,6 +175,18 @@ abstract final class HColors {
   /// A classification colour for text: darker on light, lighter on dark.
   static Color ofClassText(MoveClass c) =>
       Color.lerp(ofClass(c), isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000), isDark ? 0.3 : 0.32)!;
+}
+
+/// The fields of the badges, muted like the enamel of an old pin, and the
+/// same in both appearances. Only a badge uses them: the colour says what kind
+/// of training it is about, which the page also says in words, and never how
+/// good something was.
+abstract final class HEnamel {
+  static const green = Color(0xFF1F5B47);
+  static const blue = Color(0xFF2B4C77);
+  static const plum = Color(0xFF5E3D66);
+  static const umber = Color(0xFF7D4B26);
+  static const slate = Color(0xFF2E3B42);
 }
 
 /// Type scale (Geist, tabular numerals everywhere).

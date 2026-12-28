@@ -211,13 +211,12 @@ impl Coach {
             self.habits_after_game(&g.id, clock)?;
         }
 
-        let mut daily = self.store.daily(day)?;
-        daily.xp += habits::XP_GAME_LEARNED;
-        report.xp = habits::XP_GAME_LEARNED;
-        if !daily.goal_met && daily.xp >= self.goal_xp()? {
-            daily.goal_met = true;
+        // Playing here is training. A game from elsewhere comes in by itself,
+        // and earns once it is reviewed.
+        if extra.mode == "bot" && extra.own_moves >= habits::XP_GAME_MOVES {
+            report.xp = habits::XP_GAME_PLAYED;
+            self.earn(report.xp, None, clock, &mut Feedback::default())?;
         }
-        self.store.save_daily(&daily)?;
         Ok(report)
     }
 

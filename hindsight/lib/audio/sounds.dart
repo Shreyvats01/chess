@@ -20,7 +20,15 @@ class Sounds {
 
   void move() => _play('move');
   void capture() => _play('capture');
-  void correct() => _play('correct');
+
+  /// A right answer, a step higher for each one before it in a row.
+  void correct([int before = 0]) => _play(before <= 0 ? 'correct' : 'correct_${before.clamp(1, 4) + 1}');
   void wrong() => _play('wrong');
   void badge() => _play('badge');
+
+  /// A run of training is over.
+  void done() => _play('done');
+
+  /// An envelope is opened.
+  void open() => _play('open');
 }

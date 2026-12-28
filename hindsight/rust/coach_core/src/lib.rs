@@ -26,6 +26,7 @@ pub mod glicko;
 pub mod habits;
 pub mod knowledge;
 pub mod lessons;
+pub mod levels;
 pub mod lichess;
 pub mod memory;
 pub mod mistakes;

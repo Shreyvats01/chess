@@ -90,7 +90,7 @@ All of it is small, explainable models, not a black box. Every number the UI sho
    The endgame and the game open their own screens from the session. Played from anywhere else in the app they complete the same block (`Coach::record`, `Coach::game_played`), and "Not today" (`Coach::put_off`) leaves them for another day.
 
    Puzzles are picked where your expected score is about 75%. Three misses in a row lower the pitch, and three quick clean solves raise it. Inside the focus block, a small bandit chooses between a lesson and plain practice, rewarded by rating gained per minute. Every block carries a "Why this?" with the numbers behind it.
-7. **Habits.** XP, a daily goal (20, 50 or 100 XP), and a streak that counts days the goal is met. A freeze is earned every 7 days, up to 2.
+7. **Habits.** XP, a daily goal (20, 50, 100 or 150 XP), and a streak that counts days with a finished session or the goal met. A freeze is earned with every 7 days trained, up to 2. See [XP, levels and streaks](#xp-levels-and-streaks).
 8. **Path.**
    - Each unit is a short concept card (text written for Hindsight), two worked examples from the puzzle database, three practice puzzles, and stars.
    - Units are ordered by what will help most.
@@ -151,8 +151,9 @@ The coach's own database lives in the app's support folder.
 | `moment_mind` | Per model and moment: the position code (2 KB) and the share of players at your level who find the move. Derived; the newest 3,000 (migration 7) |
 | `mind_score` | Per model and recorded move: its log-probability at each fingerprint anchor and which anchors had it first. Derived; dropped with its move |
 | `session` | Daily sessions and lessons: plan JSON, progress, XP |
-| `daily` | XP, minutes, puzzles, goal met (streaks), days of rest |
+| `daily` | XP, minutes, puzzles, goal met and session finished (streaks), days of rest, and XP from before migration 13 that nobody worked for |
 | `badge_step` | Every badge step earned: when, at what value, the games or positions that earned it, and whether you were told |
+| `sealed` | The envelopes: the day each was earned, what was in it, and whether you found it (migration 13) |
 | `quest`, `month_badge`, `record` | Daily quests, the month's badge, and your records and finds (a find is a record named `find.<id>`) |
 | `program`, `program_week`, `program_change` | Your plan: what you asked for, its goals with what was counted before, its state; each week's tasks, days, and what came of it; every change with its reason (migration 10) |
 | `bandit_arm` | Rating gained per minute for each activity (lesson or practice) |
@@ -172,7 +173,7 @@ A new migration needs nothing here: `a_backup_from_any_older_version_is_brought_
 
 | Tab | What it does |
 | --- | --- |
-| Today | Coach line, streak, daily-goal ring, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
+| Today | Coach line, streak and the week, daily-goal ring, your level, quests, your plan, the session card (5, 10 or 20 minutes; up to 30 with a plan), due reviews, background analysis progress, weekly report |
 | Train | Your openings and which one to change; puzzles at your level, review, Puzzle Rush, blunder check, against the clock, strategy, endgames, play it out, by theme; the skill path |
 | Play | A game against the coach bot (400 to 2800), with clocks and the coach's help. See "Playing the coach" below |
 | Review | The original game reviewer. Finished reviews of your own games feed the coach. The summary offers "Learn from this game" for any game |
@@ -372,15 +373,27 @@ The last line assumes that practising an idea makes you better at it. It shows t
 - **Steps.** The ladder says how much evidence each step takes, so a step knows its date and its proof, and an old history counts at once. `award()` adds new steps to `badge_step` and never removes one.
 - **When.** Nothing runs in the background. Opening the badges (`badges`) or asking for news (`moments`, after a session or game) awards first. News stays until `see_moments`. After two years of daily training that takes about 30 ms on a desktop.
 
-Three smaller things sit beside the badges:
+Four smaller things sit beside the badges:
 
 - **Quests** (`coach/quests.rs`). Three are made when a day is first looked at. How far each is comes from that day's attempts, reviews, lessons and games, so nothing has to report to them. The planner takes its focus from the skill quest (`quest_focus`).
 - **The month.** `month_badge` fixes a target when the month is first looked at, from the days a week you train, and counts the month's finished quests.
+- **The sealed move** (`coach/sealed.rs`). Two of a day's quests earn an envelope, which waits until it is opened. What is in it is picked then: a famous move from `data/classics.json`, or one of the player's own best. It pays nothing. A new famous move needs an entry with a position and a move that an engine agrees with; a test checks that each is legal.
 - **Finds and records** (`coach/finds.rs`). `moments` looks through the games learned since the last time. A new find needs an entry in `FINDS` and a rule in `scan_finds`.
 
-In the app, `lib/ui/badges/` holds the pictures (`emblem.dart`), the news (`moments.dart`), the badge pages, the quests card, and what each quest and badge starts (`training.dart`). `lib/session/review_track.dart` decides when a review was gone through to the end.
+In the app, `lib/ui/badges/` holds the drawings (`badge_art.dart`, shown by `emblem.dart`), the news (`moments.dart`), the badge pages, the level (`level.dart`), the week, race and streak page (`week.dart`), the sealed move and its album (`sealed_screen.dart`), the quests card, and what each quest and badge starts (`training.dart`). `lib/session/review_track.dart` decides when a review was gone through to the end.
 
-A new badge needs an entry in `badges.json` and a rule in `evidence()`. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a step takes too long to come, the month's badge is out of reach or a given, or cheating pays.
+A new badge needs an entry in `badges.json`, a rule in `evidence()`, and a drawing and a family in `badge_art.dart`; a test fails when two look alike or one is missing. Then run `simulate-badges`: it sends three players through two years with the real coach, and fails when a badge step or a level takes too long to come, the month's badge is out of reach or a given, or cheating pays, in steps or in XP.
+
+### XP, levels and streaks
+
+The research and the numbers behind this are in [the engagement plan](engagement-plan.md).
+
+- **XP** (`habits.rs`) follows how hard something was for this player, not how much was tapped: `xp_for_puzzle` pays by the chance they had to solve it. Guesses and early repeats pay little or nothing, and Puzzle Rush a flat 2.
+- **One place adds it:** `Coach::earn` (`coach/days.rs`). It also keeps the day, brings back a streak, earns a freeze and notes a milestone. Whatever pays XP calls it, so nothing is forgotten on the way.
+- **A day is trained** when its session was finished or its goal met (`DailyRow::trained`). A session that goes on past midnight counts for the day it began.
+- **Levels** (`levels.rs`) are worked out from all XP ever earned, and nothing about them is stored except the last one shown. Five make a queen, eight queens a board.
+- **The race** compares this week with the median of the last four and with the best.
+- **The end of a run** (`lib/ui/train/recap.dart`) reads Today and the quests before and after, and shows only what is different.
 
 ## The plan maker
 

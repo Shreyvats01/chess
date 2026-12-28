@@ -152,6 +152,7 @@ impl Coach {
                 "beaten" => ("Strongest opponent beaten", n.to_string(), named(&r.game)?),
                 "clean_run" => ("Games in a row without a blunder", n.to_string(), String::new()),
                 "streak" => ("Longest streak", format!("{n} days"), String::new()),
+                "week" => ("Best week", format!("{n} XP"), String::new()),
                 "rush" => ("Puzzle Rush", n.to_string(), String::new()),
                 _ => continue,
             };
@@ -189,13 +190,16 @@ impl Coach {
         }
         add("clean_run", f64::from(best), 2.0, None);
         add("streak", f64::from(self.streak(clock)?.best), 2.0, None);
+        // The first week has none to be better than.
+        let race = self.race(clock)?;
+        add("week", race.best.map_or(0, |b| b.max(race.xp)) as f64, 1.0, None);
         let rush = self.profile("rush_best")?.and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
         add("rush", rush, 1.0, None);
         Ok(out)
     }
 
-    /// Keeps the records, and notes those that were beaten. A streak grows
-    /// every day and Rush says so itself, so neither is news.
+    /// Keeps the records, and notes those that were beaten. A streak and a
+    /// week grow every day and Rush says so itself, so none of these is news.
     pub(super) fn settle_records(&mut self, clock: Clock) -> Result<()> {
         let known: HashMap<String, RecordRow> =
             self.store.record_rows()?.into_iter().map(|r| (r.id.clone(), r)).collect();
@@ -336,6 +340,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ids(&c.moments(at(2)).unwrap()), ["narrow_escape", "near_perfect"]);
+    }
+
+    #[test]
+    fn a_first_week_is_no_best_week() {
+        let c = Coach::in_memory(1).unwrap();
+        let best = |c: &Coach, day| {
+            let all = c.records(at(day)).unwrap();
+            all.into_iter().find(|r| r.id == "week").map(|r| r.value)
+        };
+        c.earn(40, None, at(0), &mut Feedback::default()).unwrap();
+        assert_eq!(best(&c, 0), None);
+        assert_eq!(best(&c, 7), Some("40 XP".into()));
+        c.earn(60, None, at(7), &mut Feedback::default()).unwrap();
+        assert_eq!(best(&c, 7), Some("60 XP".into()));
     }
 
     #[test]

@@ -11,13 +11,27 @@ import '../../settings/settings_controller.dart';
 import '../review/open_saved.dart';
 import 'badge_screen.dart';
 import 'emblem.dart';
+import 'level.dart';
+import 'week.dart';
 
 extension MomentsText on Moments {
-  int get count => news.length + months.length + finds.length + records.length;
+  /// The level, where the pawn became a queen on the way to it. The steps
+  /// between are told where a session ends.
+  LevelNews? get queen => level?.promoted ?? false ? level : null;
+
+  int get count =>
+      news.length + months.length + finds.length + records.length + (queen == null ? 0 : 1) + (streak == null ? 0 : 1);
   bool get isEmpty => count == 0;
 
   /// More than steps within a piece: worth a screen of its own.
-  bool get big => first || months.isNotEmpty || finds.isNotEmpty || records.isNotEmpty || news.any((n) => n.newPiece);
+  bool get big =>
+      first ||
+      months.isNotEmpty ||
+      finds.isNotEmpty ||
+      records.isNotEmpty ||
+      queen != null ||
+      streak != null ||
+      news.any((n) => n.newPiece);
 }
 
 /// "Closer: 12. 10 more to Bishop."
@@ -37,16 +51,19 @@ class MomentsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final shown = ref.watch(badgesShownProvider).value ?? false;
     final m = ref.watch(momentsProvider).value;
-    if (m == null || m.isEmpty || !(ref.watch(badgesShownProvider).value ?? false)) return const SizedBox.shrink();
+    if (m == null || m.isEmpty || !shown) return const SizedBox.shrink();
     final top = m.news.firstOrNull;
     final (Widget picture, String title) = switch (m) {
-      _ when top != null => (BadgeEmblem(top.rank, size: 44), newsLine(top)),
+      _ when top != null => (BadgeEmblem(top.id, top.rank, size: 44), newsLine(top)),
+      Moments(:final streak?) => (const _Disc(HIcons.flameFill), daysInARow(streak)),
+      Moments(:final queen?) => (const PromotionPicture(size: 44, moves: false), 'Level ${queen.to.level}'),
       Moments(months: [final month, ...]) => (
         MonthEmblem(month, size: 44),
         '${monthNames[month.month - 1]} ${month.year}',
       ),
-      Moments(finds: [final find, ...]) => (const _Disc(HIcons.sparkle), find.title),
+      Moments(finds: [final find, ...]) => (FindEmblem(find.id, size: 44), find.title),
       _ => (const _Disc(HIcons.trophy), '${m.records.first.title}: ${m.records.first.value}'),
     };
     return Padding(
@@ -71,15 +88,16 @@ class MomentsCard extends ConsumerWidget {
 }
 
 class _Disc extends StatelessWidget {
-  const _Disc(this.icon);
+  const _Disc(this.icon, {this.size = 44});
   final IconData icon;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
+    width: size,
+    height: size,
     decoration: BoxDecoration(color: HColors.raised, shape: BoxShape.circle),
-    child: Icon(icon, size: 22, color: HColors.text),
+    child: Icon(icon, size: size / 2, color: HColors.text),
   );
 }
 
@@ -105,7 +123,7 @@ class MomentsLines extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BadgeEmblem(n.rank, size: 32),
+                BadgeEmblem(n.id, n.rank, size: 40),
                 const SizedBox(width: HSpace.x3),
                 Flexible(child: Text(newsLine(n), style: HType.callout)),
               ],
@@ -125,7 +143,7 @@ class MomentsLines extends ConsumerWidget {
 /// what [MomentsLines] told.
 Future<void> finishMoments(BuildContext context, WidgetRef ref) async {
   final m = ref.read(momentsProvider).value;
-  if (m == null || m.isEmpty || !(ref.read(badgesShownProvider).value ?? false)) return;
+  if (m == null || (m.isEmpty && m.level == null) || !(ref.read(badgesShownProvider).value ?? false)) return;
   if (m.big) {
     await openMoments(context, m);
   } else {
@@ -177,7 +195,8 @@ class _MomentsScreenState extends ConsumerState<MomentsScreen> {
   Widget build(BuildContext context) {
     final m = widget.moments;
     final margin = HSpace.margin(context);
-    final one = !m.first && m.count == 1 && m.news.isNotEmpty && m.news.first.newPiece;
+    final one =
+        !m.first && m.count == 1 && (m.queen != null || m.streak != null || (m.news.firstOrNull?.newPiece ?? false));
     return Scaffold(
       appBar: AppBar(
         leading: HIconButton(HIcons.close, tooltip: 'Close', onPressed: () => Navigator.maybePop(context)),
@@ -189,13 +208,13 @@ class _MomentsScreenState extends ConsumerState<MomentsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: one ? _One(m.news.first) : _Many(m)),
+                Expanded(child: one ? _One.of(m) : _Many(m)),
                 Padding(
                   padding: EdgeInsets.fromLTRB(margin, HSpace.x3, margin, margin),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (one) ...[
+                      if (one && m.news.isNotEmpty) ...[
                         HButton(
                           'What earned it',
                           kind: HButtonKind.ghost,
@@ -226,49 +245,107 @@ class _MomentsScreenState extends ConsumerState<MomentsScreen> {
   }
 }
 
-/// A new piece: its picture, whose rim closes as it appears, and what it
-/// says of the player.
+/// One thing that was earned: its picture, which completes itself as it
+/// appears, and what it says of the player.
 class _One extends StatelessWidget {
-  const _One(this.news);
-  final BadgeNews news;
+  const _One({required this.picture, this.over, required this.title, required this.said, required this.next});
 
-  @override
-  Widget build(BuildContext context) {
-    final n = news;
-    return Center(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context)),
-        child: Column(
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: HMotion.of(context, HMotion.countUp),
-              curve: HMotion.emphasized,
-              builder: (context, v, _) => Transform.scale(
-                scale: 0.9 + 0.1 * v,
-                child: BadgeEmblem(n.rank, size: 176, filled: v),
-              ),
-            ),
-            const SizedBox(height: HSpace.x8),
-            Text(n.name, style: HType.headline.copyWith(color: HColors.textSecondary)),
-            const SizedBox(height: HSpace.x1),
-            Semantics(
-              header: true,
-              child: Text(n.rank.label, style: HType.title1, textAlign: TextAlign.center),
-            ),
-            const SizedBox(height: HSpace.x3),
-            Text(n.said, style: HType.body, textAlign: TextAlign.center),
-            const SizedBox(height: HSpace.x1),
-            Text(
-              n.toNext,
-              style: HType.body.copyWith(color: HColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+  factory _One.of(Moments m) {
+    if (m.news.firstOrNull case final n?) {
+      return _One(
+        picture: (v) => BadgeEmblem(n.id, n.rank, size: 208, filled: v),
+        over: n.name,
+        title: n.rank.label,
+        said: n.said,
+        next: n.toNext,
+      );
+    }
+    if (m.queen case final q?) {
+      return _One(
+        // It moves by itself.
+        picture: (_) => const PromotionPicture(),
+        over: 'Level ${q.to.level}',
+        title: q.to.made == 1 ? 'Your first queen' : 'A new queen',
+        said: q.to.made == 1
+            ? 'Everything you train moves a pawn. This one reached the eighth rank.'
+            : 'Your pawn reached the eighth rank. That makes ${q.to.made} queens.',
+        next: 'The next one sets off on the ${'abcdefgh'[q.to.file % 8]}-file.',
+      );
+    }
+    final n = m.streak!;
+    return _One(
+      picture: (v) => _StreakPicture(days: n, filled: v),
+      title: daysInARow(n),
+      said: 'That many days running, you made room for chess.',
+      next: 'A day you miss does not undo what you learned in them.',
     );
   }
+
+  /// Drawn with how far its entrance is, from 0 to 1.
+  final Widget Function(double) picture;
+  final String? over;
+  final String title, said, next;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: HSpace.margin(context)),
+      child: Column(
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: HMotion.of(context, HMotion.countUp),
+            curve: HMotion.emphasized,
+            builder: (context, v, _) => Transform.scale(scale: 0.9 + 0.1 * v, child: picture(v)),
+          ),
+          const SizedBox(height: HSpace.x8),
+          if (over case final over?) ...[
+            Text(over, style: HType.headline.copyWith(color: HColors.textSecondary)),
+            const SizedBox(height: HSpace.x1),
+          ],
+          Semantics(
+            header: true,
+            child: Text(title, style: HType.title1, textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: HSpace.x3),
+          Text(said, style: HType.body, textAlign: TextAlign.center),
+          const SizedBox(height: HSpace.x1),
+          Text(
+            next,
+            style: HType.body.copyWith(color: HColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StreakPicture extends StatelessWidget {
+  const _StreakPicture({required this.days, required this.filled});
+  final int days;
+  final double filled;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: 176,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(HIcons.flameFill, size: 176, color: HColors.brass),
+          Positioned(
+            bottom: 34,
+            child: Text(
+              '${(days * filled).round()}',
+              textScaler: TextScaler.noScaling,
+              style: HType.title1.copyWith(color: HColors.onBrass, fontSize: 44, height: 1.1),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Many extends ConsumerWidget {
@@ -293,13 +370,29 @@ class _Many extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: HSpace.x6),
+        if (m.streak != null || m.queen != null) ...[
+          HGroup(
+            label: 'Your training',
+            children: [
+              if (m.streak case final n?)
+                HRow(leading: const _Disc(HIcons.flameFill, size: 52), title: daysInARow(n), subtitle: 'Your streak'),
+              if (m.queen case final q?)
+                HRow(
+                  leading: const PromotionPicture(size: 52, moves: false),
+                  title: 'Level ${q.to.level}',
+                  subtitle: q.to.queensLine,
+                ),
+            ],
+          ),
+          const SizedBox(height: HSpace.x6),
+        ],
         if (m.news.isNotEmpty) ...[
           HGroup(
             label: 'Badges',
             children: [
               for (final n in m.news)
                 HRow(
-                  leading: BadgeEmblem(n.rank, size: 52),
+                  leading: BadgeEmblem(n.id, n.rank, size: 56),
                   title: '${n.name}: ${n.rank.label}',
                   subtitle: n.said,
                   onTap: () => showProof(context, id: n.id, step: n.step, title: n.name),
@@ -334,17 +427,19 @@ class _Many extends ConsumerWidget {
 
 /// Rare things that happened in the player's games.
 class FindsGroup extends ConsumerWidget {
-  const FindsGroup(this.finds, {super.key, this.label = 'Found in your games'});
+  const FindsGroup(this.finds, {super.key, this.label = 'Found in your games', this.footer});
   final List<Find> finds;
   final String label;
+  final String? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => HGroup(
     label: label,
+    footer: footer,
     children: [
       for (final f in finds)
         HRow(
-          leading: const _Disc(HIcons.sparkle),
+          leading: FindEmblem(f.id, size: 52),
           title: f.title,
           subtitle: f.text,
           onTap: () => openSavedReview(context, ref, f.game, ply: f.ply),

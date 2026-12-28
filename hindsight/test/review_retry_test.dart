@@ -238,7 +238,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(coach.reviewed, ['to-the-end']);
-    expect(find.text('Reviewed to the end.'), findsOneWidget);
+    expect(find.text('Reviewed to the end. +15 XP'), findsOneWidget);
   });
 }
 
@@ -246,9 +246,17 @@ class _Coach implements CoachService {
   final reviewed = <String>[];
 
   @override
-  Future<bool> markReviewed(String game) async {
+  Future<DrillFeedback?> markReviewed(String game) async {
     reviewed.add(game);
-    return true;
+    return const DrillFeedback(
+      xp: 15,
+      skills: [],
+      retired: false,
+      goalMetNow: false,
+      streak: Streak(current: 1, best: 1, todayMet: false),
+      sessionDone: false,
+      sessionXp: 0,
+    );
   }
 
   @override

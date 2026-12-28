@@ -248,8 +248,9 @@ impl Coach {
         let id = d.card_id.ok_or_else(|| Error::NotFound(d.id.clone()))?;
         let mut card = self.store.card(id)?.ok_or_else(|| Error::NotFound(format!("card {id}")))?;
         let grade = Grade::for_attempt(r.success, r.hints, u64::from(r.ms), MOVE_MS * u64::from(MOVES));
+        let due = card.due_ms <= clock.now_ms;
         fb.next_review_days = Some(self.review_card(&mut card, grade, u64::from(r.ms), clock)?);
-        fb.xp = habits::xp_for_review(grade);
+        fb.xp = habits::xp_for_playing(grade, due, r.ms);
         let rating = d.puzzle.as_ref().map_or(card.rating, |p| p.rating);
         if let Some(def) = card.skill.as_deref().and_then(skills::skill) {
             fb.skills = self.update_skills(

@@ -102,6 +102,10 @@ final Map<Role, Path> _paths = {
   Role.king: _king(),
 };
 
+/// The outline of a piece on its 100 × 100 grid, for drawings that need one
+/// without the board's shading.
+Path piecePath(Role role) => _paths[role]!;
+
 /// Detail strokes drawn over the silhouette (in the outline colour).
 List<(Offset, Offset)> _details(Role role) => switch (role) {
   Role.pawn => const [(Offset(36, 70), Offset(64, 70))],

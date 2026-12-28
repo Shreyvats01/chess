@@ -102,7 +102,7 @@ void main() {
 
   group('outside a plan', () {
     final evening = DateTime(2026, 5, 4, 18), day = dayOf(evening);
-    Today today({int streak = 0, bool met = false, int due = 4}) => _Today(streak, met, due);
+    Today today({int streak = 0, bool trained = false, int due = 4}) => _Today(streak, trained, due);
     List<(int, int)> when({
       Today? t,
       DateTime? now,
@@ -137,7 +137,7 @@ void main() {
     });
 
     test('none today once trained, or when the time is past', () {
-      expect(when(t: today(met: true)).first.$1, 1);
+      expect(when(t: today(trained: true)).first.$1, 1);
       expect(when(now: DateTime(2026, 5, 4, 20)).first.$1, 1);
     });
 
@@ -154,18 +154,20 @@ void main() {
     test('a streak is spoken of on a day without another reminder', () {
       expect(when(t: today(streak: 6), minute: null, streak: true), [(0, streakMinute)]);
       expect(when(t: today(streak: 6), streak: true), isNot(contains((0, streakMinute))));
-      expect(when(t: today(streak: 6, met: true), minute: null, streak: true), [(1, streakMinute)]);
+      expect(when(t: today(streak: 6, trained: true), minute: null, streak: true), [(1, streakMinute)]);
       expect(when(t: today(streak: 2), minute: null, streak: true), isEmpty);
     });
   });
 }
 
 class _Today implements Today {
-  _Today(int days, this.goalMet, this.dueCards) : streak = Streak(current: days, best: days, todayMet: goalMet);
+  _Today(int days, this.trained, this.dueCards) : streak = Streak(current: days, best: days, todayMet: trained);
   @override
   final Streak streak;
+
+  /// The session or the goal: a day needs only one of them.
   @override
-  final bool goalMet;
+  final bool trained;
   @override
   final int dueCards;
   @override

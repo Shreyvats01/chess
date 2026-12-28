@@ -122,10 +122,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     try {
       final coach = ref.read(coachProvider);
       if (left.isEmpty) {
-        if (!await coach.markReviewed(s.id) || !mounted) return;
+        final earned = await coach.markReviewed(s.id);
+        if (earned == null || !mounted) return;
         refreshCoach(ref);
         if (await ref.read(badgesShownProvider.future) && mounted) {
-          _say(const SnackBar(content: Text('Reviewed to the end.')));
+          final xp = earned.xp.toInt();
+          _say(SnackBar(content: Text(xp > 0 ? 'Reviewed to the end. +$xp XP' : 'Reviewed to the end.')));
         }
       } else if (await coach.reviewOpen(s.id) && mounted) {
         _say(

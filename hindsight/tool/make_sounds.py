@@ -52,7 +52,11 @@ def chime(notes, length=0.16):
 if __name__ == "__main__":
     write("move", knock(0.09, 620, 60, seed=3))
     write("capture", knock(0.07, 480, 55, seed=5) + knock(0.09, 760, 50, seed=8))
-    write("correct", chime([659.3, 880.0]))
+    # Each solve in a row sounds a step higher, up to the fifth.
+    for i, (a, b) in enumerate([(659.3, 880.0), (740.0, 987.8), (784.0, 1046.5), (880.0, 1174.7), (987.8, 1318.5)]):
+        write("correct" if i == 0 else f"correct_{i + 1}", chime([a, b]))
     write("wrong", chime([392.0, 311.1], length=0.14))
+    write("done", chime([523.3, 784.0], length=0.2))
+    write("open", knock(0.05, 900, 90, noise=0.9, seed=11) + chime([587.3, 880.0], length=0.14))
     write("badge", chime([523.3, 659.3, 784.0, 1046.5], length=0.18))
     print("wrote", sorted(os.listdir(OUT)))

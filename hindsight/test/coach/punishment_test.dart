@@ -217,6 +217,28 @@ void main() {
       expect(judge.asked, ['d5f4']);
     });
 
+    testWidgets('a piece can be dragged up the board, though the page scrolls', (tester) async {
+      await open(tester, _FakeJudge((_) async => null));
+      final area = tester.getRect(find.byType(ChessBoard));
+      final s = area.width / 8;
+      Offset at(Square q) => area.topLeft + Offset((q.file.value + .5) * s, (7 - q.rank.value + .5) * s);
+      // The way a phone reports a finger: a few pixels at a time.
+      final from = at(Square.d5), to = at(Square.c7);
+      final finger = await tester.startGesture(from);
+      for (var i = 1; i <= 30; i++) {
+        await finger.moveTo(Offset.lerp(from, to, i / 30)!);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await finger.up();
+      await tester.pump();
+      expect(board(tester).position.board.roleAt(Square.c7), Role.knight);
+      expect(find.text('Not quite.'), findsNothing);
+      // The opponent replies after a beat.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(board(tester).lastMove, mv('e8d7'));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a touch on the board goes on at once', (tester) async {
       await open(tester, _FakeJudge((_) async => verdict(-20, 'e8d7')));
       final before = board(tester).position.fen;

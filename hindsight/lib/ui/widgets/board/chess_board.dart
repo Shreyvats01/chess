@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:review_core/review_core.dart';
@@ -192,6 +192,33 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
     ),
   );
 
+  /// Whether a finger at [local] is on a piece it can move.
+  bool _onOwnPiece(Offset local, double s) {
+    final sq = _squareAt(local, s);
+    return sq != null && widget.position.board.pieceAt(sq)?.color == widget.position.turn;
+  }
+
+  void _onDragStart(Offset local, double s) {
+    if (!_onOwnPiece(local, s)) return;
+    setState(() {
+      _dragFrom = _squareAt(local, s);
+      _dragPoint = local;
+      _selected = null;
+    });
+  }
+
+  void _onDragEnd(double s) {
+    final from = _dragFrom;
+    final to = _dragPoint == null ? null : _squareAt(_dragPoint!, s);
+    setState(() {
+      _dragFrom = null;
+      _dragPoint = null;
+      // Let go where it stood: a tap that slipped, so the piece is picked.
+      if (from != null && to == from) _selected = from;
+    });
+    if (from != null && to != null && to != from) _tryMove(from, to);
+  }
+
   void _onTap(Offset local, double s) {
     if (widget.onMove == null) return;
     final sq = _squareAt(local, s);
@@ -320,40 +347,31 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
             }
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
-              // Start drags where the finger went down, not where the drag
-              // was recognised (which can be on the next square).
-              dragStartBehavior: DragStartBehavior.down,
               onTapUp: interactive ? (d) => _onTap(d.localPosition, s) : null,
               onLongPress: widget.onLongPress,
-              onPanStart: interactive
-                  ? (d) {
-                      final sq = _squareAt(d.localPosition, s);
-                      final piece = sq == null ? null : widget.position.board.pieceAt(sq);
-                      if (piece == null || piece.color != widget.position.turn) return;
-                      setState(() {
-                        _dragFrom = sq;
-                        _dragPoint = d.localPosition;
-                        _selected = null;
-                      });
-                    }
-                  : null,
-              onPanUpdate: interactive
-                  ? (d) {
-                      if (_dragFrom != null) setState(() => _dragPoint = d.localPosition);
-                    }
-                  : null,
-              onPanEnd: interactive
-                  ? (d) {
-                      final from = _dragFrom;
-                      final to = _dragPoint == null ? null : _squareAt(_dragPoint!, s);
-                      setState(() {
-                        _dragFrom = null;
-                        _dragPoint = null;
-                      });
-                      if (from != null && to != null && to != from) _tryMove(from, to);
-                    }
-                  : null,
-              child: Stack(clipBehavior: Clip.none, children: children),
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                gestures: {
+                  if (interactive)
+                    _PieceDrag: GestureRecognizerFactoryWithHandlers<_PieceDrag>(
+                      _PieceDrag.new,
+                      (drag) => drag
+                        ..startsAt = ((local) => _onOwnPiece(local, s))
+                        ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+                        // Start where the finger went down, not where the
+                        // drag was recognised (which can be on the next
+                        // square).
+                        ..dragStartBehavior = DragStartBehavior.down
+                        ..onStart = ((d) => _onDragStart(d.localPosition, s))
+                        ..onUpdate = ((d) {
+                          if (_dragFrom != null) setState(() => _dragPoint = d.localPosition);
+                        })
+                        ..onEnd = ((_) => _onDragEnd(s)),
+                    ),
+                },
+                child: Stack(clipBehavior: Clip.none, children: children),
+              ),
             );
           },
         ),
@@ -374,6 +392,22 @@ class _ChessBoardState extends State<ChessBoard> with SingleTickerProviderStateM
     }
     return m.to;
   }
+}
+
+/// Drags a piece, on a page that scrolls too. A finger that goes down on a
+/// piece you can move drags it, whichever way it goes: a drag in any
+/// direction normally waits for more movement than scrolling does, so the
+/// page would take it first. A finger that goes down anywhere else is left to
+/// the page.
+class _PieceDrag extends PanGestureRecognizer {
+  bool Function(Offset local) startsAt = (_) => false;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) => startsAt(event.localPosition) && super.isPointerAllowed(event);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      globalDistanceMoved.abs() > computeHitSlop(pointerDeviceKind, gestureSettings);
 }
 
 class _SquaresPainter extends CustomPainter {

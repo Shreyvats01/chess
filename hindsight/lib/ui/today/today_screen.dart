@@ -232,8 +232,13 @@ String _streakLine(Today t) {
   final left = t.milestone - t.streak.current;
   return [
     '${t.streak.current}-day streak',
-    if (left <= 7) '$left to ${t.milestone}' else 'best ${t.streak.best}',
-    if (t.freezes > 0) '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved',
+    // One thing beside it, the one that says most. Its page has them all.
+    if (left <= 3)
+      '$left more to ${t.milestone}'
+    else if (t.freezes > 0)
+      '${t.freezes} ${t.freezes == 1 ? 'freeze' : 'freezes'} saved'
+    else
+      'best ${t.streak.best}',
   ].join('  ·  ');
 }
 

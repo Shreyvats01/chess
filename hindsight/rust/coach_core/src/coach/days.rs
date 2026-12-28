@@ -242,8 +242,11 @@ impl Coach {
     }
 
     /// The length of the streak, when it has just become one worth marking.
-    pub(super) fn milestone_news(&self) -> Result<Option<u32>> {
-        self.store.get_json::<Option<u32>>(MILESTONE_KEY).map(Option::flatten)
+    /// Not once that streak has ended: it would be told of the wrong one.
+    pub(super) fn milestone_news(&self, clock: Clock) -> Result<Option<u32>> {
+        let mark: Option<u32> = self.store.get_json::<Option<u32>>(MILESTONE_KEY)?.flatten();
+        let now = self.streak(clock)?.current;
+        Ok(mark.filter(|m| *m <= now))
     }
 
     pub(super) fn see_days(&self, clock: Clock) -> Result<()> {
@@ -334,6 +337,18 @@ mod tests {
         assert_eq!((m.streak, m.level), (None, None));
         train(&mut c, 103, 400);
         assert!(c.moments(clock(103)).unwrap().level.unwrap().promoted);
+    }
+
+    #[test]
+    fn a_mark_is_not_told_once_its_streak_has_ended() {
+        let mut c = coach();
+        for day in 100..103 {
+            train(&mut c, day, 50);
+        }
+        // Nobody looked, and a week went by.
+        train(&mut c, 110, 50);
+        assert_eq!(c.streak(clock(110)).unwrap().current, 1);
+        assert_eq!(c.moments(clock(110)).unwrap().streak, None);
     }
 
     #[test]

@@ -81,7 +81,7 @@ extension BadgeText on BadgeView {
 
 /// The picture of a badge. It shows what the badge is about, in a frame that
 /// gets a new shape with every piece; the rim fills in thirds, one for each
-/// step within a piece, and after the king there are crowns to count. Faint
+/// step within a piece, and after the king the crowns are counted. Faint
 /// until the first step is earned.
 class BadgeEmblem extends StatelessWidget {
   const BadgeEmblem(this.id, this.rank, {super.key, this.size = 48, this.filled = 1});
@@ -111,19 +111,26 @@ class BadgeEmblem extends StatelessWidget {
           dimension: size,
           child: crowns == 0
               ? null
+              // In the middle of the chip that [BadgePainter] draws. More than
+              // one are a number alone: beside a crown it would be too small.
               : Align(
-                  alignment: const Alignment(0, 0.94),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(HIcons.crown, size: size * (crowns > 1 ? 0.13 : 0.18), color: HColors.onBrass),
-                      if (crowns > 1)
-                        Text(
-                          '$crowns',
-                          textScaler: TextScaler.noScaling,
-                          style: HType.caption.copyWith(color: HColors.onBrass, fontSize: size * 0.14, height: 1.1),
-                        ),
-                    ],
+                  alignment: const Alignment(0, 0.973),
+                  child: SizedBox.square(
+                    dimension: size * 0.26,
+                    child: Center(
+                      child: crowns == 1
+                          ? Icon(HIcons.crown, size: size * 0.18, color: HColors.onBrass)
+                          : Text(
+                              '$crowns',
+                              textScaler: TextScaler.noScaling,
+                              style: HType.caption.copyWith(
+                                color: HColors.onBrass,
+                                fontSize: size * (crowns > 9 ? 0.15 : 0.19),
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                              ),
+                            ),
+                    ),
                   ),
                 ),
         ),

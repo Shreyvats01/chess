@@ -43,6 +43,9 @@ const _endgame = EndgameView(
 class _FakeCoach implements CoachService {
   var left = [DrillKind.endgame, DrillKind.game];
   final putOffs = <DrillKind>[];
+
+  /// XP of the session from before the screen was opened.
+  var before = 0;
   final played = <int>[];
 
   @override
@@ -83,7 +86,7 @@ class _FakeCoach implements CoachService {
     budgetMin: 20,
     blocks: const [],
     done: left.isEmpty,
-    xp: left.isEmpty ? 32 : 0,
+    xp: before + (left.isEmpty ? 32 : 0),
     step: 0,
     steps: 2,
   );
@@ -180,6 +183,17 @@ void main() {
     await _settle(tester);
     return c;
   }
+
+  testWidgets('a session that ends with parts put off shows the XP for its end, and only what is new', (tester) async {
+    coach.before = 50;
+    await open(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Not today'));
+      await _settle(tester);
+    }
+    expect(coach.putOffs, [DrillKind.endgame, DrillKind.game]);
+    expect(find.text('+32 XP'), findsOneWidget);
+  });
 
   testWidgets('an endgame says what it is, opens its own board, and can wait', (tester) async {
     await open(tester);

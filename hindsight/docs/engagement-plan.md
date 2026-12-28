@@ -72,7 +72,7 @@ The first step takes 30 XP, each later one 20 more, and from 250 XP on they are 
 
 ### The sealed move
 
-Two of a day's quests earn an envelope. Inside is one move to find: a famous one, from 27 checked positions, or one of your own best moves, at least five days old. It pays no XP, it cannot be bought, and one you earned waits until you open it. What you opened is kept in an album.
+Two of a day's quests earn an envelope. Inside is one move to find: a famous one, from 27 checked positions, or one of your own best moves, at least five days old and more than a piece taken back. It pays no XP, it cannot be bought, and one you earned waits until you open it. What you opened is kept in an album.
 
 In an adjourned game a player wrote down the next move and sealed it in an envelope. That is where the idea comes from.
 
@@ -156,7 +156,9 @@ The gates for a wait are 12, 22 and 28 days, for badges and levels alike. All of
 
 ## 7. Not checked, and what could come next
 
-**Not checked:** a real phone. The screens were drawn at phone sizes in light and dark, on a small phone, and with text at twice the size, but nobody has held them. The new sounds were made by `tool/make_sounds.py` and have not been listened to on a phone speaker.
+**Checked** in the desktop build, with a simulated player's 125 days: Today, a session to its end, the news, the badge shelf, the streak page and a sealed move. That run found what tests had not: a number of waiting envelopes that read like overdue work, a plain recapture offered as a sealed move, a mark told after its streak had ended, a crown count nobody could read, and an end screen that left out the 20 XP for the session. All are fixed.
+
+**Not checked:** a real phone, and with the engine. The screens were also drawn at phone sizes in light and dark, on a small phone, and with text at twice the size, but nobody has held them. The new sounds were made by `tool/make_sounds.py` and have not been listened to on a phone speaker.
 
 **Next, if players ask for it:** boards and piece sets that come with a full board of queens, new badge families, and more famous moves (an entry in `classics.json` and the tests check it).
 

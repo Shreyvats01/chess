@@ -20,6 +20,13 @@ const OWN_AGE_DAYS: i64 = 5;
 /// How often it is one of the player's own, when there is one.
 const OWN_SHARE: f64 = 0.4;
 
+/// Whether a move takes the piece that has just moved. That is often the only
+/// good move, and seldom one to be proud of.
+fn takes_back(last: Option<&str>, best: &str) -> bool {
+    let to = |uci: &str| uci.get(2..4).map(str::to_owned);
+    last.is_some_and(|l| to(l).is_some() && to(l) == to(best))
+}
+
 const CLASSICS: &str = include_str!("../../data/classics.json");
 
 /// A famous move. The games are from public databases, and every position
@@ -158,6 +165,7 @@ impl Coach {
             .moments(None)?
             .into_iter()
             .filter(|m| m.kind == "found" && m.gap >= OWN_GAP && m.played == m.best)
+            .filter(|m| !takes_back(m.prev_move.as_deref(), &m.best))
             .map(|m| (format!("{}:{}", m.game, m.ply), m))
             .filter(|(key, _)| !seen.contains(key.as_str()))
             .filter_map(|(key, m)| {
@@ -291,6 +299,14 @@ mod tests {
         c.answer_envelope(100, true).unwrap();
         let a = c.album().unwrap();
         assert_eq!((a.moves[0].found, a.classics, a.total), (Some(false), 1, classics().len() as u32));
+    }
+
+    #[test]
+    fn taking_back_is_no_move_to_seal() {
+        assert!(takes_back(Some("d1d4"), "d8d4"));
+        assert!(takes_back(Some("b7a8q"), "a1a8"));
+        assert!(!takes_back(Some("d1d4"), "d8d5"));
+        assert!(!takes_back(None, "d8d4"));
     }
 
     #[test]

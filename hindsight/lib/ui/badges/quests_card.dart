@@ -135,7 +135,8 @@ class EnvelopeRow extends StatelessWidget {
     final waits = e.waiting > 0;
     final left = e.need - e.done;
     final (String title, String subtitle) = switch (e) {
-      _ when e.waiting > 1 => ('${e.waiting} sealed moves wait for you', 'Tap to open one'),
+      // How many is not said: they are no work that piles up.
+      _ when e.waiting > 1 => ('Sealed moves wait for you', 'Tap to open one'),
       _ when waits => ('A sealed move waits for you', 'Tap to open it'),
       Envelope(opened: true) => (
         'Today\'s sealed move is open',

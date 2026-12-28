@@ -204,7 +204,7 @@ impl Coach {
             finds: self.finds()?.into_iter().filter(|f| f.at_ms > seen).collect(),
             records: self.fresh_records(clock)?,
             level: self.level_news(clock)?,
-            streak: self.milestone_news()?,
+            streak: self.milestone_news(clock)?,
         };
         if first && out.is_empty() {
             // A new player: the first step will be news like any other.

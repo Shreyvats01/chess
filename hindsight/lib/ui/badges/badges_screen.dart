@@ -45,7 +45,12 @@ class BadgesSection extends ConsumerWidget {
       child: HGroup(
         label: 'Level and badges',
         children: [
-          if (level != null) Padding(padding: const EdgeInsets.all(HSpace.x4), child: LevelView(level)),
+          if (level != null)
+            Container(
+              alignment: AlignmentDirectional.centerStart,
+              padding: const EdgeInsets.all(HSpace.x4),
+              child: LevelView(level),
+            ),
           for (final b in nearestFirst(badges).take(2)) BadgeRow(b, near: true, onTap: () => _open(context, b.id)),
           HRow(
             title: 'All badges',

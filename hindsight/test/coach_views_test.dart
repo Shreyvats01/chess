@@ -128,7 +128,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('6-day streak  ·  1 to 7  ·  1 freeze saved'), findsOneWidget);
+    expect(find.text('6-day streak  ·  1 more to 7'), findsOneWidget);
   });
 
   test('the race is against your own weeks only', () {

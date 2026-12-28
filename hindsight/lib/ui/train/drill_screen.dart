@@ -78,6 +78,9 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   /// How things stood when the run began.
   Standing _before = (today: null, quests: null);
 
+  /// What the session had earned by then: it may have been left half done.
+  int? _xpBefore;
+
   // Rush.
   int _lives = rushLives;
   RushClock? _clock;
@@ -138,11 +141,35 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   Future<Drill?> _fetch() async {
     final c = _coach;
     return switch (widget.source) {
-      SessionDrills(:final id) => c.sessionNext(id),
+      SessionDrills(:final id) => _sessionNext(id),
       TrainDrills(:final kind, :final key) => c.next(kind, key: key),
       ListDrills(:final drills) => _listIndex < drills.length ? drills[_listIndex++] : null,
       RushDrills() => c.next(TrainKind.rush, rushIndex: _run.solved),
     };
+  }
+
+  Future<Drill?> _sessionNext(int id) async {
+    _xpBefore ??= await _sessionXp(id);
+    final d = await _coach.sessionNext(id);
+    if (d == null) await _countSession(id);
+    return d;
+  }
+
+  Future<int?> _sessionXp(int id) async {
+    try {
+      return (await _coach.session(id)).xp.toInt();
+    } catch (e) {
+      debugPrint('No news of the session: $e');
+      return null;
+    }
+  }
+
+  /// Some of a session's XP are not earned by a drill here: a game's, and
+  /// those for its end when what was left was put off.
+  Future<void> _countSession(int id) async {
+    if ((await _sessionXp(id), _xpBefore) case (final now?, final before?) when mounted) {
+      setState(() => _run.xp = math.max(_run.xp, now - before));
+    }
   }
 
   Future<void> _next() async {
@@ -193,16 +220,7 @@ class _DrillScreenState extends ConsumerState<DrillScreen> {
   /// Back from the drill's or the game's own screen, which told the coach
   /// if it was finished. If it was not, it is offered again.
   Future<void> _handedBack() async {
-    final id = _drill?.session?.toInt();
-    if (id != null) {
-      try {
-        // What the session earned there.
-        final xp = (await _coach.session(id)).xp.toInt();
-        if (mounted) setState(() => _run.xp = math.max(_run.xp, xp));
-      } catch (e) {
-        debugPrint('No news of the session: $e');
-      }
-    }
+    if (_drill?.session?.toInt() case final id?) await _countSession(id);
     if (mounted) await _next();
   }
 

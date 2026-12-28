@@ -116,6 +116,7 @@ class MomentsLines extends ConsumerWidget {
     if (steps.isEmpty) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final n in steps.take(_shown))
           Padding(

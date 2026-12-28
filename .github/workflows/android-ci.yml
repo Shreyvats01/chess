@@ -80,19 +80,19 @@ jobs:
       # Has an area passed before, with exactly these files? Then a later
       # push that leaves them alone does not run it again.
       - id: app
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).app }}", lookup-only: true}
       - id: coach
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).coach }}", lookup-only: true}
       - id: engine
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).engine }}", lookup-only: true}
       - id: simulations
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).simulations }}", lookup-only: true}
       - id: apk
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with: {path: .passed, key: "${{ fromJSON(steps.files.outputs.keys).apk }}", lookup-only: true}
 
       - name: Choose

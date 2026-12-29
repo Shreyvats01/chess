@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../days.dart';
 import 'tokens.dart';
 
 /// A number that counts up once when first shown (instant with reduced
@@ -214,9 +215,7 @@ class HDots extends StatelessWidget {
 /// Relative date for lists: "Today", "Yesterday", "3d", "Mar 4", "2024".
 String relativeDate(DateTime d, {DateTime? now}) {
   final n = now ?? DateTime.now();
-  final today = DateTime(n.year, n.month, n.day);
-  final day = DateTime(d.year, d.month, d.day);
-  final days = today.difference(day).inDays;
+  final days = dayOf(n) - dayOf(d);
   if (days <= 0) return 'Today';
   if (days == 1) return 'Yesterday';
   if (days < 7) return '${days}d ago';

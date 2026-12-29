@@ -3,10 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../coach/coach_providers.dart';
 import '../coach/coach_service.dart';
+import '../days.dart';
 import '../settings/settings_controller.dart';
-
-/// The day as the coach counts them.
-int _dayOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(1970)).inDays;
 
 /// The reminders for a player without a plan, and the one that a streak is
 /// about to end. A plan's own come first: there is never more than one a day.
@@ -22,7 +20,7 @@ List<Reminder> dailyReminders({
   required int? minute,
   required bool streak,
 }) {
-  final day0 = _dayOf(now), minuteNow = now.hour * 60 + now.minute;
+  final day0 = dayOf(now), minuteNow = now.hour * 60 + now.minute;
   final out = [...plan];
   if (minute != null && !planRuns) {
     final first = today.trained || minute <= minuteNow ? 1 : 0;

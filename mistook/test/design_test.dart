@@ -39,6 +39,22 @@ void main() {
       expect(relativeDate(DateTime(2024, 3, 4), now: now), 'Mar 4, 2024');
     });
 
+    // The clocks go forward on 29 March 2026 in Europe, so that day has 23
+    // hours. In UTC this passes either way: run it with TZ=Europe/Berlin.
+    test('relativeDate follows the calendar when the clocks change', () {
+      final now = DateTime(2026, 3, 30, 12);
+      expect(relativeDate(DateTime(2026, 3, 30, 9), now: now), 'Today');
+      expect(relativeDate(DateTime(2026, 3, 29, 9), now: now), 'Yesterday');
+      expect(relativeDate(DateTime(2026, 3, 28, 9), now: now), '2d ago');
+    });
+
+    test('relativeDate at a week and at a new year', () {
+      final now = DateTime(2027, 1, 1, 0, 30);
+      expect(relativeDate(DateTime(2026, 12, 31, 23, 50), now: now), 'Yesterday');
+      expect(relativeDate(DateTime(2026, 12, 26), now: now), '6d ago');
+      expect(relativeDate(DateTime(2026, 12, 25), now: now), 'Dec 25, 2026');
+    });
+
     test('outcomeFor reads the result from either side', () {
       expect(outcomeFor('1-0', Side.white), GameOutcome.win);
       expect(outcomeFor('1-0', Side.black), GameOutcome.loss);

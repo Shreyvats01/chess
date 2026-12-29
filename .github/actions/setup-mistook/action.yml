@@ -87,7 +87,7 @@ runs:
 
     - name: Restore the Stockfish network
       if: inputs.android == 'true' || inputs.networks == 'true'
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: mistook/assets/nnue/*.nnue
         # fetch_nnue.sh pins the network's name and SHA-256.
@@ -100,7 +100,7 @@ runs:
 
     - name: Restore the Maia-3 models
       if: inputs.networks == 'true'
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: ~/.cache/mistook/maia3
         # fetch_maia3.sh pins each file's name and SHA-256.
@@ -140,7 +140,7 @@ runs:
     - name: Restore the puzzle pack
       if: steps.pack.outputs.key != ''
       id: puzzles
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: |
           mistook/assets/puzzles/core.sqlite
@@ -156,7 +156,7 @@ runs:
     # An older pack is not stored under the new month's name.
     - name: Keep the puzzle pack
       if: steps.pack.outputs.key != '' && steps.puzzles.outputs.cache-matched-key == ''
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: |
           mistook/assets/puzzles/core.sqlite

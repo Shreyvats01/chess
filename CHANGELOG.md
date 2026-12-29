@@ -10,6 +10,10 @@ The first public version.
 
 - The app is called Mistook. It was Hindsight up to 1.0.0. To the phone it is a new app: save a backup in Hindsight (Settings › Backup), restore it in Mistook, then uninstall Hindsight. Backups and games from Hindsight work as before.
 
+### Fixed
+
+- Lists of games say "Yesterday" for the day before also in the week after the clocks go forward. They said "Today".
+
 ### Added
 
 - Game review with Stockfish 19: a grade for every move, accuracy, the rating you played like, phases, the opening, and explanations in plain words.

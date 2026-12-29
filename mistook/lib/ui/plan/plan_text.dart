@@ -4,11 +4,12 @@ import '../../coach/coach_service.dart';
 import '../../design/design.dart';
 import '../badges/emblem.dart' show monthNames;
 
+export '../../days.dart' show dayOf;
+
 const _names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /// The date of a local day, as the coach counts them.
 DateTime dateOf(int day) => DateTime.utc(1970, 1, 1 + day);
-int dayOf(DateTime date) => DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(1970)).inDays;
 
 /// "8 Dec".
 String shortDate(int day) => switch (dateOf(day)) {

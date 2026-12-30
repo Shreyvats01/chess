@@ -13,6 +13,7 @@ The first public version.
 ### Fixed
 
 - Lists of games say "Yesterday" for the day before also in the week after the clocks go forward. They said "Today".
+- The Hint button works again right after a takeback. Before, a takeback while a hint was loading left it busy for the rest of the game.
 
 ### Added
 

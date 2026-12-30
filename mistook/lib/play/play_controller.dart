@@ -505,6 +505,8 @@ class PlayController extends Notifier<PlayState?> {
       error: null,
       hint: null,
       hintLevel: 0,
+      hintLoading: false,
+      notice: null,
       comment: null,
       recall: null,
     );

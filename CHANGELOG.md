@@ -10,6 +10,8 @@ The first public version.
 
 - The app is called Mistook. It was Hindsight up to 1.0.0. To the phone it is a new app: save a backup in Hindsight (Settings › Backup), restore it in Mistook, then uninstall Hindsight. Backups and games from Hindsight work as before.
 
+- *Settings › Reset settings* asks first, and says what is reset and what stays.
+
 ### Fixed
 
 - Lists of games say "Yesterday" for the day before also in the week after the clocks go forward. They said "Today".

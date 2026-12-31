@@ -62,6 +62,9 @@ class _FakeJudge implements PositionJudge {
   int calls = 0;
   bool fail = false;
 
+  /// Positions (their moves, "e2e4 e7e5") that get no answer until completed.
+  final held = <String, Completer<void>>{};
+
   @override
   Future<PositionEval?> judge({
     required String startFen,
@@ -72,6 +75,7 @@ class _FakeJudge implements PositionJudge {
     int? movetimeMs,
   }) async {
     calls++;
+    await held[ucis.join(' ')]?.future;
     if (fail) throw StateError('no engine');
     final terminal = terminalEval(position);
     if (terminal != null) return PositionEval(eval: terminal);
@@ -541,6 +545,48 @@ void main() {
       expect(s.hint, isNull);
       expect(s.hintLevel, 0);
       expect(s.moves.length, 4);
+    });
+
+    test('a takeback drops the hint that is still loading', () async {
+      final judge = _FakeJudge(_hangingBishop);
+      final answer = judge.held['e2e4 e7e5'] = Completer<void>();
+      final c = container(_ScriptBot(['e7e5']), judge: judge);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed.copyWith(guidance: Guidance.hints));
+      await play.move(_m('e2e4'));
+      final hint = play.hint();
+      expect(c.read(playControllerProvider)!.hintLoading, isTrue);
+
+      await play.takeBack();
+      expect(c.read(playControllerProvider)!.hintLoading, isFalse);
+      expect(c.read(playControllerProvider)!.canHint, isTrue);
+
+      answer.complete();
+      await hint;
+      var s = c.read(playControllerProvider)!;
+      expect(s.canHint, isTrue);
+      expect(s.hint, isNull);
+      expect(s.hintsUsed, 0);
+      final assists = c.read(savedGameProvider)!.assists;
+      expect(assists.hints, 0);
+      expect(assists.helped, isEmpty);
+
+      // The next hint is for the position after the takeback.
+      await play.hint();
+      s = c.read(playControllerProvider)!;
+      expect(s.hint, isNotNull);
+      expect(s.hintsUsed, 1);
+    });
+
+    test('a takeback clears "No hint right now"', () async {
+      final c = container(_ScriptBot(['e7e5']), judge: _FakeJudge()..fail = true);
+      final play = c.read(playControllerProvider.notifier);
+      await play.start(untimed.copyWith(guidance: Guidance.hints));
+      await play.move(_m('e2e4'));
+      await play.hint();
+      expect(c.read(playControllerProvider)!.notice, startsWith('No hint right now'));
+      await play.takeBack();
+      expect(c.read(playControllerProvider)!.notice, isNull);
     });
 
     test('at the Coach level, a word on each move', () async {

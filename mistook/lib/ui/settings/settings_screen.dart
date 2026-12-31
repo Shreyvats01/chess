@@ -65,13 +65,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (ref.read(settingsProvider).engineKey != before) _engineChanged();
   }
 
-  void _engineChanged() {
+  /// [done] says first what else has just happened.
+  void _engineChanged({String? done}) {
     final messenger = ScaffoldMessenger.of(context);
     final hasSession = ref.read(reviewSessionProvider) != null;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('Saved reviews will offer to re-run with the new strength.'),
+        content: Text([?done, 'Saved reviews will offer to re-run with the new strength.'].join(' ')),
         action: hasSession
             ? SnackBarAction(label: 'Re-run now', onPressed: () => ref.read(reviewSessionProvider.notifier).rerun())
             : null,
@@ -144,6 +145,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mistake memory reset.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coachErrorText(e))));
+    }
+  }
+
+  Future<void> _resetSettings() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset settings?'),
+        content: const Text(
+          'Look, playing, analysis and review go back to how they were at first, with the built-in opening book. '
+          'Your coach settings, training, games and saved reviews stay.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    const done = 'Settings reset.';
+    final before = ref.read(settingsProvider).engineKey;
+    ref.read(settingsProvider.notifier).reset();
+    if (ref.read(settingsProvider).engineKey != before) {
+      _engineChanged(done: done);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(done)));
     }
   }
 
@@ -765,15 +792,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   HRow(title: 'Clear saved reviews', destructive: true, chevron: false, onTap: _clearCache),
                   HRow(title: 'Reset the mistake memory', destructive: true, chevron: false, onTap: _resetHabits),
-                  HRow(
-                    title: 'Reset settings',
-                    chevron: false,
-                    onTap: () {
-                      final before = ref.read(settingsProvider).engineKey;
-                      ref.read(settingsProvider.notifier).reset();
-                      if (ref.read(settingsProvider).engineKey != before) _engineChanged();
-                    },
-                  ),
+                  // Not red like the rows above: nothing the player made is deleted.
+                  HRow(title: 'Reset settings', chevron: false, onTap: _resetSettings),
                 ],
               ),
               const SizedBox(height: HSpace.x8),

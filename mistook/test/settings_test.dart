@@ -4,11 +4,21 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mistook/coach/coach_providers.dart';
 import 'package:mistook/design/bits.dart';
+import 'package:mistook/providers.dart';
+import 'package:mistook/session/review_session.dart';
 import 'package:mistook/settings/settings_controller.dart';
+import 'package:mistook/ui/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mistook/settings/settings.dart';
 import 'package:mistook/design/board_theme.dart';
+
+class _NoSession extends ReviewSessionController {
+  @override
+  ReviewSession? build() => null;
+}
 
 void main() {
   test('settings survive a JSON round trip', () {
@@ -121,5 +131,58 @@ void main() {
     final s = const AppSettings().copyWith(strength: EngineStrength.custom, customUseTime: true, customSeconds: 1.5);
     expect(s.depth, isNull);
     expect(s.movetimeMs, 1500);
+  });
+
+  group('Reset settings', () {
+    late ProviderContainer container;
+    AppSettings settings() => container.read(settingsProvider);
+
+    Future<void> tapReset(WidgetTester tester, AppSettings Function(AppSettings s) change) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            reviewSessionProvider.overrideWith(_NoSession.new),
+            recentReviewsProvider.overrideWith((ref) async => const []),
+            coachProvider.overrideWith((ref) => throw StateError('no coach here')),
+          ],
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)));
+      container.read(settingsProvider.notifier).update(change);
+      await tester.scrollUntilVisible(find.text('Reset settings'), 300);
+      await tester.ensureVisible(find.text('Reset settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset settings'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks first, and Cancel changes nothing', (tester) async {
+      await tapReset(tester, (s) => s.copyWith(sound: false));
+      expect(settings().sound, isFalse);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(settings().sound, isFalse);
+      expect(find.text('Settings reset.'), findsNothing);
+
+      await tester.tap(find.text('Reset settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(settings().toJson(), const AppSettings().toJson());
+      expect(find.text('Settings reset.'), findsOneWidget);
+    });
+
+    testWidgets('says so when the engine changed with it', (tester) async {
+      await tapReset(tester, (s) => s.copyWith(strength: EngineStrength.deep));
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(settings().strength, EngineStrength.standard);
+      expect(find.text('Settings reset. Saved reviews will offer to re-run with the new strength.'), findsOneWidget);
+    });
   });
 }

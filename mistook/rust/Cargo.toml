@@ -10,7 +10,7 @@ rust-version = "1.97"
 [workspace.dependencies]
 coach_core = { path = "coach_core" }
 mind = { path = "mind" }
-shakmaty = "0.30.3"
+shakmaty = "0.31.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 ruzstd = "0.9.1"
 fsrs = "7.0.0"

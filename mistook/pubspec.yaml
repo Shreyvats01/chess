@@ -52,7 +52,7 @@ dependencies:
   coach_bridge:
     path: packages/coach_bridge
   dartchess: ^0.15.1
-  archive: ^4.8.0
+  archive: ^4.8.3
   flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
 
